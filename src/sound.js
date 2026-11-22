@@ -38,7 +38,10 @@ window.PixelSound = (function () {
   }
 
   return {
-    setEnabled(v) { enabled = v; },
+    setEnabled(v) {
+      enabled = v;
+      if (!v && ctx && ctx.state === "running") ctx.suspend().catch(() => {});
+    },
     // soft switch click when a nation is picked (plays once a gesture has unlocked audio)
     click() {
       const a = running(); if (!a) return;

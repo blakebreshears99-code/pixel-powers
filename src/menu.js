@@ -29,6 +29,7 @@
     $("ticker").classList.toggle("held", held);
     $("ticker-label").setAttribute("aria-pressed", String(held));
     $("ticker-label").title = held ? "Resume the headlines" : "Hold the headlines";
+    syncMotion(); // refreshes whether the headline viewport is focusable
   });
 
   // ---------- toast ----------
@@ -85,7 +86,7 @@
   function syncMotion() {
     const p = motionPaused();
     const tk = $("ticker");
-    if (p) tk.tabIndex = 0; else tk.removeAttribute("tabindex"); // paused headlines can be scrolled by keyboard
+    if (p || tk.classList.contains("held")) tk.tabIndex = 0; else tk.removeAttribute("tabindex"); // paused headlines can be scrolled by keyboard
     body.classList.toggle("map-live", !!map);
     body.classList.toggle("paused", p);
     if (p) onMotionPaused();
@@ -253,8 +254,6 @@
       if (e.inputType === "insertReplacementText" || (e.inputType === undefined && exact)) pickTyped();
     });
     find.addEventListener("keydown", e => { if (e.key === "Enter") pickTyped(); });
-    // datalist picks in engines that don't send insertReplacementText: commit only an exact nation name
-    find.addEventListener("change", () => { if (lowerNames.includes(find.value.trim().toLowerCase())) pickTyped(); });
 
     function select(id) {
       if (!(id >= 0 && id < WM.nations.length)) return;
@@ -323,11 +322,12 @@
       wrap.classList.remove("done");
       if (body.classList.contains("paused")) { out.textContent = text; wrap.classList.add("done"); return; }
       let i = 0;
+      const audible = wrap.offsetParent !== null; // checked once: hidden text never ticks
       out.textContent = "";
       typing = setInterval(() => {
         i += 2;
         out.textContent = text.slice(0, i);
-        if (i % 6 === 0 && wrap.offsetParent !== null) sfx.tick();
+        if (i % 6 === 0 && audible) sfx.tick();
         if (i >= text.length) { clearInterval(typing); typing = 0; wrap.classList.add("done"); }
       }, 28);
     }
@@ -335,7 +335,8 @@
       const st = $("stamp");
       st.textContent = text;
       st.classList.toggle("approved", approved);
-      st.classList.remove("hit"); void st.offsetWidth; st.classList.add("hit");
+      st.classList.remove("hit");
+      requestAnimationFrame(() => st.classList.add("hit"));
     }
     function setPips(n) {
       const labels = ["", "Easy", "Normal", "Hard", "Very hard"];
@@ -395,7 +396,7 @@
       select(selected >= 0 ? selected : remembered >= 0 ? remembered : indexOf("Germany"));
       userPicked = true;
     };
-    focusTarget.play = () => majorList.querySelector('[aria-pressed="true"]') || find;
+    focusTarget.play = () => majorList.querySelector('[aria-pressed="true"]') || $("play-h");
     onLeave.play = () => {
       clearInterval(typing);
       setHeadlines(HEADLINES, "World");
@@ -432,10 +433,8 @@
     list.textContent = "";
     if (saves.every(s => !s)) {
       const li = document.createElement("li");
-      li.className = "slot empty";
-      const b = document.createElement("b");
-      b.textContent = "No saved games yet";
-      li.append(b);
+      li.className = "empty-state";
+      li.textContent = "No saved games yet.";
       list.appendChild(li);
       return;
     }
