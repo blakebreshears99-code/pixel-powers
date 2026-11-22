@@ -66,6 +66,53 @@ def parse_color(body):
     return "#%02x%02x%02x" % (round(a), round(b), round(c))
 
 
+def undated(t):
+    """History text without dated blocks (1939.1.1 = { ... }): the 1936 state only."""
+    out, i = [], 0
+    for m in re.finditer(r"\b\d{3,4}\.\d{1,2}\.\d{1,2}\s*=\s*\{", t):
+        if m.start() < i:
+            continue
+        out.append(t[i:m.start()])
+        j, depth = m.end(), 1
+        while j < len(t) and depth:
+            depth += {"{": 1, "}": -1}.get(t[j], 0)
+            j += 1
+        i = j
+    out.append(t[i:])
+    return "".join(out)
+
+
+def num(t, key, cast=float, default=None):
+    m = re.search(r"\b" + key + r"\s*=\s*(-?[\d.]+)", t)
+    return cast(m.group(1)) if m else default
+
+
+def read_loc(path):
+    out = {}
+    if path.exists():
+        for m in re.finditer(r'^\s*([\w.]+):\d*\s*"(.*)"', read_text(path), re.M):
+            out[m.group(1)] = m.group(2)
+    return out
+
+
+def rle16(values):
+    """Runs of a uint16 array as base64 of (value lo, hi, count lo, hi) quadruples (count <= 65535)."""
+    flat = values.ravel().astype(np.uint16)
+    starts = np.concatenate([[0], np.flatnonzero(np.diff(flat)) + 1])
+    lengths = np.diff(np.concatenate([starts, [flat.size]]))
+    vals, counts = [], []
+    for v, n in zip(flat[starts], lengths):
+        while n > 0:
+            c = min(int(n), 65535)
+            vals.append(int(v)); counts.append(c); n -= c
+    arr = np.empty(len(vals) * 2, np.uint16)
+    arr[0::2], arr[1::2] = vals, counts
+    return base64.b64encode(arr.astype("<u2").tobytes()).decode()
+
+
+IDEOLOGY = {"fascism": "fascist", "democratic": "democratic", "communism": "communist", "neutrality": "nonaligned"}
+
+
 def main(hoi4):
     D = Path(hoi4)
     # ---- provinces: colour -> id, land/sea/lake ----
@@ -89,6 +136,8 @@ def main(hoi4):
     # ---- states: provinces and 1936 owner ----
     prov_state = np.zeros(max_id, np.int64)
     prov_owner = np.full(max_id, "", object)
+    loc = read_loc(D / "localisation/english/state_names_l_english.yml")
+    state_info = {}
     for f in sorted((D / "history/states").glob("*.txt")):
         t = strip_comments(read_text(f))
         sid = re.search(r"\bid\s*=\s*(\d+)", t)
@@ -96,11 +145,25 @@ def main(hoi4):
         hist = block(t, "history")
         if not (sid and provs):
             continue
+        sid = int(sid.group(1))
+        h36 = undated(hist) if hist else ""
         owner = re.search(r"\bowner\s*=\s*(\w+)", depth0(hist)) if hist else None
-        for pid in map(int, provs.split()):
+        plist = [int(x) for x in provs.split()]
+        for pid in plist:
             if pid < max_id:
-                prov_state[pid] = int(sid.group(1))
+                prov_state[pid] = sid
                 prov_owner[pid] = owner.group(1) if owner else ""
+        b = depth0(block(h36, "buildings") or "")
+        name_key = re.search(r'\bname\s*=\s*"([^"]+)"', t)
+        cat = re.search(r"\bstate_category\s*=\s*(\w+)", t)
+        vps = [[int(a), int(v)] for a, v in re.findall(r"victory_points\s*=\s*\{\s*(\d+)\s+(\d+)", h36)]
+        state_info[sid] = {
+            "id": sid, "name": loc.get(name_key.group(1), name_key.group(1)) if name_key else "State " + str(sid),
+            "owner": owner.group(1) if owner else "", "manpower": num(t, "manpower", int, 0),
+            "category": cat.group(1) if cat else "", "civ": num(b, "industrial_complex", int, 0),
+            "mil": num(b, "arms_factory", int, 0), "dock": num(b, "dockyard", int, 0),
+            "infra": num(b, "infrastructure", int, 0), "provinces": len(plist), "vp": vps,
+        }
 
     # ---- countries: names and map colours ----
     files = {}
@@ -119,6 +182,21 @@ def main(hoi4):
         tag_index[tag] = len(nations) + 2
         nations.append([name, col or "#808080", tag])
     assert len(nations) + 2 < 256
+    cloc = read_loc(D / "localisation/english/countries_l_english.yml")
+    hist_files = {f.name.split(" - ")[0].strip(): f for f in (D / "history/countries").glob("*.txt")}
+    info = []
+    for name, col, tag in nations:
+        t = strip_comments(read_text(hist_files[tag])) if tag in hist_files else ""
+        top = depth0(t)  # outside if/DLC blocks: the base-game 1936 values
+        pol = block(t, "set_politics") or ""
+        party = re.search(r"ruling_party\s*=\s*(\w+)", pol)
+        ideology = IDEOLOGY.get(party.group(1) if party else "", "nonaligned")
+        info.append({
+            "tag": tag, "fullName": cloc.get(tag + "_" + (party.group(1) if party else "neutrality")) or cloc.get(tag) or name,
+            "ideology": ideology, "capital": num(top, "capital", int),
+            "stability": num(top, "set_stability", float, 0.5), "warSupport": num(top, "set_war_support", float, 0.5),
+            "researchSlots": num(top, "set_research_slots", int, 3),
+        })
 
     # ---- grids ----
     kind_land = np.zeros(max_id, bool)
@@ -147,6 +225,14 @@ def main(hoi4):
     plain = bw.paint(owner, np.zeros_like(mask), [n[:2] for n in nations], grid=grid)
     tiles_bytes = bw.write_tiles(painted, OUT / "map", plain=plain)
 
+    # states in use (land, with an owner), compact indices 1..n for the per-pixel grid
+    used = sorted(sid for sid in np.unique(state[owner >= 2]) if sid in state_info)
+    sidx = {sid: i + 1 for i, sid in enumerate(used)}
+    lut = np.zeros(int(state.max()) + 1, np.uint16)
+    for sid, i in sidx.items(): lut[sid] = i
+    state_grid = np.where(owner >= 2, lut[state], 0)
+    states_out = [state_info[sid] for sid in used]
+
     data = owner.astype(np.uint8).tobytes()
     out, i = bytearray(), 0
     while i < len(data):
@@ -162,11 +248,23 @@ def main(hoi4):
         f"  // grid values: 0 water, n >= 2 -> nations[n - 2] ([name, colour, tag])\n"
         f"  nations: {json.dumps(nations)},\n"
         f"  rle: \"{base64.b64encode(out).decode()}\",\n"
+        f"  // per nation (same order): 1936 politics from history/countries\n"
+        f"  info: {json.dumps(info)},\n"
+        f"  // states: index (1-based into states) on a half-resolution grid (stateScale 2), as uint16 runs [value, count]\n"
         f"  tiles: {{ w: {bw.TILE_W}, h: {bw.TILE_H}, cols: {-(-W // bw.TILE_W)}, rows: {-(-H // bw.TILE_H)}, overview: {bw.OVERVIEW}, base: \"local/hoi4/map/\" }},\n"
         "};\n"
     )
     (OUT / "worldmap.js").write_text(js, encoding="utf-8")
-    print(f"{W}x{H}, {len(nations)} nations, {len(kinds)} provinces, {len(js)//1024} KB data, {tiles_bytes//1024} KB tiles -> {OUT}")
+    # states load only when a campaign starts (src/menu.js), keeping the title screen light
+    sjs = (
+        "// Generated by tools/import_hoi4.py from your local Hearts of Iron IV install. Do not commit.\n"
+        "window.WORLDSTATES = {\n"
+    f"  states: {json.dumps(states_out, separators=(',', ':'))},\n"
+    f"  stateScale: 2, stateRle: \"{rle16(state_grid[1::2, 1::2])}\",\n"
+        "};\n"
+    )
+    (OUT / "worldstates.js").write_text(sjs, encoding="utf-8")
+    print(f"{W}x{H}, {len(nations)} nations, {len(kinds)} provinces, {len(states_out)} states, {len(js)//1024} KB data, {tiles_bytes//1024} KB tiles -> {OUT}")
 
 
 if __name__ == "__main__":
