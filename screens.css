@@ -443,7 +443,7 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
   .cbar { gap: 8px 10px; }
   .cres { order: 3; flex-basis: 100%; }
   .cres li { min-width: 0; flex: 1 1 0; padding: 4px 6px; }
-  .cres small { font-size: 9px; }
+
   .cclock { margin-left: auto; }
   #c-date { min-width: 0; font-size: 10px; }
   .cstate { top: auto; bottom: max(44px, env(safe-area-inset-bottom)); left: 16px; right: 16px; width: auto; max-height: 45vh; }
@@ -531,4 +531,17 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
   .cres .lbl { display: block; font-size: 8px; }
   .cres li { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; height: auto; padding: 2px 6px 3px; }
   .cres .ic { grid-row: 1 / 3; }
+}
+/* round 3 (Gemini 9.2): phone portrait campaign bar in 3 rows, compact start date, tidy resource boxes */
+@media (max-width: 860px) {
+  .cmenu { order: 1; margin-left: auto; }
+  .cclock { order: 2; flex-basis: 100%; margin-left: 0; justify-content: space-between; }
+  .cres { order: 3; flex-basis: 100%; }
+  .cres .lbl { font-size: 8px; }
+  .cres li { min-height: 36px; height: auto; padding: 2px 6px; gap: 4px; }
+}
+@media (max-width: 599px) { .startdate .sub { display: none; } }
+@media (max-width: 420px) {
+  .speeds button { min-width: 34px; padding: 0 4px; font-size: 11px; }
+  .cdate { padding: 0 6px; }
 }
