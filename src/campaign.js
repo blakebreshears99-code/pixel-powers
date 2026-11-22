@@ -22,6 +22,9 @@
     return statesReady;
   }
 
+  // campaign messages arrive as telegrams: capitals, no full stop, STOP at the end
+  const telegram = msg => { app.sfx.telegraph?.(); app.toast(String(msg).replace(/[.!]+$/, "").replace(/ - /g, " STOP ").toUpperCase() + " STOP"); };
+
   // ---------- formatting ----------
   const big = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(Math.round(n));
   const pct = v => Math.round(v * 100) + "%";
@@ -37,11 +40,25 @@
     setup(window.PPGame.createGame({ map: WM, states: ws.states, start, player: nationId, estimate: app.estimate }));
     slot = -1;
     app.show("campaign");
+    showNewspaper();
   }
+  // a new campaign opens on the morning paper
+  function showNewspaper() {
+    const p = game.player, major = (window.NATIONS?.majors || []).find(n => n.name === p.name);
+    const NAME = p.fullName.toUpperCase();
+    $("np-head").textContent = major?.news?.[0] || NAME + " GREETS THE NEW YEAR";
+    $("np-deck").textContent = "New government takes the helm in " + p.fullName + " as Europe watches";
+    $("np-body").textContent = major?.blurb || "A smaller power faces an uncertain year. Ministers in the capital weigh industry, the army and the friendships that may decide its fate.";
+    $("np-body2").textContent = "Factories report " + game.resources(p.id).civ + " civilian and " + game.resources(p.id).mil + " military works in operation. Further reports on page four.";
+    $("c-news").hidden = false;
+    app.sfx.page?.();
+    $("np-go").focus();
+  }
+  $("np-go").addEventListener("click", () => { $("c-news").hidden = true; app.sfx.stamp?.(); $("c-name").focus(); });
   function setup(g) {
     game = g;
     game.onDay(() => { renderBar(); renderQueue(); });
-    game.onBuilt((d, s) => { app.toast((NAMES[d.type] || "Building") + " finished in " + s.name); if (selectedState === s.index) renderPanel(); paintBuildMap(); });
+    game.onBuilt((d, s) => { telegram((NAMES[d.type] || "Building") + " complete in " + s.name); if (selectedState === s.index) renderPanel(); paintBuildMap(); paintMarks(); });
     game.clock.onMonth(() => saveNow(true));
     const p = game.player;
     $("c-name").textContent = p.fullName;
@@ -56,15 +73,30 @@
   }
 
   // ---------- top bar ----------
+  // split-flap counter: the card flips whenever its value changes
+  function flip(id, value) {
+    const el = $(id), v = String(value);
+    if (el.textContent === v) return;
+    el.textContent = v;
+    el.classList.remove("flipping"); void el.offsetWidth; el.classList.add("flipping");
+  }
+  const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
   function renderBar() {
     if (!game) return;
     const r = game.resources(game.player.id);
-    $("r-civ").textContent = r.civ;
-    $("r-mil").textContent = r.mil;
-    $("r-man").textContent = big(r.manpower);
-    $("r-pp").textContent = Math.floor(r.politicalPower);
-    $("r-stab").textContent = pct(r.stability);
+    flip("r-civ", r.civ);
+    flip("r-mil", r.mil);
+    flip("r-man", big(r.manpower));
+    flip("r-pp", Math.floor(r.politicalPower));
+    flip("r-stab", pct(r.stability));
     $("c-date").textContent = game.clock.label();
+    const d = game.clock.now(), day = String(d.day);
+    if ($("cal-day").textContent !== day) { // tear off yesterday's page
+      const cal = document.querySelector(".calendar");
+      cal.classList.remove("tear"); void cal.offsetWidth; cal.classList.add("tear");
+    }
+    $("cal-month").textContent = MONTHS[d.month - 1];
+    $("cal-day").textContent = day;
   }
   function renderSpeed() {
     const b = $("c-pause");
@@ -74,6 +106,7 @@
     document.querySelectorAll("#campaign [data-speed]").forEach(b =>
       b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === game.speed)));
     screen.classList.toggle("is-paused", game.paused);
+    $("dial-needle").style.setProperty("--a", game.paused ? "-75deg" : ["-75deg", "-30deg", "15deg", "60deg"][game.speed] || "0deg");
   }
   function setPaused(p) {
     game.setPaused(p);
@@ -132,6 +165,25 @@
     const slots = game.slotsOf(s);
     return slots ? (s.civ + s.mil + game.queued(s, "civ") + game.queued(s, "mil")) / slots : 1;
   }
+  // map dressing: a red pin on your capital, grease-pencil circles round states with work queued
+  function paintMarks() {
+    if (!game) return;
+    const pins = [];
+    const info = WM.info && WM.info[game.player.id];
+    const cap = info && info.capital ? game.states.findIndex(s => s.id === info.capital) + 1 : 0;
+    const major = (window.NATIONS?.majors || []).find(n => n.name === game.player.name);
+    const c = (cap && map.stateCentre(cap)) || major?.capital;
+    if (c) pins.push({ lon: c[0], lat: c[1], colour: "#c8372d" });
+    map.setPins(pins);
+    const seen = new Set(), marks = [];
+    for (const p of game.construction.list()) {
+      if (seen.has(p.stateId)) continue;
+      seen.add(p.stateId);
+      const sc = map.stateCentre(p.stateId);
+      if (sc) marks.push({ lon: sc[0], lat: sc[1], r: 16 });
+    }
+    map.setMarks(marks);
+  }
   function paintBuildMap() {
     if (!game || !building()) { map.setStateOverlay(null); return; }
     const colours = new Map();
@@ -154,10 +206,13 @@
   }));
   function buildAt(index) {
     const r = game.build(buildType, index);
-    if (!r.ok) { app.toast(r.why); return; }
-    app.sfx.click();
+    if (!r.ok) { telegram(r.why); return; }
+    app.sfx.stamp?.();
+    const st = $("cb-stamp");
+    st.classList.remove("hit"); void st.offsetWidth; st.classList.add("hit");
     renderQueue();
     paintBuildMap();
+    paintMarks();
   }
 
   function renderQueue() {
@@ -180,7 +235,7 @@
       const x = document.createElement("button");
       x.type = "button"; x.className = "cq-x"; x.textContent = "\u00d7";
       x.setAttribute("aria-label", "Cancel " + NAMES[p.type] + " in " + (s ? s.name : "state"));
-      x.addEventListener("click", () => { game.construction.remove(p.id); renderQueue(); paintBuildMap(); if (selectedState) renderPanel(); });
+      x.addEventListener("click", () => { game.construction.remove(p.id); renderQueue(); paintBuildMap(); paintMarks(); if (selectedState) renderPanel(); });
       li.appendChild(x);
       box.appendChild(li);
     }
@@ -200,7 +255,7 @@
     try {
       slots[slot] = { nation: game.player.fullName, tag: game.player.tag, date: game.clock.label().replace(/^\d\d:00, /, ""), savedAt: Date.now(), text: game.serialize() };
       localStorage.setItem("pp.saves", JSON.stringify(slots));
-      if (!quiet) app.toast("Saved - " + slots[slot].date);
+      if (!quiet) telegram("Campaign filed - " + slots[slot].date);
       return true;
     } catch (e) { console.error(e); app.toast("Could not save: " + e.message); return false; }
   }
@@ -307,12 +362,13 @@
     if (app.current !== "campaign" || !game) return;
     if (e.target.closest && e.target.closest("input, textarea")) return;
     if (e.key === "Escape") {
+      if (!$("c-news").hidden) { $("np-go").click(); return; }
       if (!$("c-leave").hidden) closeLeave();
       else if (building()) setBuildTab(false);
       else if (!$("state-panel").hidden) closePanel();
       return;
     }
-    if (!$("c-leave").hidden) return; // the dialog owns the keyboard
+    if (!$("c-leave").hidden || !$("c-news").hidden) return; // the dialog owns the keyboard
     if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
     else if (e.key === "1" || e.key === "2" || e.key === "3") { game.setSpeed(Number(e.key)); setPaused(false); }
     else if (e.key === "b" || e.key === "B") setBuildTab(!building());
@@ -334,6 +390,7 @@
       "CLICK ANY STATE ON THE MAP FOR ITS DOSSIER"], game.player.tag + " wire");
     renderBar();
     renderSpeed();
+    paintMarks();
   };
   app.focusTarget.campaign = () => $("c-name"); // no focus ring on Play until someone tabs to it
   app.onLeave.campaign = () => {
@@ -343,6 +400,8 @@
     closePanel();
     setBuildTab(false);
     $("c-leave").hidden = true;
+    $("c-news").hidden = true;
+    map.setPins([]); map.setMarks([]);
     canvas.style.cursor = "";
   };
 
@@ -354,6 +413,7 @@
     const id = WM.nations.findIndex(n => n[0].toLowerCase() === dev.toLowerCase() || (n[2] || "").toLowerCase() === dev.toLowerCase());
     if (id >= 0) begin(id).then(() => {
       const q = new URLSearchParams(location.search);
+      if (q.has("build") || q.has("state")) $("c-news").hidden = true; // screenshots of the map, not the paper
       if (q.has("build")) { setBuildTab(true); for (const sid of (q.get("build") || "").split(",").filter(Boolean)) buildAt(game.states.findIndex(s => s.id === Number(sid)) + 1); } if (new URLSearchParams(location.search).has("state")) openPanel(game.states.findIndex(s => s.id === Number(new URLSearchParams(location.search).get("state"))) + 1); });
   }
 })();

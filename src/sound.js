@@ -66,6 +66,22 @@ window.PixelSound = (function () {
       const a = running(); if (!a) return;
       note(a, { type: "square", freq: 2200 + Math.random() * 400, dur: 0.004, gain: 0.012, release: 0.01 });
     },
+    // rubber stamp: a low thud with a papery slap on top
+    stamp() {
+      const a = running(); if (!a) return;
+      note(a, { type: "triangle", freq: 85, dur: 0.05, gain: 0.09, attack: 0.002, release: 0.08 });
+      note(a, { type: "square", freq: 160, dur: 0.015, gain: 0.03, attack: 0.001, release: 0.04, filter: 900 });
+    },
+    // telegraph: three short Morse beeps (timer-free: scheduled on the audio clock)
+    telegraph() {
+      const a = running(); if (!a) return;
+      [0, 0.09, 0.27].forEach((t, i) => note(a, { type: "sine", freq: 880, start: t, dur: i === 1 ? 0.12 : 0.05, gain: 0.03, release: 0.01 }));
+    },
+    // page turn: a quick soft rustle
+    page() {
+      const a = running(); if (!a) return;
+      for (let i = 0; i < 5; i++) note(a, { type: "sawtooth", freq: 300 + i * 90, start: i * 0.018, dur: 0.012, gain: 0.012, release: 0.02, filter: 1800 });
+    },
     // two-tone brass horn for Start (plays once a gesture has unlocked audio)
     horn() {
       const a = running(); if (!a) return;

@@ -261,7 +261,7 @@
     let fontReady = !document.fonts;   // set once the pixel font has loaded
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
-    let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null; // campaign: per-pixel states and the clicked one
+    let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = []; // campaign: per-pixel states and the clicked one
     let zoom = 0; // CSS pixels per map pixel (2 = HOI4-like close view); 0 = whole world from the overview image
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, ready = false, rafId = 0;
@@ -368,6 +368,8 @@
         for (let x = -ox - SW; x < screen.width; x += SW)
           if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(hc.canvas, x + hx, hy, hw, hh);
       }
+      if (mapMarks.length) drawMarks(ox, oys, SW);
+      if (mapPins.length) drawPins(ox, oys, SW);
       if (highlightCanvas && highlightLabel && !selectedNameShown) drawLabel(ox, oys, SW); // plate only when no painted name is in view
       if (plane.on) drawPlane(ox, oys, SW);
     }
@@ -437,6 +439,43 @@
       ctx.globalAlpha = 1;
     }
 
+    // pixel push-pin: shadowed needle, round head with a highlight
+    const PIN = ["..###..", ".#####.", "##o####", "#######", ".#####.", "..###..", "...#...", "...#...", "...#..."];
+    function drawPins(ox, oys, SW) {
+      const k = Math.max(2, Math.round(scale * 1.5));
+      for (const p of mapPins) {
+        const mx = (((toX(p.lon) % W) + W) % W) * scale, my = toY(p.lat) * scale - oys;
+        for (let x = mx - ox - SW; x < screen.width + SW; x += SW) {
+          const bx = Math.round(x - 3.5 * k), by = Math.round(my - 9 * k);
+          if (bx > screen.width || bx + 7 * k < 0) continue;
+          ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(bx + 4 * k, by + 8 * k, 3 * k, k); // shadow
+          PIN.forEach((row, y) => [...row].forEach((ch, xx) => {
+            if (ch === ".") return;
+            ctx.fillStyle = ch === "o" ? "#fff3e0" : y >= 6 ? "#c9ced3" : p.colour || "#c8372d";
+            ctx.fillRect(bx + xx * k, by + y * k, k, k);
+          }));
+        }
+      }
+    }
+    // grease pencil: a wobbly hand-drawn loop around each mark (deterministic per mark)
+    function drawMarks(ox, oys, SW) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(214, 64, 40, 0.85)"; ctx.lineWidth = Math.max(2, scale * 1.2); ctx.lineCap = "round";
+      for (const m of mapMarks) {
+        const cx = (((toX(m.lon) % W) + W) % W) * scale, cy = toY(m.lat) * scale - oys, r = (m.r || 14) * scale;
+        let seed = Math.round(m.lon * 100 + m.lat * 7);
+        const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+        const pts = [];
+        for (let i = 0; i <= 26; i++) { const a = (i / 24) * Math.PI * 2 - 0.4; const rr = r * (0.9 + rnd() * 0.2); pts.push([Math.cos(a) * rr * 1.15, Math.sin(a) * rr * 0.85]); }
+        for (let x = cx - ox - SW; x < screen.width + SW; x += SW) {
+          if (x + r * 1.3 < 0 || x - r * 1.3 > screen.width) continue;
+          ctx.beginPath();
+          pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px, cy + py) : ctx.moveTo(x + px, cy + py)));
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
     function drawPlane(ox, oys, SW) {
       // dotted contrail, fading with age
       for (const p of plane.trail) {
@@ -597,6 +636,9 @@
         for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (stateGrid[y * gw + x] === index) { sx += x; sy += y; n++; }
         return n ? [lonOf(((sx / n) + 0.5) * (1 << stateShift)), latOf(((sy / n) + 0.5) * (1 << stateShift))] : null;
       },
+      // push-pins [{ lon, lat, colour }] and grease-pencil circles [{ lon, lat, r (map px) }], campaign only
+      setPins(pins) { mapPins = pins || []; force = true; draw(); },
+      setMarks(marks) { mapMarks = marks || []; force = true; draw(); },
       // colours: Map(stateIndex -> [r, g, b, a]) or null. Drawn over the tiles, under the names.
       setStateOverlay(colours) {
         if (!colours || !stateGrid) { stateOverlay = null; force = true; draw(); return; }

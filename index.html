@@ -101,7 +101,10 @@
       </ul>
       <div class="cclock">
         <div class="cdate">
-          <span class="cpaused" aria-hidden="true">Paused</span><svg class="ic" aria-hidden="true"><use href="#i-date"/></svg><output id="c-date" aria-live="off">00:00, 1 Jan 1936</output></div>
+          <span class="cpaused" aria-hidden="true">Paused</span>
+          <div class="calendar" aria-hidden="true"><b id="cal-month">JAN</b><span id="cal-day">1</span></div>
+          <output id="c-date" aria-live="off">00:00, 1 Jan 1936</output></div>
+        <div class="dial" aria-hidden="true" title="Game speed"><i id="dial-needle"></i></div>
         <div class="speeds" role="group" aria-label="Game speed">
           <button type="button" id="c-pause" class="play" aria-label="Play" title="Play / pause (Space)"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></button>
           <button type="button" data-speed="1" aria-pressed="true" aria-label="Speed 1" title="Normal speed (key 1)"><span aria-hidden="true">1&times;</span></button>
@@ -115,7 +118,7 @@
     </header>
 
 
-    <div class="panel dialog cleave" id="c-leave" role="dialog" aria-modal="true" aria-labelledby="c-leave-h" hidden>
+    <div class="panel dialog cleave telegram" id="c-leave" role="dialog" aria-modal="true" aria-labelledby="c-leave-h" hidden>
       <h2 id="c-leave-h" class="h2">Leave campaign?</h2>
       <p class="note" id="c-leave-note">Your campaign is saved automatically every month.</p>
       <div class="actions">
@@ -124,7 +127,21 @@
       </div>
     </div>
 
+    <div class="mapframe" aria-hidden="true"></div>
+
+    <div class="newspaper-wrap" id="c-news" hidden>
+      <article class="newspaper" role="dialog" aria-modal="true" aria-labelledby="np-head">
+        <header class="np-mast"><span class="np-ear">Late city edition</span><h2 class="np-title">The Pixel Times</h2><span class="np-ear">One penny</span></header>
+        <p class="np-date" id="np-date">Wednesday, 1 January 1936</p>
+        <h3 class="np-head" id="np-head">Headline</h3>
+        <p class="np-deck" id="np-deck">Deck</p>
+        <div class="np-cols"><p id="np-body">Body</p><p id="np-body2">Body</p></div>
+        <button type="button" class="np-go" id="np-go">Take command</button>
+      </article>
+    </div>
+
     <aside class="panel cbuild" id="c-build" aria-labelledby="cb-h" hidden>
+      <div class="cb-stamp" id="cb-stamp" aria-hidden="true">Filed</div>
       <h3 class="cb-h" id="cb-h"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Construction</h3>
       <div class="cb-pick" role="radiogroup" aria-label="Building">
         <button type="button" role="radio" aria-checked="true" data-build="civ" class="civ"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span>Civ. factory</span></button>
