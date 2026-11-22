@@ -104,6 +104,8 @@
     if (!s) return;
     const owner = game.nations[s.owner];
     $("sp-name").textContent = s.name;
+    $("sp-no").textContent = String(s.id).padStart(3, "0");
+    $("sp-printed").textContent = "Printed " + game.clock.label();
     $("sp-owner").textContent = owner ? owner.fullName : "Unowned";
     $("sp-owner").style.setProperty("--c", owner ? owner.color : "#555");
     $("sp-cat").textContent = CATEGORY(s.category);
@@ -220,7 +222,12 @@
     selectedState = index;
     map.setStateHighlight(index);
     renderPanel();
-    $("state-panel").hidden = false;
+    const p = $("state-panel");
+    p.hidden = false;
+    // the report prints out of the slot: restart the feed animation and tick like a teleprinter
+    p.classList.remove("printing"); void p.offsetWidth; p.classList.add("printing");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      for (let i = 0; i < 6; i++) setTimeout(() => app.sfx.tick(), 60 + i * 90);
     requestAnimationFrame(keepStateVisible); // after the dossier has laid out
   }
   // if the dossier (or the screen edge) hides the selected state, pan it into the open map area

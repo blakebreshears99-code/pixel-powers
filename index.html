@@ -138,13 +138,17 @@
       <p class="cb-empty" id="cq-empty">Nothing queued yet.</p>
     </aside>
 
-    <aside class="panel card cstate" id="state-panel" aria-labelledby="sp-name" hidden>
-      <div class="dossier-tab" aria-hidden="true">State dossier</div>
-      <button type="button" class="close" id="sp-close" aria-label="Close state dossier">&times;</button>
-      <h3 class="card-name" id="sp-name">State</h3>
-      <p class="owner" id="sp-owner">Owner</p>
-      <p class="yours" id="sp-yours" hidden>Your territory</p>
-      <dl class="stats">
+    <aside class="cstate printer" id="state-panel" aria-labelledby="sp-name" hidden>
+      <div class="slot" aria-hidden="true"><i></i></div>
+      <button type="button" class="close" id="sp-close" aria-label="Close state report">&times;</button>
+      <div class="feed">
+        <article class="sheet">
+          <p class="memo"><span>State report</span><span>No. <b id="sp-no">-</b></span></p>
+          <p class="printed" id="sp-printed">-</p>
+          <h3 class="paper-name" id="sp-name">State</h3>
+          <p class="owner" id="sp-owner">Owner</p>
+          <p class="yours" id="sp-yours" hidden>Your territory</p>
+      <dl class="stats paper-stats">
         <dt><svg class="ic" aria-hidden="true"><use href="#i-city"/></svg>Type</dt><dd id="sp-cat">-</dd>
         <dt><svg class="ic" aria-hidden="true"><use href="#i-pop"/></svg>Population</dt><dd id="sp-pop">-</dd>
         <dt><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Civ. factories</dt><dd id="sp-civ">-</dd>
@@ -153,6 +157,10 @@
         <dt><svg class="ic" aria-hidden="true"><use href="#i-vp"/></svg>Victory points</dt><dd id="sp-vp">-</dd>
         <dt><svg class="ic" aria-hidden="true"><use href="#i-city"/></svg>Building slots</dt><dd id="sp-slots">-</dd>
       </dl>
+          <div class="paper-stamp" aria-hidden="true">Classified</div>
+          <p class="paper-foot" aria-hidden="true">Ministry of War &middot; Records office</p>
+        </article>
+      </div>
     </aside>
   </section>
 
