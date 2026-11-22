@@ -151,15 +151,14 @@
       </article>
     </div>
 
-    <aside class="cresearch notebook" id="c-research" aria-labelledby="rn-h" hidden>
-      <div class="rn-tabs" role="tablist" aria-label="Fields of research"></div>
-      <div class="rn-page">
+    <aside class="cresearch hoitree" id="c-research" aria-labelledby="rn-h" hidden>
+      <header class="rt-head">
+        <h3 class="rt-h" id="rn-h">Research</h3>
+        <p class="rt-bonus" id="rt-bonus"></p>
         <button type="button" class="rn-close" id="rn-close" aria-label="Close research" title="Close (R or Esc)">&times;</button>
-        <h3 class="rn-h" id="rn-h">Laboratory notebook</h3>
-        <ol class="rn-labs" id="rn-labs" aria-label="Laboratories"></ol>
-        <h4 class="rn-field" id="rn-field">Industry</h4>
-        <ol class="rn-list" id="rn-list"></ol>
-      </div>
+      </header>
+      <ol class="rt-slots" id="rn-labs" aria-label="Research slots"></ol>
+      <div class="rt-scroll"><div class="rt-tree" id="rt-tree" role="grid" aria-label="Research tree"></div></div>
     </aside>
 
     <aside class="panel cbuild" id="c-build" aria-labelledby="cb-h" hidden>

@@ -170,68 +170,83 @@
     $("c-research-tab").setAttribute("aria-pressed", String(open));
     if (open) { closePanel(); if (building()) setBuildTab(false); renderResearch(); app.sfx.page?.(); }
   }
+  const FIELD_ICON = { industry: "i-civ", land: "i-man", air: "i-flask", naval: "i-infra", electronics: "i-hand" };
+  const icn = id => '<svg class="ic" aria-hidden="true"><use href="#' + id + '"/></svg>';
   function renderResearch() {
     if (!game || !researching()) return;
     const FIELDS = (window.PP_TECHS && window.PP_TECHS.FIELDS) || {};
-    // field tabs (bookmark ribbons)
-    const tabs = document.querySelector("#c-research .rn-tabs");
-    if (!tabs.children.length) for (const [k, label] of Object.entries(FIELDS)) {
-      const b = document.createElement("button");
-      b.type = "button"; b.role = "tab"; b.className = "rn-tab " + k; b.dataset.field = k; b.textContent = label;
-      b.addEventListener("click", () => { field = k; renderResearch(); });
-      tabs.appendChild(b);
-    }
-    tabs.querySelectorAll(".rn-tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.field === field)));
-    // laboratories
-    const labs = $("rn-labs"), active = game.research.active();
+    const fields = Object.keys(FIELDS), year = game.clock.now().year;
+    const bonus = Math.round(game.effects.totals.researchSpeed * 100);
+    $("rt-bonus").textContent = bonus ? "Research speed +" + bonus + "%" : "";
+    const active = game.research.active();
+    // slots (HOI4: one box per research slot)
+    const labs = $("rn-labs");
     labs.textContent = "";
     for (let i = 0; i < game.player.researchSlots; i++) {
       const a = active[i], t = a && game.techById.get(a.id), li = document.createElement("li");
-      li.className = "rn-lab" + (a ? "" : " idle");
+      li.className = "rt-slot" + (a ? " busy " + t.category : "");
       if (a) {
-        const total = Math.max(a.daysLeft, window.PPResearch.researchDays(t, game.clock.now().year, 0));
-        li.innerHTML = '<span class="rn-n"></span><span class="rn-what"></span><span class="rn-days"></span><i class="rn-bar"><b></b></i><button type="button" class="rn-stop">Stop</button>';
-        li.querySelector(".rn-n").textContent = "Lab " + (i + 1);
-        li.querySelector(".rn-what").textContent = t.name;
-        li.querySelector(".rn-days").textContent = a.daysLeft + " days";
-        li.querySelector(".rn-bar b").style.width = Math.max(4, 100 - Math.round(100 * a.daysLeft / total)) + "%";
-        const stop = li.querySelector(".rn-stop");
-        stop.title = "Stop researching " + t.name + " (progress is lost)";
-        stop.addEventListener("click", () => { game.cancelResearch(a.id); renderResearch(); });
-      } else li.innerHTML = '<span class="rn-n">Lab ' + (i + 1) + '</span><span class="rn-what">- idle - pick a line of study below</span>';
+        const total = Math.max(a.daysLeft, window.PPResearch.researchDays(t, year, 0));
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "rt-slot-btn";
+        b.title = "Stop researching " + t.name + " (progress is lost)";
+        b.innerHTML = icn(FIELD_ICON[t.category]) + '<span class="rt-sname"></span><span class="rt-sdays"></span><i class="rt-bar"><b></b></i>';
+        b.querySelector(".rt-sname").textContent = t.name;
+        b.querySelector(".rt-sdays").textContent = a.daysLeft + "d";
+        b.querySelector(".rt-bar b").style.width = Math.max(3, 100 - Math.round(100 * a.daysLeft / total)) + "%";
+        b.addEventListener("click", () => { game.cancelResearch(a.id); renderResearch(); });
+        li.appendChild(b);
+      } else li.innerHTML = '<span class="rt-empty">Slot ' + (i + 1) + '<small>Pick a technology</small></span>';
       labs.appendChild(li);
     }
-    // this field's techs
-    $("rn-field").textContent = FIELDS[field] || field;
-    const list = $("rn-list"), year = game.clock.now().year, bonus = Math.round(game.effects.totals.researchSpeed * 100);
-    list.textContent = "";
-    for (const t of game.techs.filter(x => x.category === field)) {
-      const done = game.isResearched(t.id), on = active.some(a => a.id === t.id);
-      const missing = (t.requires || []).filter(r => !game.isResearched(r));
-      const li = document.createElement("li");
-      li.className = "rn-tech" + (done ? " done" : on ? " on" : missing.length ? " locked" : "");
-      li.innerHTML = '<span class="rn-year"></span><span class="rn-name"></span><span class="rn-eff"></span><span class="rn-act"></span>';
-      li.querySelector(".rn-year").textContent = t.year;
-      li.querySelector(".rn-name").textContent = t.name;
-      li.querySelector(".rn-eff").textContent = effectText(t);
-      const act = li.querySelector(".rn-act");
-      if (done) act.textContent = "\u2713 done";
-      else if (on) act.textContent = "in the lab";
-      else if (missing.length) act.textContent = "needs " + game.techById.get(missing[0]).name;
-      else {
-        const days = window.PPResearch.researchDays(t, year, bonus);
-        const b = document.createElement("button");
-        b.type = "button"; b.className = "rn-go"; b.textContent = "Begin \u00b7 " + days + "d";
-        b.title = (t.year > year ? "Ahead of its time: takes longer. " : "") + "Research " + t.name;
-        b.addEventListener("click", () => {
-          const r = game.startResearch(t.id);
-          if (!r.ok) { telegram(r.why); return; }
-          app.sfx.stamp?.(); renderResearch();
-        });
-        act.appendChild(b);
-        if (t.year > year) li.classList.add("ahead");
+    // tree: a column per field, a row per year
+    const years = [...new Set(game.techs.map(t => t.year))].sort();
+    const y0 = years[0], y1 = years[years.length - 1];
+    const tree = $("rt-tree");
+    tree.textContent = "";
+    tree.style.setProperty("--cols", fields.length);
+    tree.style.setProperty("--rows", y1 - y0 + 1);
+    fields.forEach((f, i) => {
+      const hd = document.createElement("div");
+      hd.className = "rt-fhead " + f; hd.style.gridColumn = i + 2; hd.style.gridRow = 1;
+      hd.innerHTML = icn(FIELD_ICON[f]) + "<span></span>"; hd.querySelector("span").textContent = FIELDS[f];
+      tree.appendChild(hd);
+      const ts = game.techs.filter(t => t.category === f).sort((p, q) => p.year - q.year);
+      if (ts.length > 1) { // the line joining a field's techs, top to bottom
+        const line = document.createElement("i");
+        line.className = "rt-line"; line.style.gridColumn = i + 2;
+        line.style.gridRow = (ts[0].year - y0 + 2) + " / " + (ts[ts.length - 1].year - y0 + 3);
+        tree.appendChild(line);
       }
-      list.appendChild(li);
+    });
+    for (let y = y0; y <= y1; y++) {
+      const yl = document.createElement("div");
+      yl.className = "rt-year" + (y === year ? " now" : y > year ? " future" : "");
+      yl.style.gridColumn = 1; yl.style.gridRow = y - y0 + 2; yl.textContent = y;
+      tree.appendChild(yl);
+    }
+    for (const t of game.techs) {
+      const done = game.isResearched(t.id), on = active.find(a => a.id === t.id);
+      const missing = (t.requires || []).filter(r => !game.isResearched(r));
+      const ahead = !done && t.year > year;
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "rt-card " + t.category + (done ? " done" : on ? " on" : missing.length ? " locked" : " open") + (ahead ? " ahead" : "");
+      card.style.gridColumn = fields.indexOf(t.category) + 2;
+      card.style.gridRow = t.year - y0 + 2;
+      const days = window.PPResearch.researchDays(t, year, bonus);
+      card.innerHTML = icn(FIELD_ICON[t.category]) + '<span class="rt-name"></span><span class="rt-meta"></span>' + (on ? '<i class="rt-bar"><b></b></i>' : "");
+      card.querySelector(".rt-name").textContent = t.name;
+      card.querySelector(".rt-meta").textContent = done ? "Researched" : on ? on.daysLeft + " days left" : missing.length ? "Needs " + game.techById.get(missing[0]).name : days + " days" + (ahead ? " \u00b7 ahead" : "");
+      if (on) card.querySelector(".rt-bar b").style.width = Math.max(3, 100 - Math.round(100 * on.daysLeft / Math.max(on.daysLeft, days))) + "%";
+      card.title = t.name + " (" + t.year + ")\n" + effectText(t) + (ahead ? "\nAhead of its time: takes longer." : "") + (done ? "" : on ? "\nIn a research slot." : missing.length ? "" : "\nClick to research.");
+      card.disabled = done || !!on || !!missing.length;
+      card.addEventListener("click", () => {
+        const r = game.startResearch(t.id);
+        if (!r.ok) { telegram(r.why === "Every laboratory is busy" ? "All research slots busy - stop one first" : r.why); return; }
+        app.sfx.stamp?.(); renderResearch();
+      });
+      tree.appendChild(card);
     }
   }
   $("c-research-tab").addEventListener("click", () => setResearchTab(!researching()));
