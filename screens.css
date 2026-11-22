@@ -362,6 +362,8 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .topbar .h2 { font-size: 16px; }
   .bookmark { min-height: 40px; padding: 4px 10px; }
   .bookmarks { flex-basis: auto; }
+  .topbar { flex-wrap: nowrap; }
+  .topbar .h2 { flex: 0 1 auto; } /* phones in landscape: one topbar row, not two */
   .majors { padding: 10px; max-height: 100%; }
   .majors .h3 { display: none; }
   .nation-list { display: grid; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-right: 0; }

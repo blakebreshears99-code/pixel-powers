@@ -14,6 +14,7 @@
     const track = document.createElement("div");
     track.className = "ticker-track";
     $("ticker-label").textContent = label;
+    $("ticker-label").setAttribute("aria-label", "Hold " + label + " headlines"); // names the active wire; aria-pressed carries held
     for (let copy = 0; copy < 2; copy++) // doubled so the loop is seamless; only the first copy is read aloud
       list.forEach(h => {
         const s = document.createElement("span");
@@ -296,10 +297,12 @@
       // pending query: say so, so it's clear the dossier (and Start) still use the current nation
       const cur = selected >= 0 ? WM.nations[selected][0] : "the current nation";
       const pending = !!find.value.trim() && find.value.trim().toLowerCase() !== cur.toLowerCase();
-      findMsg.textContent = pending ? "Press Enter or Go to switch from " + cur + "." : "";
-      $("start-note").textContent = pending
+      const msg = pending ? "Press Enter or Go to switch from " + cur + "." : "";
+      if (findMsg.textContent !== msg) findMsg.textContent = msg; // live regions only speak on real changes
+      const note = pending
         ? "Start uses " + cur + " - your search isn't applied yet."
         : "Start files your orders for " + cur + ". The campaign map is the next build.";
+      if ($("start-note").textContent !== note) $("start-note").textContent = note;
       // a suggestion picked from the list arrives as one replacement (not typing), so select it right away;
       // typed text waits for Enter so "Niger" doesn't fire while someone is typing "Nigeria"
       const exact = lowerNames.includes(find.value.trim().toLowerCase());
@@ -420,7 +423,7 @@
       const stacked = card.top > majors.bottom - 1 && card.left < vw / 2; // phone: strip on top, card below
       if (stacked) {
         const y0 = Math.max(top, majors.bottom), y1 = card.top;
-        return [0.5, Math.min(0.9, Math.max(0.1, ((y0 + y1) / 2 - 12) / vh))]; // nudge up: the plate sits below
+        return [0.5, Math.min(0.9, Math.max(0.1, ((y0 + y1) / 2 - 20) / vh))]; // nudge up: the plate sits below
       }
       const x0 = majors.right, x1 = card.left;
       return [Math.min(0.9, Math.max(0.1, (x0 + x1) / 2 / vw)), Math.min(0.8, Math.max(0.2, (top + vh) / 2 / vh - 0.05))];
@@ -567,6 +570,7 @@
     if (!ALLOWED[key].includes(b.dataset.value)) return;
     settings[key] = b.dataset.value;
     saveSettings(); syncSegs(); applySettings(key);
+    sfx.click(); // after applying, so switching sound off stays silent
   }
   document.querySelectorAll(".seg").forEach(seg => {
     seg.addEventListener("click", e => { const b = e.target.closest("button"); if (b) choose(seg, b); });
