@@ -139,6 +139,8 @@
       return [(t / (Math.PI * 2)) * 360 - 180, WM.latTop - (sy / n) / PX_PER_DEG];
     }
     let highlightLabel = null; // { text, lon, lat } drawn at the selected nation
+    let focusFx = 0.5, focusFy = 0.5; // where in the viewport (0..1) a panned-to point should land
+    let fontReady = !document.fonts;   // set once the pixel font has loaded
     let areas = null, focusLat = 32, panTarget = null, highlightCanvas = null;
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, lastBeat = 0, ready = false, rafId = 0;
@@ -176,7 +178,9 @@
       const SW = W * scale; // one full map width in device pixels
       const ox = Math.round(offset * scale);
       const focusY = (WM.latTop - focusLat) * PX_PER_DEG; // default ~32N keeps Europe..North Africa centred
-      const oy = Math.max(0, Math.min(H - viewH, focusY - viewH / 2));
+      // when a screen asks for an off-centre focus (Play on phones), allow some open ocean past the map edges
+      const slack = focusFy === 0.5 ? 0 : viewH * 0.35;
+      const oy = Math.max(-slack, Math.min(H - viewH + slack, focusY - viewH * focusFy));
       const oys = Math.round(oy * scale);
       // only redraw when the visible image actually moved by a device pixel
       const tick = ambient ? Math.floor(animMs / 700) : -1; // no blinking off the title screen
@@ -185,6 +189,7 @@
       if (!force && ox === lastOx && oys === lastOys && screen.width === lastW && beat === lastBeat) return;
       force = false; lastOx = ox; lastOys = oys; lastW = screen.width; lastBeat = beat;
 
+      if (oys < 0 || oys + screen.height > H * scale) { ctx.fillStyle = "#183452"; ctx.fillRect(0, 0, screen.width, screen.height); }
       for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(map, x, -oys, SW, H * scale);
       if (highlightCanvas) for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(highlightCanvas, x, -oys, SW, H * scale);
       if (highlightCanvas && highlightLabel) drawLabel(ox, oys, SW);
@@ -210,8 +215,7 @@
     let labelMetrics = null;
     function labelLayout(text) {
       const px = Math.round(8 * dpr) * Math.max(1, Math.round(scale / (2 * dpr))); // crisp multiple of 8px
-      const ready = document.fonts ? document.fonts.check('8px "Press Start 2P"') : true;
-      const key = text + "|" + px + "|" + ready;
+      const key = text + "|" + px + "|" + fontReady;
       if (!labelMetrics || labelMetrics.key !== key) {
         ctx.font = px + 'px "Press Start 2P", monospace';
         const w = Math.ceil(ctx.measureText(text).width);
@@ -237,7 +241,7 @@
       }
     }
     // when the pixel font finishes loading, re-measure and redraw once (even if the map is idle)
-    document.fonts?.ready.then(() => { if (destroyed) return; labelMetrics = null; force = true; draw(); });
+    document.fonts?.ready.then(() => { fontReady = true; if (destroyed) return; labelMetrics = null; force = true; draw(); });
 
     function drawPlane(ox, oys, SW) {
       // dotted contrail, fading with age
@@ -375,13 +379,15 @@
         force = true; draw();
       },
       // Centre the view on a longitude/latitude (eased while animating, instant while paused).
-      panTo(lon, lat) {
+      // fx/fy: viewport fractions for the target point (e.g. the gap between the Play panels)
+      panTo(lon, lat, fx = 0.5, fy = 0.5) {
+        focusFx = fx; focusFy = fy;
         if (lat !== undefined) focusLat = Math.max(-20, Math.min(62, lat));
-        const target = wrap((lon + 180) * PX_PER_DEG - viewW / 2);
+        const target = wrap((lon + 180) * PX_PER_DEG - viewW * focusFx);
         if (paused) { offset = target; panTarget = null; force = true; draw(); }
         else { panTarget = target; wake(); }
       },
-      resetView() { focusLat = 32; panTarget = null; force = true; draw(); },
+      resetView() { focusLat = 32; focusFx = focusFy = 0.5; panTarget = null; force = true; draw(); },
       // Rough centre of a nation (lon, lat); averages on the unit circle so date-line nations work.
       centreOf(id) {
         if (centreCache.has(id)) return centreCache.get(id);

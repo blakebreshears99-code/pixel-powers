@@ -29,6 +29,7 @@
     const held = !$("ticker").classList.contains("held");
     $("ticker").classList.toggle("held", held);
     $("ticker-label").setAttribute("aria-label", held ? "Resume headlines" : "Hold headlines");
+    $("ticker-label").dataset.state = held ? "Held" : "";
     $("ticker-label").title = held ? "Resume the headlines" : "Hold the headlines";
     syncMotion(); // refreshes whether the headline viewport is focusable
   });
@@ -227,6 +228,17 @@
     });
     const find = $("find-nation");
     const findMsg = $("find-msg");
+    // several nations share the prefix: list them as buttons to pick from directly
+    function showMatches(hits) {
+      findMsg.classList.add("info");
+      findMsg.textContent = hits.length + " matches: ";
+      hits.slice(0, 8).forEach(i => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "match"; b.textContent = WM.nations[i][0];
+        b.addEventListener("click", () => { find.value = WM.nations[i][0]; pickTyped(); find.focus(); });
+        findMsg.appendChild(b);
+      });
+    }
     const lowerNames = WM.nations.map(n => n[0].toLowerCase());
     const pickTyped = () => {
       const q = find.value.trim().toLowerCase();
@@ -234,11 +246,10 @@
       // exact name first, then a unique prefix ("swe" -> Sweden)
       let id = lowerNames.indexOf(q);
       if (id < 0) {
-        let count = 0, only = -1;
-        for (let i = 0; i < WM.nations.length; i++)
-          if (lowerNames[i].startsWith(q)) { count++; only = i; }
-        if (count === 1) id = only;
-        else if (count > 1) { findMsg.classList.remove("info"); findMsg.textContent = count + " nations start with that - type a few more letters."; return; }
+        const hits = [];
+        for (let i = 0; i < WM.nations.length; i++) if (lowerNames[i].startsWith(q)) hits.push(i);
+        if (hits.length === 1) id = hits[0];
+        else if (hits.length > 1) { showMatches(hits); return; }
       }
       if (id >= 0) {
         fromFinder = true;
@@ -310,7 +321,7 @@
         // majors centre on their capital, not on the average of a global empire
         const c = major?.capital || map.centreOf(id);
         map.setHighlight(id, c ? { text: name, lon: c[0], lat: c[1] } : null);
-        if (c) map.panTo(c[0], c[1]);
+        if (c) { const [fx, fy] = openMapFocus(); map.panTo(c[0], c[1], fx, fy); }
       }
     }
     // typewriter blurb: screen readers get the full text at once (#card-blurb), the eye gets the typing
@@ -344,6 +355,20 @@
       st.classList.toggle("approved", approved);
       st.classList.add("hit");
       st.getAnimations().forEach(a => { a.cancel(); a.play(); }); // replays even if "hit" was already set
+    }
+    // centre of the map area left uncovered by the Play panels, as viewport fractions
+    function openMapFocus() {
+      const vw = innerWidth, vh = innerHeight;
+      const majors = document.querySelector(".majors").getBoundingClientRect();
+      const card = $("nation-card").getBoundingClientRect();
+      const top = document.querySelector(".topbar").getBoundingClientRect().bottom;
+      const stacked = card.top > majors.bottom - 1 && card.left < vw / 2; // phone: strip on top, card below
+      if (stacked) {
+        const y0 = Math.max(top, majors.bottom), y1 = card.top;
+        return [0.5, Math.min(0.9, Math.max(0.1, ((y0 + y1) / 2 - 12) / vh))]; // nudge up: the plate sits below
+      }
+      const x0 = majors.right, x1 = card.left;
+      return [Math.min(0.9, Math.max(0.1, (x0 + x1) / 2 / vw)), Math.min(0.8, Math.max(0.2, (top + vh) / 2 / vh - 0.05))];
     }
     function setPips(n) {
       const labels = ["", "Easy", "Normal", "Hard", "Very hard"];
@@ -525,7 +550,8 @@
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
       const f = $("find-nation");
-      if (document.activeElement === f && f.value) {
+      const committed = selected >= 0 && window.WORLDMAP && f.value.trim().toLowerCase() === WORLDMAP.nations[selected][0].toLowerCase();
+      if (document.activeElement === f && f.value && !committed) {
         f.value = "";
         const m = $("find-msg");
         m.classList.add("info");

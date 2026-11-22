@@ -156,6 +156,12 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .find { margin: 0 0 16px; }
 .find-msg { font: 13px var(--mono); color: #e39b8f; min-height: 0; }
 .find-msg.info { color: var(--steel-mid); }
+.find-msg .match {
+  margin: 4px 6px 0 0; min-height: 32px; padding: 0 8px;
+  font: 600 12px var(--mono); color: var(--steel-hi); background: var(--steel-deep);
+  border: 2px solid var(--ink); cursor: pointer;
+}
+.find-msg .match:focus-visible { outline: 3px dashed var(--steel); outline-offset: 1px; }
 .find-row { display: flex; gap: 6px; }
 .find-row input { flex: 1; }
 .go {
@@ -166,7 +172,7 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .go:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
 .go:disabled { opacity: 0.4; cursor: not-allowed; }
 /* menu entry taglines (Load: No saves, Multiplayer: Soon) */
-#buttons .tagline { margin-left: 14px; font: 600 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--steel-edge); text-shadow: none; }
+#buttons .tagline { margin-left: 14px; font: 600 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--steel-mid); text-shadow: 2px 2px 0 var(--ink); }
 #buttons .tagline:empty { display: none; }
 .find-msg:empty { display: none; }
 .soon { font: 12px var(--mono); color: var(--steel-mid); margin-top: 10px; text-align: right; }
@@ -194,7 +200,7 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 
 .card { grid-area: card; align-self: start; max-height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .card-body {
-  overflow-y: auto; min-height: 0; flex: 1 1 auto;
+  overflow-y: auto; min-height: 0; flex: 1 1 auto; scrollbar-gutter: stable; padding-right: 4px;
   /* classic scroll shadows: a dark edge appears only where more content is hidden */
   background:
     linear-gradient(var(--panel) 30%, transparent) top / 100% 24px no-repeat local,
@@ -266,6 +272,7 @@ body.screen-play:not(.no-ticker) #play { padding-bottom: max(44px, env(safe-area
 }
 #ticker:hover .ticker-track, #ticker.held .ticker-track { animation-play-state: paused; } /* hover or hold to read */
 #ticker.held #ticker-label { background: var(--steel); }
+#ticker-label[data-state="Held"]::after { content: " \2016 held"; }
 #ticker-label:focus-visible { outline: 3px dashed var(--ink); outline-offset: -5px; }
 .ticker-track { display: flex; white-space: nowrap; animation: ticker 90s linear infinite; }
 .ticker-track span { font: 600 13px var(--mono); letter-spacing: 0.08em; color: var(--brass); padding: 0 24px; }
@@ -334,6 +341,7 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .nation-list { display: grid; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-right: 0; }
   .find { display: grid; }
   .card { max-height: 100%; --pad: 12px; }
+  .majors::after { display: none; }
   .card .plate { display: none; }
   .stamp { display: none; }
   .card-head { padding-right: 0; }
@@ -350,7 +358,7 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
 }
 /* short landscape dialogs: settings in two columns so every row fits */
 @media (max-height: 560px) and (min-width: 600px) {
-  .dialog { width: min(760px, 100%); }
+  #options .dialog { width: min(760px, 100%); }
   #options .dialog-body { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
 }
 @media (max-height: 560px) and (min-width: 861px) {
