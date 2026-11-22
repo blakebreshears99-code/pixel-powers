@@ -1,0 +1,221 @@
+@font-face {
+  font-family: "Press Start 2P";
+  src: url("assets/fonts/PressStart2P-Regular.ttf") format("truetype");
+  font-display: block;
+}
+
+:root {
+  color-scheme: dark;
+  --ink: #0b0b0b;
+  --steel-hi: #ffffff;
+  --steel: #cfd8de;
+  --steel-mid: #9fb0bc;
+  --steel-edge: #4a5f72;
+  --steel-deep: #2f3f4f;
+  --brass: #c9a45a;
+  --brass-hi: #e8c878;
+  --outline-3:
+    3px 0 0 var(--ink), -3px 0 0 var(--ink), 0 3px 0 var(--ink), 0 -3px 0 var(--ink),
+    3px 3px 0 var(--ink), -3px 3px 0 var(--ink), 3px -3px 0 var(--ink), -3px -3px 0 var(--ink);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
+  font-smooth: never;
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #183452;
+  font-family: "Press Start 2P", monospace;
+  color: var(--steel);
+  image-rendering: pixelated;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#world {
+  position: fixed; inset: 0;
+  width: 100%; height: 100%;
+  image-rendering: pixelated;
+}
+
+/* one contrast scrim behind the menu; nothing else is layered over the map */
+#scrim {
+  position: fixed; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 85% 90% at 60% 50%, transparent 60%, rgba(4,8,14,0.55) 100%),
+    linear-gradient(to right, rgba(6,12,20,0.82) 0%, rgba(6,12,20,0.55) 28%, rgba(6,12,20,0) 55%);
+}
+
+/* the menu column scrolls if the screen is too short, so nothing is ever cut off */
+#menu {
+  position: fixed; top: 0; bottom: 0; left: 0;
+  overflow-y: auto;
+  padding: max(clamp(20px, 6vh, 64px), env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)) max(40px, clamp(20px, 5vw, 80px), env(safe-area-inset-left)) /* >= 36px button offset + focus ring */;
+  display: flex; flex-direction: column; align-items: flex-start;
+  scrollbar-width: none;
+}
+#menu::-webkit-scrollbar { display: none; }
+
+/* ---------- title ---------- */
+#title {
+  display: flex; flex-direction: column;
+  margin-bottom: clamp(24px, 6vh, 48px);
+  font-size: 64px;
+  line-height: 1.125;
+  font-weight: normal;
+  color: var(--steel);
+  text-shadow:
+    4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 4px 0 var(--ink), 0 -4px 0 var(--ink),
+    4px 4px 0 var(--ink), -4px 4px 0 var(--ink), 4px -4px 0 var(--ink), -4px -4px 0 var(--ink),
+    4px 8px 0 var(--steel-edge), 8px 12px 0 var(--steel-deep), 10px 14px 0 var(--ink);
+}
+#title span:last-child { margin-left: 0.5em; }
+body.map-live #title { animation: bob 2.4s steps(1, end) infinite; }
+/* the pause control stills every animation on the page, not just the map */
+body.paused #title { animation-play-state: paused; }
+
+@keyframes bob {
+  0%   { transform: translateY(0); }
+  25%  { transform: translateY(2px); }
+  50%  { transform: translateY(4px); }
+  75%  { transform: translateY(2px); }
+  100% { transform: translateY(0); }
+}
+
+/* ---------- buttons ---------- */
+#buttons { margin-left: -36px; display: flex; flex-direction: column; align-items: stretch; width: max-content; gap: 6px; }
+
+/* fixed 44px+ hit area; hover shows a chevron in the left padding, keyboard focus a dashed outline */
+.btn {
+  min-height: 44px;
+  min-width: 200px;
+  padding: 0 24px 0 36px;
+  display: flex; align-items: center;
+  font-family: inherit;
+  font-size: 16px;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--steel-mid);
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.btn span {
+  position: relative;
+  display: inline-block;
+  text-shadow: var(--outline-3);
+}
+.btn span::before {
+  content: ">";
+  content: ">" / "";
+  position: absolute; left: -30px;
+  opacity: 0;
+  color: currentColor;
+}
+.btn span::after {
+  content: "";
+  position: absolute; left: 0; bottom: -8px;
+  height: 3px; width: 0;
+  background: var(--steel);
+  box-shadow: 0 3px 0 var(--ink), 3px 3px 0 var(--steel-edge);
+}
+
+/* selected look: keyboard focus always; mouse hover only on devices that truly hover (no sticky taps) */
+.btn:focus-visible { color: var(--steel-hi); outline: 3px dashed var(--steel); outline-offset: -3px; }
+@media (hover: hover) {
+  .btn:hover { color: var(--steel-hi); }
+  .btn:hover span::before { opacity: 1; }
+  .btn:hover span::after { width: 100%; }
+}
+.btn:active { color: var(--steel-hi); }
+.btn:active span { transform: translateY(2px); }
+
+.btn[data-action="multiplayer"] { margin-bottom: 12px; }
+.btn.primary span::before { opacity: 1; color: var(--brass); }
+.btn.primary:hover span::before, .btn.primary:focus-visible span::before { color: var(--brass-hi); }
+.btn.primary { font-size: 24px; min-height: 56px; margin-bottom: 12px; color: var(--steel); }
+
+
+/* ---------- small UI ---------- */
+#pause {
+  position: fixed; right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top));
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  background: none; border: none; cursor: pointer;
+  color: var(--steel-mid);
+}
+#pause[hidden] { display: none; }
+#pause i { display: block; filter: drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)) drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 -2px 0 var(--ink)); }
+#pause i::before { content: ""; display: block; background: currentColor; }
+/* pause icon: two pixel bars */
+#pause[aria-pressed="false"] i::before { width: 14px; height: 16px;
+  background: linear-gradient(to right, currentColor 0 5px, transparent 5px 9px, currentColor 9px 14px); }
+/* play icon: stepped pixel triangle */
+#pause[aria-pressed="true"] i::before { width: 12px; height: 16px;
+  clip-path: polygon(0 0, 33% 0, 33% 12.5%, 66% 12.5%, 66% 25%, 100% 25%, 100% 75%, 66% 75%, 66% 87.5%, 33% 87.5%, 33% 100%, 0 100%); }
+/* high-contrast / forced-colors mode: keep the pixel glyphs drawn as authored */
+@media (forced-colors: active) {
+  #pause { forced-color-adjust: none; background: Canvas; color: CanvasText; border: 2px solid CanvasText; }
+  #pause i, #pause i::before { forced-color-adjust: none; color: CanvasText; }
+}
+#pause:focus-visible { outline: 3px dashed var(--steel); outline-offset: -4px; color: var(--steel-hi); }
+@media (hover: hover) { #pause:hover { color: var(--steel-hi); } }
+
+#toast {
+  position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(420px, calc(100% - 32px));
+  padding: 12px 18px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  font-size: 14px; line-height: 1.45;
+  white-space: normal;
+  text-wrap: balance;
+  text-align: left;
+  color: var(--steel);
+  background: rgba(6,12,20,0.92);
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 0 0 2px var(--steel-edge), 4px 4px 0 var(--ink);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.2s steps(3);
+}
+#toast.show { opacity: 1; }
+@media (max-width: 900px) { #title { font-size: 48px; } }
+@media (max-width: 600px) {
+  /* phones: bottom bar in a readable companion face (pixel font at 8px is too small to read) */
+  #toast { left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); width: auto; }
+  #menu { padding-left: max(40px, env(safe-area-inset-left)); }
+  #title { margin-bottom: 20px; font-size: 32px;
+    text-shadow: var(--outline-3), 3px 5px 0 var(--steel-edge), 5px 7px 0 var(--ink); }
+  #scrim { background: linear-gradient(to right, rgba(6,12,20,0.85) 0%, rgba(6,12,20,0.75) 70%, rgba(6,12,20,0.35) 100%); }
+}
+
+/* short screens: tighten everything */
+@media (max-height: 560px) {
+  #menu { padding-left: max(40px, env(safe-area-inset-left)); padding-top: max(14px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  #title { font-size: 32px; margin-bottom: 10px;
+    text-shadow: var(--outline-3), 3px 5px 0 var(--steel-edge), 5px 7px 0 var(--ink); }
+  #buttons { gap: 0; }
+  .btn.primary { min-height: 44px; margin-bottom: 0; }
+  .btn[data-action="multiplayer"] { margin-bottom: 4px; }
+}
+/* short AND wide (landscape phones): one-line title, feedback top-right clear of the menu column */
+@media (max-height: 560px) and (min-width: 601px) {
+  #title { flex-direction: row; gap: 0.5em; font-size: 24px; margin-bottom: 4px; }
+  #title span:last-child { margin-left: 0; }
+  #toast { top: max(64px, env(safe-area-inset-top)); bottom: auto; left: auto; right: max(16px, env(safe-area-inset-right));
+    width: min(320px, 42vw); }
+  #scrim { background: linear-gradient(to right, rgba(6,12,20,0.85) 0%, rgba(6,12,20,0.7) 40%, rgba(6,12,20,0) 62%); }
+}
+/* very narrow screens (320px): smaller title so nothing needs horizontal room it doesn't have */
+@media (max-width: 360px) {
+  #title { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not(.motion-ok) #title { animation: none; }
+  #toast { transition: none; }
+  .btn:active span { transform: none; }
+}
