@@ -109,6 +109,7 @@
           <button type="button" data-speed="3" aria-pressed="false" aria-label="Speed 3" title="Fastest (key 3)"><span aria-hidden="true">3&times;</span></button>
         </div>
       </div>
+      <button type="button" class="cmenu ctab" id="c-build-tab" aria-pressed="false" aria-controls="c-build" title="Construction (B)"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span>Build</span></button>
       <button type="button" class="cmenu csave" id="c-save" title="Save the campaign" aria-label="Save"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg></button>
       <button type="button" class="cmenu" id="c-menu" title="Leave the campaign (saving comes later)"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
     </header>
@@ -123,10 +124,19 @@
       </div>
     </div>
 
-    <section class="panel cqueue" id="c-queue" aria-labelledby="cq-h" hidden>
-      <h3 class="cq-h" id="cq-h"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Construction</h3>
+    <aside class="panel cbuild" id="c-build" aria-labelledby="cb-h" hidden>
+      <h3 class="cb-h" id="cb-h"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Construction</h3>
+      <div class="cb-pick" role="radiogroup" aria-label="Building">
+        <button type="button" role="radio" aria-checked="true" data-build="civ" class="civ"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span>Civ. factory</span></button>
+        <button type="button" role="radio" aria-checked="false" data-build="mil" class="mil"><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg><span>Mil. factory</span></button>
+        <button type="button" role="radio" aria-checked="false" data-build="infra" class="infra"><svg class="ic" aria-hidden="true"><use href="#i-infra"/></svg><span>Infrastructure</span></button>
+      </div>
+      <p class="cb-hint" id="cb-hint">Click one of your states to build there.</p>
+      <div class="cb-legend" aria-hidden="true"><i></i><span>Empty</span><span>Full</span></div>
+      <h4 class="cb-qh">Queue <span id="cq-count"></span></h4>
       <ol class="cq-list" id="cq-list"></ol>
-    </section>
+      <p class="cb-empty" id="cq-empty">Nothing queued yet.</p>
+    </aside>
 
     <aside class="panel card cstate" id="state-panel" aria-labelledby="sp-name" hidden>
       <div class="dossier-tab" aria-hidden="true">State dossier</div>
@@ -143,13 +153,6 @@
         <dt><svg class="ic" aria-hidden="true"><use href="#i-vp"/></svg>Victory points</dt><dd id="sp-vp">-</dd>
         <dt><svg class="ic" aria-hidden="true"><use href="#i-city"/></svg>Building slots</dt><dd id="sp-slots">-</dd>
       </dl>
-      <div class="build" id="sp-build" hidden>
-        <p class="build-h">Build here</p>
-        <button type="button" class="bbtn civ" data-build="civ"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span>Civ. factory</span></button>
-        <button type="button" class="bbtn mil" data-build="mil"><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg><span>Mil. factory</span></button>
-        <button type="button" class="bbtn infra" data-build="infra"><svg class="ic" aria-hidden="true"><use href="#i-infra"/></svg><span>Infrastructure</span></button>
-        <p class="build-why" id="sp-why" aria-live="polite"></p>
-      </div>
     </aside>
   </section>
 

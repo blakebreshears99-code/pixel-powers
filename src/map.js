@@ -261,7 +261,7 @@
     let fontReady = !document.fonts;   // set once the pixel font has loaded
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
-    let stateGrid = null, stateShift = 0, stateHighlight = null; // campaign: per-pixel states and the clicked one
+    let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null; // campaign: per-pixel states and the clicked one
     let zoom = 0; // CSS pixels per map pixel (2 = HOI4-like close view); 0 = whole world from the overview image
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, ready = false, rafId = 0;
@@ -352,6 +352,11 @@
         ctx.fillStyle = g; ctx.fillRect(0, -oys, screen.width, 10 * scale);
       }
       selectedNameShown = false;
+      if (stateOverlay) {
+        const o = stateOverlay, k = o.k * scale, hx = o.x * scale, hy = o.y * scale - oys, hw = o.canvas.width * k, hh = o.canvas.height * k;
+        for (let x = -ox - SW; x < screen.width; x += SW)
+          if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(o.canvas, x + hx, hy, hw, hh);
+      }
       if (names.length && !ambient) drawNames(ox, oys, SW);
       if (highlightCanvas) {
         const hc = highlightCanvas, hx = hc.x * scale, hy = hc.y * scale - oys, hw = hc.canvas.width * scale, hh = hc.canvas.height * scale;
@@ -591,6 +596,28 @@
         let sx = 0, sy = 0, n = 0;
         for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (stateGrid[y * gw + x] === index) { sx += x; sy += y; n++; }
         return n ? [lonOf(((sx / n) + 0.5) * (1 << stateShift)), latOf(((sy / n) + 0.5) * (1 << stateShift))] : null;
+      },
+      // colours: Map(stateIndex -> [r, g, b, a]) or null. Drawn over the tiles, under the names.
+      setStateOverlay(colours) {
+        if (!colours || !stateGrid) { stateOverlay = null; force = true; draw(); return; }
+        const gw = W >> stateShift, gh = H >> stateShift;
+        const lut = new Uint32Array(65536);
+        for (const [i, [r, g, b, a]] of colours) lut[i] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+        let x0 = gw, x1 = -1, y0 = gh, y1 = -1;
+        for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++)
+          if (lut[stateGrid[y * gw + x]]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+        if (x1 < 0) { stateOverlay = null; force = true; draw(); return; }
+        const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+        const c = document.createElement("canvas");
+        c.width = cw; c.height = ch;
+        const g = c.getContext("2d"), img = g.createImageData(cw, ch), px = new Uint32Array(img.data.buffer);
+        for (let y = 0; y < ch; y++) {
+          const row = (y + y0) * gw + x0;
+          for (let x = 0; x < cw; x++) px[y * cw + x] = lut[stateGrid[row + x]];
+        }
+        g.putImageData(img, 0, 0);
+        stateOverlay = { canvas: c, x: x0 << stateShift, y: y0 << stateShift, k: 1 << stateShift };
+        force = true; draw();
       },
       setStateHighlight(index) {
         stateHighlight = index > 0 && stateGrid ? buildHighlight(stateGrid, index, stateShift, 70) : null;

@@ -41,7 +41,7 @@
   function setup(g) {
     game = g;
     game.onDay(() => { renderBar(); renderQueue(); });
-    game.onBuilt((d, s) => { app.toast((NAMES[d.type] || "Building") + " finished in " + s.name); if (selectedState === s.index) renderPanel(); });
+    game.onBuilt((d, s) => { app.toast((NAMES[d.type] || "Building") + " finished in " + s.name); if (selectedState === s.index) renderPanel(); paintBuildMap(); });
     game.clock.onMonth(() => saveNow(true));
     const p = game.player;
     $("c-name").textContent = p.fullName;
@@ -117,25 +117,51 @@
     $("sp-yours").hidden = !mine;
     const used = s.civ + s.mil, slots = game.slotsOf(s);
     $("sp-slots").textContent = used + " / " + slots;
-    $("sp-build").hidden = !mine;
-    if (mine) document.querySelectorAll("#sp-build [data-build]").forEach(b => {
-      const why = game.canBuild(b.dataset.build, s.index);
-      b.disabled = !!why;
-      b.title = why || "Queue it - civilian factories build it over time";
-    });
   }
-  document.querySelectorAll("#sp-build [data-build]").forEach(b => b.addEventListener("click", () => {
-    const r = game.build(b.dataset.build, selectedState);
-    $("sp-why").textContent = r.ok ? "" : r.why;
-    if (r.ok) app.sfx.click();
-    renderPanel(); renderQueue();
-  }));
-
   // ---------- construction queue ----------
   const NAMES = { civ: "Civ. factory", mil: "Mil. factory", infra: "Infrastructure" };
+  // ---------- construction tab: pick a building, click a state; states coloured by how full they are ----------
+  let buildType = "civ";
+  const building = () => !$("c-build").hidden;
+  // light green (empty) -> blue (full), HOI4-style
+  const ramp = f => { f = Math.max(0, Math.min(1, f)); return [Math.round(140 - 90 * f), Math.round(225 - 115 * f), Math.round(110 + 100 * f), 190]; };
+  function fullness(s) {
+    if (buildType === "infra") return (s.infra + game.queued(s, "infra")) / 5;
+    const slots = game.slotsOf(s);
+    return slots ? (s.civ + s.mil + game.queued(s, "civ") + game.queued(s, "mil")) / slots : 1;
+  }
+  function paintBuildMap() {
+    if (!game || !building()) { map.setStateOverlay(null); return; }
+    const colours = new Map();
+    for (const s of game.player.states) colours.set(s.index, ramp(fullness(s)));
+    map.setStateOverlay(colours);
+  }
+  function setBuildTab(open) {
+    $("c-build").hidden = !open;
+    $("c-build-tab").setAttribute("aria-pressed", String(open));
+    if (open) closePanel();
+    paintBuildMap();
+    renderQueue();
+  }
+  $("c-build-tab").addEventListener("click", () => setBuildTab(!building()));
+  document.querySelectorAll("#c-build [data-build]").forEach(b => b.addEventListener("click", () => {
+    buildType = b.dataset.build;
+    document.querySelectorAll("#c-build [data-build]").forEach(x => x.setAttribute("aria-checked", String(x === b)));
+    $("cb-hint").textContent = buildType === "infra" ? "Click one of your states to improve its roads and rail." : "Click one of your states to build there.";
+    paintBuildMap();
+  }));
+  function buildAt(index) {
+    const r = game.build(buildType, index);
+    if (!r.ok) { app.toast(r.why); return; }
+    app.sfx.click();
+    renderQueue();
+    paintBuildMap();
+  }
+
   function renderQueue() {
     const list = game.construction.list(), box = $("cq-list");
-    $("c-queue").hidden = !list.length;
+    $("cq-empty").hidden = !!list.length;
+    $("cq-count").textContent = list.length ? "(" + list.length + ")" : "";
     box.textContent = "";
     const civ = game.resources(game.player.id).civ;
     let left = civ;
@@ -152,7 +178,7 @@
       const x = document.createElement("button");
       x.type = "button"; x.className = "cq-x"; x.textContent = "\u00d7";
       x.setAttribute("aria-label", "Cancel " + NAMES[p.type] + " in " + (s ? s.name : "state"));
-      x.addEventListener("click", () => { game.construction.remove(p.id); renderQueue(); if (selectedState) renderPanel(); });
+      x.addEventListener("click", () => { game.construction.remove(p.id); renderQueue(); paintBuildMap(); if (selectedState) renderPanel(); });
       li.appendChild(x);
       box.appendChild(li);
     }
@@ -190,6 +216,7 @@
     } catch (e) { console.error(e); app.toast("This save can't be loaded: " + e.message); }
   }
   function openPanel(index) {
+    if (building()) setBuildTab(false);
     selectedState = index;
     map.setStateHighlight(index);
     renderPanel();
@@ -232,7 +259,8 @@
       if (drag.moved) { map.panBy(e.clientX - drag.last, e.clientY - drag.lastY); drag.last = e.clientX; drag.lastY = e.clientY; }
       return;
     }
-    canvas.style.cursor = map.stateAt(e.clientX, e.clientY) ? "pointer" : "grab";
+    const at = map.stateAt(e.clientX, e.clientY);
+    canvas.style.cursor = at && (!building() || game.states[at - 1]?.owner === game.player.id) ? (building() ? "copy" : "pointer") : "grab";
   });
   const endDrag = e => {
     if (!drag || drag.id !== e.pointerId) return;
@@ -241,7 +269,8 @@
     canvas.classList.remove("dragging");
     if (tap && e.type === "pointerup" && app.current === "campaign") {
       const index = map.stateAt(e.clientX, e.clientY);
-      if (index) { app.sfx.click(); openPanel(index); } else closePanel();
+      if (building()) { if (index) buildAt(index); }
+      else if (index) { app.sfx.click(); openPanel(index); } else closePanel();
     }
   };
   canvas.addEventListener("pointerup", endDrag);
@@ -272,12 +301,14 @@
     if (e.target.closest && e.target.closest("input, textarea")) return;
     if (e.key === "Escape") {
       if (!$("c-leave").hidden) closeLeave();
+      else if (building()) setBuildTab(false);
       else if (!$("state-panel").hidden) closePanel();
       return;
     }
     if (!$("c-leave").hidden) return; // the dialog owns the keyboard
     if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
     else if (e.key === "1" || e.key === "2" || e.key === "3") { game.setSpeed(Number(e.key)); setPaused(false); }
+    else if (e.key === "b" || e.key === "B") setBuildTab(!building());
   });
 
   // ---------- screen enter / leave ----------
@@ -303,6 +334,7 @@
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
     closePanel();
+    setBuildTab(false);
     $("c-leave").hidden = true;
     canvas.style.cursor = "";
   };
@@ -313,6 +345,8 @@
   const dev = new URLSearchParams(location.search).get("campaign");
   if (dev) {
     const id = WM.nations.findIndex(n => n[0].toLowerCase() === dev.toLowerCase() || (n[2] || "").toLowerCase() === dev.toLowerCase());
-    if (id >= 0) begin(id).then(() => { if (new URLSearchParams(location.search).has("state")) openPanel(game.states.findIndex(s => s.id === Number(new URLSearchParams(location.search).get("state"))) + 1); });
+    if (id >= 0) begin(id).then(() => {
+      const q = new URLSearchParams(location.search);
+      if (q.has("build")) { setBuildTab(true); for (const sid of (q.get("build") || "").split(",").filter(Boolean)) buildAt(game.states.findIndex(s => s.id === Number(sid)) + 1); } if (new URLSearchParams(location.search).has("state")) openPanel(game.states.findIndex(s => s.id === Number(new URLSearchParams(location.search).get("state"))) + 1); });
   }
 })();
