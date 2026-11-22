@@ -28,7 +28,9 @@
   $("ticker-label").addEventListener("click", () => {
     const held = !$("ticker").classList.contains("held");
     const tk = $("ticker"), track = tk.querySelector(".ticker-track");
-    const shift = held ? -new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 : 0; // where the moving track is now
+    // where the reader is: the moving track's offset, or (if already static, e.g. globally paused) the manual scroll
+    const tf = getComputedStyle(track).transform;
+    const shift = !held ? 0 : tf && tf !== "none" ? -new DOMMatrixReadOnly(tf).m41 : tk.scrollLeft;
     $("ticker").classList.toggle("held", held);
     $("ticker-label").setAttribute("aria-label", held ? "Resume headlines" : "Hold headlines");
     $("ticker-label").dataset.state = held ? "Held" : "";
