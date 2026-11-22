@@ -228,7 +228,7 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .nation-list { display: flex; overflow-x: auto; gap: 6px; scrollbar-width: none;
     -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); padding-right: 32px; }
   .find { margin-bottom: 8px; }
-  .find label { display: none; }
+  .find label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .nation { width: auto; flex: none; white-space: nowrap; }
   .card { max-height: 46vh; padding: 14px; }
   .card-head { margin-bottom: 10px; }

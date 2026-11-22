@@ -172,15 +172,21 @@
       // exact name first, then a unique prefix ("swe" -> Sweden)
       let id = WM.nations.findIndex(n => n[0].toLowerCase() === q);
       if (id < 0) {
-        const hits = WM.nations.map((n, i) => [n[0].toLowerCase(), i]).filter(([n]) => n.startsWith(q));
-        if (hits.length === 1) id = hits[0][1];
-        else if (hits.length > 1) { findMsg.textContent = hits.length + " nations start with that - type a few more letters."; return; }
+        let count = 0, only = -1;
+        for (let i = 0; i < WM.nations.length; i++)
+          if (WM.nations[i][0].toLowerCase().startsWith(q)) { count++; only = i; }
+        if (count === 1) id = only;
+        else if (count > 1) { findMsg.textContent = count + " nations start with that - type a few more letters."; return; }
       }
       if (id >= 0) { select(id); find.value = WM.nations[id][0]; find.select(); findMsg.textContent = ""; }
       else findMsg.textContent = 'No nation matches "' + find.value.trim() + '".';
     };
     find.addEventListener("change", pickTyped);
-    find.addEventListener("input", () => { findMsg.textContent = ""; });
+    find.addEventListener("input", () => {
+      findMsg.textContent = "";
+      const q = find.value.trim().toLowerCase();
+      if (q && WM.nations.some(n => n[0].toLowerCase() === q)) pickTyped(); // exact name (e.g. chosen from the list)
+    });
     find.addEventListener("keydown", e => { if (e.key === "Enter") pickTyped(); });
 
     function select(id) {
@@ -216,6 +222,7 @@
         $("card-blurb").textContent = "A smaller power. Survive, pick a side, or carve out your own path.";
       }
       majorList.querySelectorAll(".nation").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.id) === id)));
+      majorList.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
       if (map) {
         map.setHighlight(id);
         // majors centre on their capital, not on the average of a global empire
@@ -341,6 +348,19 @@
   });
 
   $("bm-1939").addEventListener("click", () => say("1939 start: unlocks in a later version, once the 1936 campaign is playable."));
+  document.querySelector(".bookmarks").addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const bs = [...document.querySelectorAll(".bookmark")];
+    const n = bs[(bs.indexOf(document.activeElement) + (e.key === "ArrowRight" ? 1 : -1) + bs.length) % bs.length];
+    e.preventDefault(); e.stopPropagation();
+    n.focus();
+    if (n.id === "bm-1939") n.click(); // the locked date only explains itself
+  });
+  // dialogs close when the dimmed backdrop around them is clicked
+  document.querySelectorAll(".screen").forEach(s => {
+    if (!s.querySelector(".dialog")) return;
+    s.addEventListener("click", e => { if (e.target === s) back(); });
+  });
 
   // ---------- Quit ----------
   $("quit-confirm").addEventListener("click", () => {

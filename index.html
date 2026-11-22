@@ -27,7 +27,7 @@
       <button type="button" class="btn" data-go="quit"><span>Quit</span></button>
     </nav>
   </main>
-  <div id="ticker" role="region" aria-label="1936 headlines"><div class="ticker-track"></div></div>
+  <div id="ticker" role="region" aria-label="1936 headlines" title="Hover to pause the headlines"><div class="ticker-track"></div></div>
 
   <!-- ===== Play: nation select ===== -->
   <section id="play" class="screen" data-screen="play" aria-labelledby="play-h" hidden>
@@ -47,7 +47,7 @@
     <aside class="panel majors" aria-label="Major powers">
       <div class="field find">
         <label for="find-nation">Find any nation</label>
-        <input id="find-nation" type="text" list="all-nations" placeholder="Type a name" autocomplete="off" aria-describedby="find-msg">
+        <input id="find-nation" aria-label="Find any nation" type="text" list="all-nations" placeholder="Type a name" autocomplete="off" aria-describedby="find-msg">
         <datalist id="all-nations"></datalist>
         <p id="find-msg" class="find-msg" aria-live="polite"></p>
       </div>
