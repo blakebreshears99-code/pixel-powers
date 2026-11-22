@@ -549,3 +549,9 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
   .cmenu { order: 0; margin-left: 0; }
   .cclock { order: 0; flex-basis: auto; margin-left: auto; justify-content: flex-start; }
 }
+
+/* round 4 (Sol 8.9) */
+#c-name:focus { outline: none; } /* focused on entry for screen readers; it isn't a control */
+@media (max-width: 599px) {
+  #c-date { font: 600 12px var(--mono); min-width: 0; white-space: nowrap; }
+}

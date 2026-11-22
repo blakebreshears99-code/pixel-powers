@@ -576,6 +576,14 @@
         if (my < 0 || my >= H) return 0;
         return stateGrid[(my >> stateShift) * (W >> stateShift) + (mx >> stateShift)] || 0;
       },
+      // where a lon/lat currently is on screen, in CSS pixels (nearest copy of the wrapping world)
+      screenPos(lon, lat) {
+        const SW = W * scale;
+        let x = (((toX(lon) % W) + W) % W) * scale - lastOx;
+        x = ((x % SW) + SW) % SW;
+        if (x > screen.width) x -= SW;
+        return [x / dpr, (toY(lat) * scale - lastOys) / dpr];
+      },
       // lon/lat at the middle of a state (for opening the camera on a capital)
       stateCentre(index) {
         if (!stateGrid || !index) return null;

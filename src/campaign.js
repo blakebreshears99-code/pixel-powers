@@ -113,7 +113,24 @@
     map.setStateHighlight(index);
     renderPanel();
     $("state-panel").hidden = false;
+    requestAnimationFrame(keepStateVisible); // after the dossier has laid out
   }
+  // if the dossier (or the screen edge) hides the selected state, pan it into the open map area
+  function keepStateVisible() {
+    if (!selectedState || $("state-panel").hidden) return;
+    const c = map.stateCentre(selectedState);
+    if (!c) return;
+    const [x, y] = map.screenPos(c[0], c[1]);
+    const p = $("state-panel").getBoundingClientRect(), top = document.querySelector(".cbar").getBoundingClientRect().bottom;
+    const vw = innerWidth, vh = innerHeight;
+    const covered = x >= p.left - 8 && x <= p.right + 8 && y >= p.top - 8 && y <= p.bottom + 8;
+    if (!covered && x > 16 && x < vw - 16 && y > top + 16 && y < vh - 16) return;
+    const below = p.left < vw / 3; // portrait: dossier across the bottom
+    const fx = below ? 0.5 : Math.max(0.15, (p.left / 2) / vw);
+    const fy = below ? Math.max(0.15, ((top + p.top) / 2) / vh) : Math.min(0.85, ((top + vh) / 2) / vh);
+    map.panTo(c[0], c[1], fx, fy);
+  }
+  window.addEventListener("resize", () => { if (app.current === "campaign") requestAnimationFrame(keepStateVisible); });
   function closePanel() {
     selectedState = 0;
     $("state-panel").hidden = true;
