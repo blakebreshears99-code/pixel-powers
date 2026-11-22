@@ -213,6 +213,74 @@ STATE_1936 = {
     ("China", "Heilongjiang"): "Manchukuo", ("China", "Jilin"): "Manchukuo", ("China", "Liaoning"): "Manchukuo",
 }
 
+TILE_W, TILE_H = 480, 448  # 12 x 5 tiles
+OCEAN_DEEP, OCEAN_SHALLOW, ICE = (24, 52, 82), (40, 78, 110), (214, 222, 226)
+
+def hash01(x, y):
+    """Same integer hash as rand() in src/map.js (deterministic grain)."""
+    n = (x * 374761393 + y * 668265263) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    return (n ^ (n >> 16)) / 4294967295.0
+
+def paint(owner, mask, nations):
+    """The painted map: nation fills (toned toward grey), coast and border shading, province and
+    state lines, shallow water near coasts, a 15-degree graticule and a soft 2x2 grain."""
+    o = owner.astype(np.int16) - 2  # -2 ocean, -1 ice, >=0 nation
+    ocean, ice, land = o == -2, o == -1, o >= 0
+    cols = np.array([[int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16)] for _, c in nations], np.float32)
+    grey = cols.mean(1, keepdims=True)
+    cols = cols * 0.88 + grey * 0.12
+    img = np.zeros((H, W, 3), np.float32)
+    # grain in 2x2 blocks with a few levels: texture that still compresses
+    yy, xx = np.mgrid[0:H, 0:W]
+    bx, by = (xx // 2).astype(np.uint64), (yy // 2).astype(np.uint64)
+    n = (bx * np.uint64(374761393) + by * np.uint64(668265263)) & np.uint64(0xFFFFFFFF)
+    n = ((n ^ (n >> np.uint64(13))) * np.uint64(1274126177)) & np.uint64(0xFFFFFFFF)
+    grain = (((n ^ (n >> np.uint64(16))) % np.uint64(3)).astype(np.float32) - 1)  # -1, 0, 1
+    # neighbours (x wraps, y clamps)
+    def nb(dy, dx):
+        a = np.roll(o, -dx, 1)
+        if dy: a = np.roll(a, -dy, 0); a[-1 if dy > 0 else 0] = o[-1 if dy > 0 else 0]
+        return a
+    E, Wn, S, N = nb(0, 1), nb(0, -1), nb(1, 0), nb(-1, 0)
+    # land
+    c = cols[np.clip(o, 0, None)] + (grain * 3)[..., None]
+    k = np.ones((H, W), np.float32)
+    lines_k = np.where(mask == 2, 0.72, np.where(mask == 1, 0.84, 1.0))
+    border = np.zeros((H, W), bool)
+    coast = np.zeros((H, W), bool)
+    for a in (E, Wn, S, N):
+        coast |= a == -2
+        border |= (a >= 0) & (a != o)
+    k = np.where(coast, 0.55, np.where(border, 0.68, lines_k))
+    img[land] = (c * k[..., None])[land]
+    # ice
+    ic = np.array(ICE, np.float32) - (grain[..., None] + 1) * 6 - np.where(N == -2, 60, 0)[..., None]
+    img[ice] = ic[ice]
+    # ocean: shallow within 4px of land, graticule every 15 degrees
+    from scipy.ndimage import maximum_filter
+    near = maximum_filter((o >= 0).astype(np.uint8), size=9, mode="wrap") > 0
+    G = 15 * PX_PER_DEG
+    grid = (xx % G == 0) | ((yy - (LAT_TOP % 15) * PX_PER_DEG + G) % G == 0)
+    base = np.where(near[..., None], np.array(OCEAN_SHALLOW, np.float32), np.array(OCEAN_DEEP, np.float32))
+    oc = base + (grain * 1.5 + np.where(grid, 9, 0))[..., None]
+    img[ocean] = oc[ocean]
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+def write_tiles(rgb, out_dir):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for f in out_dir.glob("*.png"): f.unlink()
+    total = 0
+    for ty in range(0, H, TILE_H):
+        for tx in range(0, W, TILE_W):
+            t = Image.fromarray(rgb[ty:ty + TILE_H, tx:tx + TILE_W], "RGB")
+            # an adaptive palette keeps the tiles small; the map has few distinct colours
+            t = t.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+            path = out_dir / f"{tx // TILE_W}_{ty // TILE_H}.png"
+            t.save(path, optimize=True)
+            total += path.stat().st_size
+    return total
+
 def main(src, admin_src, lakes_src):
     topo = json.loads(Path(src).read_text(encoding="utf-8"))
     owner_of = {n: o for o, names in OWNERS.items() for n in names}
@@ -298,7 +366,7 @@ def main(src, admin_src, lakes_src):
     state_np[owner_np < 2] = 0
     prov = provinces(owner_np, state_np)
     mask = line_mask(owner_np, prov, state_np)
-    lines = base64.b64encode(zlib.compress(mask.tobytes(), 9)).decode()
+    tiles_bytes = write_tiles(paint(owner_np, mask, nations), Path("assets/map"))
 
     # run-length encode as (value, count<=255) byte pairs
     data = owner_np.astype(np.uint8).tobytes()
@@ -315,11 +383,11 @@ def main(src, admin_src, lakes_src):
         f"  // grid values: 0 ocean, 1 ice, n >= 2 -> nations[n - 2]\n"
         f"  nations: {json.dumps(nations)},\n"
         f"  rle: \"{base64.b64encode(out).decode()}\",\n"
-        f"  // zlib-deflated W*H bytes: 1 province edge, 2 state edge\n"
-        f"  lines: \"{lines}\",\n}};\n"
+        f"  // painted map: assets/map/<col>_<row>.png, {TILE_W}x{TILE_H} px each\n"
+        f"  tiles: {{ w: {TILE_W}, h: {TILE_H}, cols: {-(-W // TILE_W)}, rows: {-(-H // TILE_H)} }},\n}};\n"
     )
     Path("src/worldmap.js").write_text(js, encoding="utf-8")
-    print(f"{W}x{H}, {len(nations)} nations, {len(np.unique(prov)) - 1} provinces, {len(js)//1024} KB")
+    print(f"{W}x{H}, {len(nations)} nations, {len(np.unique(prov)) - 1} provinces, {len(js)//1024} KB data, {tiles_bytes//1024} KB tiles")
 
 if __name__ == "__main__":
     main(*sys.argv[1:4])

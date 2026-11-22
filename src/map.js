@@ -1,23 +1,8 @@
-// Draws the pixel world map (from src/worldmap.js) scrolling around the globe.
+// Draws the pixel world map (tiles in assets/map, owners in src/worldmap.js) scrolling around the globe.
 (function () {
   const WM = window.WORLDMAP;
   const PX_PER_DEG = WM.pxPerDeg;
   const W = WM.width, H = WM.height;
-
-  const OCEAN_DEEP = [24, 52, 82];
-  const OCEAN_SHALLOW = [40, 78, 110];
-  const ICE = [214, 222, 226];
-
-  function hex(c) {
-    return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
-  }
-
-  // Cheap deterministic noise for texture.
-  function rand(x, y) {
-    let n = (x * 374761393 + y * 668265263) | 0;
-    n = (n ^ (n >>> 13)) * 1274126177;
-    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
-  }
 
   const ZOOM = 2; // CSS pixels per map pixel
   // owner grid: -1 ocean, -2 ice, >=0 nation id
@@ -30,73 +15,6 @@
       owner.fill(o, k, k + n); k += n;
     }
     return owner;
-  }
-
-  // the painted map at full resolution; lines (optional) mark province and state edges
-  function build(owner, lines) {
-
-    // nation fills pulled ~12% toward grey so bright nations don't compete with the UI
-    const colors = WM.nations.map(n => {
-      const c = hex(n[1]), grey = (c[0] + c[1] + c[2]) / 3;
-      return c.map(v => v * 0.88 + grey * 0.12);
-    });
-    const at = (x, y) => owner[Math.min(H - 1, Math.max(0, y)) * W + ((x + W) % W)];
-
-    // nearLand: ocean pixels within 2px of land (separable box dilation, no per-pixel neighbourhood scan)
-    const R = 4, rows = new Uint8Array(W * H), nearLand = new Uint8Array(W * H);
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++) {
-        let hit = 0;
-        for (let dx = -R; dx <= R && !hit; dx++) if (owner[y * W + ((x + dx + W) % W)] >= 0) hit = 1;
-        rows[y * W + x] = hit;
-      }
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++) {
-        let hit = 0;
-        for (let dy = Math.max(0, y - R); dy <= Math.min(H - 1, y + R) && !hit; dy++) hit = rows[dy * W + x];
-        nearLand[y * W + x] = hit;
-      }
-
-    const canvas = document.createElement("canvas");
-    canvas.width = W; canvas.height = H;
-    const ctx = canvas.getContext("2d");
-    const GRID = 15 * PX_PER_DEG;
-    // painted in horizontal strips: one full-map ImageData would be another ~50 MB at HOI4 scale
-    const STRIP = 128;
-    let img = null, d = null, y0 = 0;
-    for (let y = 0; y < H; y++) {
-      if (y % STRIP === 0) {
-        if (img) ctx.putImageData(img, 0, y0);
-        y0 = y;
-        if (!img || H - y < STRIP) img = ctx.createImageData(W, Math.min(STRIP, H - y));
-        d = img.data;
-      }
-      for (let x = 0; x < W; x++) {
-        const i = y * W + x, o = owner[i];
-        let r, g, b;
-        if (o === -1) {
-          // ocean: lighter near coasts, faint graticule every 15 degrees
-          const base = nearLand[i] ? OCEAN_SHALLOW : OCEAN_DEEP;
-          const n = (rand(x, y) - 0.5) * 4 + (x % GRID === 0 || (y - (WM.latTop % 15) * PX_PER_DEG + GRID) % GRID === 0 ? 9 : 0);
-          r = base[0] + n; g = base[1] + n; b = base[2] + n;
-        } else if (o === -2) {
-          const n = rand(x, y) * 18 + (at(x, y - 1) === -1 ? 60 : 0);
-          r = ICE[0] - n; g = ICE[1] - n; b = ICE[2] - n;
-        } else {
-          const c = colors[o], n = (rand(x, y) - 0.5) * 8;
-          const e = at(x + 1, y), w = at(x - 1, y), s2 = at(x, y + 1), nn = at(x, y - 1);
-          let k = 1;
-          if (e === -1 || w === -1 || s2 === -1 || nn === -1) k = 0.55;
-          else if ((e >= 0 && e !== o) || (w >= 0 && w !== o) || (s2 >= 0 && s2 !== o) || (nn >= 0 && nn !== o)) k = 0.68;
-          else if (lines) k = lines[i] === 2 ? 0.72 : lines[i] === 1 ? 0.84 : 1; // state / province edges
-          r = (c[0] + n) * k; g = (c[1] + n) * k; b = (c[2] + n) * k;
-        }
-        const k4 = ((y - y0) * W + x) * 4;
-        d[k4] = r; d[k4 + 1] = g; d[k4 + 2] = b; d[k4 + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, y0);
-    return { canvas };
   }
 
   // Overlay for one nation: translucent fill plus a bright 1px border, cropped to the nation's bounds.
@@ -194,7 +112,7 @@
       // longest run of bins that are reasonably thick: the body of the piece, not its spits
       let best = [0, -1], run = -1;
       for (let b = 0; b <= B; b++) {
-        const ok = b < B && hi[b] - lo[b] >= tmax * 0.22;
+        const ok = b < B && hi[b] - lo[b] >= tmax * 0.15;
         if (ok && run < 0) run = b;
         if (!ok && run >= 0) { if (b - 1 - run > best[1] - best[0]) best = [run, b - 1]; run = -1; }
       }
@@ -224,7 +142,7 @@
       const tMed = thick[thick.length >> 1];
       // size in full-res map pixels: fit 80% of the run's length and about half its thickness
       const ADV = 1.25; // letter advance in ems (Press Start 2P is 1em wide, plus spacing)
-      let size = Math.min((span * 0.8 * S) / (text.length * ADV), tMed * S * 0.5, 48);
+      let size = Math.min((span * 0.8 * S) / (text.length * ADV), tMed * S * 0.5, 32);
       size = Math.floor(size / 2) * 2;
       if (size < 8) return null;
       // glyph centres along the curve, in full-res map pixels
@@ -277,23 +195,21 @@
     const ctx = screen.getContext("2d", { alpha: false });
     if (!ctx) throw new Error("2D canvas not available");
     const owner = decodeOwner();
-    let map;
-    // province and state lines are deflated in worldmap.js: inflate first (a few ms), then paint the map
-    // once. Until then the screen shows open ocean; without DecompressionStream the map has no lines.
-    if (WM.lines && window.DecompressionStream) {
-      map = document.createElement("canvas");
-      map.width = map.height = 1;
-      const g = map.getContext("2d"); g.fillStyle = "#183452"; g.fillRect(0, 0, 1, 1);
-      const bytes = Uint8Array.from(atob(WM.lines), c => c.charCodeAt(0));
-      new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()
-        .then(buf => new Uint8Array(buf), () => null)
-        .then(lines => {
-          if (destroyed) return;
-          try { map = build(owner, lines && lines.length === W * H ? lines : null).canvas; }
-          catch (e) { console.error("Map paint failed", e); return; } // keep the ocean placeholder
-          force = true; draw();
-        });
-    } else map = build(owner).canvas;
+    // the painted map comes as tiles (assets/map/<col>_<row>.png, made by tools/build_worldmap.py);
+    // only tiles in or next to the view are requested. Missing tiles show open ocean until they arrive.
+    const T = WM.tiles, tiles = new Array(T.cols * T.rows).fill(null);
+    function tile(c, r) {
+      const k = r * T.cols + c;
+      let t = tiles[k];
+      if (!t) {
+        t = tiles[k] = new Image();
+        t.decoding = "async";
+        t.onload = () => { if (!destroyed) { force = true; draw(); } };
+        t.onerror = () => { tiles[k] = null; }; // retried the next time it is in view
+        t.src = "assets/map/" + c + "_" + r + ".png";
+      }
+      return t.complete && t.naturalWidth ? t : null;
+    }
     let destroyed = false;
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const SPEED_CSS = 20; // on-screen CSS pixels per second, same feel at every scale and DPR
@@ -378,14 +294,28 @@
           if (bottom < screen.height) ctx.fillRect(Math.round(x), bottom, scale, screen.height - bottom);
         }
       }
-      for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(map, x, -oys, SW, H * scale);
+      ctx.fillStyle = "#183452"; // open ocean under tiles still loading
+      if (oys >= 0 && oys + screen.height <= H * scale) ctx.fillRect(0, 0, screen.width, screen.height);
+      const tw = T.w * scale, th = T.h * scale, margin = tw; // also request one tile beyond each edge
+      for (let x = -ox - SW; x < screen.width + margin; x += SW)
+        for (let c = 0; c < T.cols; c++) {
+          const tx = x + c * tw;
+          if (tx + tw < -margin || tx > screen.width + margin) continue;
+          for (let r = 0; r < T.rows; r++) {
+            const ty = r * th - oys;
+            if (ty + th < -margin || ty > screen.height + margin) continue;
+            const img = tile(c, r);
+            const visible = tx + tw > 0 && tx < screen.width && ty + th > 0 && ty < screen.height;
+            if (img && visible) ctx.drawImage(img, tx, ty, img.naturalWidth * scale, img.naturalHeight * scale);
+          }
+        }
       if (oys <= 0) { // feather the map's top (Arctic) edge whenever it is on screen
         const g = ctx.createLinearGradient(0, -oys, 0, -oys + 10 * scale);
         g.addColorStop(0, "rgba(24,52,82,1)"); g.addColorStop(1, "rgba(24,52,82,0)");
         ctx.fillStyle = g; ctx.fillRect(0, -oys, screen.width, 10 * scale);
       }
       selectedNameShown = false;
-      if (names.length) drawNames(ox, oys, SW);
+      if (names.length && !ambient) drawNames(ox, oys, SW);
       if (highlightCanvas) {
         const hc = highlightCanvas, hx = hc.x * scale, hy = hc.y * scale - oys, hw = hc.canvas.width * scale, hh = hc.canvas.height * scale;
         for (let x = -ox - SW; x < screen.width; x += SW)
