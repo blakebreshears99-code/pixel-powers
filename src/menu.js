@@ -22,6 +22,14 @@
       });
   }
 
+  // ---------- wire hold: read the headlines without pausing everything ----------
+  $("ticker-label").addEventListener("click", () => {
+    const held = !$("ticker").classList.contains("held");
+    $("ticker").classList.toggle("held", held);
+    $("ticker-label").setAttribute("aria-pressed", String(held));
+    $("ticker-label").title = held ? "Resume the headlines" : "Hold the headlines";
+  });
+
   // ---------- toast ----------
   const toast = $("toast");
   let timer, pending;
@@ -172,7 +180,7 @@
   const focusTarget = {};
 
   // ---------- Play: nation select ----------
-  let selected = -1, userPicked = true, onMotionPaused = () => {};
+  let selected = -1, userPicked = true, fromFinder = false, onMotionPaused = () => {};
   if (hasData) {
     const NAT = window.NATIONS, WM = window.WORLDMAP;
     const indexOf = name => (map ? map.nationIndex(name) : WM.nations.findIndex(n => n[0] === name));
@@ -227,7 +235,9 @@
         else if (count > 1) { findMsg.textContent = count + " nations start with that - type a few more letters."; return; }
       }
       if (id >= 0) {
+        fromFinder = true;
         if (id !== selected) select(id); // input + change can both deliver one datalist pick
+        fromFinder = false;
         find.value = WM.nations[id][0];
         if (!matchMedia("(pointer: coarse)").matches) find.select();
         findMsg.textContent = "";
@@ -251,6 +261,9 @@
       const name = WM.nations[id][0];
       findMsg.textContent = "";
       if (document.activeElement === find && matchMedia("(pointer: coarse)").matches) find.blur();
+      if (!fromFinder) find.value = ""; // a map or list pick shouldn't leave stale text in the finder
+      $("start-note").textContent = "The campaign map is the next build - Start files your orders for it.";
+      try { sessionStorage.setItem("pp.selected", name); } catch (e) { /* ignore */ }
       const major = NAT.majors.find(n => n.name === name);
       const ideo = ideologyOf(name);
       $("card-plate").style.setProperty("--c", WM.nations[id][1]);
@@ -339,7 +352,7 @@
       if (selected < 0) return;
       sfx.horn();
       stampCard("Orders issued", true);
-      say("Orders filed for " + WM.nations[selected][0] + ". The campaign map is the next build - you'll take command there.");
+      $("start-note").textContent = "Orders filed for " + WM.nations[selected][0] + ". The campaign map is the next build.";
     });
 
     // map: tap to select, drag to pan (Play screen only)
@@ -376,7 +389,9 @@
     onEnter.play = () => {
       map?.setAutoScroll(false);
       userPicked = false;
-      select(selected >= 0 ? selected : indexOf("Germany"));
+      let remembered = -1;
+      try { remembered = indexOf(sessionStorage.getItem("pp.selected") || ""); } catch (e) { /* ignore */ }
+      select(selected >= 0 ? selected : remembered >= 0 ? remembered : indexOf("Germany"));
       userPicked = true;
     };
     focusTarget.play = () => majorList.querySelector('[aria-pressed="true"]') || find;
@@ -417,10 +432,9 @@
     if (saves.every(s => !s)) {
       const li = document.createElement("li");
       li.className = "slot empty";
-      const b = document.createElement("b"), small = document.createElement("small");
-      b.textContent = "No saved games";
-      small.textContent = "3 empty slots";
-      li.append(b, small);
+      const b = document.createElement("b");
+      b.textContent = "No saved games yet";
+      li.append(b);
       list.appendChild(li);
       return;
     }
