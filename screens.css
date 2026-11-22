@@ -673,3 +673,6 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
 @keyframes feed { from { transform: translateY(-100%); } to { transform: translateY(0); } }
 @keyframes stamp { from { transform: rotate(-9deg) scale(1.8); opacity: 0; } to { transform: rotate(-9deg) scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .printing .sheet, .printing .paper-stamp { animation: none; } }
+
+/* the campaign map has no menu text to protect: no scrim */
+body.screen-campaign #scrim { background: none; }
