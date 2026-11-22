@@ -31,7 +31,7 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .panel {
   background: var(--panel);
   border: 3px solid var(--ink);
-  box-shadow: inset 0 0 0 2px var(--steel-edge), 6px 6px 0 var(--ink);
+  box-shadow: inset 0 0 0 2px var(--steel-deep), 6px 6px 0 var(--ink);
   padding: 20px;
 }
 .h2 {
@@ -63,15 +63,12 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   overflow-y: auto;
 }
-.dialog { width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; }
+.dialog { width: min(560px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
+.dialog-body .note { margin-top: 12px; }
 /* dialogs: the body scrolls on its own, the action row below it never moves or covers content */
 .dialog-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
 .dialog .actions { flex: none; margin-top: 16px; }
-/* the nation card keeps its actions pinned to the bottom of its own scroll area */
-.card .actions {
-  position: sticky; bottom: -20px; margin-bottom: -20px; padding: 12px 0 20px;
-  background: linear-gradient(to bottom, transparent, var(--panel) 12px);
-}
+.card .actions { flex: none; margin-top: 12px; }
 .dialog.small { width: min(420px, 100%); }
 .dialog .h2 { margin-bottom: 20px; }
 
@@ -146,7 +143,8 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .bookmark[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 .bookmark:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
 
-.majors { grid-area: majors; align-self: start; max-height: 100%; min-height: 0; overflow-y: auto; }
+.majors { grid-area: majors; align-self: start; max-height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.field input { width: 100%; min-width: 0; }
 .nation-list { list-style: none; display: grid; gap: 4px; }
 .find { margin: 0 0 16px; }
 .find-msg { font: 13px var(--mono); color: #e39b8f; min-height: 0; }
@@ -173,7 +171,8 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .nation:focus-visible { outline: 3px dashed var(--steel); outline-offset: -3px; color: var(--steel-hi); }
 @media (hover: hover) { .nation:hover { color: var(--steel-hi); background: rgba(255,255,255,0.04); } }
 
-.card { grid-area: card; align-self: start; max-height: 100%; min-height: 0; overflow-y: auto; }
+.card { grid-area: card; align-self: start; max-height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.card-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
 .card-head { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
 .plate {
   width: 56px; height: 40px; flex: none; display: grid; place-items: center;
@@ -207,7 +206,9 @@ body.screen-menu:not(.no-ticker) #ticker { display: flex; }
 .ticker-track span { font: 600 13px var(--mono); letter-spacing: 0.08em; color: var(--brass); padding: 0 24px; }
 .ticker-track span::after { content: "\25C6"; color: var(--steel-edge); padding-left: 48px; }
 body.paused .ticker-track { animation: none; }
-body.paused #ticker { overflow-x: auto; scrollbar-width: none; }
+body.paused #ticker { overflow-x: auto; scrollbar-width: thin; }
+body.paused .ticker-track span[aria-hidden="true"] { display: none; }
+#ticker:focus-visible { outline: 3px dashed var(--steel); outline-offset: -3px; }
 #ticker { pointer-events: auto; }
 @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 body.screen-menu:not(.no-ticker) #menu { padding-bottom: max(56px, env(safe-area-inset-bottom)); }
@@ -239,7 +240,7 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
 @media (max-width: 420px) {
   .stats { grid-template-columns: auto 1fr; gap: 6px 10px; }
   .card-head .plate { width: 56px; height: 40px; }
-  .bookmark small { display: none; }
+  .bookmark[aria-checked="true"] small { display: none; }
 }
 @media (max-height: 560px) and (min-width: 600px) {
   #play {
