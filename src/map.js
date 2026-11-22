@@ -11,7 +11,6 @@
   const lonOf = x => PJ ? PJ.lon0 + x * PJ.sx / W : x / PX_PER_DEG - 180;
   const latOf = y => PJ ? (2.5 * Math.atan(Math.exp((PJ.y0 - y) / PJ.k / 1.25)) - 0.625 * Math.PI) / RAD : WM.latTop - y / PX_PER_DEG;
 
-  const ZOOM = 2; // CSS pixels per map pixel
   // owner grid: -1 ocean, -2 ice, >=0 nation id
   function decodeOwner() {
     const owner = new Int16Array(W * H);
@@ -242,6 +241,7 @@
     let fontReady = !document.fonts;   // set once the pixel font has loaded
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
+    let zoom = 2; // CSS pixels per map pixel: 1 shows the wide world (title screen), 2 the HOI4-like close view
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, lastBeat = 0, ready = false, rafId = 0;
 
@@ -254,7 +254,7 @@
       screen.width = Math.round(window.innerWidth * dpr);
       screen.height = Math.round(window.innerHeight * dpr);
       // about two screen pixels per map pixel (chunky, HOI4-like zoom), never leaving a gap above/below the map
-      scale = Math.max(Math.ceil(screen.height / H), Math.round(ZOOM * dpr));
+      scale = Math.max(Math.ceil(screen.height / H), Math.round(zoom * dpr));
       viewW = screen.width / scale; viewH = screen.height / scale;
       ctx.imageSmoothingEnabled = false;
       if (centre !== null) offset = (((centre - viewW / 2) % W) + W) % W;
@@ -529,6 +529,7 @@
       // --- screens ---
       setAutoScroll(v) { autoScroll = v; wake(); },
       // Title-screen ambience: blinking capitals and aircraft. Off elsewhere so the loop can idle.
+      setZoom(z) { if (z !== zoom) { zoom = z; resize(); } },
       setAmbient(v) { if (ambient !== v) { ambient = v; force = true; draw(); wake(); } },
       // Nation id under a viewport point (CSS px), or -1 for sea/ice.
       pick(clientX, clientY) {
