@@ -988,3 +988,35 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 .top-back { width: auto; padding: 0 14px; font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: #f2ead8;
   background: linear-gradient(180deg, #3a3f45, #23272b); border: 2px solid #8a6d2f; }
 .startdate { color: #f2ead8; background: #0e1012; border: 2px solid #8a6d2f; }
+
+/* ---- theme round 3 (Sol 7.9) ---- */
+/* resource names on hover, keyboard focus and tap (touch focuses the counter) */
+.cbar.hoi .cres { overflow: visible; }
+.cbar.hoi .cres li { position: relative; }
+.cbar.hoi .cres li:is(:hover, :focus-visible, :focus)::after { content: attr(data-name); position: absolute; left: 0; top: calc(100% + 4px); z-index: 4; white-space: nowrap;
+  font: 700 11px "Courier New", Courier, var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: #2a2520;
+  background: #f3ead2; border: 2px solid #8a6d2f; padding: 3px 6px; box-shadow: 2px 2px 0 rgba(0,0,0,0.5); pointer-events: none; }
+.cbar.hoi .cres li:focus { outline: 2px dashed #e8c878; outline-offset: 1px; }
+/* the order book is not a map: no scale line */
+.cbuild::after { content: "MINISTRY OF WORKS \A ORDER BOOK 1936"; }
+/* 1. landscape bar: flag | resources over departments | clock over system, in three columns */
+@media (max-height: 560px) and (min-width: 600px) {
+  .cbar.hoi { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .cbar.hoi .cflag { grid-column: 1; grid-row: 1 / 3; }
+  .cbar.hoi .cmid { grid-column: 2; grid-row: 1 / 3; }
+  .cbar.hoi .cright { grid-column: 3; grid-row: 1 / 3; }
+  .cbar.hoi .cres { overflow-x: auto; }
+  /* 2. construction: the three choices in one row, key beside its scale, room for orders */
+  .cbuild .cb-pick { grid-template-columns: repeat(3, 1fr); }
+  .cbuild .cb-pick button { min-height: 30px; padding: 0 4px; justify-content: center; }
+  .cbuild .cb-pick button span { font-size: 9px; }
+  .cbuild .cb-key { display: inline; }
+  .cbuild .cb-legend { grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; }
+  .cbuild .cb-legend i { grid-column: 1; }
+  .cbuild .cq-list { min-height: 40px; }
+  /* 3. Tear sits in the slot row; the memo line leaves room for it */
+  .printer .close { top: -4px; }
+  .sheet .memo { padding-right: 58px; }
+}
+@media (max-height: 560px) and (min-width: 600px) { .cflag .ideo { display: none; } }
+@media (max-width: 860px) { .cflag .ideo { display: none; } }

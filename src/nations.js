@@ -36,6 +36,6 @@ window.NATIONS = {
     Mexico: "democratic", Greece: "nonaligned", Bulgaria: "nonaligned",
   },
   // headlines for nations without their own list ({N} = nation name)
-  minorNews: ["{N} WATCHES EUROPE WITH CONCERN", "{N} CABINET DEBATES THE DEFENCE BUDGET", "{N} SIGNS A NEW TRADE AGREEMENT", "{N} ARMY HOLDS AUTUMN MANOEUVRES"],
+  minorNews: ["{N} WATCHES EUROPE WITH CONCERN", "CABINET IN {N} DEBATES THE DEFENCE BUDGET", "{N} SIGNS A NEW TRADE AGREEMENT", "ARMY OF {N} HOLDS WINTER EXERCISES"],
   ideologyLabel: { democratic: "Democratic", fascist: "Fascist", communist: "Communist", nonaligned: "Non-aligned" },
 };
