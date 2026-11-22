@@ -166,16 +166,10 @@
     const slots = game.slotsOf(s);
     return slots ? (s.civ + s.mil + game.queued(s, "civ") + game.queued(s, "mil")) / slots : 1;
   }
-  // map dressing: a red pin on your capital, grease-pencil circles round states with work queued
+  // map dressing: grease-pencil circles round states with work queued
   function paintMarks() {
     if (!game) return;
-    const pins = [];
-    const info = WM.info && WM.info[game.player.id];
-    const cap = info && info.capital ? game.states.findIndex(s => s.id === info.capital) + 1 : 0;
-    const major = (window.NATIONS?.majors || []).find(n => n.name === game.player.name);
-    const c = (cap && map.stateCentre(cap)) || major?.capital;
-    if (c) pins.push({ lon: c[0], lat: c[1], colour: "#c8372d" });
-    map.setPins(pins);
+    map.setPins([]); // no capital pin (owner's call); pins stay available for army orders later
     const seen = new Set(), marks = [];
     for (const p of game.construction.list()) {
       if (seen.has(p.stateId)) continue;
