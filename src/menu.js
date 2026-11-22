@@ -449,6 +449,7 @@
     const saves = readSaves();
     const list = $("save-slots");
     list.textContent = "";
+    $("slots-h").hidden = true;
     if (saves.every(s => !s)) {
       const li = document.createElement("li");
       li.className = "empty-state";
@@ -456,10 +457,7 @@
       list.appendChild(li);
       return;
     }
-    const head = document.createElement("li");
-    head.className = "slots-head";
-    head.textContent = "Save slots";
-    list.appendChild(head);
+    $("slots-h").hidden = false;
     for (let i = 0; i < 3; i++) {
       const s = saves[i];
       const li = document.createElement("li");

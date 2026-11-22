@@ -88,7 +88,7 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .slot.empty { border-style: dashed; }
 .slot.empty b { color: var(--steel-edge); }
 .empty-state { font: 15px var(--mono); color: var(--steel); padding: 6px 0; }
-.slots-head { font: 600 13px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass); }
+.slots-head { margin-bottom: 8px; font: 600 13px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass); }
 
 /* text fields */
 .field { display: grid; gap: 8px; margin-bottom: 16px; }

@@ -205,23 +205,39 @@
       }
     }
 
-    // nation name plate on the map: pixel font, dark plate, brass rim
+    // nation name plate on the map: pixel font, dark plate, brass rim.
+    // Metrics are cached per text/size/font-readiness; the border is a whole number of backing pixels.
+    let labelMetrics = null;
+    function labelLayout(text) {
+      const px = Math.round(8 * dpr) * Math.max(1, Math.round(scale / (2 * dpr))); // crisp multiple of 8px
+      const ready = document.fonts ? document.fonts.check('8px "Press Start 2P"') : true;
+      const key = text + "|" + px + "|" + ready;
+      if (!labelMetrics || labelMetrics.key !== key) {
+        ctx.font = px + 'px "Press Start 2P", monospace';
+        const w = Math.ceil(ctx.measureText(text).width);
+        const pad = Math.round(px * 0.6), rim = Math.max(1, Math.round(dpr));
+        labelMetrics = { key, px, w, pad, rim, font: ctx.font };
+      }
+      return labelMetrics;
+    }
     function drawLabel(ox, oys, SW) {
       const { text, lon, lat } = highlightLabel;
-      const px = Math.round(8 * dpr) * Math.max(1, Math.round(scale / (2 * dpr))); // crisp multiple of 8px
-      ctx.font = px + 'px "Press Start 2P", monospace';
-      const w = Math.ceil(ctx.measureText(text).width), pad = Math.round(px * 0.6);
+      const { px, w, pad, rim, font } = labelLayout(text);
+      const bw = w + pad * 2, bh = px + pad * 2;
       const mx = Math.round((lon + 180) * PX_PER_DEG * scale) - ox, my = Math.round((WM.latTop - lat) * PX_PER_DEG * scale) - oys;
+      const ly = my + Math.round(px * 1.4);
       for (let x = ((mx % SW) + SW) % SW - SW; x < screen.width + SW; x += SW) {
-        const lx = x - Math.round(w / 2) - pad, ly = my + Math.round(px * 1.4);
-        if (lx > screen.width || lx + w + pad * 2 < 0) continue;
-        ctx.fillStyle = "#0b0b0b"; ctx.fillRect(lx - 2 * dpr, ly - 2 * dpr, w + pad * 2 + 4 * dpr, px + pad * 2 + 4 * dpr);
-        ctx.fillStyle = "#c9a45a"; ctx.fillRect(lx, ly, w + pad * 2, px + pad * 2);
-        ctx.fillStyle = "#0b0b0b"; ctx.fillRect(lx + dpr, ly + dpr, w + pad * 2 - 2 * dpr, px + pad * 2 - 2 * dpr);
-        ctx.fillStyle = "#e9eef2"; ctx.textBaseline = "top";
+        const lx = x - Math.round(w / 2) - pad;
+        if (lx > screen.width || lx + bw < 0) continue; // off-screen copies cost nothing
+        ctx.fillStyle = "#0b0b0b"; ctx.fillRect(lx - 2 * rim, ly - 2 * rim, bw + 4 * rim, bh + 4 * rim);
+        ctx.fillStyle = "#c9a45a"; ctx.fillRect(lx, ly, bw, bh);
+        ctx.fillStyle = "#0b0b0b"; ctx.fillRect(lx + rim, ly + rim, bw - 2 * rim, bh - 2 * rim);
+        ctx.font = font; ctx.fillStyle = "#e9eef2"; ctx.textBaseline = "top";
         ctx.fillText(text, lx + pad, ly + pad);
       }
     }
+    // when the pixel font finishes loading, re-measure and redraw once (even if the map is idle)
+    document.fonts?.ready.then(() => { if (destroyed) return; labelMetrics = null; force = true; draw(); });
 
     function drawPlane(ox, oys, SW) {
       // dotted contrail, fading with age
