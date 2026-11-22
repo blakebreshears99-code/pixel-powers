@@ -356,6 +356,8 @@
         if (rafId) cancelAnimationFrame(rafId);
         rafId = 0; paused = true; destroyed = true;
         if (resizeQueued) cancelAnimationFrame(resizeQueued);
+        if (panDrawQueued) cancelAnimationFrame(panDrawQueued);
+        resizeQueued = panDrawQueued = 0;
         window.removeEventListener("resize", onResize);
         motionQuery.removeEventListener?.("change", onMotion);
       },

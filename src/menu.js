@@ -92,8 +92,9 @@
   let current = "menu", lastMenuButton = null;
   const onEnter = {}, onLeave = {};
 
+  const isScreen = name => typeof name === "string" && Object.hasOwn(screens, name);
   function show(name, { push = true } = {}) {
-    if (!screens[name] || name === current) return;
+    if (!isScreen(name) || name === current) return;
     hideToast();
     const prev = current;
     screens[prev].hidden = true;
@@ -105,7 +106,7 @@
     if (push) history.pushState({ screen: name }, "", name === "menu" ? location.pathname + location.search : "#" + name);
     applySettings("screen");
     // focus: a screen's preferred control, or the button that opened it when returning to the menu
-    const target = name === "menu" ? (lastMenuButton || screens.menu.querySelector(".btn"))
+    const target = name === "menu" ? (screens.menu.querySelector('[data-go="' + prev + '"]') || lastMenuButton || screens.menu.querySelector(".btn"))
       : focusTarget[name]?.() || screens[name].querySelector("button:not([disabled]):not([tabindex='-1']), input:not([disabled])");
     target?.focus({ preventScroll: true });
   }
@@ -114,7 +115,7 @@
     if (history.state?.screen && history.state.screen !== "menu") history.back();
     else show("menu", { push: false });
   }
-  window.addEventListener("popstate", e => show(e.state?.screen || "menu", { push: false }));
+  window.addEventListener("popstate", e => show(isScreen(e.state?.screen) ? e.state.screen : "menu", { push: false }));
 
   document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
     lastMenuButton = b;
@@ -173,8 +174,9 @@
       if (id < 0) {
         const hits = WM.nations.map((n, i) => [n[0].toLowerCase(), i]).filter(([n]) => n.startsWith(q));
         if (hits.length === 1) id = hits[0][1];
+        else if (hits.length > 1) { findMsg.textContent = hits.length + " nations start with that - type a few more letters."; return; }
       }
-      if (id >= 0) { select(id); find.value = ""; findMsg.textContent = ""; }
+      if (id >= 0) { select(id); find.value = WM.nations[id][0]; find.select(); findMsg.textContent = ""; }
       else findMsg.textContent = 'No nation matches "' + find.value.trim() + '".';
     };
     find.addEventListener("change", pickTyped);
@@ -237,7 +239,7 @@
     const canvas = $("world");
     let drag = null;
     canvas.addEventListener("pointerdown", e => {
-      if (current !== "play" || !map || !e.isPrimary || drag) return;
+      if (current !== "play" || !map || !e.isPrimary || e.button !== 0 || drag) return;
       drag = { x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY, moved: false, id: e.pointerId };
       canvas.setPointerCapture(e.pointerId);
     });
@@ -400,7 +402,13 @@
 
   // Routing on load: the base history entry is always the menu, so Back from any screen lands there.
   // Opening (or reloading) index.html#options restores that screen on top of it.
-  const initial = location.hash.slice(1);
-  history.replaceState({ screen: "menu" }, "", location.pathname + location.search);
-  if (initial && initial !== "menu" && screens[initial]) show(initial);
+  if (isScreen(history.state?.screen)) {
+    // reload of an entry this app created: reuse it as-is, no new history entries
+    if (history.state.screen !== "menu") show(history.state.screen, { push: false });
+  } else {
+    // fresh visit or deep link (index.html#options): menu base entry, then the requested screen on top
+    const initial = location.hash.slice(1);
+    history.replaceState({ screen: "menu" }, "", location.pathname + location.search);
+    if (initial !== "menu" && isScreen(initial)) show(initial);
+  }
 })();
