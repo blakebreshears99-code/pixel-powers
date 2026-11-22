@@ -2,7 +2,15 @@
 // A start date (src/game/start1936.js) is plain data, so another start date (e.g. 1930) is
 // just another data file: what each nation has already researched, focused, legislated.
 (function (root) {
-  const Clock = typeof module !== "undefined" && module.exports ? require("./clock.js") : root.PPClock;
+  const node = typeof module !== "undefined" && module.exports;
+  const Clock = node ? require("./clock.js") : root.PPClock;
+  const Construction = node ? require("./construction.js") : root.PPConstruction;
+  const Save = node ? require("./save.js") : root.PPSave;
+
+  // building slots per state type (civ + mil factories share them), as in HOI4's state categories
+  const SLOTS = { wasteland: 0, enclave: 0, tiny_island: 0, small_island: 1, pastoral: 1, rural: 2, town: 4,
+    large_town: 5, city: 6, large_city: 8, metropolis: 10, megalopolis: 12 };
+  const MAX_INFRA = 5;
 
   // game hours per real second at speeds 0 (paused) .. 3
   const SPEEDS = [0, 6, 24, 96];
@@ -17,7 +25,7 @@
    * player: index into map.nations
    * estimate(id): fallback { civ, mil, manpower } for maps without state industry data
    */
-  function createGame({ map, states, start, player, estimate }) {
+  function createGame({ map, states, start, player, estimate, save }) {
     const clock = Clock.createClock(start.date);
     const nations = map.nations.map(([name, color, tag], i) => {
       const info = (map.info && map.info[i]) || {};
@@ -52,13 +60,46 @@
       const n = nations[id];
       let civ = 0, mil = 0, population = 0;
       if (hasIndustry) for (const s of n.states) { civ += s.civ; mil += s.mil; population += s.manpower; }
-      else if (estimate) ({ civ, mil, population } = estimate(id));
+      else if (estimate) {
+        ({ civ, mil, population } = estimate(id));
+        for (const s of n.states) { civ += s.civ; mil += s.mil; } // factories built during the game
+      }
       const rate = CONSCRIPTION[n.laws.conscription] || CONSCRIPTION.volunteer;
       return { civ, mil, population, manpower: Math.round(population * rate), politicalPower: n.politicalPower, stability: n.stability };
     }
 
+    // ---- construction (the player's queue; AI nations come with the AI) ----
+    const construction = Construction.createQueue();
+    const slotsOf = s => (s.category in SLOTS ? SLOTS[s.category] : 4);
+    const queued = (s, type) => construction.list().filter(p => p.stateId === s.index && p.type === type).length;
+    // why a state can't take a building of this type, or null when it can
+    function canBuild(type, index) {
+      const s = stateList[index - 1];
+      if (!s || s.owner !== game.player.id) return "Not your territory";
+      if (type === "infra") return s.infra + queued(s, "infra") >= MAX_INFRA ? "Infrastructure is at maximum" : null;
+      if (type !== "civ" && type !== "mil") return "Unknown building";
+      const used = s.civ + s.mil + queued(s, "civ") + queued(s, "mil");
+      return used >= slotsOf(s) ? "No free building slots" : null;
+    }
+    function build(type, index) {
+      const why = canBuild(type, index);
+      if (why) return { ok: false, why };
+      return { ok: true, project: construction.add(type, index) };
+    }
+    const builtHooks = [];
+    function runConstruction() {
+      const done = construction.dailyTick(resources(game.player.id).civ);
+      for (const d of done) {
+        const s = stateList[d.stateId - 1];
+        if (!s) continue;
+        if (d.type === "infra") s.infra = Math.min(MAX_INFRA, s.infra + 1); else s[d.type] += 1;
+        for (const fn of builtHooks) fn(d, s);
+      }
+    }
+
     const dayHooks = [];
     clock.onDay(date => {
+      runConstruction();
       for (const n of nations) n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY);
       for (const fn of dayHooks) fn(date);
     });
@@ -67,7 +108,21 @@
     const game = {
       clock, nations, states: stateList, player: nations[player], hasIndustry,
       speed: 1, paused: true,
-      resources,
+      resources, construction, canBuild, build, slotsOf, queued,
+      onBuilt(fn) { builtHooks.push(fn); },
+      // everything that changes during play, as plain data for PPSave
+      toSave() {
+        return {
+          start: start.id, date: clock.now(), player: game.player.id, speed: game.speed,
+          nations: nations.map(n => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws })),
+          states: stateList.map(s => [s.civ, s.mil, s.infra]),
+          construction: construction.list(),
+        };
+      },
+      serialize() {
+        const d = clock.now();
+        return Save.serialize(game.toSave(), { nation: game.player.fullName, tag: game.player.tag, date: d, savedAt: Date.now() });
+      },
       onDay(fn) { dayHooks.push(fn); },
       setSpeed(s) { game.speed = Math.max(1, Math.min(3, s | 0)); },
       setPaused(p) { game.paused = !!p; },
@@ -81,10 +136,25 @@
         return hours;
       },
     };
+    if (save) {
+      save.nations.forEach((v, i) => { const n = nations[i]; if (!n) return; n.politicalPower = v.pp; n.stability = v.stability; n.laws = v.laws; });
+      save.states.forEach(([c, m, inf], i) => { const st = stateList[i]; if (!st) return; st.civ = c; st.mil = m; st.infra = inf; });
+      construction.load(save.construction || []);
+      if (save.speed) game.speed = save.speed;
+    }
     return game;
   }
 
-  const api = { createGame, SPEEDS, CONSCRIPTION };
+  // a game from a save string: { game } or throws with a readable message
+  function loadGame(text, { map, states, starts, estimate }) {
+    const { meta, state } = Save.deserialize(text);
+    const start = starts[state.start];
+    if (!start) throw new Error("This save needs start date " + state.start + ", which this version doesn't have.");
+    const game = createGame({ map, states, start: { ...start, date: state.date }, player: state.player, estimate, save: state });
+    return { game, meta };
+  }
+
+  const api = { createGame, loadGame, SPEEDS, CONSCRIPTION, SLOTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PPGame = api;
 })(typeof window !== "undefined" ? window : globalThis);

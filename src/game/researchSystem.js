@@ -1,0 +1,75 @@
+// Adopted from Inkling 2 Mini's draft local/drafts/researchSystem.js (tested; see tests/researchSystem.test.js).
+(function (root) {
+  "use strict";
+  const { researchDays } = (typeof module !== "undefined" && module.exports ? require("./research.js") : root.PPResearch);
+
+  function createResearch({ techs, slots, researched = [] }) {
+    const techById = new Map();
+    for (const t of techs) {
+      techById.set(t.id, t);
+    }
+
+    const done = new Set(researched);
+    const activeSlots = new Map(); // id -> daysLeft
+
+    function canResearch(id) {
+      const tech = techById.get(id);
+      if (!tech) return false;
+      if (done.has(id)) return false;
+      if (activeSlots.has(id)) return false;
+      for (const req of (tech.requires || [])) {
+        if (!done.has(req)) return false;
+      }
+      return true;
+    }
+
+    function start(id, currentYear, bonusPercent = 0) {
+      if (!canResearch(id)) {
+        throw new Error(`Cannot start research on ${id}`);
+      }
+      if (activeSlots.size >= slots) {
+        throw new Error('No free research slot');
+      }
+      const tech = techById.get(id);
+      activeSlots.set(id, researchDays(tech, currentYear, bonusPercent));
+      return true;
+    }
+
+    function cancel(id) {
+      if (activeSlots.has(id)) {
+        activeSlots.delete(id);
+        return true;
+      }
+      return false;
+    }
+
+    function dailyTick() {
+      const finished = [];
+      for (const [id, days] of [...activeSlots.entries()]) {
+        const next = days - 1;
+        if (next <= 0) {
+          activeSlots.delete(id);
+          done.add(id);
+          finished.push(id);
+        } else {
+          activeSlots.set(id, next);
+        }
+      }
+      return finished;
+    }
+
+    function active() {
+      return [...activeSlots.entries()].map(([id, daysLeft]) => ({ id, daysLeft }));
+    }
+
+    function isResearched(id) {
+      return done.has(id);
+    }
+
+    return { canResearch, start, cancel, dailyTick, active, isResearched };
+  }
+
+  const api = { createResearch };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.PPResearchSystem = api;
+})(typeof window !== "undefined" ? window : globalThis);

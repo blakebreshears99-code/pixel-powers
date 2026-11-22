@@ -523,7 +523,7 @@
     if (saves.every(s => !s)) {
       const li = document.createElement("li");
       li.className = "empty-state";
-      li.textContent = "No saved games yet - loading arrives with the campaign map.";
+      li.textContent = "No saved games yet. Start a campaign from Play - it saves every month.";
       list.appendChild(li);
       return;
     }
@@ -535,7 +535,14 @@
       const b = document.createElement("b"), small = document.createElement("small");
       b.textContent = s ? s.nation : "Slot " + (i + 1);
       small.textContent = s ? s.date : "Empty";
-      li.append(b, small);
+      if (s && window.PPCampaign) {
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = "slot-load";
+        btn.setAttribute("aria-label", "Load " + s.nation + ", " + s.date);
+        btn.append(b, small);
+        btn.addEventListener("click", () => window.PPCampaign.loadSlot(i));
+        li.append(btn);
+      } else li.append(b, small);
       list.appendChild(li);
     }
   };

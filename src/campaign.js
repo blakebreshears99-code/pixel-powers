@@ -34,8 +34,15 @@
     try { ws = await loadStates(); } catch (e) { console.error(e); app.toast("State data failed to load - reload and try again."); return; }
     map.loadStates(ws);
     const start = (window.PP_STARTS || {})["1936"];
-    game = window.PPGame.createGame({ map: WM, states: ws.states, start, player: nationId, estimate: app.estimate });
-    game.onDay(renderBar);
+    setup(window.PPGame.createGame({ map: WM, states: ws.states, start, player: nationId, estimate: app.estimate }));
+    slot = -1;
+    app.show("campaign");
+  }
+  function setup(g) {
+    game = g;
+    game.onDay(() => { renderBar(); renderQueue(); });
+    game.onBuilt((d, s) => { app.toast((NAMES[d.type] || "Building") + " finished in " + s.name); if (selectedState === s.index) renderPanel(); });
+    game.clock.onMonth(() => saveNow(true));
     const p = game.player;
     $("c-name").textContent = p.fullName;
     $("c-tag").textContent = p.tag;
@@ -45,7 +52,7 @@
     ideo.className = "ideo " + p.ideology;
     closePanel();
     renderBar();
-    app.show("campaign");
+    renderQueue();
   }
 
   // ---------- top bar ----------
@@ -106,7 +113,81 @@
     $("sp-infra").textContent = s.infra ? s.infra + " / 5" : "-";
     const vp = (s.vp || []).reduce((a, [, v]) => a + v, 0);
     $("sp-vp").textContent = vp || "-";
-    $("sp-yours").hidden = !owner || owner.id !== game.player.id;
+    const mine = !!owner && owner.id === game.player.id;
+    $("sp-yours").hidden = !mine;
+    const used = s.civ + s.mil, slots = game.slotsOf(s);
+    $("sp-slots").textContent = used + " / " + slots;
+    $("sp-build").hidden = !mine;
+    if (mine) document.querySelectorAll("#sp-build [data-build]").forEach(b => {
+      const why = game.canBuild(b.dataset.build, s.index);
+      b.disabled = !!why;
+      b.title = why || "Queue it - civilian factories build it over time";
+    });
+  }
+  document.querySelectorAll("#sp-build [data-build]").forEach(b => b.addEventListener("click", () => {
+    const r = game.build(b.dataset.build, selectedState);
+    $("sp-why").textContent = r.ok ? "" : r.why;
+    if (r.ok) app.sfx.click();
+    renderPanel(); renderQueue();
+  }));
+
+  // ---------- construction queue ----------
+  const NAMES = { civ: "Civ. factory", mil: "Mil. factory", infra: "Infrastructure" };
+  function renderQueue() {
+    const list = game.construction.list(), box = $("cq-list");
+    $("c-queue").hidden = !list.length;
+    box.textContent = "";
+    const civ = game.resources(game.player.id).civ;
+    let left = civ;
+    for (const p of list) {
+      const s = game.states[p.stateId - 1], cost = window.PPConstruction.COST[p.type];
+      const share = Math.min(15, Math.max(0, left)); left -= share;
+      const li = document.createElement("li");
+      li.className = "cq-item " + p.type;
+      const days = share ? Math.ceil((cost - p.progress) / (share * 5)) : null;
+      li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-' + p.type + '"/></svg>'
+        + '<span class="cq-what"></span><span class="cq-days"></span><i class="cq-bar"><b style="width:' + Math.floor(100 * p.progress / cost) + '%"></b></i>';
+      li.querySelector(".cq-what").textContent = NAMES[p.type] + " - " + (s ? s.name : "?");
+      li.querySelector(".cq-days").textContent = days ? days + "d" : "waiting";
+      const x = document.createElement("button");
+      x.type = "button"; x.className = "cq-x"; x.textContent = "\u00d7";
+      x.setAttribute("aria-label", "Cancel " + NAMES[p.type] + " in " + (s ? s.name : "state"));
+      x.addEventListener("click", () => { game.construction.remove(p.id); renderQueue(); if (selectedState) renderPanel(); });
+      li.appendChild(x);
+      box.appendChild(li);
+    }
+  }
+
+  // ---------- saving: a slot per campaign, autosave every month ----------
+  let slot = -1;
+  const readSlots = () => { try { const a = JSON.parse(localStorage.getItem("pp.saves") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  function saveNow(quiet) {
+    if (!game) return false;
+    const slots = readSlots();
+    while (slots.length < 3) slots.push(null);
+    if (slot < 0) { // first save: an empty slot, else the oldest
+      slot = slots.findIndex(x => !x);
+      if (slot < 0) slot = slots.reduce((o, x, i) => (x.savedAt < slots[o].savedAt ? i : o), 0);
+    }
+    try {
+      slots[slot] = { nation: game.player.fullName, tag: game.player.tag, date: game.clock.label().replace(/^\d\d:00, /, ""), savedAt: Date.now(), text: game.serialize() };
+      localStorage.setItem("pp.saves", JSON.stringify(slots));
+      if (!quiet) app.toast("Saved - " + slots[slot].date);
+      return true;
+    } catch (e) { console.error(e); app.toast("Could not save: " + e.message); return false; }
+  }
+  async function loadSlot(i) {
+    const s = readSlots()[i];
+    if (!s || !s.text) return;
+    let ws;
+    try { ws = await loadStates(); } catch (e) { app.toast("State data failed to load - reload and try again."); return; }
+    try {
+      const { game: g } = window.PPGame.loadGame(s.text, { map: WM, states: ws.states, starts: window.PP_STARTS || {}, estimate: app.estimate });
+      map.loadStates(ws);
+      setup(g);
+      slot = i;
+      app.show("campaign");
+    } catch (e) { console.error(e); app.toast("This save can't be loaded: " + e.message); }
   }
   function openPanel(index) {
     selectedState = index;
@@ -184,7 +265,8 @@
   function closeLeave() { $("c-leave").hidden = true; setPaused(wasPaused); $("c-menu").focus(); }
   $("c-menu").addEventListener("click", askLeave);
   $("c-stay").addEventListener("click", closeLeave);
-  $("c-leave-go").addEventListener("click", () => { $("c-leave").hidden = true; app.back(); });
+  $("c-leave-go").addEventListener("click", () => { saveNow(true); $("c-leave").hidden = true; app.back(); });
+  $("c-save").addEventListener("click", () => saveNow(false));
   document.addEventListener("keydown", e => {
     if (app.current !== "campaign" || !game) return;
     if (e.target.closest && e.target.closest("input, textarea")) return;
@@ -225,7 +307,7 @@
     canvas.style.cursor = "";
   };
 
-  window.PPCampaign = { begin, get game() { return game; } };
+  window.PPCampaign = { begin, loadSlot, save: saveNow, get game() { return game; } };
 
   // dev shortcut for screenshots/tests: index.html?campaign=Germany starts that nation's campaign directly
   const dev = new URLSearchParams(location.search).get("campaign");

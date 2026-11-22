@@ -44,4 +44,36 @@ const g2 = createGame({ map, states: states.map(s => ({ ...s, civ: 0, mil: 0 }))
 assert.strictEqual(g2.hasIndustry, false);
 assert.strictEqual(g2.resources(1).civ, 9);
 
+// construction: slots by state type, infra cap, completion adds the building
+const big = createGame({ map, states: states.map(s => ({ ...s, category: "town", infra: 4 })), start: START, player: 0 });
+const bb = big.states[0]; // Brandenburg: town = 4 slots, 9 used already
+assert.strictEqual(big.canBuild("civ", 1), "No free building slots");
+assert.strictEqual(big.canBuild("civ", 3), "Not your territory");
+const roomy = createGame({ map, states: [{ id: 1, name: "Saxony", owner: "GER", manpower: 1e6, civ: 30, mil: 0, infra: 4, category: "megalopolis" },
+  { id: 2, name: "X", owner: "GER", manpower: 1e6, civ: 0, mil: 0, infra: 4, category: "rural" }], start: START, player: 0 });
+assert.ok(roomy.build("infra", 2).ok);
+assert.strictEqual(roomy.canBuild("infra", 2), "Infrastructure is at maximum", "queued infra counts toward the cap");
+assert.ok(roomy.build("civ", 2).ok);
+let built = [];
+roomy.onBuilt(d => built.push(d.type));
+for (let d = 0; d < 300 && built.length < 2; d++) roomy.clock.advanceHours(24);
+assert.deepStrictEqual(built.sort(), ["civ", "infra"]);
+assert.strictEqual(roomy.states[1].civ, 1);
+assert.strictEqual(roomy.states[1].infra, 5);
+void bb;
+
+// save -> load round trip keeps date, political power, buildings and the queue
+roomy.build("mil", 1);
+roomy.clock.advanceHours(24 * 10);
+const text = roomy.serialize();
+const { loadGame } = require("../src/game/game.js");
+const { game: back, meta } = loadGame(text, { map, states: [{ id: 1, name: "Saxony", owner: "GER", manpower: 1e6, civ: 30, mil: 0, infra: 4, category: "megalopolis" },
+  { id: 2, name: "X", owner: "GER", manpower: 1e6, civ: 0, mil: 0, infra: 4, category: "rural" }], starts: { 1936: START } });
+assert.strictEqual(meta.tag, "GER");
+assert.deepStrictEqual(back.clock.now(), roomy.clock.now());
+assert.strictEqual(back.player.politicalPower, roomy.player.politicalPower);
+assert.deepStrictEqual(back.states.map(s => [s.civ, s.mil, s.infra]), roomy.states.map(s => [s.civ, s.mil, s.infra]));
+assert.deepStrictEqual(back.construction.list(), roomy.construction.list());
+assert.throws(() => loadGame(text.replace('"start":"1936"', '"start":"1930"'), { map, states, starts: { 1936: START } }), /1930/);
+
 console.log("all tests passed");
