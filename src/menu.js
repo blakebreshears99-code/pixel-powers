@@ -30,6 +30,7 @@
     $("nation-card").classList.toggle("expanded", open);
     $("card-more").setAttribute("aria-expanded", String(open));
     $("card-more").textContent = open ? "Fewer details" : "More details";
+    if (!open) onMotionPaused(); // collapsing mid-sentence finishes the (now hidden) typing and its ticks
   });
 
   // ---------- wire hold: read the headlines without pausing everything ----------
@@ -101,7 +102,8 @@
   function syncMotion() {
     const p = motionPaused();
     const tk = $("ticker");
-    if (p || tk.classList.contains("held")) tk.tabIndex = 0; else tk.removeAttribute("tabindex"); // paused headlines can be scrolled by keyboard
+    if (p || tk.classList.contains("held")) tk.tabIndex = 0;
+    else { tk.removeAttribute("tabindex"); tk.scrollLeft = 0; } // moving again: drop any held/paused scroll offset // paused headlines can be scrolled by keyboard
     body.classList.toggle("map-live", !!map);
     body.classList.toggle("paused", p);
     if (p) onMotionPaused();
@@ -375,12 +377,12 @@
       wrap.classList.remove("done");
       if (body.classList.contains("paused")) { out.textContent = text; wrap.classList.add("done"); return; }
       let i = 0;
-      const audible = wrap.offsetParent !== null; // checked once: hidden text never ticks
+      if (wrap.offsetParent === null) { out.textContent = text; wrap.classList.add("done"); return; } // hidden: no typing, no ticks
       out.textContent = "";
       typing = setInterval(() => {
         i += 2;
         out.textContent = text.slice(0, i);
-        if (i % 6 === 0 && audible) sfx.tick();
+        if (i % 6 === 0) sfx.tick();
         if (i >= text.length) { clearInterval(typing); typing = 0; wrap.classList.add("done"); }
       }, 28);
     }
