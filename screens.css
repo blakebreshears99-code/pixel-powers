@@ -31,7 +31,7 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .panel {
   background: var(--panel);
   border: 3px solid var(--ink);
-  box-shadow: inset 0 0 0 2px var(--steel-deep), 6px 6px 0 var(--ink);
+  box-shadow: inset 0 0 0 2px var(--steel-deep), 4px 4px 0 rgba(0,0,0,0.6);
   padding: 20px;
 }
 .h2 {
@@ -67,6 +67,10 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .dialog-body .note { margin-top: 12px; }
 /* dialogs: the body scrolls on its own, the action row below it never moves or covers content */
 .dialog-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+/* themed, always-visible thin scrollbars so overflowing panels are discoverable */
+.dialog-body, .card-body, .majors { scrollbar-width: thin; scrollbar-color: var(--steel-edge) transparent; }
+.card-body:focus-visible, .dialog-body:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
+.card .soon { flex: none; margin-top: 10px; }
 .dialog .actions { flex: none; margin-top: 16px; }
 .card .actions { flex: none; margin-top: 12px; }
 .dialog.small { width: min(420px, 100%); }
@@ -140,7 +144,8 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .bookmark small { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; }
 .bookmark[aria-checked="true"] { color: var(--steel-hi); box-shadow: inset 0 0 0 2px var(--brass), 4px 4px 0 var(--ink); }
 .bookmark[aria-checked="true"] b { color: var(--brass-hi); }
-.bookmark[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.bookmark[aria-disabled="true"] { opacity: 0.7; cursor: not-allowed; color: var(--steel-mid); }
+.bookmark[aria-disabled="true"] b { color: var(--steel-edge); }
 .bookmark:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
 
 .majors { grid-area: majors; align-self: start; max-height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; }

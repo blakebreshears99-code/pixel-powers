@@ -123,7 +123,7 @@
     const SPEED_CSS = 20; // on-screen CSS pixels per second, same feel at every scale and DPR
     let scale = 1, offset = 0, last = performance.now(), paused = motionQuery.matches;
     // settings + screen-driven state
-    let speedMul = 1, showCapitals = true, showPlanes = true, autoScroll = true;
+    let speedMul = 1, showCapitals = true, showPlanes = true, autoScroll = true, ambient = true;
     const highlightCache = new Map(), centreCache = new Map();
     let panDrawQueued = 0;
     // Rough centre of a nation (lon, lat); averages on the unit circle so date-line nations work.
@@ -178,7 +178,7 @@
       const oy = Math.max(0, Math.min(H - viewH, focusY - viewH / 2));
       const oys = Math.round(oy * scale);
       // only redraw when the visible image actually moved by a device pixel
-      const tick = Math.floor(animMs / 700);
+      const tick = ambient ? Math.floor(animMs / 700) : -1; // no blinking off the title screen
       const beat = tick % CAPITALS.length; // frozen clock while paused keeps the exact visible state
       if (plane.on) force = true; // the aircraft moves every frame while it is visible
       if (!force && ox === lastOx && oys === lastOys && screen.width === lastW && beat === lastBeat) return;
@@ -191,7 +191,7 @@
       if (showCapitals) {
         // staggered blink: each capital dims on its own beat, never all at once
         for (let ci = 0; ci < CAPITALS.length; ci++) {
-          if ((tick + ci) % CAPITALS.length === 0) continue;
+          if (tick >= 0 && (tick + ci) % CAPITALS.length === 0) continue;
           const [mx, my] = CAPITALS[ci];
           for (let x = Math.round(mx * scale) - ox - SW; x < screen.width + SW; x += SW) {
             if (x < -4 * scale || x > screen.width) continue;
@@ -266,10 +266,10 @@
       } else if (autoScroll) {
         offset = wrap(offset + (SPEED_CSS * speedMul * dpr / scale) * dt);
       }
-      stepPlane(dt);
+      if (ambient) stepPlane(dt);
       draw();
       // nothing left that can move: stop scheduling frames until something wakes the loop
-      if (!autoScroll && panTarget === null && !plane.on && !showPlanes && !showCapitals) return;
+      if (!autoScroll && panTarget === null && !plane.on && (!ambient || (!showPlanes && !showCapitals))) return;
       rafId = requestAnimationFrame(frame);
     }
     // restart the frame loop if it went idle (no-op while paused or already running)
@@ -318,6 +318,8 @@
       // --- settings ---
       // --- screens ---
       setAutoScroll(v) { autoScroll = v; wake(); },
+      // Title-screen ambience: blinking capitals and aircraft. Off elsewhere so the loop can idle.
+      setAmbient(v) { if (ambient !== v) { ambient = v; force = true; draw(); wake(); } },
       // Nation id under a viewport point (CSS px), or -1 for sea/ice.
       pick(clientX, clientY) {
         const mx = Math.floor(wrap((clientX * dpr + lastOx) / scale));

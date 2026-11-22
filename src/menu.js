@@ -102,6 +102,7 @@
         planes: settings.planes === "on" && current === "menu", // aircraft belong to the title screen only
       });
       map.setAutoScroll(current === "menu"); // the map holds still behind Play and dialogs
+      map.setAmbient(current === "menu");    // ...and stops blinking, so its frame loop can go idle
       if (!changed || changed === "motion") {
         if (settings.motion === "on") map.setPaused(false);
         else if (settings.motion === "off") map.setPaused(true);
@@ -118,7 +119,8 @@
   const onEnter = {}, onLeave = {};
 
   // history can be unavailable (sandboxed frames, some file:// setups): navigation still works without it
-  const hist = (fn, ...args) => { try { history[fn](...args); } catch (e) { /* no history support */ } };
+  const hist = (fn, ...args) => { try { history[fn](...args); return true; } catch (e) { return false; } };
+  let pushedEntries = 0; // in-app entries we actually created on top of the menu
   const isScreen = name => typeof name === "string" && Object.hasOwn(screens, name);
   function show(name, { push = true } = {}) {
     if (!isScreen(name) || name === current) return;
@@ -130,7 +132,7 @@
     current = name;
     onLeave[prev]?.();
     onEnter[name]?.();
-    if (push) hist("pushState", { screen: name }, "", name === "menu" ? location.pathname + location.search : "#" + name);
+    if (push && hist("pushState", { screen: name }, "", name === "menu" ? location.pathname + location.search : "#" + name)) pushedEntries++;
     applySettings("screen");
     // focus: a screen's preferred control, or the button that opened it when returning to the menu
     const target = name === "menu" ? (screens.menu.querySelector('[data-go="' + prev + '"]') || lastMenuButton || screens.menu.querySelector(".btn"))
@@ -139,13 +141,16 @@
   }
   // In-app Back mirrors the browser's Back button so the history stack stays consistent.
   function back() {
-    if (history.state?.screen && history.state.screen !== "menu") history.back();
-    else show("menu", { push: false });
+    if (pushedEntries > 0 && history.state?.screen && history.state.screen !== "menu") {
+      try { history.back(); return; } catch (e) { /* fall through */ }
+    }
+    show("menu", { push: false });
   }
   window.addEventListener("popstate", e => {
     // entries made by editing the address bar have no state: fall back to the (validated) fragment
     const hash = location.hash.slice(1);
     const name = isScreen(e.state?.screen) ? e.state.screen : isScreen(hash) ? hash : "menu";
+    pushedEntries = name === "menu" ? 0 : Math.max(pushedEntries, 1);
     if (!isScreen(e.state?.screen)) hist("replaceState", { screen: name }, ""); // adopt the entry so Back works from it
     show(name, { push: false });
   });
@@ -212,7 +217,12 @@
         if (count === 1) id = only;
         else if (count > 1) { findMsg.textContent = count + " nations start with that - type a few more letters."; return; }
       }
-      if (id >= 0) { select(id); find.value = WM.nations[id][0]; find.select(); findMsg.textContent = ""; }
+      if (id >= 0) {
+        select(id);
+        find.value = WM.nations[id][0];
+        if (!matchMedia("(pointer: coarse)").matches) find.select();
+        findMsg.textContent = "";
+      }
       else findMsg.textContent = 'No nation matches "' + find.value.trim() + '".';
     };
     find.addEventListener("input", e => {
@@ -223,6 +233,8 @@
       if (e.inputType === "insertReplacementText" || (e.inputType === undefined && exact)) pickTyped();
     });
     find.addEventListener("keydown", e => { if (e.key === "Enter") pickTyped(); });
+    // datalist picks in engines that don't send insertReplacementText: commit only an exact nation name
+    find.addEventListener("change", () => { if (lowerNames.includes(find.value.trim().toLowerCase())) pickTyped(); });
 
     function select(id) {
       if (!(id >= 0 && id < WM.nations.length)) return;
@@ -381,6 +393,16 @@
     } catch (e) { /* ignore */ }
     const list = $("save-slots");
     list.textContent = "";
+    if (saves.every(s => !s)) {
+      const li = document.createElement("li");
+      li.className = "slot empty";
+      const b = document.createElement("b"), small = document.createElement("small");
+      b.textContent = "No saved games";
+      small.textContent = "3 empty slots";
+      li.append(b, small);
+      list.appendChild(li);
+      return;
+    }
     for (let i = 0; i < 3; i++) {
       const s = saves[i];
       const li = document.createElement("li");
@@ -471,7 +493,10 @@
     const idle = !document.activeElement || document.activeElement === body || document.activeElement === document.documentElement;
     if (i < 0 && !idle) return;
     let next = null;
-    if (e.key === "ArrowDown") next = i < 0 ? 0 : (i + 1) % list.length;
+    const horizontal = document.activeElement?.classList.contains("nation") && getComputedStyle(document.activeElement.closest("ul")).display === "flex";
+    if (horizontal && e.key === "ArrowRight") next = (i + 1) % list.length;
+    else if (horizontal && e.key === "ArrowLeft") next = (i - 1 + list.length) % list.length;
+    else if (e.key === "ArrowDown") next = i < 0 ? 0 : (i + 1) % list.length;
     else if (e.key === "ArrowUp") next = i < 0 ? list.length - 1 : (i - 1 + list.length) % list.length;
     else if (e.key === "Home") next = 0;
     else if (e.key === "End") next = list.length - 1;
@@ -488,7 +513,7 @@
   // Opening (or reloading) index.html#options restores that screen on top of it.
   if (isScreen(history.state?.screen)) {
     // reload of an entry this app created: reuse it as-is, no new history entries
-    if (history.state.screen !== "menu") show(history.state.screen, { push: false });
+    if (history.state.screen !== "menu") { show(history.state.screen, { push: false }); pushedEntries = 1; }
   } else {
     // fresh visit or deep link (index.html#options): menu base entry, then the requested screen on top
     const initial = location.hash.slice(1);

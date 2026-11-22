@@ -47,7 +47,7 @@
     <aside class="panel majors" aria-label="Major powers">
       <div class="field find">
         <label for="find-nation">Find any nation</label>
-        <input id="find-nation" aria-label="Find any nation" type="text" list="all-nations" placeholder="Type a name" autocomplete="off" aria-describedby="find-msg">
+        <input id="find-nation" aria-label="Find any nation" autocorrect="off" autocapitalize="off" spellcheck="false" type="text" list="all-nations" placeholder="Type a name" autocomplete="off" aria-describedby="find-msg">
         <datalist id="all-nations"></datalist>
         <p id="find-msg" class="find-msg" aria-live="polite"></p>
       </div>
@@ -66,7 +66,7 @@
           <span class="ideo" id="card-ideo">-</span>
         </div>
       </div>
-      <div class="card-body">
+      <div class="card-body" tabindex="0" role="region" aria-label="Nation details">
       <dl class="stats">
         <dt>Leader</dt><dd id="card-leader">-</dd>
         <dt class="wide-only">Government</dt><dd class="wide-only" id="card-gov">-</dd>
@@ -77,8 +77,8 @@
         <dt>Difficulty</dt><dd id="card-diff">-</dd>
       </dl>
       <p class="blurb"><span id="card-blurb" class="sr">Pick a nation to lead from 1936.</span><span id="blurb-type" aria-hidden="true">Pick a nation to lead from 1936.</span><i class="caret" aria-hidden="true"></i></p>
-      <p class="soon" id="start-note">The campaign map is the next build - Start files your orders for it.</p>
       </div>
+      <p class="soon" id="start-note">The campaign map is the next build - Start files your orders for it.</p>
       <div class="actions">
         <button type="button" class="btn" data-back><span>Back</span></button>
         <button type="button" class="btn primary" id="start-game" aria-describedby="start-note"><span>Start</span></button>
@@ -194,7 +194,7 @@
     </div>
   </section>
 
-  <button type="button" id="pause" aria-pressed="false" aria-label="Pause animation" title="Pause animation" hidden><i aria-hidden="true"></i></button>
+  <button type="button" id="pause" aria-pressed="false" aria-label="Pause animations" title="Pause animations" hidden><i aria-hidden="true"></i></button>
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="src/worldmap.js" defer></script>
