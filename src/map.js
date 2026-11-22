@@ -19,7 +19,8 @@
     return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
   }
 
-  function build() {
+  const ZOOM = 2; // CSS pixels per map pixel
+  function build(lines) {
     // owner grid: -1 ocean, -2 ice, >=0 nation id
     const owner = new Int16Array(W * H);
     const raw = atob(WM.rle);
@@ -76,6 +77,7 @@
           let k = 1;
           if (e === -1 || w === -1 || s2 === -1 || nn === -1) k = 0.55;
           else if ((e >= 0 && e !== o) || (w >= 0 && w !== o) || (s2 >= 0 && s2 !== o) || (nn >= 0 && nn !== o)) k = 0.68;
+          else if (lines) k = lines[i] === 2 ? 0.8 : lines[i] === 1 ? 0.89 : 1; // state / province edges
           r = (c[0] + n) * k; g = (c[1] + n) * k; b = (c[2] + n) * k;
         }
         const k4 = i * 4;
@@ -99,7 +101,7 @@
         const edge = at(x + 1, y) !== id || at(x - 1, y) !== id || at(x, y + 1) !== id || at(x, y - 1) !== id;
         const k = (y * W + x) * 4;
         d[k] = d[k + 1] = d[k + 2] = 255;
-        d[k + 3] = edge ? 235 : 60;
+        d[k + 3] = edge ? 235 : 34; // light tint keeps the provinces readable
       }
     g.putImageData(img, 0, 0);
     return c;
@@ -117,7 +119,18 @@
     // validate the visible context before doing the expensive map build
     const ctx = screen.getContext("2d", { alpha: false });
     if (!ctx) throw new Error("2D canvas not available");
-    const { canvas: map, owner } = build();
+    let { canvas: map, owner } = build();
+    // province and state lines arrive a moment later (deflated in worldmap.js); repaint once they're in
+    if (WM.lines && window.DecompressionStream) {
+      const bytes = Uint8Array.from(atob(WM.lines), c => c.charCodeAt(0));
+      new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()
+        .then(buf => {
+          if (destroyed || buf.byteLength !== W * H) return;
+          map = build(new Uint8Array(buf)).canvas;
+          force = true; draw();
+        })
+        .catch(() => { /* lines are decoration; the map works without them */ });
+    }
     let destroyed = false;
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const SPEED_CSS = 20; // on-screen CSS pixels per second, same feel at every scale and DPR
@@ -141,7 +154,7 @@
     let highlightLabel = null; // { text, lon, lat } drawn at the selected nation
     let focusFx = 0.5, focusFy = 0.5; // where in the viewport (0..1) a panned-to point should land
     let fontReady = !document.fonts;   // set once the pixel font has loaded
-    let areas = null, focusLat = 32, panTarget = null, highlightCanvas = null;
+    let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, lastBeat = 0, ready = false, rafId = 0;
 
@@ -153,7 +166,8 @@
       dpr = Math.min(2, window.devicePixelRatio || 1); // decorative canvas: cap backing store on very high-DPR screens
       screen.width = Math.round(window.innerWidth * dpr);
       screen.height = Math.round(window.innerHeight * dpr);
-      scale = Math.max(1, Math.ceil(screen.height / H));
+      // about two screen pixels per map pixel (chunky, HOI4-like zoom), never leaving a gap above/below the map
+      scale = Math.max(Math.ceil(screen.height / H), Math.round(ZOOM * dpr));
       viewW = screen.width / scale; viewH = screen.height / scale;
       ctx.imageSmoothingEnabled = false;
       if (centre !== null) offset = (((centre - viewW / 2) % W) + W) % W;
@@ -412,7 +426,7 @@
         if (paused) { offset = target; panTarget = null; force = true; draw(); }
         else { panTarget = target; wake(); }
       },
-      resetView() { focusLat = 32; focusFx = focusFy = 0.5; panTarget = null; force = true; draw(); },
+      resetView() { focusLat = 42; focusFx = focusFy = 0.5; panTarget = null; force = true; draw(); },
       // Rough centre of a nation (lon, lat); averages on the unit circle so date-line nations work.
       centreOf(id) {
         if (centreCache.has(id)) return centreCache.get(id);

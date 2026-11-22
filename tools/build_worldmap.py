@@ -1,15 +1,22 @@
-"""Build src/worldmap.js from Natural Earth (world-atlas countries-50m TopoJSON).
+"""Build src/worldmap.js from Natural Earth data (public domain).
 
-Usage: python tools/build_worldmap.py path/to/countries-50m.json
-Source: https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json (public domain data)
+Usage: python tools/build_worldmap.py countries-10m.json admin1.geojson lakes.geojson
+Sources:
+  https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-10m.json
+  https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson
+  https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_lakes.geojson
 
 Modern countries are merged into their 1936 owners, then rasterized to a pixel owner grid.
+Province lines: real states (admin-1) split into generated provinces (seeded, warped Voronoi
+cells), stored as a deflated line mask (1 = province edge, 2 = state edge).
 """
-import base64, hashlib, json, sys
+import base64, hashlib, json, sys, zlib
+import numpy as np
+from scipy.spatial import cKDTree
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-PX_PER_DEG = 3
+PX_PER_DEG = 6
 LAT_TOP, LAT_BOTTOM = 80, -72
 W, H = 360 * PX_PER_DEG, (LAT_TOP - LAT_BOTTOM) * PX_PER_DEG
 
@@ -107,28 +114,116 @@ def decode(topo):
 def fix_1936(v, lon, lat, index):
     """Approximate 1936 borders where they differ from modern outlines. Returns a new id or None."""
     g = lambda n: index.get(n)
-    poland, germany, soviet = g("Poland"), g("Germany"), g("Soviet Union")
-    lithuania, finland = g("Lithuania"), g("Finland")
-    # Germany east of the Oder-Neisse line: Pomerania, Silesia, East Brandenburg (now Poland)
-    if v == poland:
-        if lat > 53.0 and lon < 17.4: return germany                      # Pomerania
-        if lat > 53.3 and lon > 19.4: return germany                      # southern East Prussia
-        if lat < 51.6 and lon < 18.6 and lat > 50.0: return germany       # Silesia
-        if 51.6 <= lat <= 53.0 and lon < 15.6: return germany             # East Brandenburg
-    # Kaliningrad (now Russia) was East Prussia
-    if v == soviet and 54.2 < lat < 55.4 and 19.5 < lon < 23.0: return germany
-    # Interwar Poland's eastern lands (now Belarus / Ukraine / Lithuania)
-    if v == soviet:
-        if 51.2 < lat < 55.8 and lon < 27.6: return poland                # western Belarus
-        if 48.0 < lat <= 51.2 and lon < 26.6: return poland               # Galicia / Volhynia
-    if v == lithuania and lat < 55.4 and lon > 24.6: return poland        # Vilnius region
-    # Finland held Karelia (Viipuri) and Petsamo
+    soviet, finland = g("Soviet Union"), g("Finland")
+    # Finland held the Karelian Isthmus (Viipuri) and Petsamo: parts of modern states, so boxes
     if v == soviet:
         if 60.4 < lat < 62.2 and 27.8 < lon < 30.8: return finland
         if 68.8 < lat < 70.0 and 28.4 < lon < 31.5: return finland
     return None
 
-def main(src):
+def geo_polys(geom):
+    if geom is None: return []
+    if geom["type"] == "Polygon": return [geom["coordinates"]]
+    if geom["type"] == "MultiPolygon": return geom["coordinates"]
+    return []
+
+def spacing(lon, lat):
+    """Target province size in pixels: dense in Europe, coarse in deserts, tundra and ice."""
+    if abs(lat) > 62: return 26
+    if -12 < lon < 45 and 34 < lat < 62: return 9                                          # Europe
+    if (-15 < lon < 32 and 14 < lat < 32) or (35 < lon < 60 and 15 < lat < 32): return 22   # Sahara, Arabia
+    if 118 < lon < 145 and -32 < lat < -18: return 22                                       # Australian interior
+    if 90 < lon < 115 and 38 < lat < 48: return 20                                          # Gobi
+    if (lon < -100 and lat > 52) or (60 < lon < 180 and lat > 52): return 18                # Canada, Siberia
+    return 13
+
+def provinces(owner, state, seed=1936):
+    """Province id per pixel: each admin-1 state split into warped Voronoi cells."""
+    rng = np.random.default_rng(seed)
+    land = owner >= 2
+    ys, xs = np.nonzero(land)
+    # seeds: one per jittered cell whose size follows spacing(); kept only on land
+    seeds = []
+    y = 0.0
+    while y < H:
+        la = LAT_TOP - y / PX_PER_DEG
+        row = spacing(0, la)
+        x = 0.0
+        while x < W:
+            sp = spacing(-180 + x / PX_PER_DEG, la)
+            sx, sy = x + rng.uniform(0, sp), y + rng.uniform(0, sp)
+            if rng.uniform() < min(1.0, row / sp) or sp <= row:
+                ix, iy = int(sx) % W, min(H - 1, int(sy))
+                if land[iy, ix]: seeds.append((sx % W, min(H - 1, sy)))
+            x += sp
+        y += 9
+    seeds = np.array(seeds)
+    # thin so vertical density follows the spacing as well (rows step by 9px)
+    sp_at = np.array([spacing(-180 + a / PX_PER_DEG, LAT_TOP - b / PX_PER_DEG) for a, b in seeds])
+    seeds = seeds[rng.uniform(size=len(seeds)) < 9 / sp_at]
+    # domain warp: smooth noise so cell edges wander like hand-drawn provinces
+    def noise(scale, amp, salt):
+        gw, gh = W // scale + 3, H // scale + 3
+        g = np.random.default_rng(seed + salt).uniform(-1, 1, (gh, gw))
+        fx, fy = xs / scale, ys / scale
+        x0, y0 = fx.astype(int), fy.astype(int)
+        tx, ty = fx - x0, fy - y0
+        tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+        a = g[y0, x0] * (1 - tx) + g[y0, x0 + 1] * tx
+        b = g[y0 + 1, x0] * (1 - tx) + g[y0 + 1, x0 + 1] * tx
+        return (a * (1 - ty) + b * ty) * amp
+    wx = xs + noise(7, 2.6, 1) + noise(3, 0.9, 2)
+    wy = ys + noise(7, 2.6, 3) + noise(3, 0.9, 4)
+    st = state[ys, xs]
+    seed_st = state[np.clip(seeds[:, 1].astype(int), 0, H - 1), seeds[:, 0].astype(int) % W]
+    prov = np.zeros(len(xs), np.int64)
+    next_id = 1
+    order = np.argsort(st, kind="stable")
+    bounds = np.flatnonzero(np.diff(st[order])) + 1
+    seed_order = np.argsort(seed_st, kind="stable")
+    seed_sorted = seed_st[seed_order]
+    all_tree = cKDTree(seeds)
+    for grp in np.split(order, bounds):
+        sid = st[grp[0]]
+        if sid == 0:  # land without state data: nearest of all seeds
+            _, k = all_tree.query(np.c_[wx[grp], wy[grp]])
+            prov[grp] = k + 10_000_000
+            continue
+        lo, hi = np.searchsorted(seed_sorted, sid), np.searchsorted(seed_sorted, sid, "right")
+        if hi - lo <= 1:
+            prov[grp] = next_id; next_id += 1
+            continue
+        _, k = cKDTree(seeds[seed_order[lo:hi]]).query(np.c_[wx[grp], wy[grp]])
+        prov[grp] = next_id + k; next_id += hi - lo
+    grid = np.zeros((H, W), np.int64)
+    grid[ys, xs] = prov
+    return grid
+
+def line_mask(owner, prov, state):
+    """1 = province edge, 2 = state edge; only inside one owner (country borders are drawn by the client)."""
+    m = np.zeros((H, W), np.uint8)
+    for dy, dx in ((0, 1), (1, 0)):
+        o2 = np.roll(owner, (-dy, -dx), (0, 1)); p2 = np.roll(prov, (-dy, -dx), (0, 1)); s2 = np.roll(state, (-dy, -dx), (0, 1))
+        if dy: o2[-1] = 0
+        same = (owner >= 2) & (o2 == owner)
+        m[same & (p2 != prov) & (m == 0)] = 1
+        m[same & (s2 != state)] = 2
+    return m
+
+# whole modern states that had a different owner in 1936: (country, state) -> 1936 owner
+STATE_1936 = {
+    ("Poland", "West Pomeranian"): "Germany", ("Poland", "Lubusz"): "Germany",
+    ("Poland", "Lower Silesian"): "Germany", ("Poland", "Opole"): "Germany",
+    ("Poland", "Warmian-Masurian"): "Germany", ("Russia", "Kaliningrad"): "Germany",
+    ("Belarus", "Grodno"): "Poland", ("Belarus", "Brest"): "Poland",
+    ("Ukraine", "Volyn"): "Poland", ("Ukraine", "Rivne"): "Poland", ("Ukraine", "L'viv"): "Poland",
+    ("Ukraine", "Ternopil'"): "Poland", ("Ukraine", "Ivano-Frankivs'k"): "Poland",
+    ("Lithuania", "Vilniaus"): "Poland",
+    ("Ukraine", "Chernivtsi"): "Romania", ("Ukraine", "Transcarpathia"): "Czechoslovakia",
+    ("China", "Heilongjiang"): "Manchukuo", ("China", "Jilin"): "Manchukuo", ("China", "Liaoning"): "Manchukuo",
+}
+
+def main(src, admin_src, lakes_src):
     topo = json.loads(Path(src).read_text(encoding="utf-8"))
     owner_of = {n: o for o, names in OWNERS.items() for n in names}
     nations = []  # index 0 = ocean, 1 = ice
@@ -181,7 +276,7 @@ def main(src):
         for x in range(W):
             lon = -180 + (x + 0.5) / PX_PER_DEG
             v = pix[x, y]
-            if v == china and lon > 117.5 and lat > 40.2 and not (lon < 122 and lat < 41.5):
+            if v == china and lon > 117.5 and lat > 41.5 and not (lat < 43 and lon > 121):
                 pix[x, y] = manchu
             else:
                 fixed = fix_1936(v, lon, lat, index)
@@ -189,8 +284,36 @@ def main(src):
                     pix[x, y] = fixed
     assert len(nations) + 2 < 256
 
+    # larger lakes become water
+    lakes = json.loads(Path(lakes_src).read_text(encoding="utf-8"))
+    for f in lakes["features"]:
+        if (f["properties"].get("scalerank") or 0) > 3: continue
+        for poly in geo_polys(f["geometry"]):
+            if len(poly[0]) >= 3: draw.polygon([px(lon, lat) for lon, lat in poly[0]], fill=0)
+
+    # states (admin-1) rasterized to ids, then split into provinces
+    admin = json.loads(Path(admin_src).read_text(encoding="utf-8"))
+    simg = Image.new("I", (W, H), 0)
+    sd = ImageDraw.Draw(simg)
+    for i, f in enumerate(admin["features"], start=1):
+        for poly in geo_polys(f["geometry"]):
+            if len(poly[0]) < 3: continue
+            for shift in (-360, 0, 360):
+                sd.polygon([px(lon + shift, lat) for lon, lat in unwrap(poly[0])], fill=i)
+    owner_np = np.array(img, dtype=np.int64)
+    state_np = np.array(simg, dtype=np.int64)
+    for i, f in enumerate(admin["features"], start=1):
+        key = (f["properties"].get("admin"), f["properties"].get("name"))
+        if key in STATE_1936:
+            owner_np[(state_np == i) & (owner_np >= 2)] = index[STATE_1936[key]]
+    del admin
+    state_np[owner_np < 2] = 0
+    prov = provinces(owner_np, state_np)
+    mask = line_mask(owner_np, prov, state_np)
+    lines = base64.b64encode(zlib.compress(mask.tobytes(), 9)).decode()
+
     # run-length encode as (value, count<=255) byte pairs
-    data = img.tobytes()
+    data = owner_np.astype(np.uint8).tobytes()
     out = bytearray()
     i = 0
     while i < len(data):
@@ -203,10 +326,12 @@ def main(src):
         f"window.WORLDMAP = {{\n  width: {W}, height: {H}, pxPerDeg: {PX_PER_DEG}, latTop: {LAT_TOP},\n"
         f"  // grid values: 0 ocean, 1 ice, n >= 2 -> nations[n - 2]\n"
         f"  nations: {json.dumps(nations)},\n"
-        f"  rle: \"{base64.b64encode(out).decode()}\",\n}};\n"
+        f"  rle: \"{base64.b64encode(out).decode()}\",\n"
+        f"  // zlib-deflated W*H bytes: 1 province edge, 2 state edge\n"
+        f"  lines: \"{lines}\",\n}};\n"
     )
     Path("src/worldmap.js").write_text(js, encoding="utf-8")
-    print(f"{W}x{H}, {len(nations)} nations, {len(js)//1024} KB")
+    print(f"{W}x{H}, {len(nations)} nations, {len(np.unique(prov)) - 1} provinces, {len(js)//1024} KB")
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:4])
