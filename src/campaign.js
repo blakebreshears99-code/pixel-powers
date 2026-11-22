@@ -151,11 +151,27 @@
     setPaused(false);
   }));
   $("sp-close").addEventListener("click", closePanel);
-  $("c-menu").addEventListener("click", () => { setPaused(true); app.back(); });
+  // leaving loses the campaign until saving exists, so ask first
+  let wasPaused = true;
+  function askLeave() {
+    wasPaused = game.paused;
+    setPaused(true);
+    $("c-leave").hidden = false;
+    $("c-stay").focus();
+  }
+  function closeLeave() { $("c-leave").hidden = true; setPaused(wasPaused); $("c-menu").focus(); }
+  $("c-menu").addEventListener("click", askLeave);
+  $("c-stay").addEventListener("click", closeLeave);
+  $("c-leave-go").addEventListener("click", () => { $("c-leave").hidden = true; app.back(); });
   document.addEventListener("keydown", e => {
     if (app.current !== "campaign" || !game) return;
     if (e.target.closest && e.target.closest("input, textarea")) return;
-    if (e.key === "Escape") { if (!$("state-panel").hidden) closePanel(); return; }
+    if (e.key === "Escape") {
+      if (!$("c-leave").hidden) closeLeave();
+      else if (!$("state-panel").hidden) closePanel();
+      return;
+    }
+    if (!$("c-leave").hidden) return; // the dialog owns the keyboard
     if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
     else if (e.key === "1" || e.key === "2" || e.key === "3") { game.setSpeed(Number(e.key)); setPaused(false); }
   });
@@ -183,6 +199,7 @@
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
     closePanel();
+    $("c-leave").hidden = true;
     canvas.style.cursor = "";
   };
 

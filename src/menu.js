@@ -109,7 +109,7 @@
     body.classList.toggle("paused", p);
     if (p) onMotionPaused();
     body.classList.toggle("motion-ok", !p);
-    pauseBtn.hidden = !map || !["menu", "play"].includes(current);
+    pauseBtn.hidden = !map || current !== "menu"; // only the title screen's map moves on its own
     pauseBtn.setAttribute("aria-pressed", String(p));
     pauseBtn.title = p ? "Resume the map animation" : "Pause the map animation";
     pauseBtn.querySelector(".motion-lbl").textContent = p ? "Resume motion" : "Pause motion";

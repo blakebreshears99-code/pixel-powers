@@ -485,3 +485,23 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
   .cres .lbl { font-size: 9px; white-space: nowrap; }
   .cres b { font-size: 11px; }
 }
+
+/* leave-campaign confirmation: centred over the map */
+.cleave { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); z-index: 3; }
+.cleave .actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 16px; }
+@media (max-width: 599px) { .title-block .hint { display: none; } }
+@media (min-width: 861px) {
+  .cbar { flex-wrap: nowrap; gap: 12px; }
+  .cres li { min-width: 0; padding: 4px 10px 5px; }
+  .cname { white-space: nowrap; }
+}
+@media (min-width: 861px) {
+  .cres { flex-wrap: nowrap; }
+  #c-date { min-width: 0; }
+}
+@media (max-height: 560px) and (min-width: 600px) {
+  .cres .lbl { display: none; } /* tight landscape bar: icon + number, names in the tooltips */
+  .cres li { grid-template-columns: auto auto; padding: 0 6px; height: 32px; }
+  .cres .ic { grid-row: auto; }
+}
+@media (max-height: 560px) and (min-width: 600px) { .cres li { flex: none; gap: 4px; } .cres { gap: 4px; } }
