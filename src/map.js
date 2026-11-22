@@ -3,6 +3,13 @@
   const WM = window.WORLDMAP;
   const PX_PER_DEG = WM.pxPerDeg;
   const W = WM.width, H = WM.height;
+  // lon/lat <-> map pixels. The bundled map is a plain lon/lat grid; an imported HOI4 map
+  // (tools/import_hoi4.py) carries a fitted Miller-style projection in WM.proj.
+  const PJ = WM.proj, RAD = Math.PI / 180;
+  const toX = lon => PJ ? (lon - PJ.lon0) * W / PJ.sx : (lon + 180) * PX_PER_DEG;
+  const toY = lat => PJ ? PJ.y0 - PJ.k * 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat * RAD)) : (WM.latTop - lat) * PX_PER_DEG;
+  const lonOf = x => PJ ? PJ.lon0 + x * PJ.sx / W : x / PX_PER_DEG - 180;
+  const latOf = y => PJ ? (2.5 * Math.atan(Math.exp((PJ.y0 - y) / PJ.k / 1.25)) - 0.625 * Math.PI) / RAD : WM.latTop - y / PX_PER_DEG;
 
   const ZOOM = 2; // CSS pixels per map pixel
   // owner grid: -1 ocean, -2 ice, >=0 nation id
@@ -187,7 +194,7 @@
 
   // London, Paris, Berlin, Rome, Moscow, Tokyo, Washington
   const CAPITALS = [[-0.1, 51.5], [2.35, 48.86], [13.4, 52.52], [12.5, 41.9], [37.6, 55.75], [139.7, 35.7], [-77.0, 38.9]]
-    .map(([lon, lat]) => [(lon + 180) * PX_PER_DEG, (WM.latTop - lat) * PX_PER_DEG]); // pre-projected to map pixels
+    .map(([lon, lat]) => [((toX(lon) % W) + W) % W, toY(lat)]); // pre-projected to map pixels
 
   // Returns a controller: pause, settings, picking, highlight and panning (see bottom of start()).
   function start(screen, onChange) {
@@ -206,7 +213,7 @@
         t.decoding = "async";
         t.onload = () => { if (!destroyed) { force = true; draw(); } };
         t.onerror = () => { tiles[k] = null; }; // retried the next time it is in view
-        t.src = "assets/map/" + c + "_" + r + ".png";
+        t.src = (T.base || "assets/map/") + c + "_" + r + ".png";
       }
       return t.complete && t.naturalWidth ? t : null;
     }
@@ -228,7 +235,7 @@
       }
       if (!n) return null;
       let t = Math.atan2(ay, ax); if (t < 0) t += Math.PI * 2;
-      return [(t / (Math.PI * 2)) * 360 - 180, WM.latTop - (sy / n) / PX_PER_DEG];
+      return [lonOf((t / (Math.PI * 2)) * W), latOf(sy / n)];
     }
     let highlightLabel = null; // { text, lon, lat } drawn at the selected nation
     let focusFx = 0.5, focusFy = 0.5; // where in the viewport (0..1) a panned-to point should land
@@ -263,7 +270,7 @@
     };
     window.addEventListener("resize", onResize);
     resize();
-    offset = ((W / 2 + 15 * PX_PER_DEG - viewW * 0.6) % W + W) % W; // open on Europe
+    offset = ((toX(15) - viewW * 0.6) % W + W) % W; // open on Europe
 
     const wrap = v => ((v % W) + W) % W;
 
@@ -271,7 +278,7 @@
       if (destroyed) return;
       const SW = W * scale; // one full map width in device pixels
       const ox = Math.round(offset * scale);
-      const focusY = (WM.latTop - focusLat) * PX_PER_DEG; // default ~32N keeps Europe..North Africa centred
+      const focusY = toY(focusLat); // default ~32N keeps Europe..North Africa centred
       const oy = viewTop(focusY);
       const oys = Math.round(oy * scale);
       // only redraw when the visible image actually moved by a device pixel
@@ -283,6 +290,8 @@
 
       if (oys < 0 || oys + screen.height > H * scale) {
         ctx.fillStyle = "#183452"; ctx.fillRect(0, 0, screen.width, screen.height);
+      }
+      if (!PJ && (oys < 0 || oys + screen.height > H * scale)) {
         // continue the 15-degree grid into the open ocean beyond the map edge
         const G = 15 * PX_PER_DEG * scale, base = (WM.latTop % 15) * PX_PER_DEG * scale - oys;
         ctx.fillStyle = "rgba(255,255,255,0.035)";
@@ -367,7 +376,7 @@
       const { text, lon, lat } = highlightLabel;
       const { px, w, pad, rim, font } = labelLayout(text);
       const bw = w + pad * 2, bh = px + pad * 2;
-      const mx = Math.round((lon + 180) * PX_PER_DEG * scale) - ox, my = Math.round((WM.latTop - lat) * PX_PER_DEG * scale) - oys;
+      const mx = Math.round((((toX(lon) % W) + W) % W) * scale) - ox, my = Math.round(toY(lat) * scale) - oys;
       const ly = my + Math.round(px * 1.4);
       for (let x = ((mx % SW) + SW) % SW - SW; x < screen.width + SW; x += SW) {
         const lx = x - Math.round(w / 2) - pad;
@@ -429,7 +438,7 @@
     function stepPlane(dt) {
       if (!plane.on) {
         if (!showPlanes || animMs < plane.nextAt) return;
-        const top = (WM.latTop - focusLat) * PX_PER_DEG - viewH / 2;
+        const top = toY(focusLat) - viewH / 2;
         const dir = Math.random() < 0.5 ? 1 : -1, span = Math.min(viewW, W) + 24;
         const speed = 26 + Math.random() * 10;
         Object.assign(plane, {
@@ -545,7 +554,7 @@
       panTo(lon, lat, fx = 0.5, fy = 0.5) {
         focusFx = fx; focusFy = fy;
         if (lat !== undefined) focusLat = lat; // draw() constrains the final viewport, not the target
-        const target = wrap((lon + 180) * PX_PER_DEG - viewW * focusFx);
+        const target = wrap(toX(lon) - viewW * focusFx);
         if (paused) { offset = target; panTarget = null; force = true; draw(); }
         else { panTarget = target; wake(); }
       },
@@ -565,9 +574,9 @@
         // vertical: start from where the view actually is (focusLat may be outside the reachable range,
         // e.g. after selecting New Zealand), move by the drag, and keep it inside the same bounds as draw()
         const [lo, hi] = viewBounds();
-        const top = viewTop((WM.latTop - focusLat) * PX_PER_DEG) - (dyCss * dpr) / scale;
+        const top = viewTop(toY(focusLat)) - (dyCss * dpr) / scale;
         const clamped = Math.max(lo, Math.min(hi, top));
-        focusLat = WM.latTop - (clamped + viewH * focusFy) / PX_PER_DEG;
+        focusLat = latOf(clamped + viewH * focusFy);
         force = true;
         // the running loop redraws next frame; while paused, schedule one coalesced draw
         if (!rafId && !panDrawQueued) panDrawQueued = requestAnimationFrame(() => { panDrawQueued = 0; draw(); });

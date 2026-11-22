@@ -222,7 +222,7 @@ def hash01(x, y):
     n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
     return (n ^ (n >> 16)) / 4294967295.0
 
-def paint(owner, mask, nations):
+def paint(owner, mask, nations, grid=None):
     """The painted map: nation fills (toned toward grey), coast and border shading, province and
     state lines, shallow water near coasts, a 15-degree graticule and a soft 2x2 grain."""
     o = owner.astype(np.int16) - 2  # -2 ocean, -1 ice, >=0 nation
@@ -260,14 +260,16 @@ def paint(owner, mask, nations):
     # ocean: shallow within 4px of land, graticule every 15 degrees
     from scipy.ndimage import maximum_filter
     near = maximum_filter((o >= 0).astype(np.uint8), size=9, mode="wrap") > 0
-    G = 15 * PX_PER_DEG
-    grid = (xx % G == 0) | ((yy - (LAT_TOP % 15) * PX_PER_DEG + G) % G == 0)
+    if grid is None:  # 15-degree graticule on the plain lon/lat grid
+        G = 15 * PX_PER_DEG
+        grid = (xx % G == 0) | ((yy - (LAT_TOP % 15) * PX_PER_DEG + G) % G == 0)
     base = np.where(near[..., None], np.array(OCEAN_SHALLOW, np.float32), np.array(OCEAN_DEEP, np.float32))
     oc = base + (grain * 1.5 + np.where(grid, 9, 0))[..., None]
     img[ocean] = oc[ocean]
     return np.clip(img, 0, 255).astype(np.uint8)
 
 def write_tiles(rgb, out_dir):
+    H, W = rgb.shape[:2]
     out_dir.mkdir(parents=True, exist_ok=True)
     for f in out_dir.glob("*.png"): f.unlink()
     total = 0

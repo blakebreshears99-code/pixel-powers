@@ -1,2 +1,5 @@
 __pycache__/
 *.pyc
+
+# your own HOI4 map import (Paradox assets): never commit
+local/
