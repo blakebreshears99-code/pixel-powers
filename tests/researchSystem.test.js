@@ -68,4 +68,21 @@ const techs = [
   assert.ok(ahead > 60, `expected ahead-of-time penalty, got ${ahead}`);
 }
 
+// either/or and exclusive paths (added with the HOI4-style tree)
+{
+  const r = createResearch({ slots: 3, researched: ["root"], techs: [
+    { id: "root", year: 1936, days: 10, requires: [] },
+    { id: "a", year: 1936, days: 10, requires: ["root"], excludes: ["b"] },
+    { id: "b", year: 1936, days: 10, requires: ["root"], excludes: ["a"] },
+    { id: "a2", year: 1936, days: 10, requires: ["a"] },
+    { id: "join", year: 1936, days: 10, requires: [], requiresAny: ["a", "b"] },
+  ] });
+  assert.ok(r.canResearch("a") && r.canResearch("b"));
+  assert.ok(!r.canResearch("join"), "requiresAny needs one of them");
+  r.start("a", 1936);
+  assert.ok(!r.canResearch("b"), "a rival in a slot blocks the other path");
+  assert.strictEqual(r.excludedBy("b"), "a");
+  for (let i = 0; i < 10; i++) r.dailyTick();
+  assert.ok(r.canResearch("join") && r.canResearch("a2") && !r.canResearch("b"));
+}
 console.log('all tests passed');

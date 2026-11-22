@@ -157,7 +157,6 @@
     $("sp-slots").textContent = used + " / " + slots;
   }
   // ---------- research: a laboratory notebook ----------
-  let field = "industry";
   const researching = () => !$("c-research").hidden;
   const EFFECT = { civOutput: ["civil works output", 100, "%"], milOutput: ["armament output", 100, "%"], manpowerRate: ["recruitable population", 100, " pts"],
     ppPerDay: ["political power a day", 1, ""], stability: ["stability", 100, "%"], researchSpeed: ["research speed", 100, "%"] };
@@ -170,27 +169,30 @@
     $("c-research-tab").setAttribute("aria-pressed", String(open));
     if (open) { closePanel(); if (building()) setBuildTab(false); renderResearch(); app.sfx.page?.(); }
   }
-  const FIELD_ICON = { industry: "i-civ", land: "i-man", air: "i-flask", naval: "i-infra", electronics: "i-hand" };
+  const TAB_ICON = { infantry: "i-man", artillery: "i-mil", armor: "i-mil", doctrine: "i-flag", naval: "i-infra", air: "i-flask", industry: "i-civ", electronics: "i-hand" };
   const icn = id => '<svg class="ic" aria-hidden="true"><use href="#' + id + '"/></svg>';
+  const STAT = { soft: "Soft atk", hard: "Hard atk", defense: "Defence", armour: "Armour", piercing: "Piercing", speed: "Speed", air: "Air atk",
+    air_attack: "Air atk", agility: "Agility", ground_attack: "Ground atk", strategic: "Strat. bomb", attack: "Attack", torpedo: "Torpedo", visibility: "Visibility", cost: "Cost" };
+  const eqText = e => e.name + " - " + Object.entries(e.stats).filter(([k]) => k !== "cost").map(([k, v]) => (STAT[k] || k) + " " + v).join(", ");
+  let tab = "infantry";
   function renderResearch() {
     if (!game || !researching()) return;
     const FIELDS = (window.PP_TECHS && window.PP_TECHS.FIELDS) || {};
-    const fields = Object.keys(FIELDS), year = game.clock.now().year;
-    const bonus = Math.round(game.effects.totals.researchSpeed * 100);
+    const year = game.clock.now().year, bonus = Math.round(game.effects.totals.researchSpeed * 100);
     $("rt-bonus").textContent = bonus ? "Research speed +" + bonus + "%" : "";
     const active = game.research.active();
-    // slots (HOI4: one box per research slot)
+    // ---- slots across the top ----
     const labs = $("rn-labs");
     labs.textContent = "";
     for (let i = 0; i < game.player.researchSlots; i++) {
       const a = active[i], t = a && game.techById.get(a.id), li = document.createElement("li");
-      li.className = "rt-slot" + (a ? " busy " + t.category : "");
+      li.className = "rt-slot" + (a ? " busy" : "");
       if (a) {
         const total = Math.max(a.daysLeft, window.PPResearch.researchDays(t, year, 0));
         const b = document.createElement("button");
         b.type = "button"; b.className = "rt-slot-btn";
         b.title = "Stop researching " + t.name + " (progress is lost)";
-        b.innerHTML = icn(FIELD_ICON[t.category]) + '<span class="rt-sname"></span><span class="rt-sdays"></span><i class="rt-bar"><b></b></i>';
+        b.innerHTML = icn(TAB_ICON[t.category]) + '<span class="rt-sname"></span><span class="rt-sdays"></span><i class="rt-bar"><b></b></i>';
         b.querySelector(".rt-sname").textContent = t.name;
         b.querySelector(".rt-sdays").textContent = a.daysLeft + "d";
         b.querySelector(".rt-bar b").style.width = Math.max(3, 100 - Math.round(100 * a.daysLeft / total)) + "%";
@@ -199,55 +201,92 @@
       } else li.innerHTML = '<span class="rt-empty">Slot ' + (i + 1) + '<small>Pick a technology</small></span>';
       labs.appendChild(li);
     }
-    // tree: a column per field, a row per year
-    const years = [...new Set(game.techs.map(t => t.year))].sort();
-    const y0 = years[0], y1 = years[years.length - 1];
-    const tree = $("rt-tree");
-    tree.textContent = "";
-    tree.style.setProperty("--cols", fields.length);
-    tree.style.setProperty("--rows", y1 - y0 + 1);
-    fields.forEach((f, i) => {
-      const hd = document.createElement("div");
-      hd.className = "rt-fhead " + f; hd.style.gridColumn = i + 2; hd.style.gridRow = 1;
-      hd.innerHTML = icn(FIELD_ICON[f]) + "<span></span>"; hd.querySelector("span").textContent = FIELDS[f];
-      tree.appendChild(hd);
-      const ts = game.techs.filter(t => t.category === f).sort((p, q) => p.year - q.year);
-      if (ts.length > 1) { // the line joining a field's techs, top to bottom
-        const line = document.createElement("i");
-        line.className = "rt-line"; line.style.gridColumn = i + 2;
-        line.style.gridRow = (ts[0].year - y0 + 2) + " / " + (ts[ts.length - 1].year - y0 + 3);
-        tree.appendChild(line);
-      }
+    // ---- tabs ----
+    const tabs = $("rt-tabs");
+    if (!tabs.children.length) for (const [k, label] of Object.entries(FIELDS)) {
+      const b = document.createElement("button");
+      b.type = "button"; b.setAttribute("role", "tab"); b.className = "rt-tab"; b.dataset.tab = k;
+      b.innerHTML = icn(TAB_ICON[k]) + "<span></span><b class=\"rt-dot\"></b>";
+      b.querySelector("span").textContent = label;
+      b.addEventListener("click", () => { tab = k; renderResearch(); });
+      tabs.appendChild(b);
+    }
+    tabs.querySelectorAll(".rt-tab").forEach(b => {
+      b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+      // a dot when something in this tab can be researched now
+      b.querySelector(".rt-dot").hidden = !game.techs.some(t => t.category === b.dataset.tab && game.research.canResearch(t.id));
     });
+    // ---- this tab's tree: rows by year, columns by branch ----
+    const techs = game.techs.filter(t => t.category === tab);
+    const years = techs.map(t => t.year), y0 = Math.min(...years), y1 = Math.max(...years);
+    const cols = Math.max(...techs.map(t => t.col)) + 1;
+    const tree = $("rt-tree"), wires = $("rt-wires");
+    tree.querySelectorAll(":scope > :not(svg)").forEach(n => n.remove());
+    tree.style.setProperty("--cols", cols);
     for (let y = y0; y <= y1; y++) {
       const yl = document.createElement("div");
-      yl.className = "rt-year" + (y === year ? " now" : y > year ? " future" : "");
-      yl.style.gridColumn = 1; yl.style.gridRow = y - y0 + 2; yl.textContent = y;
+      yl.className = "rt-year" + (y === year ? " now" : "");
+      yl.style.gridColumn = 1; yl.style.gridRow = y - y0 + 1; yl.textContent = y;
       tree.appendChild(yl);
     }
-    for (const t of game.techs) {
+    const cardOf = new Map();
+    for (const t of techs) {
       const done = game.isResearched(t.id), on = active.find(a => a.id === t.id);
       const missing = (t.requires || []).filter(r => !game.isResearched(r));
+      const rival = !done && !on ? game.excludedBy(t.id) : null;
       const ahead = !done && t.year > year;
       const card = document.createElement("button");
       card.type = "button";
-      card.className = "rt-card " + t.category + (done ? " done" : on ? " on" : missing.length ? " locked" : " open") + (ahead ? " ahead" : "");
-      card.style.gridColumn = fields.indexOf(t.category) + 2;
-      card.style.gridRow = t.year - y0 + 2;
+      card.className = "rt-card" + (done ? " done" : on ? " on" : rival ? " excluded" : missing.length ? " locked" : " open") + (ahead ? " ahead" : "") + (t.excludes ? " choice" : "");
+      card.style.gridColumn = t.col + 2; card.style.gridRow = t.year - y0 + 1;
       const days = window.PPResearch.researchDays(t, year, bonus);
-      card.innerHTML = icn(FIELD_ICON[t.category]) + '<span class="rt-name"></span><span class="rt-meta"></span>' + (on ? '<i class="rt-bar"><b></b></i>' : "");
+      const sub = t.equipment ? t.equipment.name : t.combat || effectText(t);
+      card.innerHTML = '<span class="rt-ic">' + icn(t.equipment ? "i-mil" : TAB_ICON[t.category]) + '</span><span class="rt-name"></span><span class="rt-sub"></span><span class="rt-meta"></span>' + (on ? '<i class="rt-bar"><b></b></i>' : "");
       card.querySelector(".rt-name").textContent = t.name;
-      card.querySelector(".rt-meta").textContent = done ? "Researched" : on ? on.daysLeft + " days left" : missing.length ? "Needs " + game.techById.get(missing[0]).name : days + " days" + (ahead ? " \u00b7 ahead" : "");
+      card.querySelector(".rt-sub").textContent = sub;
+      card.querySelector(".rt-meta").textContent = done ? "Researched" : on ? on.daysLeft + " days left" : rival ? "Ruled out by " + game.techById.get(rival).name
+        : missing.length ? "Needs " + game.techById.get(missing[0]).name : days + " days" + (ahead ? " \u00b7 ahead of time" : "");
       if (on) card.querySelector(".rt-bar b").style.width = Math.max(3, 100 - Math.round(100 * on.daysLeft / Math.max(on.daysLeft, days))) + "%";
-      card.title = t.name + " (" + t.year + ")\n" + effectText(t) + (ahead ? "\nAhead of its time: takes longer." : "") + (done ? "" : on ? "\nIn a research slot." : missing.length ? "" : "\nClick to research.");
-      card.disabled = done || !!on || !!missing.length;
+      card.title = t.name + " (" + t.year + ")" + (t.equipment ? "\n" + eqText(t.equipment) : "") + (Object.keys(t.modifiers || {}).length ? "\n" + effectText(t) : "")
+        + (t.combat ? "\nIn battle: " + t.combat : "") + (t.excludes ? "\nChoosing this rules out: " + t.excludes.map(x => game.techById.get(x).name).join(", ") : "")
+        + (ahead ? "\nAhead of its time: takes longer." : "");
+      card.disabled = done || !!on || !!rival || !!missing.length;
       card.addEventListener("click", () => {
         const r = game.startResearch(t.id);
         if (!r.ok) { telegram(r.why === "Every laboratory is busy" ? "All research slots busy - stop one first" : r.why); return; }
         app.sfx.stamp?.(); renderResearch();
       });
       tree.appendChild(card);
+      cardOf.set(t.id, card);
     }
+    // ---- connectors (HOI4-style elbows) and OR badges between rival choices ----
+    requestAnimationFrame(() => {
+      const box = tree.getBoundingClientRect();
+      wires.setAttribute("width", tree.scrollWidth); wires.setAttribute("height", tree.scrollHeight);
+      let svg = "";
+      for (const t of techs) {
+        const to = cardOf.get(t.id);
+        for (const r of [...(t.requires || []), ...(t.requiresAny || [])]) {
+          const from = cardOf.get(r);
+          if (!from) continue;
+          const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+          const x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top, x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top;
+          const ym = (y1 + y2) / 2, lit = game.isResearched(r) ? "lit" : "";
+          svg += '<path class="' + lit + '" d="M' + x1 + " " + y1 + " V" + ym + " H" + x2 + " V" + y2 + '"/>';
+        }
+      }
+      const seen = new Set();
+      for (const t of techs) for (const x of t.excludes || []) {
+        const k = [t.id, x].sort().join("|");
+        if (seen.has(k) || !cardOf.has(x)) continue;
+        seen.add(k);
+        const a = cardOf.get(t.id).getBoundingClientRect(), b = cardOf.get(x).getBoundingClientRect();
+        if (Math.abs(a.top - b.top) > 4 || Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2) > a.width * 1.6) continue; // only neighbours
+        const cx = (Math.max(a.right, b.right) + Math.min(a.left, b.left)) / 2 - box.left, cy = a.top + a.height / 2 - box.top;
+        svg += '<g class="or"><rect x="' + (cx - 12) + '" y="' + (cy - 9) + '" width="24" height="18"/><text x="' + cx + '" y="' + (cy + 4) + '">OR</text></g>';
+      }
+      wires.innerHTML = svg;
+    });
   }
   $("c-research-tab").addEventListener("click", () => setResearchTab(!researching()));
   $("rn-close").addEventListener("click", () => { setResearchTab(false); $("c-research-tab").focus(); });
@@ -529,6 +568,7 @@
     if (id >= 0) begin(id).then(() => {
       const q = new URLSearchParams(location.search);
       if (q.has("build") || q.has("state") || q.has("research")) $("c-news").hidden = true; // screenshots of the map, not the paper
+      if (q.has("tab")) tab = q.get("tab");
       if (q.has("research")) { for (const id of (q.get("research") || "").split(",").filter(Boolean)) game.startResearch(id); setResearchTab(true); }
       if (q.has("build")) { setBuildTab(true); for (const sid of (q.get("build") || "").split(",").filter(Boolean)) buildAt(game.states.findIndex(s => s.id === Number(sid)) + 1); } if (new URLSearchParams(location.search).has("state")) openPanel(game.states.findIndex(s => s.id === Number(new URLSearchParams(location.search).get("state"))) + 1); });
   }

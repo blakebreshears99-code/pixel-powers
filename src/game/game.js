@@ -148,6 +148,9 @@
       get research() { return research; },
       get effects() { return effects; },
       isResearched: id => researchedIds.has(id),
+      excludedBy: id => research.excludedBy(id),
+      // best equipment researched so far, per equipment kind line (for Production)
+      equipment: () => techList.filter(t => t.equipment && researchedIds.has(t.id)).map(t => t.equipment),
       cancelResearch: id => research.cancel(id),
       onResearched(fn) { researchHooks.push(fn); },
       onBuilt(fn) { builtHooks.push(fn); },

@@ -20,7 +20,20 @@
       for (const req of (tech.requires || [])) {
         if (!done.has(req)) return false;
       }
+      // either/or prerequisites: at least one must be done
+      if ((tech.requiresAny || []).length && !tech.requiresAny.some(r => done.has(r))) return false;
+      // exclusive paths (doctrines etc.): blocked once a rival is done or in a slot, in either direction
+      if (excludedBy(id)) return false;
       return true;
+    }
+    // the rival tech that rules this one out, or null
+    function excludedBy(id) {
+      const tech = techById.get(id);
+      for (const other of techById.values()) {
+        const rival = (tech.excludes || []).includes(other.id) || (other.excludes || []).includes(id);
+        if (rival && other.id !== id && (done.has(other.id) || activeSlots.has(other.id))) return other.id;
+      }
+      return null;
     }
 
     function start(id, currentYear, bonusPercent = 0) {
@@ -72,7 +85,7 @@
       for (const a of list || []) if (techById.has(a.id) && !done.has(a.id) && activeSlots.size < slots) activeSlots.set(a.id, Math.max(1, a.daysLeft | 0));
     }
 
-    return { canResearch, start, cancel, dailyTick, active, isResearched, loadActive };
+    return { canResearch, start, cancel, dailyTick, active, isResearched, loadActive, excludedBy };
   }
 
   const api = { createResearch };
