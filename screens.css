@@ -818,3 +818,20 @@ body.screen-campaign #toast::before { content: "TELEGRAM"; position: absolute; l
   .speeds button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
   .cnation .cname { font-size: 11px; }
 }
+
+/* ---- theme round 1 (Sol): nation dossier on paper, Options faceplate, report fixes ---- */
+#nation-card { background: linear-gradient(180deg, #ebe1c6, #e0d3b1); color: #30271d; border-color: #8f7952; box-shadow: 6px 6px 0 rgba(0,0,0,0.45); }
+#nation-card :is(.card-name, .stats dt, .stats dd, .blurb, .soon) { color: #30271d; text-shadow: none; font-family: "Courier New", Courier, var(--mono); }
+#nation-card .card-name { font-weight: 700; font-size: 20px; text-transform: uppercase; }
+#nation-card .stats dt .ic { color: #5a4e3c; }
+#nation-card .stats { border-color: #8d7f62; }
+#nation-card .dossier-tab { background: #d8b878; color: #3a2c12; }
+#nation-card .caret { background: #30271d; }
+#nation-card .more { color: #30271d; background: #d9ccaa; border-color: #8f7952; }
+#options .dialog { background: #26241f; border-color: #827660; }
+#options .dialog :is(.h2, .opt > span) { font-family: "Arial Narrow", Arial, sans-serif; text-shadow: none; letter-spacing: 0.08em; text-transform: uppercase; }
+.printer .slot { box-sizing: border-box; padding: 0; height: 18px; }
+@media (max-height: 560px) and (min-width: 600px) {
+  .sheet { padding: 10px 12px; }
+  .paper-stamp { position: static; display: table; margin: 6px 0 0 auto; transform: rotate(-6deg); }
+}

@@ -46,10 +46,10 @@
   function showNewspaper() {
     const p = game.player, major = (window.NATIONS?.majors || []).find(n => n.name === p.name);
     const NAME = p.fullName.toUpperCase();
-    $("np-head").textContent = major?.news?.[0] || NAME + " GREETS THE NEW YEAR";
-    $("np-deck").textContent = "New government takes the helm in " + p.fullName + " as Europe watches";
+    $("np-head").textContent = major?.opening || "NEW YEAR OPENS IN " + NAME;
+    $("np-deck").textContent = p.fullName + " \u2014 1 January";
     $("np-body").textContent = major?.blurb || "A smaller power faces an uncertain year. Ministers in the capital weigh industry, the army and the friendships that may decide its fate.";
-    $("np-body2").textContent = "Factories report " + game.resources(p.id).civ + " civilian and " + game.resources(p.id).mil + " military works in operation. Further reports on page four.";
+    $("np-body2").textContent = game.resources(p.id).civ + " civil works and " + game.resources(p.id).mil + " armament works are in operation.";
     $("c-news").hidden = false;
     app.sfx.page?.();
     $("np-go").focus();
@@ -230,7 +230,9 @@
       const days = share ? Math.ceil((cost - p.progress) / (share * 5)) : null;
       li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-' + p.type + '"/></svg>'
         + '<span class="cq-what"></span><span class="cq-days"></span><i class="cq-bar"><b style="width:' + Math.floor(100 * p.progress / cost) + '%"></b></i>';
-      li.querySelector(".cq-what").textContent = NAMES[p.type] + " - " + (s ? s.name : "?");
+      li.querySelector(".cq-what").textContent = s ? s.name : "?"; // the icon says what; the room goes to where
+      li.title = NAMES[p.type] + " - " + (s ? s.name : "?");
+      li.querySelector(".ic").setAttribute("aria-label", NAMES[p.type]); li.querySelector(".ic").removeAttribute("aria-hidden");
       li.querySelector(".cq-days").textContent = days ? days + "d" : "waiting";
       const x = document.createElement("button");
       x.type = "button"; x.className = "cq-x"; x.textContent = "\u00d7";

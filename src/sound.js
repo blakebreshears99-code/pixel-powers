@@ -80,7 +80,16 @@ window.PixelSound = (function () {
     // page turn: a quick soft rustle
     page() {
       const a = running(); if (!a) return;
-      for (let i = 0; i < 5; i++) note(a, { type: "sawtooth", freq: 300 + i * 90, start: i * 0.018, dur: 0.012, gain: 0.012, release: 0.02, filter: 1800 });
+      const len = Math.floor(a.sampleRate * 0.09), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = a.createBufferSource(), bp = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime;
+      src.buffer = buf; bp.type = "bandpass"; bp.frequency.value = 1600; bp.Q.value = 0.7;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.025, t + 0.02); g.gain.linearRampToValueAtTime(0, t + 0.09);
+      src.connect(bp).connect(g).connect(a.destination);
+      const voice = { osc: src, nodes: [src, bp, g] };
+      voices.add(voice);
+      src.onended = () => releaseVoice(voice);
+      src.start(t); src.stop(t + 0.1);
     },
     // two-tone brass horn for Start (plays once a gesture has unlocked audio)
     horn() {
