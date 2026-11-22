@@ -68,7 +68,7 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 /* dialogs: the body scrolls on its own, the action row below it never moves or covers content */
 .dialog-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
 /* themed, always-visible thin scrollbars so overflowing panels are discoverable */
-.dialog-body, .card-body, .majors { scrollbar-width: thin; scrollbar-color: var(--steel-edge) transparent; }
+.dialog-body, .card-body { scrollbar-width: thin; scrollbar-color: var(--steel-edge) transparent; }
 .card-body:focus-visible, .dialog-body:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
 .card .soon { flex: none; margin-top: 10px; }
 .dialog .actions { flex: none; margin-top: 16px; }
@@ -121,13 +121,13 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .credits dt { font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--brass); }
 .credits dd { font-family: var(--mono); font-size: 14px; line-height: 1.4; color: var(--steel); }
 
-/* ---------- Play: nation select (HOI4-style layout: bookmarks on top, powers left, nation card right) ---------- */
+/* ---------- Play: nation select (the map is the selector; top bar: title, search, start date; dossier right) ---------- */
 #play {
   position: fixed; inset: 0;
   display: grid;
-  grid-template-columns: minmax(240px, 300px) 1fr minmax(300px, 360px);
+  grid-template-columns: 1fr minmax(300px, 360px);
   grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas: "top top top" "majors . card";
+  grid-template-areas: "top top" ". card";
   gap: 16px;
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   pointer-events: none; /* the map in the middle stays clickable */
@@ -138,6 +138,18 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .more { display: none; }
 .topbar { grid-area: top; padding-right: 56px; /* room for the pause control */ display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .bookmarks { display: flex; gap: 8px; }
+.title-block { display: grid; gap: 6px; }
+.title-block .hint { font: 13px var(--mono); color: var(--steel-mid); text-shadow: 1px 1px 0 var(--ink); }
+.topbar .find { position: relative; flex: 0 1 300px; margin: 0 0 0 auto; }
+.topbar .find input { min-height: 44px; background: rgba(6, 12, 20, 0.94); } /* readable over bright countries */
+/* search feedback drops down over the map instead of growing the top bar */
+.topbar .find-msg, .topbar .find-matches {
+  position: absolute; left: 0; right: 0; z-index: 2;
+  padding: 8px 10px; background: rgba(6, 12, 20, 0.96); border: 3px solid var(--ink);
+}
+.topbar .find-msg { top: calc(100% + 4px); }
+.topbar .find-msg:not(:empty) + .find-matches { top: calc(100% + 40px); }
+.topbar .find-matches { top: calc(100% + 4px); margin: 0; max-height: 140px; }
 .bookmark {
   display: grid; gap: 6px; text-align: left; min-height: 52px; padding: 8px 14px;
   font-family: inherit; color: var(--steel-mid);
@@ -152,10 +164,8 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .bookmark[aria-disabled="true"] b { color: var(--steel-edge); }
 .bookmark:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
 
-.majors { grid-area: majors; align-self: start; max-height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 .field input { width: 100%; min-width: 0; }
-.nation-list { list-style: none; display: grid; gap: 4px; }
-.find { margin: 0 0 16px; }
+.find { margin: 0; }
 .find-msg { font: 13px var(--mono); color: #e39b8f; min-height: 0; }
 .find-msg.info { color: var(--steel-mid); }
 .find-matches { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; max-height: 76px; overflow-y: auto; }
@@ -180,26 +190,10 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .find-msg:empty { display: none; }
 .soon { font: 12px var(--mono); color: var(--steel-mid); margin-top: 10px; text-align: right; }
 #world.dragging { cursor: grabbing !important; }
-.nation {
-  width: 100%; min-height: 44px; padding: 6px 8px;
-  display: flex; align-items: center; gap: 12px;
-  font: 600 14px var(--mono); text-transform: uppercase; letter-spacing: 0.04em; text-align: left;
-  color: var(--steel-mid); background: none; border: 2px solid transparent; cursor: pointer;
-}
-.nation span { flex: 1; line-height: 1.4; }
-.nation .tag { display: none; }
-.swatch {
-  width: 24px; height: 16px; flex: none;
-  background: var(--c); border: 2px solid var(--ink); box-shadow: inset 0 -4px 0 rgba(0,0,0,0.25);
-}
-.ideo-dot { width: 8px; height: 8px; flex: none; border: 2px solid var(--ink); box-sizing: content-box; }
-.ideo-dot.democratic, .ideo.democratic { background: var(--dem); }
-.ideo-dot.fascist, .ideo.fascist { background: var(--fas); }
-.ideo-dot.communist, .ideo.communist { background: var(--com); }
-.ideo-dot.nonaligned, .ideo.nonaligned { background: var(--non); }
-.nation[aria-pressed="true"] { color: var(--steel-hi); border-color: var(--brass); background: rgba(201,164,90,0.08); }
-.nation:focus-visible { outline: 3px dashed var(--steel); outline-offset: -3px; color: var(--steel-hi); }
-@media (hover: hover) { .nation:hover { color: var(--steel-hi); background: rgba(255,255,255,0.04); } }
+.ideo.democratic { background: var(--dem); }
+.ideo.fascist { background: var(--fas); }
+.ideo.communist { background: var(--com); }
+.ideo.nonaligned { background: var(--non); }
 
 .card { grid-area: card; align-self: start; max-height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .card-body {
@@ -294,8 +288,8 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
 @media (max-width: 860px) {
   #play {
     grid-template-columns: 1fr;
-    grid-template-rows: auto auto 1fr auto;
-    grid-template-areas: "top" "majors" "." "card";
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "top" "." "card";
     gap: 10px;
   }
   .topbar .h2 { font-size: 16px; }
@@ -319,22 +313,11 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   }
   .more:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
   .card .actions .btn { min-height: 44px; }
-  .majors { padding: 10px; }
-  .majors .h3, .hint { display: none; }
-  .nation-list { display: flex; overflow-x: auto; overscroll-behavior-x: contain; gap: 6px; scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); padding-right: 32px; }
-  .majors { position: relative; }
-  .majors::after {
-    content: "\203A"; position: absolute; right: 10px; bottom: 16px;
-    font: 16px "Press Start 2P", monospace; color: var(--brass); pointer-events: none;
-  }
-  .find { margin-bottom: 8px; }
-  .find label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .nation { width: auto; flex: none; white-space: nowrap; }
+  .title-block { flex: 1 1 auto; }
+  .title-block .hint { font-size: 12px; }
+  .topbar .find { flex: 1 1 100%; margin: 0; order: 2; }
+  .bookmarks { order: 3; }
   .card { max-height: 50vh; --pad: 14px; background: rgba(6, 12, 20, 0.97); }
-  /* compact strip: tag + swatch so more powers are visible at once */
-  .nation .full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .nation .tag { display: inline; }
   .dossier-tab { margin-bottom: 8px; padding: 5px 18px 5px 12px; font-size: 11px; }
   .card-head { margin-bottom: 8px; gap: 10px; }
   .card-name { font-size: 16px; margin-bottom: 4px; }
@@ -354,9 +337,9 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
 }
 @media (max-height: 560px) and (min-width: 600px) {
   #play {
-    grid-template-columns: minmax(200px, 250px) 1fr minmax(260px, 320px);
+    grid-template-columns: 1fr minmax(260px, 320px);
     grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "top top top" "majors . card";
+    grid-template-areas: "top top" ". card";
     gap: 8px;
   }
   .topbar .h2 { font-size: 16px; }
@@ -364,12 +347,9 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .bookmarks { flex-basis: auto; }
   .topbar { flex-wrap: nowrap; }
   .topbar .h2 { flex: 0 1 auto; } /* phones in landscape: one topbar row, not two */
-  .majors { padding: 10px; max-height: 100%; }
-  .majors .h3 { display: none; }
-  .nation-list { display: grid; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-right: 0; }
-  .find { display: grid; }
+  .title-block .hint { display: none; }
+  .topbar .find { flex: 0 1 240px; order: 0; margin-left: auto; }
   .card { max-height: 100%; --pad: 12px; }
-  .majors::after { display: none; }
   .card .plate { display: none; }
   .stamp { display: none; }
   .card-head { padding-right: 0; }

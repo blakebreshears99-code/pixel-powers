@@ -71,9 +71,9 @@
   // ---------- settings: validated against the allowed values, safe if storage is blocked ----------
   const ALLOWED = {
     speed: ["0.5", "1", "2"], motion: ["auto", "on", "off"],
-    capitals: ["on", "off"], planes: ["on", "off"], ticker: ["on", "off"], sound: ["on", "off"],
+    planes: ["on", "off"], ticker: ["on", "off"], sound: ["on", "off"],
   };
-  const settings = { speed: "1", motion: "auto", capitals: "on", planes: "on", ticker: "on", sound: "on" };
+  const settings = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on" };
   const sfx = window.PixelSound || { setEnabled() {}, click() {}, tick() {}, horn() {} };
   try {
     const stored = JSON.parse(localStorage.getItem("pp.settings") || "{}");
@@ -127,7 +127,6 @@
     if (map) {
       map.configure({
         speed: Number(settings.speed),
-        capitals: settings.capitals === "on",
         planes: settings.planes === "on" && current === "menu", // aircraft belong to the title screen only
       });
       map.setAutoScroll(current === "menu"); // the map holds still behind Play and dialogs
@@ -206,36 +205,6 @@
     const NAT = window.NATIONS, WM = window.WORLDMAP;
     const indexOf = name => (map ? map.nationIndex(name) : WM.nations.findIndex(n => n[0] === name));
     const ideologyOf = name => NAT.majors.find(n => n.name === name)?.ideology || NAT.minors[name] || "nonaligned";
-    const majorList = $("major-list");
-
-    NAT.majors.forEach(n => {
-      const id = indexOf(n.name);
-      const li = document.createElement("li");
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "nation";
-      b.dataset.id = id;
-      b.setAttribute("aria-pressed", "false");
-      const sw = document.createElement("i");
-      sw.className = "swatch";
-      sw.style.setProperty("--c", WM.nations[id]?.[1] || "#555");
-      const label = document.createElement("span");
-      const full = document.createElement("span"), short = document.createElement("span");
-      full.className = "full"; full.textContent = n.name;
-      short.className = "tag"; short.textContent = n.tag; short.setAttribute("aria-hidden", "true");
-      label.append(full, short);
-      const dot = document.createElement("em");
-      dot.className = "ideo-dot " + n.ideology;
-      dot.setAttribute("aria-hidden", "true");
-      const sr = document.createElement("span");
-      sr.className = "sr";
-      sr.textContent = ", " + NAT.ideologyLabel[n.ideology];
-      b.append(sw, label, dot, sr);
-      b.addEventListener("click", () => select(id));
-      li.appendChild(b);
-      majorList.appendChild(li);
-    });
-
     // every nation, keyboard reachable via a type-ahead field
     const all = $("all-nations");
     WM.nations.map(n => n[0]).sort().forEach(name => {
@@ -252,7 +221,7 @@
       clearMatches();
       findMsg.classList.add("info");
       findMsg.textContent = message;
-      if (selected >= 0) $("start-note").textContent = "Start files your orders for " + WM.nations[selected][0] + ". The campaign map is the next build.";
+      if (selected >= 0) $("start-note").textContent = "Playable campaign coming in the next build.";
     }
     finderReset = resetFinder;
     function clearMatches() { matchBox.textContent = ""; matchBox.hidden = true; }
@@ -302,7 +271,7 @@
       if (findMsg.textContent !== msg) findMsg.textContent = msg; // live regions only speak on real changes
       const note = pending
         ? "Start uses " + cur + " - your search isn't applied yet."
-        : "Start files your orders for " + cur + ". The campaign map is the next build.";
+        : "Playable campaign coming in the next build.";
       if ($("start-note").textContent !== note) $("start-note").textContent = note;
       // a suggestion picked from the list arrives as one replacement (not typing), so select it right away;
       // typed text waits for Enter so "Niger" doesn't fire while someone is typing "Nigeria"
@@ -320,7 +289,7 @@
       clearMatches();
       if (document.activeElement === find && matchMedia("(pointer: coarse)").matches) find.blur();
       if (!fromFinder) find.value = ""; // a map or list pick shouldn't leave stale text in the finder
-      $("start-note").textContent = "Start files your orders for " + name + ". The campaign map is the next build.";
+      $("start-note").textContent = "Playable campaign coming in the next build.";
       try { sessionStorage.setItem("pp.selected", name); } catch (e) { /* ignore */ }
       const major = NAT.majors.find(n => n.name === name);
       const ideo = ideologyOf(name);
@@ -355,8 +324,6 @@
         setPips(4);
         typeBlurb("A smaller power. Survive, pick a side, or carve out your own path.");
       }
-      majorList.querySelectorAll(".nation").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.id) === id)));
-      majorList.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
       if (map) {
         // majors centre on their capital, not on the average of a global empire
         const c = major?.capital || map.centreOf(id);
@@ -413,21 +380,17 @@
     window.addEventListener("resize", queueReaim);
     if (window.ResizeObserver) {
       const ro = new ResizeObserver(queueReaim);
-      ro.observe(document.querySelector(".majors"));
+      ro.observe(document.querySelector("#play .topbar"));
       ro.observe($("nation-card"));
     }
+    // centre of the map area the Play UI leaves open (top bar above; dossier at the right or, on phones, below)
     function openMapFocus() {
       const vw = innerWidth, vh = innerHeight;
-      const majors = document.querySelector(".majors").getBoundingClientRect();
       const card = $("nation-card").getBoundingClientRect();
-      const top = document.querySelector(".topbar").getBoundingClientRect().bottom;
-      const stacked = card.top > majors.bottom - 1 && card.left < vw / 2; // phone: strip on top, card below
-      if (stacked) {
-        const y0 = Math.max(top, majors.bottom), y1 = card.top;
-        return [0.5, Math.min(0.9, Math.max(0.1, ((y0 + y1) / 2 - 20) / vh))]; // nudge up: the plate sits below
-      }
-      const x0 = majors.right, x1 = card.left;
-      return [Math.min(0.9, Math.max(0.1, (x0 + x1) / 2 / vw)), Math.min(0.8, Math.max(0.2, (top + vh) / 2 / vh - 0.05))];
+      const top = document.querySelector("#play .topbar").getBoundingClientRect().bottom;
+      const below = card.left < vw / 3; // phone: the dossier spans the bottom
+      if (below) return [0.5, Math.min(0.9, Math.max(0.1, ((top + card.top) / 2 - 20) / vh))];
+      return [Math.min(0.9, Math.max(0.1, card.left / 2 / vw)), Math.min(0.8, Math.max(0.2, (top + vh) / 2 / vh))];
     }
     function setPips(n) {
       const labels = ["", "Easy", "Normal", "Hard", "Very hard"];
@@ -502,7 +465,7 @@
       map.setAutoScroll(true);
     };
   } else {
-    $("major-list").closest(".majors").hidden = true;
+    document.querySelector("#play .find").hidden = true;
     const msg = "Map data failed to load. Reload the page to pick a nation.";
     $("card-blurb").textContent = msg;
     $("blurb-type").textContent = msg;

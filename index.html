@@ -33,7 +33,20 @@
   <section id="play" class="screen" data-screen="play" aria-labelledby="play-h" hidden>
     <header class="topbar">
       <button type="button" class="top-back" data-back aria-label="Back to menu">&lsaquo;</button>
-      <h2 id="play-h" class="h2" tabindex="-1">Select a nation</h2>
+      <div class="title-block">
+        <h2 id="play-h" class="h2" tabindex="-1">Select a nation</h2>
+        <p class="hint" id="play-hint">Click any country on the map. Drag to look around.</p>
+      </div>
+      <div class="field find" role="search">
+        <label for="find-nation" class="sr">Find a nation</label>
+        <div class="find-row">
+          <input id="find-nation" autocorrect="off" autocapitalize="off" spellcheck="false" type="text" list="all-nations" placeholder="Find a nation" autocomplete="off" aria-describedby="find-msg play-hint">
+          <button type="button" id="find-go" class="go" aria-label="Search nations">Go</button>
+        </div>
+        <datalist id="all-nations"></datalist>
+        <p id="find-msg" class="find-msg" aria-live="polite"></p>
+        <div id="find-matches" class="find-matches" role="group" aria-label="Matching nations" hidden></div>
+      </div>
       <div class="bookmarks" role="radiogroup" aria-label="Start date">
         <button type="button" class="bookmark" role="radio" aria-checked="true" tabindex="0">
           <b>1936</b><small>The Gathering Storm</small>
@@ -44,22 +57,6 @@
         <span id="bm-note" class="sr">The 1939 start date unlocks in a later version.</span>
       </div>
     </header>
-
-    <aside class="panel majors" aria-label="Major powers">
-      <div class="field find">
-        <label for="find-nation">Find any nation</label>
-        <div class="find-row">
-          <input id="find-nation" aria-label="Find any nation" autocorrect="off" autocapitalize="off" spellcheck="false" type="text" list="all-nations" placeholder="Type a name" autocomplete="off" aria-describedby="find-msg">
-          <button type="button" id="find-go" class="go" aria-label="Search nations">Go</button>
-        </div>
-        <datalist id="all-nations"></datalist>
-        <p id="find-msg" class="find-msg" aria-live="polite"></p>
-        <div id="find-matches" class="find-matches" role="group" aria-label="Matching nations" hidden></div>
-      </div>
-      <h3 class="h3">Major powers</h3>
-      <ul id="major-list" class="nation-list"></ul>
-      <p class="hint">Or tap a nation on the map. Drag to pan.</p>
-    </aside>
 
     <article class="panel card" id="nation-card">
       <div class="dossier-tab" aria-hidden="true">Dossier <b id="tab-tag">---</b></div>
@@ -83,7 +80,7 @@
       </dl>
       <p class="blurb extra" id="card-blurb-p"><span id="card-blurb" class="sr">Pick a nation to lead from 1936.</span><span id="blurb-type" aria-hidden="true">Pick a nation to lead from 1936.</span><i class="caret" aria-hidden="true"></i></p>
       </div>
-      <p class="soon" id="start-note" aria-live="polite">The campaign map is the next build - Start files your orders for it.</p>
+      <p class="soon" id="start-note" aria-live="polite">Playable campaign coming in the next build.</p>
       <div class="actions">
         <button type="button" class="btn" data-back><span>Back</span></button>
         <button type="button" class="more" id="card-more" aria-expanded="false" aria-controls="card-gov card-faction card-blurb-p">More details</button>
@@ -134,12 +131,6 @@
         <div class="opt"><span id="opt-motion-l">Animation</span>
           <div class="seg" role="radiogroup" aria-labelledby="opt-motion-l" data-setting="motion">
             <button type="button" role="radio" data-value="auto">Auto</button>
-            <button type="button" role="radio" data-value="on">On</button>
-            <button type="button" role="radio" data-value="off">Off</button>
-          </div>
-        </div>
-        <div class="opt"><span id="opt-cap-l">Capitals</span>
-          <div class="seg" role="radiogroup" aria-labelledby="opt-cap-l" data-setting="capitals">
             <button type="button" role="radio" data-value="on">On</button>
             <button type="button" role="radio" data-value="off">Off</button>
           </div>

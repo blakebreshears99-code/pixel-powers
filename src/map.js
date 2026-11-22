@@ -191,9 +191,6 @@
   // Small top-down aircraft, facing east.
   const PLANE = [".#....", ".##...", "######", ".##...", ".#...."];
 
-  // London, Paris, Berlin, Rome, Moscow, Tokyo, Washington
-  const CAPITALS = [[-0.1, 51.5], [2.35, 48.86], [13.4, 52.52], [12.5, 41.9], [37.6, 55.75], [139.7, 35.7], [-77.0, 38.9]]
-    .map(([lon, lat]) => [((toX(lon) % W) + W) % W, toY(lat)]); // pre-projected to map pixels
 
   // Returns a controller: pause, settings, picking, highlight and panning (see bottom of start()).
   function start(screen, onChange) {
@@ -232,7 +229,7 @@
     const SPEED_CSS = 20; // on-screen CSS pixels per second, same feel at every scale and DPR
     let scale = 1, offset = 0, last = performance.now(), paused = motionQuery.matches;
     // settings + screen-driven state
-    let speedMul = 1, showCapitals = true, showPlanes = true, autoScroll = true, ambient = true;
+    let speedMul = 1, showPlanes = true, autoScroll = true, ambient = true;
     const highlightCache = new Map(), centreCache = new Map();
     let panDrawQueued = 0;
     // Rough centre of a nation (lon, lat); averages on the unit circle so date-line nations work.
@@ -254,7 +251,7 @@
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
     let zoom = 0; // CSS pixels per map pixel (2 = HOI4-like close view); 0 = whole world from the overview image
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
-    let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, lastBeat = 0, ready = false, rafId = 0;
+    let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, ready = false, rafId = 0;
 
     // The canvas runs at full device resolution and the map is drawn scaled up by an integer
     // factor, so the scroll can advance one *device* pixel at a time (smooth) while the art stays crisp.
@@ -296,11 +293,9 @@
       const oy = viewTop(focusY);
       const oys = Math.round(oy * scale);
       // only redraw when the visible image actually moved by a device pixel
-      const tick = ambient ? Math.floor(animMs / 700) : -1; // no blinking off the title screen
-      const beat = tick % CAPITALS.length; // frozen clock while paused keeps the exact visible state
       if (plane.on) force = true; // the aircraft moves every frame while it is visible
-      if (!force && ox === lastOx && oys === lastOys && screen.width === lastW && beat === lastBeat) return;
-      force = false; lastOx = ox; lastOys = oys; lastW = screen.width; lastBeat = beat;
+      if (!force && ox === lastOx && oys === lastOys && screen.width === lastW) return;
+      force = false; lastOx = ox; lastOys = oys; lastW = screen.width;
 
       if (oys < 0 || oys + screen.height > H * scale) {
         ctx.fillStyle = "#183452"; ctx.fillRect(0, 0, screen.width, screen.height);
@@ -352,20 +347,6 @@
       }
       if (highlightCanvas && highlightLabel && !selectedNameShown) drawLabel(ox, oys, SW); // plate only when no painted name is in view
       if (plane.on) drawPlane(ox, oys, SW);
-      // capitals of the major powers: small steel squares with a dark rim, blinking slowly
-      if (showCapitals) {
-        // staggered blink: each capital dims on its own beat, never all at once
-        for (let ci = 0; ci < CAPITALS.length; ci++) {
-          if (tick >= 0 && (tick + ci) % CAPITALS.length === 0) continue;
-          const [mx, my] = CAPITALS[ci];
-          for (let x = Math.round(mx * scale) - ox - SW; x < screen.width + SW; x += SW) {
-            if (x < -4 * scale || x > screen.width) continue;
-            const y = Math.round(my * scale) - oys;
-            ctx.fillStyle = "#0b0b0b"; ctx.fillRect(x - scale, y - scale, scale * 3, scale * 3);
-            ctx.fillStyle = "#e9eef2"; ctx.fillRect(x, y, scale, scale);
-          }
-        }
-      }
     }
 
     // nation name plate on the map: pixel font, dark plate, brass rim.
@@ -499,7 +480,7 @@
       if (ambient) stepPlane(dt);
       draw();
       // nothing left that can move: stop scheduling frames until something wakes the loop
-      if (!autoScroll && panTarget === null && !plane.on && (!ambient || (!showPlanes && !showCapitals))) return;
+      if (!autoScroll && panTarget === null && !plane.on && (!ambient || !showPlanes)) return;
       rafId = requestAnimationFrame(frame);
     }
     // restart the frame loop if it went idle (no-op while paused or already running)
@@ -538,9 +519,8 @@
       // Return control to the OS reduced-motion preference.
       setMotionAuto() { userChoice = null; setPaused(motionQuery.matches); },
       // Apply several settings with a single redraw.
-      configure({ speed, capitals, planes } = {}) {
+      configure({ speed, planes } = {}) {
         if (speed !== undefined) speedMul = speed;
-        if (capitals !== undefined) showCapitals = capitals;
         if (planes !== undefined) { showPlanes = planes; if (!planes) { plane.on = false; plane.trail = []; } }
         force = true; draw(); wake();
       },
@@ -548,7 +528,7 @@
       // --- settings ---
       // --- screens ---
       setAutoScroll(v) { autoScroll = v; wake(); },
-      // Title-screen ambience: blinking capitals and aircraft. Off elsewhere so the loop can idle.
+      // Title-screen ambience: aircraft. Off elsewhere so the loop can idle.
       setZoom(z) { if (z !== zoom) { zoom = z; resize(); } },
       setAmbient(v) { if (ambient !== v) { ambient = v; force = true; draw(); wake(); } },
       // Nation id under a viewport point (CSS px), or -1 for sea/ice.
