@@ -111,7 +111,8 @@
     body.classList.toggle("motion-ok", !p);
     pauseBtn.hidden = !map || !["menu", "play"].includes(current);
     pauseBtn.setAttribute("aria-pressed", String(p));
-    pauseBtn.title = p ? "Resume animation" : "Pause animation"; // visual tooltip only; accessible name stays stable
+    pauseBtn.title = p ? "Resume the map animation" : "Pause the map animation";
+    pauseBtn.querySelector(".motion-lbl").textContent = p ? "Resume motion" : "Pause motion";
   }
   motionQuery.addEventListener?.("change", syncMotion);
   pauseBtn.addEventListener("click", () => {
@@ -221,7 +222,7 @@
       clearMatches();
       findMsg.classList.add("info");
       findMsg.textContent = message;
-      if (selected >= 0) $("start-note").textContent = "Playable campaign coming in the next build.";
+      if (selected >= 0) $("start-note").textContent = "";
     }
     finderReset = resetFinder;
     function clearMatches() { matchBox.textContent = ""; matchBox.hidden = true; }
@@ -271,7 +272,7 @@
       if (findMsg.textContent !== msg) findMsg.textContent = msg; // live regions only speak on real changes
       const note = pending
         ? "Start uses " + cur + " - your search isn't applied yet."
-        : "Playable campaign coming in the next build.";
+        : "";
       if ($("start-note").textContent !== note) $("start-note").textContent = note;
       // a suggestion picked from the list arrives as one replacement (not typing), so select it right away;
       // typed text waits for Enter so "Niger" doesn't fire while someone is typing "Nigeria"
@@ -289,7 +290,7 @@
       clearMatches();
       if (document.activeElement === find && matchMedia("(pointer: coarse)").matches) find.blur();
       if (!fromFinder) find.value = ""; // a map or list pick shouldn't leave stale text in the finder
-      $("start-note").textContent = "Playable campaign coming in the next build.";
+      $("start-note").textContent = "";
       try { sessionStorage.setItem("pp.selected", name); } catch (e) { /* ignore */ }
       const major = NAT.majors.find(n => n.name === name);
       const ideo = ideologyOf(name);
@@ -300,7 +301,7 @@
       stampCard("Eyes only", false);
       if (selected !== -1 && userPicked) sfx.click();
       setHeadlines(major?.news || NAT.minorNews.map(h => h.replace("{N}", name.toUpperCase())), tag + " wire");
-      $("card-name").textContent = name;
+      $("card-name").textContent = (WM.info && WM.info[id] && WM.info[id].fullName) || name;
       $("card-ideo").textContent = NAT.ideologyLabel[ideo];
       $("card-ideo").className = "ideo " + ideo;
       if (major) {
@@ -557,13 +558,6 @@
     });
   });
 
-  document.querySelector(".bookmarks").addEventListener("keydown", e => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    const bs = [...document.querySelectorAll(".bookmark")];
-    const n = bs[(bs.indexOf(document.activeElement) + (e.key === "ArrowRight" ? 1 : -1) + bs.length) % bs.length];
-    e.preventDefault(); e.stopPropagation();
-    n.focus();
-  });
   // dialogs close when the dimmed backdrop around them is clicked
   document.querySelectorAll(".screen").forEach(s => {
     if (!s.querySelector(".dialog")) return;

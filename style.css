@@ -146,11 +146,12 @@ body.paused #title { animation-play-state: paused; }
 /* ---------- small UI ---------- */
 #pause {
   position: fixed; right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top));
-  width: 44px; height: 44px;
-  display: grid; place-items: center;
-  background: none; border: none; cursor: pointer;
-  color: var(--steel-mid);
+  min-height: 40px; padding: 0 10px;
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(6, 12, 20, 0.7); border: 2px solid var(--ink); cursor: pointer;
+  color: var(--steel-mid); font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
 }
+#pause i { transform: scale(0.75); }
 #pause[hidden] { display: none; }
 #pause i { display: block; filter: drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)) drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 -2px 0 var(--ink)); }
 #pause i::before { content: ""; display: block; background: currentColor; }

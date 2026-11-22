@@ -43,21 +43,13 @@
         <label for="find-nation" class="sr">Find a nation</label>
         <div class="find-row">
           <input id="find-nation" autocorrect="off" autocapitalize="off" spellcheck="false" type="text" list="all-nations" placeholder="Find a nation" autocomplete="off" aria-describedby="find-msg play-hint">
-          <button type="button" id="find-go" class="go" aria-label="Search nations">Go</button>
+          <button type="button" id="find-go" class="go" aria-label="Find nation">Find</button>
         </div>
         <datalist id="all-nations"></datalist>
         <p id="find-msg" class="find-msg" aria-live="polite"></p>
         <div id="find-matches" class="find-matches" role="group" aria-label="Matching nations" hidden></div>
       </div>
-      <div class="bookmarks" role="radiogroup" aria-label="Start date">
-        <button type="button" class="bookmark" role="radio" aria-checked="true" tabindex="0">
-          <b>1936</b><small>The Gathering Storm</small>
-        </button>
-        <button type="button" class="bookmark" role="radio" aria-checked="false" aria-disabled="true" tabindex="-1" id="bm-1939" aria-describedby="bm-note" title="Coming in a later version">
-          <b>1939</b><small>Unlocks later</small>
-        </button>
-        <span id="bm-note" class="sr">The 1939 start date unlocks in a later version.</span>
-      </div>
+      <p class="startdate"><b>1936</b> The Gathering Storm</p>
     </header>
 
     <article class="panel card" id="nation-card">
@@ -82,9 +74,8 @@
       </dl>
       <p class="blurb extra" id="card-blurb-p"><span id="card-blurb" class="sr">Pick a nation to lead from 1936.</span><span id="blurb-type" aria-hidden="true">Pick a nation to lead from 1936.</span><i class="caret" aria-hidden="true"></i></p>
       </div>
-      <p class="soon" id="start-note" aria-live="polite">Playable campaign coming in the next build.</p>
+      <p class="soon" id="start-note" aria-live="polite"></p>
       <div class="actions">
-        <button type="button" class="btn" data-back><span>Back</span></button>
         <button type="button" class="more" id="card-more" aria-expanded="false" aria-controls="card-gov card-faction card-blurb-p">More details</button>
         <button type="button" class="btn primary" id="start-game" aria-describedby="start-note"><span>Start</span></button>
       </div>
@@ -97,30 +88,30 @@
       <div class="cnation">
         <div class="plate" id="c-plate"><span id="c-tag">---</span></div>
         <div>
-          <h2 class="cname" id="c-name">Nation</h2>
+          <h2 class="cname" id="c-name" tabindex="-1">Nation</h2>
           <span class="ideo" id="c-ideo">-</span>
         </div>
       </div>
       <ul class="cres" aria-label="Resources">
-        <li class="civ" title="Civilian factories - build things and trade"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span class="sr">Civilian factories</span><b id="r-civ">0</b></li>
-        <li class="mil" title="Military factories - make equipment"><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg><span class="sr">Military factories</span><b id="r-mil">0</b></li>
-        <li class="man" title="Manpower - people you can put in uniform"><svg class="ic" aria-hidden="true"><use href="#i-man"/></svg><span class="sr">Manpower</span><b id="r-man">0</b></li>
-        <li class="pp" title="Political power - spend it on laws and diplomacy (+2 a day)"><svg class="ic" aria-hidden="true"><use href="#i-pp"/></svg><span class="sr">Political power</span><b id="r-pp">0</b></li>
-        <li class="stab" title="Stability - how settled your country is"><svg class="ic" aria-hidden="true"><use href="#i-stab"/></svg><span class="sr">Stability</span><b id="r-stab">0%</b></li>
+        <li class="civ" title="Civilian factories - build things and trade"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span class="lbl">Civ.</span><b id="r-civ">0</b></li>
+        <li class="mil" title="Military factories - make equipment"><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg><span class="lbl">Mil.</span><b id="r-mil">0</b></li>
+        <li class="man" title="Manpower - people you can put in uniform"><svg class="ic" aria-hidden="true"><use href="#i-man"/></svg><span class="lbl">Manpower</span><b id="r-man">0</b></li>
+        <li class="pp" title="Political power - spend it on laws and diplomacy (+2 a day)"><svg class="ic" aria-hidden="true"><use href="#i-pp"/></svg><span class="lbl">Pol. power</span><b id="r-pp">0</b></li>
+        <li class="stab" title="Stability - how settled your country is"><svg class="ic" aria-hidden="true"><use href="#i-stab"/></svg><span class="lbl">Stability</span><b id="r-stab">0%</b></li>
       </ul>
       <div class="cclock">
+        <span class="cpaused" aria-hidden="true">Paused</span>
         <div class="cdate"><svg class="ic" aria-hidden="true"><use href="#i-date"/></svg><output id="c-date" aria-live="off">00:00, 1 Jan 1936</output></div>
         <div class="speeds" role="group" aria-label="Game speed">
           <button type="button" id="c-pause" class="play" aria-label="Play" title="Play / pause (Space)"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></button>
-          <button type="button" data-speed="1" aria-pressed="true" aria-label="Speed 1" title="Normal speed (1)"><span aria-hidden="true">&rsaquo;</span></button>
-          <button type="button" data-speed="2" aria-pressed="false" aria-label="Speed 2" title="Fast (2)"><span aria-hidden="true">&rsaquo;&rsaquo;</span></button>
-          <button type="button" data-speed="3" aria-pressed="false" aria-label="Speed 3" title="Fastest (3)"><span aria-hidden="true">&rsaquo;&rsaquo;&rsaquo;</span></button>
+          <button type="button" data-speed="1" aria-pressed="true" aria-label="Speed 1" title="Normal speed (key 1)"><span aria-hidden="true">1&times;</span></button>
+          <button type="button" data-speed="2" aria-pressed="false" aria-label="Speed 2" title="Fast (key 2)"><span aria-hidden="true">2&times;</span></button>
+          <button type="button" data-speed="3" aria-pressed="false" aria-label="Speed 3" title="Fastest (key 3)"><span aria-hidden="true">3&times;</span></button>
         </div>
       </div>
       <button type="button" class="cmenu" id="c-menu" title="Leave the campaign (saving comes later)"><svg class="ic" aria-hidden="true"><use href="#i-exit"/></svg><span>Menu</span></button>
     </header>
 
-    <p class="cpaused" aria-hidden="true">Paused</p>
 
     <aside class="panel card cstate" id="state-panel" aria-labelledby="sp-name" hidden>
       <div class="dossier-tab" aria-hidden="true">State dossier</div>
@@ -240,7 +231,7 @@
     </div>
   </section>
 
-  <button type="button" id="pause" aria-pressed="false" aria-label="Pause animations" title="Pause animations" hidden><i aria-hidden="true"></i></button>
+  <button type="button" id="pause" aria-pressed="false" title="Pause the map animation" hidden><i aria-hidden="true"></i><span class="motion-lbl">Pause motion</span></button>
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="src/worldmap.js" defer></script>

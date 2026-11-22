@@ -134,7 +134,15 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 }
 #play > * { pointer-events: auto; min-width: 0; }
 #play { overflow: hidden; }
-.top-back { display: none; }
+.top-back {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; flex: none;
+  font: 16px "Press Start 2P", monospace; color: var(--steel);
+  background: var(--panel); border: 3px solid var(--ink); cursor: pointer;
+}
+.top-back:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
+.startdate { margin: 0; font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--steel-mid);
+  padding: 8px 12px; background: var(--panel); border: 3px solid var(--ink); white-space: nowrap; }
+.startdate b { font: 14px "Press Start 2P", monospace; font-weight: normal; color: var(--brass-hi); margin-right: 8px; }
 .more { display: none; }
 .topbar { grid-area: top; padding-right: 56px; /* room for the pause control */ display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .bookmarks { display: flex; gap: 8px; }
@@ -294,17 +302,10 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   }
   .topbar .h2 { font-size: 16px; }
   .bookmark { min-height: 40px; padding: 4px 10px; }
-  .top-back {
-    display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
-    font: 16px "Press Start 2P", monospace; color: var(--steel);
-    background: var(--panel); border: 3px solid var(--ink); cursor: pointer;
-  }
-  .top-back:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
   .topbar { gap: 8px; }
   .topbar .h2 { flex: 1 1 auto; }
   .bookmarks { flex-basis: 100%; }
   .card .actions { margin-top: 6px; }
-  .card .actions [data-back] { display: none; } /* the top-left arrow is the Back control here */
   .card:not(.expanded) .extra { display: none; }
   .more {
     display: block; margin: 0; min-height: 44px; padding: 0 10px;
@@ -400,10 +401,13 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
 .cnation .plate span { font: 10px "Press Start 2P", monospace; color: #fff; text-shadow: 1px 1px 0 var(--ink); }
 .cname { font: 13px "Press Start 2P", monospace; color: var(--steel-hi); margin: 0 0 6px; text-shadow: 2px 2px 0 var(--ink); }
 .cres { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; flex-wrap: wrap; }
-.cres li { display: flex; align-items: center; gap: 8px; min-width: 84px; height: 40px; padding: 0 12px;
+.cres li { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px; row-gap: 2px;
+  align-items: center; min-width: 84px; padding: 4px 12px 5px;
   background: var(--panel); border: 2px solid var(--ink); box-shadow: inset 0 0 0 1px var(--steel-deep); cursor: help; }
 .cres b { font: 13px "Press Start 2P", monospace; color: var(--steel-hi); font-weight: normal; }
-.cres .ic { width: 20px; height: 20px; }
+.cres .ic { width: 20px; height: 20px; grid-row: 1 / 3; }
+.cres .lbl { font: 600 10px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--steel-mid); line-height: 1; }
+.cres b { line-height: 1; }
 /* one colour per resource, the same everywhere it appears */
 .civ .ic { color: #e0a64a; } .mil .ic { color: #b5c46a; } .man .ic { color: #8fb6d8; }
 .pp .ic { color: #e8c878; } .stab .ic { color: #9ed49a; }
@@ -414,7 +418,7 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
 #c-date { font: 12px "Press Start 2P", monospace; color: var(--steel-hi); min-width: 20ch; text-align: right; }
 .speeds { display: flex; gap: 4px; }
 .speeds button {
-  min-width: 40px; min-height: 40px; padding: 0 8px; font: 18px var(--mono); line-height: 1; color: var(--steel-mid);
+  min-width: 40px; min-height: 40px; padding: 0 8px; font: 700 13px var(--mono); line-height: 1; color: var(--steel-mid);
   background: var(--panel); border: 2px solid var(--ink); box-shadow: inset 0 0 0 1px var(--steel-deep); cursor: pointer;
 }
 .speeds button[aria-pressed="true"] { color: var(--ink); background: var(--brass); }
@@ -424,13 +428,10 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
 #c-pause.play { color: var(--ink); background: #9ed49a; } /* paused: a green Play invites you to start */
 .cmenu { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
   color: var(--steel); background: var(--steel-deep); border: 2px solid var(--ink); cursor: pointer; }
-/* paused: a stamp under the bar and a slight dim, like a sealed file */
-.cpaused { position: absolute; top: 86px; left: 50%; transform: translateX(-50%) rotate(-2deg); margin: 0;
-  font: 14px "Press Start 2P", monospace; letter-spacing: 0.15em; color: #d9584a; padding: 8px 14px;
-  border: 3px solid #d9584a; background: rgba(6,12,20,0.75); pointer-events: none; display: none; }
+/* paused: a red tag beside the clock (the map stays fully readable) */
+.cpaused { font: 10px "Press Start 2P", monospace; letter-spacing: 0.1em; color: #ff8a7a; padding: 6px 8px;
+  border: 2px solid #d9584a; display: none; }
 #campaign.is-paused .cpaused { display: block; }
-body.screen-campaign #world { transition: filter 0.2s steps(3); }
-body.screen-campaign:has(#campaign.is-paused) #world { filter: brightness(0.8) saturate(0.85); }
 .cstate { position: absolute; right: max(16px, env(safe-area-inset-right)); top: 96px; width: min(340px, calc(100vw - 32px));
   max-height: calc(100% - 150px); overflow-y: auto; }
 .cstate .close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; font: 16px var(--mono);
@@ -445,7 +446,6 @@ body.screen-campaign:has(#campaign.is-paused) #world { filter: brightness(0.8) s
   .cres small { font-size: 9px; }
   .cclock { margin-left: auto; }
   #c-date { min-width: 0; font-size: 10px; }
-  .cpaused { top: 150px; }
   .cstate { top: auto; bottom: max(44px, env(safe-area-inset-bottom)); left: 16px; right: 16px; width: auto; max-height: 45vh; }
 }
 
@@ -461,5 +461,27 @@ body.screen-campaign:has(#campaign.is-paused) #world { filter: brightness(0.8) s
   .cres .ic { width: 16px; height: 16px; }
   .cdate { height: 36px; padding: 0 8px; }
   .cdate .ic { display: none; }
-  .cmenu span { display: none; }
+}
+
+/* phone landscape campaign: the dossier is a right-hand column, the map stays usable */
+@media (max-height: 560px) and (min-width: 600px) {
+  .cres { order: 0; flex-basis: auto; }
+  .cres li { padding: 2px 8px 3px; min-width: 0; }
+  .cbar { flex-wrap: nowrap; gap: 8px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; }
+  .cnation > div { display: none; } /* plate only: the name is in the plate tooltip and the dossiers */
+  .cdate .ic, .cpaused { display: none !important; }
+  .cstate { top: 60px; bottom: max(8px, env(safe-area-inset-bottom)); left: auto; right: max(8px, env(safe-area-inset-right));
+    width: 300px; max-height: none; display: flex; flex-direction: column; }
+  .cstate:not([hidden]) { display: flex; }
+  .cstate .stats { overflow-y: auto; min-height: 0; }
+  .cstate .stats dt, .cstate .stats dd { font-size: 12px; }
+}
+@media (max-width: 599px) {
+  .cpaused { display: none !important; }
+}
+@media (max-height: 560px) and (min-width: 600px) {
+  #c-date { font-size: 10px; min-width: 0; white-space: nowrap; }
+  .cdate { padding: 0 8px; }
+  .cres .lbl { font-size: 9px; white-space: nowrap; }
+  .cres b { font-size: 11px; }
 }

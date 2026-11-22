@@ -167,14 +167,17 @@
     map.setAmbient(false);
     map.setZoom(2);
     map.setHighlight(-1);
-    const c = map.centreOf(game.player.id);
+    const info = WM.info && WM.info[game.player.id];
+    const cap = info && info.capital ? game.states.findIndex(s => s.id === info.capital) + 1 : 0;
+    const major = (window.NATIONS?.majors || []).find(n => n.name === game.player.name);
+    const c = (cap && map.stateCentre(cap)) || major?.capital || map.centreOf(game.player.id);
     if (c) map.panTo(c[0], c[1]);
     app.setHeadlines(["1 JANUARY 1936 - YOUR GOVERNMENT AWAITS ORDERS", "PRESS SPACE TO START THE CLOCK, 1-3 TO SET THE SPEED",
       "CLICK ANY STATE ON THE MAP FOR ITS DOSSIER"], game.player.tag + " wire");
     renderBar();
     renderSpeed();
   };
-  app.focusTarget.campaign = () => $("c-pause");
+  app.focusTarget.campaign = () => $("c-name"); // no focus ring on Play until someone tabs to it
   app.onLeave.campaign = () => {
     if (game) game.setPaused(true);
     if (rafId) cancelAnimationFrame(rafId);

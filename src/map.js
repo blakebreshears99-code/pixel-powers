@@ -568,6 +568,14 @@
         if (my < 0 || my >= H) return 0;
         return stateGrid[(my >> stateShift) * (W >> stateShift) + (mx >> stateShift)] || 0;
       },
+      // lon/lat at the middle of a state (for opening the camera on a capital)
+      stateCentre(index) {
+        if (!stateGrid || !index) return null;
+        const gw = W >> stateShift, gh = H >> stateShift;
+        let sx = 0, sy = 0, n = 0;
+        for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (stateGrid[y * gw + x] === index) { sx += x; sy += y; n++; }
+        return n ? [lonOf(((sx / n) + 0.5) * (1 << stateShift)), latOf(((sy / n) + 0.5) * (1 << stateShift))] : null;
+      },
       setStateHighlight(index) {
         stateHighlight = index > 0 && stateGrid ? buildHighlight(stateGrid, index, stateShift, 70) : null;
         force = true; draw();
