@@ -16,7 +16,7 @@ window.PixelSound = (function () {
   ["pointerdown", "keydown"].forEach(t => window.addEventListener(t, unlock, { capture: true, passive: true }));
 
   // shared cleanup for a voice that ended naturally or was cut by mute
-  function release(voice) {
+  function releaseVoice(voice) {
     if (!voices.delete(voice)) return;
     voice.osc.onended = null;
     for (const n of new Set(voice.nodes)) { try { n.disconnect(); } catch (e) { /* already gone */ } }
@@ -43,7 +43,7 @@ window.PixelSound = (function () {
     node.connect(g); g.connect(a.destination);
     const voice = { osc, nodes: [osc, node, g] };
     voices.add(voice);
-    osc.onended = () => release(voice);
+    osc.onended = () => releaseVoice(voice);
     osc.start(t); osc.stop(t + dur + release + 0.02);
   }
 
@@ -52,7 +52,7 @@ window.PixelSound = (function () {
       enabled = v;
       if (v) return;
       // stop every voice, including notes scheduled to start later, so nothing resumes on unmute
-      for (const voice of [...voices]) { try { voice.osc.stop(); } catch (e) { /* not started */ } release(voice); }
+      for (const voice of [...voices]) { try { voice.osc.stop(); } catch (e) { /* not started */ } releaseVoice(voice); }
       if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
     },
     // soft switch click when a nation is picked (plays once a gesture has unlocked audio)

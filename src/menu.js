@@ -423,18 +423,12 @@
     document.querySelector(".blurb .caret").hidden = true;
     $("start-game").disabled = true;
     $("find-nation").disabled = true;
+    $("find-go").disabled = true;
   }
 
   // ---------- Load: validated saves rendered as text ----------
-  function hasSaves() {
-    try {
-      const p = JSON.parse(localStorage.getItem("pp.saves") || "[]");
-      return Array.isArray(p) && p.slice(0, 3).some(s => s && typeof s.nation === "string" && typeof s.date === "string");
-    } catch (e) { return false; }
-  }
-  $("load-tag").textContent = hasSaves() ? "" : "No saves";
-
-  onEnter.load = () => {
+  // the single source of truth for save slots: 3 positions, each a valid save or null
+  function readSaves() {
     let saves = [null, null, null];
     try {
       const parsed = JSON.parse(localStorage.getItem("pp.saves") || "[]");
@@ -444,6 +438,14 @@
           return s && typeof s.nation === "string" && typeof s.date === "string" ? s : null; // slot i stays slot i
         });
     } catch (e) { /* ignore */ }
+    return saves;
+  }
+  const refreshLoadTag = () => { $("load-tag").textContent = readSaves().some(Boolean) ? "" : "No saves"; };
+  refreshLoadTag();
+  onEnter.menu = refreshLoadTag;
+
+  onEnter.load = () => {
+    const saves = readSaves();
     const list = $("save-slots");
     list.textContent = "";
     if (saves.every(s => !s)) {
