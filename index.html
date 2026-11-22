@@ -34,10 +34,10 @@
     <header class="topbar">
       <h2 id="play-h" class="h2">Select a nation</h2>
       <div class="bookmarks" role="radiogroup" aria-label="Start date">
-        <button type="button" class="bookmark" role="radio" aria-checked="true">
+        <button type="button" class="bookmark" role="radio" aria-checked="true" tabindex="0">
           <b>1936</b><small>The Gathering Storm</small>
         </button>
-        <button type="button" class="bookmark" role="radio" aria-checked="false" aria-disabled="true" title="Coming in a later version">
+        <button type="button" class="bookmark" role="radio" aria-checked="false" aria-disabled="true" tabindex="-1" title="Coming in a later version">
           <b>1939</b><small>Locked</small>
         </button>
       </div>
@@ -46,7 +46,12 @@
     <aside class="panel majors" aria-label="Major powers">
       <h3 class="h3">Major powers</h3>
       <ul id="major-list" class="nation-list"></ul>
-      <p class="hint">Or tap any nation on the map</p>
+      <div class="field find">
+        <label for="find-nation">Any nation</label>
+        <input id="find-nation" type="text" list="all-nations" placeholder="Type a name" autocomplete="off">
+        <datalist id="all-nations"></datalist>
+      </div>
+      <p class="hint">Or tap a nation on the map. Drag to pan.</p>
     </aside>
 
     <article class="panel card" id="nation-card">
@@ -58,6 +63,7 @@
         </div>
       </div>
       <dl class="stats">
+        <dt>Leader</dt><dd id="card-leader">-</dd>
         <dt class="wide-only">Government</dt><dd class="wide-only" id="card-gov">-</dd>
         <dt class="wide-only">Faction</dt><dd class="wide-only" id="card-faction">-</dd>
         <dt>Civ. factories</dt><dd id="card-civ">-</dd>
@@ -80,7 +86,7 @@
       <ul class="slots" id="save-slots"></ul>
       <div class="actions">
         <button type="button" class="btn" data-back><span>Back</span></button>
-        <button type="button" class="btn primary" disabled><span>Load</span></button>
+        <button type="button" class="btn primary" id="load-go" hidden><span>Load</span></button>
       </div>
     </div>
   </section>
@@ -91,11 +97,11 @@
       <h2 id="mp-h" class="h2">Multiplayer</h2>
       <div class="field">
         <label for="mp-name">Commander name</label>
-        <input id="mp-name" type="text" maxlength="16" autocomplete="nickname" placeholder="General">
+        <input id="mp-name" type="text" maxlength="16" autocomplete="nickname" placeholder="General" disabled>
       </div>
       <div class="field">
         <label for="mp-code">Join code</label>
-        <input id="mp-code" type="text" maxlength="6" placeholder="ABC123" autocapitalize="characters">
+        <input id="mp-code" type="text" maxlength="6" placeholder="ABC123" autocapitalize="characters" disabled>
       </div>
       <p class="note">Online play arrives in a later version. Hosting and joining are switched off for now.</p>
       <div class="actions">

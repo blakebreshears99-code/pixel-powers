@@ -1,6 +1,6 @@
 (function () {
   const $ = id => document.getElementById(id);
-  const NAT = window.NATIONS;
+  const body = document.body;
 
   // ---------- toast ----------
   const toast = $("toast");
@@ -21,211 +21,310 @@
     }, 30);
   }
 
-  // ---------- settings (per-browser convenience, safe if storage is blocked) ----------
-  const DEFAULTS = { speed: "1", motion: "auto", capitals: "on", planes: "on", ticker: "on" };
-  let settings = { ...DEFAULTS };
-  try { Object.assign(settings, JSON.parse(localStorage.getItem("pp.settings") || "{}")); } catch (e) { /* ignore */ }
-  function saveSettings() { try { localStorage.setItem("pp.settings", JSON.stringify(settings)); } catch (e) { /* ignore */ } }
+  // ---------- settings: validated against the allowed values, safe if storage is blocked ----------
+  const ALLOWED = {
+    speed: ["0.5", "1", "2"], motion: ["auto", "on", "off"],
+    capitals: ["on", "off"], planes: ["on", "off"], ticker: ["on", "off"],
+  };
+  const settings = { speed: "1", motion: "auto", capitals: "on", planes: "on", ticker: "on" };
+  try {
+    const stored = JSON.parse(localStorage.getItem("pp.settings") || "{}");
+    if (stored && typeof stored === "object")
+      for (const k in ALLOWED) if (ALLOWED[k].includes(String(stored[k]))) settings[k] = String(stored[k]);
+  } catch (e) { /* ignore */ }
+  const saveSettings = () => { try { localStorage.setItem("pp.settings", JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 
-  // ---------- map ----------
+  // ---------- map (optional: every screen still works without it) ----------
+  const hasData = !!(window.WORLDMAP && Array.isArray(window.WORLDMAP.nations) && window.NATIONS);
+  const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pauseBtn = $("pause");
   let map = null;
   try {
-    if (!window.PixelMap || !window.WORLDMAP) throw new Error("map scripts not loaded");
-    map = window.PixelMap.start($("world"), () => syncPause());
+    if (!window.PixelMap || !hasData) throw new Error("map scripts not loaded");
+    map = window.PixelMap.start($("world"), () => syncMotion());
   } catch (err) {
     console.error("World map failed to start:", err);
   }
 
-  function syncPause() {
-    pauseBtn.hidden = !map; // no map, no control
-    document.body.classList.toggle("map-live", !!map); // and no title motion without a pause control
-    if (!map) return;
-    const p = map.isPaused();
-    document.body.classList.toggle("paused", p);
-    document.body.classList.toggle("motion-ok", !p); // title motion always matches the map's state
+  // Motion state comes from the map when it runs, otherwise straight from the setting / OS preference,
+  // so CSS motion (title bob, ticker) is always governed even without a canvas.
+  function motionPaused() {
+    if (map) return map.isPaused();
+    return settings.motion === "off" || (settings.motion === "auto" && motionQuery.matches);
+  }
+  function syncMotion() {
+    const p = motionPaused();
+    body.classList.toggle("map-live", !!map);
+    body.classList.toggle("paused", p);
+    body.classList.toggle("motion-ok", !p);
+    pauseBtn.hidden = !map || !["menu", "play"].includes(current);
     pauseBtn.setAttribute("aria-pressed", String(p));
     pauseBtn.title = p ? "Resume animation" : "Pause animation"; // visual tooltip only; accessible name stays stable
   }
+  motionQuery.addEventListener?.("change", syncMotion);
   pauseBtn.addEventListener("click", () => {
     if (!map) return;
     map.setPaused(!map.isPaused());
-    settings.motion = map.isPaused() ? "off" : "on"; saveSettings(); syncSegs();
-    syncPause();
+    settings.motion = map.isPaused() ? "off" : "on";
+    saveSettings(); syncSegs(); syncMotion();
   });
 
-  function applySettings() {
-    document.body.classList.toggle("no-ticker", settings.ticker === "off");
-    if (!map) return;
-    map.setSpeed(Number(settings.speed) || 1);
-    map.setCapitals(settings.capitals !== "off");
-    map.setPlanes(settings.planes !== "off");
-    if (settings.motion === "on") map.setPaused(false);
-    else if (settings.motion === "off") map.setPaused(true);
-    syncPause();
+  function applySettings(changed) {
+    body.classList.toggle("no-ticker", settings.ticker === "off");
+    if (map) {
+      map.configure({
+        speed: Number(settings.speed),
+        capitals: settings.capitals === "on",
+        planes: settings.planes === "on" && current === "menu", // aircraft belong to the title screen only
+      });
+      if (!changed || changed === "motion") {
+        if (settings.motion === "on") map.setPaused(false);
+        else if (settings.motion === "off") map.setPaused(true);
+        else map.setMotionAuto();
+      }
+    }
+    syncMotion();
   }
 
-  // ---------- screens ----------
+  // ---------- screens + browser history ----------
   const screens = {};
   document.querySelectorAll(".screen").forEach(s => { screens[s.dataset.screen] = s; });
   let current = "menu", lastMenuButton = null;
+  const onEnter = {}, onLeave = {};
 
-  function show(name) {
+  function show(name, { push = true } = {}) {
     if (!screens[name] || name === current) return;
     hideToast();
-    screens[current].hidden = true;
-    screens[name].hidden = false;
-    document.body.className = document.body.className.replace(/\bscreen-\S+/g, "").trim() + " screen-" + name;
     const prev = current;
+    screens[prev].hidden = true;
+    screens[name].hidden = false;
+    body.className = body.className.replace(/\bscreen-\S+/g, "").trim() + " screen-" + name;
     current = name;
-    onEnter[name]?.(prev);
     onLeave[prev]?.();
-    // focus: the first useful control on the new screen, or the button that opened it when returning
+    onEnter[name]?.();
+    if (push) history.pushState({ screen: name }, "", name === "menu" ? location.pathname + location.search : "#" + name);
+    applySettings("screen");
+    // focus: a screen's preferred control, or the button that opened it when returning to the menu
     const target = name === "menu" ? (lastMenuButton || screens.menu.querySelector(".btn"))
-      : screens[name].querySelector("[data-autofocus]") || screens[name].querySelector("button:not([disabled]), input");
+      : focusTarget[name]?.() || screens[name].querySelector("button:not([disabled]):not([tabindex='-1']), input:not([disabled])");
     target?.focus({ preventScroll: true });
   }
-  const back = () => show("menu");
+  // In-app Back mirrors the browser's Back button so the history stack stays consistent.
+  function back() {
+    if (history.state?.screen && history.state.screen !== "menu") history.back();
+    else show("menu", { push: false });
+  }
+  history.replaceState({ screen: "menu" }, "", location.pathname + location.search);
+  window.addEventListener("popstate", e => show(e.state?.screen || "menu", { push: false }));
 
   document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
     lastMenuButton = b;
     show(b.dataset.go);
   }));
   document.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", back));
-
-  const onEnter = {}, onLeave = {};
+  const focusTarget = {};
 
   // ---------- Play: nation select ----------
-  const majorList = $("major-list");
   let selected = -1;
-  const ideologyOf = name => {
-    const m = NAT.majors.find(n => n.name === name);
-    return m ? m.ideology : (NAT.minors[name] || "nonaligned");
-  };
-  const nationColor = id => WORLDMAP.nations[id]?.[1] || "#555";
+  if (hasData) {
+    const NAT = window.NATIONS, WM = window.WORLDMAP;
+    const indexOf = name => (map ? map.nationIndex(name) : WM.nations.findIndex(n => n[0] === name));
+    const ideologyOf = name => NAT.majors.find(n => n.name === name)?.ideology || NAT.minors[name] || "nonaligned";
+    const majorList = $("major-list");
 
-  NAT.majors.forEach(n => {
-    const li = document.createElement("li");
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "nation";
-    b.dataset.name = n.name;
-    b.innerHTML = `<i class="swatch" style="--c:${WORLDMAP.nations[WORLDMAP.nations.findIndex(x => x[0] === n.name)]?.[1] || "#555"}"></i><span>${n.name}</span><em class="ideo-dot ${n.ideology}" aria-hidden="true"></em>`;
-    b.addEventListener("click", () => select(map ? map.nationIndex(n.name) : WORLDMAP.nations.findIndex(x => x[0] === n.name)));
-    li.appendChild(b);
-    majorList.appendChild(li);
-  });
+    NAT.majors.forEach(n => {
+      const id = indexOf(n.name);
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "nation";
+      b.dataset.id = id;
+      b.setAttribute("aria-pressed", "false");
+      const sw = document.createElement("i");
+      sw.className = "swatch";
+      sw.style.setProperty("--c", WM.nations[id]?.[1] || "#555");
+      const label = document.createElement("span");
+      label.textContent = n.name;
+      const dot = document.createElement("em");
+      dot.className = "ideo-dot " + n.ideology;
+      dot.setAttribute("aria-hidden", "true");
+      const sr = document.createElement("span");
+      sr.className = "sr";
+      sr.textContent = ", " + NAT.ideologyLabel[n.ideology];
+      b.append(sw, label, dot, sr);
+      b.addEventListener("click", () => select(id));
+      li.appendChild(b);
+      majorList.appendChild(li);
+    });
 
-  function select(id) {
-    if (id < 0) return;
-    selected = id;
-    const name = WORLDMAP.nations[id][0];
-    const major = NAT.majors.find(n => n.name === name);
-    const ideo = ideologyOf(name);
-    $("card-plate").style.setProperty("--c", nationColor(id));
-    $("card-tag").textContent = major ? major.tag : name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase();
-    $("card-name").textContent = name;
-    const ideoEl = $("card-ideo");
-    ideoEl.textContent = NAT.ideologyLabel[ideo];
-    ideoEl.className = "ideo " + ideo;
-    if (major) {
-      $("card-gov").textContent = major.government;
-      $("card-faction").textContent = major.faction;
-      $("card-civ").textContent = major.civ;
-      $("card-mil").textContent = major.mil;
-      $("card-man").textContent = major.manpower;
-      $("card-diff").innerHTML = pips(major.difficulty);
-      $("card-blurb").textContent = major.blurb;
-    } else {
-      // minor nations: rough figures scaled from land area
-      const area = map ? map.areaOf(id) : 0;
-      $("card-gov").textContent = "Minor nation";
-      $("card-faction").textContent = "None";
-      $("card-civ").textContent = Math.max(1, Math.round(Math.sqrt(area) / 4));
-      $("card-mil").textContent = Math.max(1, Math.round(Math.sqrt(area) / 9));
-      $("card-man").textContent = (Math.max(0.1, area / 9000)).toFixed(1) + "M";
-      $("card-diff").innerHTML = pips(4);
-      $("card-blurb").textContent = "A smaller power. Survive, pick a side, or carve out your own path.";
+    // every nation, keyboard reachable via a type-ahead field
+    const all = $("all-nations");
+    WM.nations.map(n => n[0]).sort().forEach(name => {
+      const o = document.createElement("option");
+      o.value = name;
+      all.appendChild(o);
+    });
+    const find = $("find-nation");
+    const pickTyped = () => {
+      const id = WM.nations.findIndex(n => n[0].toLowerCase() === find.value.trim().toLowerCase());
+      if (id >= 0) { select(id); find.value = ""; }
+    };
+    find.addEventListener("change", pickTyped);
+    find.addEventListener("keydown", e => { if (e.key === "Enter") pickTyped(); });
+
+    function select(id) {
+      if (!(id >= 0 && id < WM.nations.length)) return;
+      selected = id;
+      const name = WM.nations[id][0];
+      const major = NAT.majors.find(n => n.name === name);
+      const ideo = ideologyOf(name);
+      $("card-plate").style.setProperty("--c", WM.nations[id][1]);
+      $("card-tag").textContent = major ? major.tag : name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase();
+      $("card-name").textContent = name;
+      $("card-ideo").textContent = NAT.ideologyLabel[ideo];
+      $("card-ideo").className = "ideo " + ideo;
+      if (major) {
+        $("card-leader").textContent = major.leader;
+        $("card-gov").textContent = major.government;
+        $("card-faction").textContent = major.faction;
+        $("card-civ").textContent = major.civ;
+        $("card-mil").textContent = major.mil;
+        $("card-man").textContent = major.manpower;
+        setPips(major.difficulty);
+        $("card-blurb").textContent = major.blurb;
+      } else {
+        // minor nations: rough figures scaled from land area
+        const area = map ? map.areaOf(id) : 0;
+        $("card-leader").textContent = "-";
+        $("card-gov").textContent = "Minor nation";
+        $("card-faction").textContent = "None";
+        $("card-civ").textContent = Math.max(1, Math.round(Math.sqrt(area) / 4));
+        $("card-mil").textContent = Math.max(1, Math.round(Math.sqrt(area) / 9));
+        $("card-man").textContent = Math.max(0.1, area / 9000).toFixed(1) + "M";
+        setPips(4);
+        $("card-blurb").textContent = "A smaller power. Survive, pick a side, or carve out your own path.";
+      }
+      majorList.querySelectorAll(".nation").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.id) === id)));
+      $("start-game").disabled = false;
+      if (map) {
+        map.setHighlight(id);
+        // majors centre on their capital, not on the average of a global empire
+        const c = major?.capital || map.centreOf(id);
+        if (c) map.panTo(c[0], c[1]);
+      }
     }
-    majorList.querySelectorAll(".nation").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.name === name)));
-    $("start-game").disabled = false;
-    if (map) {
-      map.setHighlight(id);
-      const c = map.centreOf(id);
-      if (c) map.panTo(c[0], c[1]);
+    function setPips(n) {
+      const labels = ["", "Easy", "Normal", "Hard", "Very hard"];
+      const d = $("card-diff");
+      d.textContent = "";
+      const pips = document.createElement("span");
+      pips.className = "pips";
+      pips.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 4; i++) pips.appendChild(document.createElement(i < n ? "b" : "i"));
+      d.append(pips, " " + labels[n]);
     }
+
+    $("start-game").addEventListener("click", () => {
+      if (selected >= 0) say("Campaign map is next on the build list - you'll lead " + WM.nations[selected][0] + ".");
+    });
+
+    // map: tap to select, drag to pan (Play screen only)
+    const canvas = $("world");
+    let drag = null;
+    canvas.addEventListener("pointerdown", e => {
+      if (current !== "play" || !map) return;
+      drag = { x: e.clientX, y: e.clientY, last: e.clientX, moved: false, id: e.pointerId };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (current !== "play" || !map) return;
+      if (drag && drag.id === e.pointerId) {
+        if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; canvas.classList.add("dragging"); }
+        if (drag.moved) { map.panBy(e.clientX - drag.last); drag.last = e.clientX; }
+        return;
+      }
+      canvas.style.cursor = map.pick(e.clientX, e.clientY) >= 0 ? "pointer" : "grab";
+    });
+    const endDrag = e => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const wasTap = !drag.moved;
+      drag = null;
+      canvas.classList.remove("dragging");
+      if (wasTap && e.type === "pointerup") {
+        const id = map.pick(e.clientX, e.clientY);
+        if (id >= 0) select(id);
+      }
+    };
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+
+    onEnter.play = () => {
+      map?.setAutoScroll(false);
+      select(selected >= 0 ? selected : indexOf("Germany"));
+    };
+    focusTarget.play = () => majorList.querySelector('[aria-pressed="true"]') || find;
+    onLeave.play = () => {
+      canvas.style.cursor = "";
+      if (!map) return;
+      map.setHighlight(-1);
+      map.resetView();
+      map.setAutoScroll(true);
+    };
+  } else {
+    $("major-list").closest(".majors").hidden = true;
+    $("card-blurb").textContent = "Map data failed to load. Reload the page to pick a nation.";
   }
-  function pips(n) {
-    const labels = ["", "Easy", "Normal", "Hard", "Very hard"];
-    return `<span class="pips" aria-label="${labels[n]}">${"<b></b>".repeat(n)}${"<i></i>".repeat(4 - n)}</span> ${labels[n]}`;
-  }
 
-  $("start-game").addEventListener("click", () => {
-    if (selected < 0) return;
-    say(`Campaign map is next on the build list - you'll lead ${WORLDMAP.nations[selected][0]}.`);
-  });
-
-  // click / tap a nation on the map (only on the Play screen)
-  const canvas = $("world");
-  canvas.addEventListener("click", e => {
-    if (current !== "play" || !map) return;
-    const id = map.pick(e.clientX, e.clientY);
-    if (id >= 0) select(id);
-  });
-  canvas.addEventListener("mousemove", e => {
-    if (current !== "play" || !map) return;
-    canvas.style.cursor = map.pick(e.clientX, e.clientY) >= 0 ? "pointer" : "";
-  });
-
-  onEnter.play = () => {
-    if (!map) return;
-    map.setAutoScroll(false);
-    select(selected >= 0 ? selected : map.nationIndex("Germany"));
-  };
-  onLeave.play = () => {
-    canvas.style.cursor = "";
-    if (!map) return;
-    map.setHighlight(-1);
-    map.resetView();
-    map.setAutoScroll(true);
-  };
-
-  // ---------- Load ----------
+  // ---------- Load: validated saves rendered as text ----------
   onEnter.load = () => {
     let saves = [];
-    try { saves = JSON.parse(localStorage.getItem("pp.saves") || "[]"); } catch (e) { /* ignore */ }
+    try {
+      const parsed = JSON.parse(localStorage.getItem("pp.saves") || "[]");
+      if (Array.isArray(parsed))
+        saves = parsed.filter(s => s && typeof s.nation === "string" && typeof s.date === "string").slice(0, 3);
+    } catch (e) { /* ignore */ }
     const list = $("save-slots");
-    list.innerHTML = "";
+    list.textContent = "";
     for (let i = 0; i < 3; i++) {
       const s = saves[i];
       const li = document.createElement("li");
       li.className = "slot" + (s ? "" : " empty");
-      li.innerHTML = s ? `<b>${s.nation}</b><small>${s.date}</small>` : `<b>Slot ${i + 1}</b><small>Empty</small>`;
+      const b = document.createElement("b"), small = document.createElement("small");
+      b.textContent = s ? s.nation : "Slot " + (i + 1);
+      small.textContent = s ? s.date : "Empty";
+      li.append(b, small);
       list.appendChild(li);
     }
+    $("load-go").hidden = saves.length === 0; // no disabled dead-end button when nothing is saved
   };
 
-  // ---------- Options ----------
+  // ---------- Options: radio groups with one tab stop each ----------
   function syncSegs() {
     document.querySelectorAll(".seg").forEach(seg => {
       const key = seg.dataset.setting;
-      seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.value === String(settings[key]))));
+      seg.querySelectorAll("button").forEach(b => {
+        const on = b.dataset.value === settings[key];
+        b.setAttribute("aria-checked", String(on));
+        b.tabIndex = on ? 0 : -1;
+      });
     });
   }
+  function choose(seg, b) {
+    const key = seg.dataset.setting;
+    if (!ALLOWED[key].includes(b.dataset.value)) return;
+    settings[key] = b.dataset.value;
+    saveSettings(); syncSegs(); applySettings(key);
+  }
   document.querySelectorAll(".seg").forEach(seg => {
-    seg.addEventListener("click", e => {
-      const b = e.target.closest("button");
-      if (!b) return;
-      settings[seg.dataset.setting] = b.dataset.value;
-      saveSettings(); syncSegs(); applySettings();
-    });
-    // arrow keys move between options in a radio group
+    seg.addEventListener("click", e => { const b = e.target.closest("button"); if (b) choose(seg, b); });
     seg.addEventListener("keydown", e => {
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const keys = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+      if (!(e.key in keys)) return;
       const bs = [...seg.querySelectorAll("button")];
       const i = bs.indexOf(document.activeElement);
-      const n = bs[(i + (e.key === "ArrowRight" ? 1 : -1) + bs.length) % bs.length];
-      e.preventDefault(); e.stopPropagation(); n.focus(); n.click();
+      const n = bs[(i + keys[e.key] + bs.length) % bs.length];
+      e.preventDefault(); e.stopPropagation();
+      choose(seg, n); n.focus();
     });
   });
 
@@ -236,20 +335,29 @@
     setTimeout(() => say("Your browser kept the tab open - close it to quit."), 150);
   });
 
-  // ---------- keyboard ----------
+  // ---------- keyboard: Escape, focus trap in dialogs, arrow navigation ----------
+  const FOCUSABLE = "button:not([disabled]):not([hidden]):not([tabindex='-1']), input:not([disabled]), [tabindex='0']";
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
       if (toast.classList.contains("show")) { clearTimeout(timer); clearTimeout(pending); hideToast(); return; }
-      if (current !== "menu") { back(); return; }
+      if (current !== "menu") back();
       return;
     }
-    // Arrow/Home/End steer through the visible screen's main buttons (not inside text fields or option groups)
+    if (e.key === "Tab" && current !== "menu" && current !== "play") {
+      // dialog screens keep focus inside the dialog
+      const items = [...screens[current].querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      return;
+    }
+    // Arrow/Home/End steer through the visible screen's main buttons (not text fields or option groups)
     if (document.activeElement?.matches("input, .seg button")) return;
-    const scope = current === "menu" ? screens.menu.querySelectorAll(".btn")
-      : screens[current].querySelectorAll(".nation, .btn:not([disabled])");
-    const list = [...scope];
+    const list = [...(current === "menu" ? screens.menu.querySelectorAll(".btn")
+      : screens[current].querySelectorAll(".nation, .btn:not([disabled]):not([hidden])"))];
     const i = list.indexOf(document.activeElement);
-    const idle = !document.activeElement || document.activeElement === document.body || document.activeElement === document.documentElement;
+    const idle = !document.activeElement || document.activeElement === body || document.activeElement === document.documentElement;
     if (i < 0 && !idle) return;
     let next = null;
     if (e.key === "ArrowDown") next = i < 0 ? 0 : (i + 1) % list.length;
@@ -263,13 +371,12 @@
   const HEADLINES = [
     "RHINELAND REMILITARISED", "CIVIL WAR ERUPTS IN SPAIN", "ITALIAN FORCES ENTER ADDIS ABABA",
     "OLYMPIC GAMES OPEN IN BERLIN", "LEAGUE OF NATIONS LIFTS SANCTIONS", "FIVE-YEAR PLAN TARGETS RAISED",
-    "NAVAL TREATY TALKS COLLAPSE", "NEW AIRSHIP CROSSES THE ATLANTIC", "ROOSEVELT RE-ELECTED IN LANDSLIDE",
+    "NAVAL TREATY TALKS COLLAPSE", "NEW AIRLINER ENTERS SERVICE", "ROOSEVELT RE-ELECTED IN LANDSLIDE",
   ];
   const track = document.querySelector(".ticker-track");
-  const line = HEADLINES.map(h => `<span>${h}</span>`).join("");
-  track.innerHTML = line + line; // doubled so the loop is seamless
+  for (let copy = 0; copy < 2; copy++) // doubled so the loop is seamless
+    HEADLINES.forEach(h => { const s = document.createElement("span"); s.textContent = h; track.appendChild(s); });
 
-  applySettings();
   syncSegs();
-  syncPause();
+  applySettings();
 })();

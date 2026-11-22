@@ -124,8 +124,21 @@
     let scale = 1, offset = 0, last = performance.now(), paused = motionQuery.matches;
     // settings + screen-driven state
     let speedMul = 1, showCapitals = true, showPlanes = true, autoScroll = true;
+    const highlightCache = new Map(), centreCache = new Map();
+    // Rough centre of a nation (lon, lat); averages on the unit circle so date-line nations work.
+    function computeCentre(id) {
+      let sy = 0, n = 0, ax = 0, ay = 0;
+      for (let i = 0; i < owner.length; i++) {
+        if (owner[i] !== id) continue;
+        const t = ((i % W) / W) * Math.PI * 2;
+        ax += Math.cos(t); ay += Math.sin(t); sy += (i / W) | 0; n++;
+      }
+      if (!n) return null;
+      let t = Math.atan2(ay, ax); if (t < 0) t += Math.PI * 2;
+      return [(t / (Math.PI * 2)) * 360 - 180, WM.latTop - (sy / n) / PX_PER_DEG];
+    }
     let areas = null, focusLat = 32, panTarget = null, highlightCanvas = null;
-    const plane = { on: false, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0 };
+    const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, lastBeat = 0, ready = false, rafId = 0;
 
     // The canvas runs at full device resolution and the map is drawn scaled up by an integer
@@ -204,7 +217,7 @@
           ctx.fillStyle = col;
           for (let r = 0; r < PLANE.length; r++)
             for (let c = 0; c < PLANE[r].length; c++)
-              if (PLANE[r][c] === "#") ctx.fillRect(x + (c - 3) * scale, sy + (r - 2) * scale + dy, scale, scale);
+              if (PLANE[r][c] === "#") ctx.fillRect(x + (plane.dir > 0 ? c - 3 : 2 - c) * scale, sy + (r - 2) * scale + dy, scale, scale);
         }
       }
     }
@@ -214,18 +227,21 @@
       if (!plane.on) {
         if (!showPlanes || animMs < plane.nextAt) return;
         const top = (WM.latTop - focusLat) * PX_PER_DEG - viewH / 2;
+        const dir = Math.random() < 0.5 ? 1 : -1, span = Math.min(viewW, W) + 24;
+        const speed = 26 + Math.random() * 10;
         Object.assign(plane, {
-          on: true, x: wrap(offset - 10), y: Math.max(12, top + viewH * (0.25 + Math.random() * 0.5)),
-          vx: 26 + Math.random() * 10, vy: (Math.random() - 0.5) * 4, trail: [], lastTrail: animMs,
+          on: true, dir, x: wrap(dir > 0 ? offset - 12 : offset + Math.min(viewW, W) + 12),
+          y: Math.max(12, top + viewH * (0.25 + Math.random() * 0.5)),
+          vx: dir * speed, vy: (Math.random() - 0.5) * 4, trail: [], lastTrail: animMs,
+          endAt: animMs + (span / speed) * 1000, // lifetime: exactly one crossing of the visible map
         });
         return;
       }
       plane.x = wrap(plane.x + plane.vx * dt);
       plane.y += plane.vy * dt;
-      if (animMs - plane.lastTrail > 220) { plane.trail.push({ x: plane.x - 3, y: plane.y, t: animMs }); plane.lastTrail = animMs; }
+      if (animMs - plane.lastTrail > 220) { plane.trail.push({ x: plane.x - 3 * plane.dir, y: plane.y, t: animMs }); plane.lastTrail = animMs; }
       if (plane.trail.length > 40) plane.trail.shift();
-      const ahead = wrap(plane.x - offset);
-      if (ahead > viewW + 12 && ahead < W - 40) { // flew off the right edge
+      if (animMs >= plane.endAt) {
         plane.on = false; plane.trail = [];
         plane.nextAt = animMs + 25000 + Math.random() * 30000;
         force = true;
@@ -278,11 +294,17 @@
     motionQuery.addEventListener?.("change", onMotion);
     return {
       setPaused(v) { userChoice = v; setPaused(v); },
+      // Return control to the OS reduced-motion preference.
+      setMotionAuto() { userChoice = null; setPaused(motionQuery.matches); },
+      // Apply several settings with a single redraw.
+      configure({ speed, capitals, planes } = {}) {
+        if (speed !== undefined) speedMul = speed;
+        if (capitals !== undefined) showCapitals = capitals;
+        if (planes !== undefined) { showPlanes = planes; if (!planes) { plane.on = false; plane.trail = []; } }
+        force = true; draw();
+      },
       isPaused() { return paused; },
       // --- settings ---
-      setSpeed(m) { speedMul = m; },
-      setCapitals(v) { showCapitals = v; force = true; draw(); },
-      setPlanes(v) { showPlanes = v; if (!v) { plane.on = false; plane.trail = []; } force = true; draw(); },
       // --- screens ---
       setAutoScroll(v) { autoScroll = v; },
       // Nation id under a viewport point (CSS px), or -1 for sea/ice.
@@ -294,7 +316,8 @@
         return o >= 0 ? o : -1;
       },
       setHighlight(id) {
-        highlightCanvas = id >= 0 ? buildHighlight(owner, id) : null;
+        if (id >= 0 && !highlightCache.has(id)) highlightCache.set(id, buildHighlight(owner, id));
+        highlightCanvas = id >= 0 ? highlightCache.get(id) : null;
         force = true; draw();
       },
       // Centre the view on a longitude/latitude (eased while animating, instant while paused).
@@ -307,15 +330,16 @@
       resetView() { focusLat = 32; panTarget = null; force = true; draw(); },
       // Rough centre of a nation (lon, lat); averages on the unit circle so date-line nations work.
       centreOf(id) {
-        let sy = 0, n = 0, ax = 0, ay = 0;
-        for (let i = 0; i < owner.length; i++) {
-          if (owner[i] !== id) continue;
-          const t = ((i % W) / W) * Math.PI * 2;
-          ax += Math.cos(t); ay += Math.sin(t); sy += (i / W) | 0; n++;
-        }
-        if (!n) return null;
-        let t = Math.atan2(ay, ax); if (t < 0) t += Math.PI * 2;
-        return [(t / (Math.PI * 2)) * 360 - 180, WM.latTop - (sy / n) / PX_PER_DEG];
+        if (centreCache.has(id)) return centreCache.get(id);
+        const c = computeCentre(id);
+        centreCache.set(id, c);
+        return c;
+      },
+      // Drag the map by a number of CSS pixels (positive = content moves right).
+      panBy(dxCss) {
+        panTarget = null;
+        offset = wrap(offset - (dxCss * dpr) / scale);
+        force = true; draw();
       },
       areaOf(id) { if (!areas) { areas = new Uint32Array(WM.nations.length); for (const o of owner) if (o >= 0) areas[o]++; } return areas[id] || 0; },
       nationIndex(name) { return WM.nations.findIndex(n => n[0] === name); },
