@@ -477,8 +477,7 @@
       select(selected >= 0 ? selected : remembered >= 0 ? remembered : indexOf("Germany"));
       userPicked = true;
     };
-    focusTarget.play = () => majorList.querySelector('[aria-pressed="true"]')
-      || (matchMedia("(pointer: coarse)").matches ? $("play-h") : find); // no surprise keyboard on touch
+    focusTarget.play = () => (matchMedia("(pointer: coarse)").matches ? $("play-h") : find); // no surprise keyboard on touch
     onLeave.play = () => {
       clearInterval(typing);
       setHeadlines(HEADLINES, "World");
