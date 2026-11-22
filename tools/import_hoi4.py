@@ -144,7 +144,8 @@ def main(hoi4):
         y = int(round(PROJ["y0"] - PROJ["k"] * 1.25 * np.log(np.tan(np.pi / 4 + 0.4 * np.radians(lat)))))
         if 0 <= y < H: grid[y, :] = True
     painted = bw.paint(owner, mask, [n[:2] for n in nations], grid=grid)
-    tiles_bytes = bw.write_tiles(painted, OUT / "map")
+    plain = bw.paint(owner, np.zeros_like(mask), [n[:2] for n in nations], grid=grid)
+    tiles_bytes = bw.write_tiles(painted, OUT / "map", plain=plain)
 
     data = owner.astype(np.uint8).tobytes()
     out, i = bytearray(), 0
@@ -161,7 +162,7 @@ def main(hoi4):
         f"  // grid values: 0 water, n >= 2 -> nations[n - 2] ([name, colour, tag])\n"
         f"  nations: {json.dumps(nations)},\n"
         f"  rle: \"{base64.b64encode(out).decode()}\",\n"
-        f"  tiles: {{ w: {bw.TILE_W}, h: {bw.TILE_H}, cols: {-(-W // bw.TILE_W)}, rows: {-(-H // bw.TILE_H)}, base: \"local/hoi4/map/\" }},\n"
+        f"  tiles: {{ w: {bw.TILE_W}, h: {bw.TILE_H}, cols: {-(-W // bw.TILE_W)}, rows: {-(-H // bw.TILE_H)}, overview: {bw.OVERVIEW}, base: \"local/hoi4/map/\" }},\n"
         "};\n"
     )
     (OUT / "worldmap.js").write_text(js, encoding="utf-8")

@@ -216,6 +216,17 @@
       }
       return t.complete && t.naturalWidth ? t : null;
     }
+    let overview = null;
+    function overviewImage() {
+      if (!overview) {
+        overview = new Image();
+        overview.decoding = "async";
+        overview.onload = () => { if (!destroyed) { force = true; draw(); } };
+        overview.onerror = () => { overview = null; };
+        overview.src = (T.base || "assets/map/") + "overview.png";
+      }
+      return overview.complete && overview.naturalWidth ? overview : null;
+    }
     let destroyed = false;
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const SPEED_CSS = 20; // on-screen CSS pixels per second, same feel at every scale and DPR
@@ -241,7 +252,7 @@
     let fontReady = !document.fonts;   // set once the pixel font has loaded
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
-    let zoom = 2; // CSS pixels per map pixel: 1 shows the wide world (title screen), 2 the HOI4-like close view
+    let zoom = 0; // CSS pixels per map pixel (2 = HOI4-like close view); 0 = whole world from the overview image
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, lastBeat = 0, ready = false, rafId = 0;
 
@@ -254,7 +265,10 @@
       screen.width = Math.round(window.innerWidth * dpr);
       screen.height = Math.round(window.innerHeight * dpr);
       // about two screen pixels per map pixel (chunky, HOI4-like zoom), never leaving a gap above/below the map
-      scale = Math.max(Math.ceil(screen.height / H), Math.round(zoom * dpr));
+      if (zoom === 0 && T.overview) { // whole world: overview pixels on whole device pixels, map fills the height
+        const oh = Math.floor(H / T.overview);
+        scale = Math.ceil(screen.height / oh) / T.overview;
+      } else scale = Math.max(Math.ceil(screen.height / H), Math.round(zoom * dpr));
       viewW = screen.width / scale; viewH = screen.height / scale;
       ctx.imageSmoothingEnabled = false;
       if (centre !== null) offset = (((centre - viewW / 2) % W) + W) % W;
@@ -305,6 +319,11 @@
       }
       ctx.fillStyle = "#183452"; // open ocean under tiles still loading
       if (oys >= 0 && oys + screen.height <= H * scale) ctx.fillRect(0, 0, screen.width, screen.height);
+      if (scale < 1) { // zoomed all the way out: one overview image, no tiles
+        const ov = overviewImage();
+        if (ov) for (let x = -ox - SW; x < screen.width; x += SW)
+          if (x + SW > 0) ctx.drawImage(ov, x, -oys, SW, H * scale);
+      } else {
       const tw = T.w * scale, th = T.h * scale, margin = tw; // also request one tile beyond each edge
       for (let x = -ox - SW; x < screen.width + margin; x += SW)
         for (let c = 0; c < T.cols; c++) {
@@ -318,6 +337,7 @@
             if (img && visible) ctx.drawImage(img, tx, ty, img.naturalWidth * scale, img.naturalHeight * scale);
           }
         }
+      }
       if (oys <= 0) { // feather the map's top (Arctic) edge whenever it is on screen
         const g = ctx.createLinearGradient(0, -oys, 0, -oys + 10 * scale);
         g.addColorStop(0, "rgba(24,52,82,1)"); g.addColorStop(1, "rgba(24,52,82,0)");

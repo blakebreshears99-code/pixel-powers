@@ -214,6 +214,7 @@ STATE_1936 = {
 }
 
 TILE_W, TILE_H = 480, 448  # 12 x 5 tiles
+OVERVIEW = 4  # the overview image is 1/OVERVIEW of the map in each direction
 OCEAN_DEEP, OCEAN_SHALLOW, ICE = (24, 52, 82), (40, 78, 110), (214, 222, 226)
 
 def hash01(x, y):
@@ -268,7 +269,8 @@ def paint(owner, mask, nations, grid=None):
     img[ocean] = oc[ocean]
     return np.clip(img, 0, 255).astype(np.uint8)
 
-def write_tiles(rgb, out_dir):
+def write_tiles(rgb, out_dir, plain=None):
+    """plain: the map painted without province lines, used for the overview (lines turn to speckle at 1/4)."""
     H, W = rgb.shape[:2]
     out_dir.mkdir(parents=True, exist_ok=True)
     for f in out_dir.glob("*.png"): f.unlink()
@@ -281,6 +283,12 @@ def write_tiles(rgb, out_dir):
             path = out_dir / f"{tx // TILE_W}_{ty // TILE_H}.png"
             t.save(path, optimize=True)
             total += path.stat().st_size
+    # whole-world overview at 1/4 size for the title screen: one small image instead of every tile
+    src = rgb if plain is None else plain
+    ov = Image.fromarray(src[OVERVIEW // 2::OVERVIEW, OVERVIEW // 2::OVERVIEW], "RGB")
+    ov = ov.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    ov.save(out_dir / "overview.png", optimize=True)
+    total += (out_dir / "overview.png").stat().st_size
     return total
 
 def main(src, admin_src, lakes_src):
@@ -385,7 +393,8 @@ def main(src, admin_src, lakes_src):
     state_np[owner_np < 2] = 0
     prov = provinces(owner_np, state_np)
     mask = line_mask(owner_np, prov, state_np)
-    tiles_bytes = write_tiles(paint(owner_np, mask, nations), Path("assets/map"))
+    tiles_bytes = write_tiles(paint(owner_np, mask, nations), Path("assets/map"),
+                              plain=paint(owner_np, np.zeros_like(mask), nations))
 
     # run-length encode as (value, count<=255) byte pairs
     data = owner_np.astype(np.uint8).tobytes()
@@ -403,7 +412,7 @@ def main(src, admin_src, lakes_src):
         f"  nations: {json.dumps(nations)},\n"
         f"  rle: \"{base64.b64encode(out).decode()}\",\n"
         f"  // painted map: assets/map/<col>_<row>.png, {TILE_W}x{TILE_H} px each\n"
-        f"  tiles: {{ w: {TILE_W}, h: {TILE_H}, cols: {-(-W // TILE_W)}, rows: {-(-H // TILE_H)} }},\n}};\n"
+        f"  tiles: {{ w: {TILE_W}, h: {TILE_H}, cols: {-(-W // TILE_W)}, rows: {-(-H // TILE_H)}, overview: {OVERVIEW} }},\n}};\n"
     )
     Path("src/worldmap.js").write_text(js, encoding="utf-8")
     print(f"{W}x{H}, {len(nations)} nations, {len(np.unique(prov)) - 1} provinces, {len(js)//1024} KB data, {tiles_bytes//1024} KB tiles")

@@ -132,7 +132,7 @@
       });
       map.setAutoScroll(current === "menu"); // the map holds still behind Play and dialogs
       map.setAmbient(current === "menu");    // ...and stops blinking, so its frame loop can go idle
-      map.setZoom(current === "menu" ? 1 : 2); // wide world behind the title, close HOI4 view elsewhere
+      map.setZoom(current === "menu" ? 0 : 2); // whole world (one light image) behind the title, close HOI4 view elsewhere
       if (!changed || changed === "motion") {
         if (settings.motion === "on") map.setPaused(false);
         else if (settings.motion === "off") map.setPaused(true);
