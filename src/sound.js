@@ -15,6 +15,13 @@ window.PixelSound = (function () {
   // first pointer or key press anywhere unlocks audio
   ["pointerdown", "keydown"].forEach(t => window.addEventListener(t, unlock, { capture: true, passive: true }));
 
+  // shared cleanup for a voice that ended naturally or was cut by mute
+  function release(voice) {
+    if (!voices.delete(voice)) return;
+    voice.osc.onended = null;
+    for (const n of new Set(voice.nodes)) { try { n.disconnect(); } catch (e) { /* already gone */ } }
+  }
+
   const running = () => (enabled && ctx && ctx.state === "running" ? ctx : null);
 
   // one enveloped oscillator note
@@ -34,8 +41,9 @@ window.PixelSound = (function () {
       osc.connect(f); node = f;
     }
     node.connect(g); g.connect(a.destination);
-    voices.add(osc);
-    osc.onended = () => { voices.delete(osc); osc.disconnect(); node.disconnect(); g.disconnect(); };
+    const voice = { osc, nodes: [osc, node, g] };
+    voices.add(voice);
+    osc.onended = () => release(voice);
     osc.start(t); osc.stop(t + dur + release + 0.02);
   }
 
@@ -44,8 +52,7 @@ window.PixelSound = (function () {
       enabled = v;
       if (v) return;
       // stop every voice, including notes scheduled to start later, so nothing resumes on unmute
-      for (const osc of voices) { try { osc.onended = null; osc.stop(); osc.disconnect(); } catch (e) { /* already stopped */ } }
-      voices.clear();
+      for (const voice of [...voices]) { try { voice.osc.stop(); } catch (e) { /* not started */ } release(voice); }
       if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
     },
     // soft switch click when a nation is picked (plays once a gesture has unlocked audio)

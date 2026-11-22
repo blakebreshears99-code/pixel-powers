@@ -20,8 +20,8 @@
     <h1 id="title" aria-label="Pixel Powers"><span>PIXEL</span><span>POWERS</span></h1>
     <nav id="buttons" aria-label="Main menu" aria-keyshortcuts="ArrowUp ArrowDown Home End">
       <button type="button" class="btn primary" data-go="play"><span>Play</span></button>
-      <button type="button" class="btn" data-go="load"><span>Load</span></button>
-      <button type="button" class="btn" data-go="multiplayer"><span>Multiplayer</span></button>
+      <button type="button" class="btn" data-go="load"><span>Load</span><small class="tagline" id="load-tag">No saves</small></button>
+      <button type="button" class="btn" data-go="multiplayer"><span>Multiplayer</span><small class="tagline">Soon</small></button>
       <button type="button" class="btn" data-go="options"><span>Options</span></button>
       <button type="button" class="btn" data-go="credits"><span>Credits</span></button>
       <button type="button" class="btn" data-go="quit"><span>Quit</span></button>
@@ -47,7 +47,10 @@
     <aside class="panel majors" aria-label="Major powers">
       <div class="field find">
         <label for="find-nation">Find any nation</label>
-        <input id="find-nation" aria-label="Find any nation" autocorrect="off" autocapitalize="off" spellcheck="false" type="text" list="all-nations" placeholder="Type a name" autocomplete="off" aria-describedby="find-msg">
+        <div class="find-row">
+          <input id="find-nation" aria-label="Find any nation" autocorrect="off" autocapitalize="off" spellcheck="false" type="text" list="all-nations" placeholder="Type a name" autocomplete="off" aria-describedby="find-msg">
+          <button type="button" id="find-go" class="go">Go</button>
+        </div>
         <datalist id="all-nations"></datalist>
         <p id="find-msg" class="find-msg" aria-live="polite"></p>
       </div>

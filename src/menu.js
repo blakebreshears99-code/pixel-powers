@@ -202,7 +202,10 @@
       sw.className = "swatch";
       sw.style.setProperty("--c", WM.nations[id]?.[1] || "#555");
       const label = document.createElement("span");
-      label.textContent = n.name;
+      const full = document.createElement("span"), short = document.createElement("span");
+      full.className = "full"; full.textContent = n.name;
+      short.className = "tag"; short.textContent = n.tag; short.setAttribute("aria-hidden", "true");
+      label.append(full, short);
       const dot = document.createElement("em");
       dot.className = "ideo-dot " + n.ideology;
       dot.setAttribute("aria-hidden", "true");
@@ -235,7 +238,7 @@
         for (let i = 0; i < WM.nations.length; i++)
           if (lowerNames[i].startsWith(q)) { count++; only = i; }
         if (count === 1) id = only;
-        else if (count > 1) { findMsg.textContent = count + " nations start with that - type a few more letters."; return; }
+        else if (count > 1) { findMsg.classList.remove("info"); findMsg.textContent = count + " nations start with that - type a few more letters."; return; }
       }
       if (id >= 0) {
         fromFinder = true;
@@ -245,16 +248,19 @@
         if (!matchMedia("(pointer: coarse)").matches) find.select();
         findMsg.textContent = "";
       }
-      else findMsg.textContent = 'No nation matches "' + find.value.trim() + '".';
+      else { findMsg.classList.remove("info"); findMsg.textContent = 'No nation matches "' + find.value.trim() + '".'; }
     };
     find.addEventListener("input", e => {
-      findMsg.textContent = "";
+      findMsg.classList.add("info");
+      // pending query: say so, so it's clear the dossier still shows the current nation
+      findMsg.textContent = find.value.trim() ? "Press Enter or Go to switch from " + (selected >= 0 ? WM.nations[selected][0] : "the current nation") + "." : "";
       // a suggestion picked from the list arrives as one replacement (not typing), so select it right away;
       // typed text waits for Enter so "Niger" doesn't fire while someone is typing "Nigeria"
       const exact = lowerNames.includes(find.value.trim().toLowerCase());
       if (e.inputType === "insertReplacementText" || (e.inputType === undefined && exact)) pickTyped();
     });
     find.addEventListener("keydown", e => { if (e.key === "Enter") pickTyped(); });
+    $("find-go").addEventListener("click", pickTyped);
 
     function select(id) {
       if (!(id >= 0 && id < WM.nations.length)) return;
@@ -263,7 +269,7 @@
       findMsg.textContent = "";
       if (document.activeElement === find && matchMedia("(pointer: coarse)").matches) find.blur();
       if (!fromFinder) find.value = ""; // a map or list pick shouldn't leave stale text in the finder
-      $("start-note").textContent = "The campaign map is the next build - Start files your orders for it.";
+      $("start-note").textContent = "Start files your orders for " + name + ". The campaign map is the next build.";
       try { sessionStorage.setItem("pp.selected", name); } catch (e) { /* ignore */ }
       const major = NAT.majors.find(n => n.name === name);
       const ideo = ideologyOf(name);
@@ -420,6 +426,14 @@
   }
 
   // ---------- Load: validated saves rendered as text ----------
+  function hasSaves() {
+    try {
+      const p = JSON.parse(localStorage.getItem("pp.saves") || "[]");
+      return Array.isArray(p) && p.slice(0, 3).some(s => s && typeof s.nation === "string" && typeof s.date === "string");
+    } catch (e) { return false; }
+  }
+  $("load-tag").textContent = hasSaves() ? "" : "No saves";
+
   onEnter.load = () => {
     let saves = [null, null, null];
     try {
@@ -506,7 +520,13 @@
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
       const f = $("find-nation");
-      if (document.activeElement === f && (f.value || $("find-msg").textContent)) { f.value = ""; $("find-msg").textContent = ""; return; }
+      if (document.activeElement === f && f.value) {
+        f.value = "";
+        const m = $("find-msg");
+        m.classList.add("info");
+        m.textContent = "Search cleared. Press Escape again to leave.";
+        return;
+      }
       if (toast.classList.contains("show")) { clearTimeout(timer); clearTimeout(pending); hideToast(); return; }
       if (current !== "menu") back();
       return;
