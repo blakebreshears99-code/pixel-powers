@@ -138,6 +138,7 @@
       let t = Math.atan2(ay, ax); if (t < 0) t += Math.PI * 2;
       return [(t / (Math.PI * 2)) * 360 - 180, WM.latTop - (sy / n) / PX_PER_DEG];
     }
+    let highlightLabel = null; // { text, lon, lat } drawn at the selected nation
     let areas = null, focusLat = 32, panTarget = null, highlightCanvas = null;
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, lastBeat = 0, ready = false, rafId = 0;
@@ -186,6 +187,7 @@
 
       for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(map, x, -oys, SW, H * scale);
       if (highlightCanvas) for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(highlightCanvas, x, -oys, SW, H * scale);
+      if (highlightCanvas && highlightLabel) drawLabel(ox, oys, SW);
       if (plane.on) drawPlane(ox, oys, SW);
       // capitals of the major powers: small steel squares with a dark rim, blinking slowly
       if (showCapitals) {
@@ -200,6 +202,24 @@
             ctx.fillStyle = "#e9eef2"; ctx.fillRect(x, y, scale, scale);
           }
         }
+      }
+    }
+
+    // nation name plate on the map: pixel font, dark plate, brass rim
+    function drawLabel(ox, oys, SW) {
+      const { text, lon, lat } = highlightLabel;
+      const px = Math.round(8 * dpr) * Math.max(1, Math.round(scale / (2 * dpr))); // crisp multiple of 8px
+      ctx.font = px + 'px "Press Start 2P", monospace';
+      const w = Math.ceil(ctx.measureText(text).width), pad = Math.round(px * 0.6);
+      const mx = Math.round((lon + 180) * PX_PER_DEG * scale) - ox, my = Math.round((WM.latTop - lat) * PX_PER_DEG * scale) - oys;
+      for (let x = ((mx % SW) + SW) % SW - SW; x < screen.width + SW; x += SW) {
+        const lx = x - Math.round(w / 2) - pad, ly = my + Math.round(px * 1.4);
+        if (lx > screen.width || lx + w + pad * 2 < 0) continue;
+        ctx.fillStyle = "#0b0b0b"; ctx.fillRect(lx - 2 * dpr, ly - 2 * dpr, w + pad * 2 + 4 * dpr, px + pad * 2 + 4 * dpr);
+        ctx.fillStyle = "#c9a45a"; ctx.fillRect(lx, ly, w + pad * 2, px + pad * 2);
+        ctx.fillStyle = "#0b0b0b"; ctx.fillRect(lx + dpr, ly + dpr, w + pad * 2 - 2 * dpr, px + pad * 2 - 2 * dpr);
+        ctx.fillStyle = "#e9eef2"; ctx.textBaseline = "top";
+        ctx.fillText(text, lx + pad, ly + pad);
       }
     }
 
@@ -328,7 +348,8 @@
         const o = owner[my * W + mx];
         return o >= 0 ? o : -1;
       },
-      setHighlight(id) {
+      setHighlight(id, label) {
+        highlightLabel = id >= 0 && label ? { text: String(label.text).toUpperCase(), lon: label.lon, lat: label.lat } : null;
         if (id >= 0 && !highlightCache.has(id)) {
           highlightCache.set(id, buildHighlight(owner, id));
           // keep at most 4 world-sized overlays (~2 MB each); drop the oldest

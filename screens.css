@@ -88,6 +88,7 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .slot.empty { border-style: dashed; }
 .slot.empty b { color: var(--steel-edge); }
 .empty-state { font: 15px var(--mono); color: var(--steel); padding: 6px 0; }
+.slots-head { font: 600 13px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass); }
 
 /* text fields */
 .field { display: grid; gap: 8px; margin-bottom: 16px; }
@@ -192,7 +193,15 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 @media (hover: hover) { .nation:hover { color: var(--steel-hi); background: rgba(255,255,255,0.04); } }
 
 .card { grid-area: card; align-self: start; max-height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.card-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.card-body {
+  overflow-y: auto; min-height: 0; flex: 1 1 auto;
+  /* classic scroll shadows: a dark edge appears only where more content is hidden */
+  background:
+    linear-gradient(var(--panel) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--panel) 70%) bottom / 100% 24px no-repeat local,
+    linear-gradient(rgba(201,164,90,0.35), transparent) top / 100% 6px no-repeat scroll,
+    linear-gradient(transparent, rgba(201,164,90,0.35)) bottom / 100% 6px no-repeat scroll;
+}
 .card-head { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; padding-right: 96px; /* room for the stamp */ }
 .card-name { overflow-wrap: anywhere; }
 .plate {
@@ -256,7 +265,7 @@ body.screen-play:not(.no-ticker) #play { padding-bottom: max(44px, env(safe-area
   color: var(--ink); background: var(--brass); border-right: 2px solid var(--ink);
 }
 #ticker:hover .ticker-track, #ticker.held .ticker-track { animation-play-state: paused; } /* hover or hold to read */
-#ticker-label[aria-pressed="true"] { background: var(--steel); }
+#ticker.held #ticker-label { background: var(--steel); }
 #ticker-label:focus-visible { outline: 3px dashed var(--ink); outline-offset: -5px; }
 .ticker-track { display: flex; white-space: nowrap; animation: ticker 90s linear infinite; }
 .ticker-track span { font: 600 13px var(--mono); letter-spacing: 0.08em; color: var(--brass); padding: 0 24px; }
@@ -284,6 +293,11 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .majors .h3, .hint { display: none; }
   .nation-list { display: flex; overflow-x: auto; overscroll-behavior-x: contain; gap: 6px; scrollbar-width: none;
     -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); padding-right: 32px; }
+  .majors { position: relative; }
+  .majors::after {
+    content: "\203A"; position: absolute; right: 10px; bottom: 16px;
+    font: 16px "Press Start 2P", monospace; color: var(--brass); pointer-events: none;
+  }
   .find { margin-bottom: 8px; }
   .find label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .nation { width: auto; flex: none; white-space: nowrap; }
@@ -321,6 +335,8 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .find { display: grid; }
   .card { max-height: 100%; --pad: 12px; }
   .card .plate { display: none; }
+  .stamp { display: none; }
+  .card-head { padding-right: 0; }
   .card-name { font-size: 12px; margin-bottom: 4px; }
   .stats { gap: 4px 12px; }
   .stats dt, .stats dd { font-size: 12px; }

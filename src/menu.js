@@ -28,7 +28,7 @@
   $("ticker-label").addEventListener("click", () => {
     const held = !$("ticker").classList.contains("held");
     $("ticker").classList.toggle("held", held);
-    $("ticker-label").setAttribute("aria-pressed", String(held));
+    $("ticker-label").setAttribute("aria-label", held ? "Resume headlines" : "Hold headlines");
     $("ticker-label").title = held ? "Resume the headlines" : "Hold the headlines";
     syncMotion(); // refreshes whether the headline viewport is focusable
   });
@@ -307,9 +307,9 @@
       majorList.querySelectorAll(".nation").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.id) === id)));
       majorList.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
       if (map) {
-        map.setHighlight(id);
         // majors centre on their capital, not on the average of a global empire
         const c = major?.capital || map.centreOf(id);
+        map.setHighlight(id, c ? { text: name, lon: c[0], lat: c[1] } : null);
         if (c) map.panTo(c[0], c[1]);
       }
     }
@@ -403,7 +403,8 @@
       select(selected >= 0 ? selected : remembered >= 0 ? remembered : indexOf("Germany"));
       userPicked = true;
     };
-    focusTarget.play = () => majorList.querySelector('[aria-pressed="true"]') || $("play-h");
+    focusTarget.play = () => majorList.querySelector('[aria-pressed="true"]')
+      || (matchMedia("(pointer: coarse)").matches ? $("play-h") : find); // no surprise keyboard on touch
     onLeave.play = () => {
       clearInterval(typing);
       setHeadlines(HEADLINES, "World");
@@ -455,6 +456,10 @@
       list.appendChild(li);
       return;
     }
+    const head = document.createElement("li");
+    head.className = "slots-head";
+    head.textContent = "Save slots";
+    list.appendChild(head);
     for (let i = 0; i < 3; i++) {
       const s = saves[i];
       const li = document.createElement("li");
