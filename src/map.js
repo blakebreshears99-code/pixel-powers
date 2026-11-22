@@ -189,7 +189,19 @@
       if (!force && ox === lastOx && oys === lastOys && screen.width === lastW && beat === lastBeat) return;
       force = false; lastOx = ox; lastOys = oys; lastW = screen.width; lastBeat = beat;
 
-      if (oys < 0 || oys + screen.height > H * scale) { ctx.fillStyle = "#183452"; ctx.fillRect(0, 0, screen.width, screen.height); }
+      if (oys < 0 || oys + screen.height > H * scale) {
+        ctx.fillStyle = "#183452"; ctx.fillRect(0, 0, screen.width, screen.height);
+        // continue the 15-degree grid into the open ocean beyond the map edge
+        const G = 15 * PX_PER_DEG * scale, base = (WM.latTop % 15) * PX_PER_DEG * scale - oys;
+        ctx.fillStyle = "rgba(255,255,255,0.035)";
+        for (let y = base - Math.ceil(base / G) * G; y < screen.height; y += G)
+          if (y < -oys || y > H * scale - oys) ctx.fillRect(0, Math.round(y), screen.width, scale);
+        for (let x = ((-ox % G) + G) % G; x < screen.width; x += G) {
+          if (oys < 0) ctx.fillRect(Math.round(x), 0, scale, -oys);
+          const bottom = H * scale - oys;
+          if (bottom < screen.height) ctx.fillRect(Math.round(x), bottom, scale, screen.height - bottom);
+        }
+      }
       for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(map, x, -oys, SW, H * scale);
       if (highlightCanvas) for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(highlightCanvas, x, -oys, SW, H * scale);
       if (highlightCanvas && highlightLabel) drawLabel(ox, oys, SW);

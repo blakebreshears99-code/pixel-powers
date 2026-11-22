@@ -229,17 +229,21 @@
     const find = $("find-nation");
     const findMsg = $("find-msg");
     // several nations share the prefix: list them as buttons to pick from directly
+    const matchBox = $("find-matches");
+    function clearMatches() { matchBox.textContent = ""; matchBox.hidden = true; }
     function showMatches(hits) {
       findMsg.classList.add("info");
       const shown = hits.slice(0, 8);
       findMsg.textContent = hits.length > shown.length
-        ? "Showing " + shown.length + " of " + hits.length + " matches - type more letters: "
-        : hits.length + " matches: ";
+        ? "Showing " + shown.length + " of " + hits.length + " matches - type more letters."
+        : hits.length + " matches - pick one below.";
+      matchBox.textContent = "";
+      matchBox.hidden = false;
       shown.forEach(i => {
         const b = document.createElement("button");
         b.type = "button"; b.className = "match"; b.textContent = WM.nations[i][0];
         b.addEventListener("click", () => { find.value = WM.nations[i][0]; pickTyped(); find.focus(); });
-        findMsg.appendChild(b);
+        matchBox.appendChild(b);
       });
     }
     const lowerNames = WM.nations.map(n => n[0].toLowerCase());
@@ -265,9 +269,15 @@
       else { findMsg.classList.remove("info"); findMsg.textContent = 'No nation matches "' + find.value.trim() + '".'; }
     };
     find.addEventListener("input", e => {
+      clearMatches();
       findMsg.classList.add("info");
-      // pending query: say so, so it's clear the dossier still shows the current nation
-      findMsg.textContent = find.value.trim() ? "Press Enter or Go to switch from " + (selected >= 0 ? WM.nations[selected][0] : "the current nation") + "." : "";
+      // pending query: say so, so it's clear the dossier (and Start) still use the current nation
+      const cur = selected >= 0 ? WM.nations[selected][0] : "the current nation";
+      const pending = !!find.value.trim() && find.value.trim().toLowerCase() !== cur.toLowerCase();
+      findMsg.textContent = pending ? "Press Enter or Go to switch from " + cur + "." : "";
+      $("start-note").textContent = pending
+        ? "Start uses " + cur + " - your search isn't applied yet."
+        : "Start files your orders for " + cur + ". The campaign map is the next build.";
       // a suggestion picked from the list arrives as one replacement (not typing), so select it right away;
       // typed text waits for Enter so "Niger" doesn't fire while someone is typing "Nigeria"
       const exact = lowerNames.includes(find.value.trim().toLowerCase());
@@ -281,6 +291,7 @@
       selected = id;
       const name = WM.nations[id][0];
       findMsg.textContent = "";
+      clearMatches();
       if (document.activeElement === find && matchMedia("(pointer: coarse)").matches) find.blur();
       if (!fromFinder) find.value = ""; // a map or list pick shouldn't leave stale text in the finder
       $("start-note").textContent = "Start files your orders for " + name + ". The campaign map is the next build.";
@@ -369,10 +380,16 @@
       map.panTo(focusTarget3[0], focusTarget3[1], fx, fy);
     }
     let reaim = 0;
-    window.addEventListener("resize", () => {
+    const queueReaim = () => {
       if (current !== "play" || reaim) return;
       reaim = requestAnimationFrame(() => { reaim = 0; if (current === "play") aimAtSelection(); });
-    });
+    };
+    window.addEventListener("resize", queueReaim);
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(queueReaim);
+      ro.observe(document.querySelector(".majors"));
+      ro.observe($("nation-card"));
+    }
     function openMapFocus() {
       const vw = innerWidth, vh = innerHeight;
       const majors = document.querySelector(".majors").getBoundingClientRect();

@@ -53,6 +53,7 @@
         </div>
         <datalist id="all-nations"></datalist>
         <p id="find-msg" class="find-msg" aria-live="polite"></p>
+        <div id="find-matches" class="find-matches" role="group" aria-label="Matching nations" hidden></div>
       </div>
       <h3 class="h3">Major powers</h3>
       <ul id="major-list" class="nation-list"></ul>
@@ -72,8 +73,8 @@
       <div class="card-body" tabindex="0" role="region" aria-label="Nation details">
       <dl class="stats">
         <dt>Leader</dt><dd id="card-leader">-</dd>
-        <dt class="wide-only">Government</dt><dd class="wide-only" id="card-gov">-</dd>
-        <dt class="wide-only">Faction</dt><dd class="wide-only" id="card-faction">-</dd>
+        <dt>Government</dt><dd id="card-gov">-</dd>
+        <dt>Faction</dt><dd id="card-faction">-</dd>
         <dt>Civ. factories</dt><dd id="card-civ">-</dd>
         <dt>Mil. factories</dt><dd id="card-mil">-</dd>
         <dt>Manpower</dt><dd id="card-man">-</dd>

@@ -156,12 +156,13 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .find { margin: 0 0 16px; }
 .find-msg { font: 13px var(--mono); color: #e39b8f; min-height: 0; }
 .find-msg.info { color: var(--steel-mid); }
-.find-msg .match {
-  margin: 4px 6px 0 0; min-height: 32px; padding: 0 8px;
+.find-matches { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; max-height: 76px; overflow-y: auto; }
+.find-matches .match {
+  min-height: 32px; padding: 0 8px;
   font: 600 12px var(--mono); color: var(--steel-hi); background: var(--steel-deep);
   border: 2px solid var(--ink); cursor: pointer;
 }
-.find-msg .match:focus-visible { outline: 3px dashed var(--steel); outline-offset: 1px; }
+.find-matches .match:focus-visible { outline: 3px dashed var(--steel); outline-offset: 1px; }
 .find-row { display: flex; gap: 6px; }
 .find-row input { flex: 1; }
 .go {
@@ -360,6 +361,9 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
 @media (max-height: 560px) and (min-width: 600px) {
   #options .dialog { width: min(760px, 100%); }
   #options .dialog-body { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  #options .opt { padding: 6px 0; }
+  #options .seg button { min-height: 36px; }
+  #options .h2 { margin-bottom: 10px; }
 }
 @media (max-height: 560px) and (min-width: 861px) {
   #play { gap: 10px; }
