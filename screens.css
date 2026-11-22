@@ -400,24 +400,29 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
 .cnation .plate span { font: 10px "Press Start 2P", monospace; color: #fff; text-shadow: 1px 1px 0 var(--ink); }
 .cname { font: 13px "Press Start 2P", monospace; color: var(--steel-hi); margin: 0 0 6px; text-shadow: 2px 2px 0 var(--ink); }
 .cres { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; flex-wrap: wrap; }
-.cres li { display: grid; gap: 3px; min-width: 76px; padding: 5px 10px; background: var(--panel); border: 2px solid var(--ink);
-  box-shadow: inset 0 0 0 1px var(--steel-deep); cursor: help; }
-.cres b { font: 12px "Press Start 2P", monospace; color: var(--brass-hi); font-weight: normal; }
-.cres small { font: 600 10px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--steel-mid); }
+.cres li { display: flex; align-items: center; gap: 8px; min-width: 84px; height: 40px; padding: 0 12px;
+  background: var(--panel); border: 2px solid var(--ink); box-shadow: inset 0 0 0 1px var(--steel-deep); cursor: help; }
+.cres b { font: 13px "Press Start 2P", monospace; color: var(--steel-hi); font-weight: normal; }
+.cres .ic { width: 20px; height: 20px; }
+/* one colour per resource, the same everywhere it appears */
+.civ .ic { color: #e0a64a; } .mil .ic { color: #b5c46a; } .man .ic { color: #8fb6d8; }
+.pp .ic { color: #e8c878; } .stab .ic { color: #9ed49a; }
 .cclock { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-#c-date { font: 12px "Press Start 2P", monospace; color: var(--steel-hi); min-width: 21ch; text-align: right; }
+.cdate { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; background: var(--panel);
+  border: 2px solid var(--ink); box-shadow: inset 0 0 0 1px var(--steel-deep); }
+.cdate .ic { width: 18px; height: 18px; color: var(--steel-mid); }
+#c-date { font: 12px "Press Start 2P", monospace; color: var(--steel-hi); min-width: 20ch; text-align: right; }
 .speeds { display: flex; gap: 4px; }
 .speeds button {
-  min-width: 36px; min-height: 36px; padding: 0 8px; font: 11px "Press Start 2P", monospace; color: var(--steel-mid);
+  min-width: 40px; min-height: 40px; padding: 0 8px; font: 18px var(--mono); line-height: 1; color: var(--steel-mid);
   background: var(--panel); border: 2px solid var(--ink); box-shadow: inset 0 0 0 1px var(--steel-deep); cursor: pointer;
 }
 .speeds button[aria-pressed="true"] { color: var(--ink); background: var(--brass); }
 .speeds button:focus-visible, .cmenu:focus-visible, .cstate .close:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
-#c-pause i { display: block; width: 10px; height: 12px; margin: auto;
-  background: linear-gradient(90deg, currentColor 0 35%, transparent 35% 65%, currentColor 65%); }
-#c-pause[aria-pressed="true"] i { width: 0; height: 0; background: none;
-  border-left: 10px solid currentColor; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
-.cmenu { min-height: 36px; padding: 0 12px; font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
+#c-pause { color: var(--steel-hi); }
+#c-pause .ic { width: 16px; height: 16px; display: block; margin: auto; }
+#c-pause.play { color: var(--ink); background: #9ed49a; } /* paused: a green Play invites you to start */
+.cmenu { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
   color: var(--steel); background: var(--steel-deep); border: 2px solid var(--ink); cursor: pointer; }
 /* paused: a stamp under the bar and a slight dim, like a sealed file */
 .cpaused { position: absolute; top: 86px; left: 50%; transform: translateX(-50%) rotate(-2deg); margin: 0;
@@ -442,4 +447,19 @@ body.screen-campaign:has(#campaign.is-paused) #world { filter: brightness(0.8) s
   #c-date { min-width: 0; font-size: 10px; }
   .cpaused { top: 150px; }
   .cstate { top: auto; bottom: max(44px, env(safe-area-inset-bottom)); left: 16px; right: 16px; width: auto; max-height: 45vh; }
+}
+
+/* pixel icons (tools/build_icons.py): crisp at any size */
+.ic { width: 16px; height: 16px; flex: none; fill: currentColor; shape-rendering: crispEdges; vertical-align: -3px; }
+.cmenu .ic { width: 16px; height: 16px; }
+.stats dt { display: flex; align-items: center; gap: 8px; }
+.stats dt .ic { width: 14px; height: 14px; color: var(--steel-mid); }
+.stats dt .ic { opacity: 0.9; }
+@media (max-width: 860px) {
+  .cres li { padding: 0 8px; gap: 6px; height: 36px; justify-content: center; }
+  .cres b { font-size: 11px; }
+  .cres .ic { width: 16px; height: 16px; }
+  .cdate { height: 36px; padding: 0 8px; }
+  .cdate .ic { display: none; }
+  .cmenu span { display: none; }
 }

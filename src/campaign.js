@@ -60,8 +60,10 @@
     $("c-date").textContent = game.clock.label();
   }
   function renderSpeed() {
-    $("c-pause").setAttribute("aria-pressed", String(game.paused));
-    $("c-pause").setAttribute("aria-label", game.paused ? "Resume" : "Pause");
+    const b = $("c-pause");
+    b.setAttribute("aria-label", game.paused ? "Play" : "Pause");
+    b.classList.toggle("play", game.paused);
+    b.querySelector("use").setAttribute("href", game.paused ? "#i-play" : "#i-pause");
     document.querySelectorAll("#campaign [data-speed]").forEach(b =>
       b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === game.speed)));
     screen.classList.toggle("is-paused", game.paused);
