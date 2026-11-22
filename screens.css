@@ -1042,3 +1042,14 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
   .cbar.hoi .cres .ic { width: 12px; height: 12px; }
   .cbar.hoi .cres b { font-size: 9px; padding: 1px 2px; }
 }
+
+/* ---- theme round 4 (Gemini 9.4): press feedback everywhere, period type on the last controls ---- */
+.printer .close:hover { background: #3a3f45; color: #fff; }
+.printer .close:active, .topbar .go:active, .top-back:active, .cbar.hoi .cmenu:active, .dept:not(:disabled):active, .np-go:active { transform: translateY(1px); }
+.topbar .go:hover:not(:disabled) { background: var(--brass-hi); }
+.top-back:hover { background: linear-gradient(180deg, #4a4f55, #2d3237); }
+.cbar.hoi .cmenu:hover { background: linear-gradient(180deg, #4a4f55, #23272b); color: #fff; }
+.dept:not(:disabled):not([aria-pressed="true"]):hover { background: linear-gradient(180deg, #5a5244, #363027); }
+.np-go { font: 700 13px Georgia, "Times New Roman", serif; }
+.np-go:hover { background: #a83328; }
+#options .dialog .seg button { font-family: "Arial Narrow", Arial, sans-serif; text-shadow: none; letter-spacing: 0.08em; text-transform: uppercase; }

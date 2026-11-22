@@ -156,7 +156,7 @@
     $("sp-slots").textContent = used + " / " + slots;
   }
   // ---------- construction queue ----------
-  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail and roads" };
+  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads" };
   // ---------- construction tab: pick a building, click a state; states coloured by how full they are ----------
   let buildType = "civ";
   const building = () => !$("c-build").hidden;
@@ -240,6 +240,7 @@
       const x = document.createElement("button");
       x.type = "button"; x.className = "cq-x"; x.textContent = "\u00d7";
       x.setAttribute("aria-label", "Cancel " + NAMES[p.type] + " in " + (s ? s.name : "state"));
+      x.title = "Cancel " + NAMES[p.type] + " in " + (s ? s.name : "state");
       x.dataset.id = p.id;
       x.addEventListener("click", () => {
         const ids = game.construction.list().map(o => o.id), i = ids.indexOf(p.id);
@@ -357,7 +358,7 @@
     game.setSpeed(Number(b.dataset.speed));
     setPaused(false);
   }));
-  $("sp-close").addEventListener("click", closePanel);
+  $("sp-close").addEventListener("click", () => { app.sfx.page?.(); closePanel(); }); // tear-off rustle
   // leaving loses the campaign until saving exists, so ask first
   let wasPaused = true;
   function askLeave() {
