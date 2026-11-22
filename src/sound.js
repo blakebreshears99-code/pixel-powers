@@ -3,6 +3,7 @@
 // sounds (typewriter ticks) play only while the context is already running, so nothing queues up.
 window.PixelSound = (function () {
   let ctx = null, enabled = true;
+  const voices = new Set(); // every scheduled oscillator, so muting can cut them all
 
   function unlock() {
     if (!enabled) return;
@@ -33,14 +34,19 @@ window.PixelSound = (function () {
       osc.connect(f); node = f;
     }
     node.connect(g); g.connect(a.destination);
-    osc.onended = () => { osc.disconnect(); node.disconnect(); g.disconnect(); };
+    voices.add(osc);
+    osc.onended = () => { voices.delete(osc); osc.disconnect(); node.disconnect(); g.disconnect(); };
     osc.start(t); osc.stop(t + dur + release + 0.02);
   }
 
   return {
     setEnabled(v) {
       enabled = v;
-      if (!v && ctx && ctx.state === "running") ctx.suspend().catch(() => {});
+      if (v) return;
+      // stop every voice, including notes scheduled to start later, so nothing resumes on unmute
+      for (const osc of voices) { try { osc.onended = null; osc.stop(); osc.disconnect(); } catch (e) { /* already stopped */ } }
+      voices.clear();
+      if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
     },
     // soft switch click when a nation is picked (plays once a gesture has unlocked audio)
     click() {

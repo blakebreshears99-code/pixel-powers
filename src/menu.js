@@ -10,10 +10,10 @@
 
   // ---------- news ticker content (world headlines, or the selected nation's wire) ----------
   function setHeadlines(list, label) {
-    const track = document.querySelector(".ticker-track");
+    const old = document.querySelector(".ticker-track");
+    const track = document.createElement("div");
+    track.className = "ticker-track";
     $("ticker-label").textContent = label;
-    track.textContent = "";
-    track.style.animation = "none"; void track.offsetWidth; track.style.animation = ""; // restart from the start
     for (let copy = 0; copy < 2; copy++) // doubled so the loop is seamless; only the first copy is read aloud
       list.forEach(h => {
         const s = document.createElement("span");
@@ -21,6 +21,7 @@
         if (copy) s.setAttribute("aria-hidden", "true");
         track.appendChild(s);
       });
+    old.replaceWith(track); // one DOM swap; the new element starts its scroll from the first headline
   }
 
   // ---------- wire hold: read the headlines without pausing everything ----------
@@ -335,8 +336,8 @@
       const st = $("stamp");
       st.textContent = text;
       st.classList.toggle("approved", approved);
-      st.classList.remove("hit");
-      requestAnimationFrame(() => st.classList.add("hit"));
+      st.classList.add("hit");
+      st.getAnimations().forEach(a => { a.cancel(); a.play(); }); // replays even if "hit" was already set
     }
     function setPips(n) {
       const labels = ["", "Easy", "Normal", "Hard", "Very hard"];
