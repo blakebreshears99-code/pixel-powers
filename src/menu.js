@@ -27,9 +27,12 @@
   // ---------- wire hold: read the headlines without pausing everything ----------
   $("ticker-label").addEventListener("click", () => {
     const held = !$("ticker").classList.contains("held");
+    const tk = $("ticker"), track = tk.querySelector(".ticker-track");
+    const shift = held ? -new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 : 0; // where the moving track is now
     $("ticker").classList.toggle("held", held);
     $("ticker-label").setAttribute("aria-label", held ? "Resume headlines" : "Hold headlines");
     $("ticker-label").dataset.state = held ? "Held" : "";
+    if (held) tk.scrollLeft = shift; // the held strip shows the same headline that was moving past
     $("ticker-label").title = held ? "Resume the headlines" : "Hold the headlines";
     syncMotion(); // refreshes whether the headline viewport is focusable
   });
@@ -342,7 +345,7 @@
         // majors centre on their capital, not on the average of a global empire
         const c = major?.capital || map.centreOf(id);
         map.setHighlight(id, c ? { text: name, lon: c[0], lat: c[1] } : null);
-        focusTarget3 = c; // keep the geographic target so layout changes can re-aim at it
+        selectionGeo = c; // keep the geographic target so layout changes can re-aim at it
         aimAtSelection();
       }
     }
@@ -380,11 +383,11 @@
     }
     // centre of the map area left uncovered by the Play panels, as viewport fractions
     // re-aim at the selected nation (selection, rotation/resize); dragging the map releases this
-    let focusTarget3 = null;
+    let selectionGeo = null;
     function aimAtSelection() {
-      if (!map || !focusTarget3) return;
+      if (!map || !selectionGeo) return;
       const [fx, fy] = openMapFocus();
-      map.panTo(focusTarget3[0], focusTarget3[1], fx, fy);
+      map.panTo(selectionGeo[0], selectionGeo[1], fx, fy);
     }
     let reaim = 0;
     const queueReaim = () => {
@@ -425,6 +428,7 @@
     $("start-game").addEventListener("click", () => {
       if (selected < 0) return;
       sfx.horn();
+      finderReset(); // a pending query is dropped so the finder and the confirmation agree
       stampCard("Orders issued", true);
       $("start-note").textContent = "Orders filed for " + WM.nations[selected][0] + ". The campaign map is the next build.";
     });
@@ -441,7 +445,7 @@
       if (current !== "play" || !map) return;
       if (drag && drag.id === e.pointerId) {
         if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; canvas.classList.add("dragging"); }
-        if (drag.moved) { focusTarget3 = null; map.panBy(e.clientX - drag.last, e.clientY - drag.lastY); drag.last = e.clientX; drag.lastY = e.clientY; }
+        if (drag.moved) { selectionGeo = null; map.panBy(e.clientX - drag.last, e.clientY - drag.lastY); drag.last = e.clientX; drag.lastY = e.clientY; }
         return;
       }
       canvas.style.cursor = map.pick(e.clientX, e.clientY) >= 0 ? "pointer" : "grab";
@@ -518,7 +522,7 @@
     if (saves.every(s => !s)) {
       const li = document.createElement("li");
       li.className = "empty-state";
-      li.textContent = "No saved games yet.";
+      li.textContent = "No saved games yet - loading arrives with the campaign map.";
       list.appendChild(li);
       return;
     }

@@ -134,6 +134,7 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 }
 #play > * { pointer-events: auto; min-width: 0; }
 #play { overflow: hidden; }
+.top-back { display: none; }
 .topbar { grid-area: top; padding-right: 56px; /* room for the pause control */ display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .bookmarks { display: flex; gap: 8px; }
 .bookmark {
@@ -296,7 +297,18 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
     gap: 10px;
   }
   .topbar .h2 { font-size: 16px; }
-  .bookmark { min-height: 44px; padding: 6px 10px; }
+  .bookmark { min-height: 40px; padding: 4px 10px; }
+  .top-back {
+    display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+    font: 16px "Press Start 2P", monospace; color: var(--steel);
+    background: var(--panel); border: 3px solid var(--ink); cursor: pointer;
+  }
+  .top-back:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
+  .topbar { gap: 8px; }
+  .topbar .h2 { flex: 1 1 auto; }
+  .bookmarks { flex-basis: 100%; }
+  .card .actions { margin-top: 6px; }
+  .card .actions .btn { min-height: 44px; }
   .majors { padding: 10px; }
   .majors .h3, .hint { display: none; }
   .nation-list { display: flex; overflow-x: auto; overscroll-behavior-x: contain; gap: 6px; scrollbar-width: none;
@@ -311,7 +323,7 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .nation { width: auto; flex: none; white-space: nowrap; }
   .card { max-height: 50vh; --pad: 14px; background: rgba(6, 12, 20, 0.97); }
   /* compact strip: tag + swatch so more powers are visible at once */
-  .nation .full { display: none; }
+  .nation .full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .nation .tag { display: inline; }
   .dossier-tab { margin-bottom: 8px; padding: 5px 18px 5px 12px; font-size: 11px; }
   .card-head { margin-bottom: 8px; gap: 10px; }
@@ -324,6 +336,8 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .actions { margin-top: 12px; }
 }
 @media (max-width: 420px) {
+  .topbar { padding-right: 48px; }
+  .topbar .h2 { font-size: 13px; }
   .stats { grid-template-columns: auto 1fr; gap: 6px 10px; }
   .card-head .plate { width: 56px; height: 40px; }
   .bookmark[aria-checked="true"] small { display: none; }

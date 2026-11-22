@@ -32,6 +32,7 @@
   <!-- ===== Play: nation select ===== -->
   <section id="play" class="screen" data-screen="play" aria-labelledby="play-h" hidden>
     <header class="topbar">
+      <button type="button" class="top-back" data-back aria-label="Back to menu">&lsaquo;</button>
       <h2 id="play-h" class="h2" tabindex="-1">Select a nation</h2>
       <div class="bookmarks" role="radiogroup" aria-label="Start date">
         <button type="button" class="bookmark" role="radio" aria-checked="true" tabindex="0">
@@ -49,7 +50,7 @@
         <label for="find-nation">Find any nation</label>
         <div class="find-row">
           <input id="find-nation" aria-label="Find any nation" autocorrect="off" autocapitalize="off" spellcheck="false" type="text" list="all-nations" placeholder="Type a name" autocomplete="off" aria-describedby="find-msg">
-          <button type="button" id="find-go" class="go">Go</button>
+          <button type="button" id="find-go" class="go" aria-label="Search nations">Go</button>
         </div>
         <datalist id="all-nations"></datalist>
         <p id="find-msg" class="find-msg" aria-live="polite"></p>
@@ -97,7 +98,6 @@
       <div class="dialog-body">
         <h3 class="slots-head" id="slots-h" hidden>Save slots</h3>
         <ul class="slots" id="save-slots" aria-labelledby="slots-h"></ul>
-        <p class="note">Loading arrives with the campaign map.</p>
       </div>
       <div class="actions">
         <button type="button" class="btn primary" data-back><span>Back</span></button>
@@ -189,7 +189,7 @@
     <div class="panel dialog small" role="alertdialog" aria-modal="true" aria-labelledby="quit-h" aria-describedby="quit-d">
       <h2 id="quit-h" class="h2">Quit?</h2>
       <div class="dialog-body">
-        <p id="quit-d" class="note">Quit closes this browser tab. If your browser blocks that, just close the tab yourself.</p>
+        <p id="quit-d" class="note">Quit closes this browser tab.</p>
       </div>
       <div class="actions">
         <button type="button" class="btn" data-back><span>Cancel</span></button>

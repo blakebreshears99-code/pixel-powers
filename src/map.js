@@ -201,6 +201,11 @@
         }
       }
       for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(map, x, -oys, SW, H * scale);
+      if (oys < 0) { // feather the map's top edge into the open ocean above it
+        const g = ctx.createLinearGradient(0, -oys, 0, -oys + 10 * scale);
+        g.addColorStop(0, "rgba(24,52,82,1)"); g.addColorStop(1, "rgba(24,52,82,0)");
+        ctx.fillStyle = g; ctx.fillRect(0, -oys, screen.width, 10 * scale);
+      }
       if (highlightCanvas) for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(highlightCanvas, x, -oys, SW, H * scale);
       if (highlightCanvas && highlightLabel) drawLabel(ox, oys, SW);
       if (plane.on) drawPlane(ox, oys, SW);
