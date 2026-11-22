@@ -178,9 +178,7 @@
       const SW = W * scale; // one full map width in device pixels
       const ox = Math.round(offset * scale);
       const focusY = (WM.latTop - focusLat) * PX_PER_DEG; // default ~32N keeps Europe..North Africa centred
-      // when a screen asks for an off-centre focus (Play on phones), allow some open ocean past the map edges
-      const slack = focusFy === 0.5 ? 0 : viewH * 0.35;
-      const oy = Math.max(-slack, Math.min(H - viewH + slack, focusY - viewH * focusFy));
+      const oy = viewTop(focusY);
       const oys = Math.round(oy * scale);
       // only redraw when the visible image actually moved by a device pixel
       const tick = ambient ? Math.floor(animMs / 700) : -1; // no blinking off the title screen
@@ -235,6 +233,16 @@
         labelMetrics = { key, px, w, pad, rim, font: ctx.font };
       }
       return labelMetrics;
+    }
+    // top of the view in map pixels for a focus row; Play on phones (off-centre focus) may show
+    // some open ocean past the map edges. draw() and drag share these bounds.
+    function viewBounds() {
+      const slack = focusFy === 0.5 ? 0 : viewH * 0.35;
+      return [-slack, H - viewH + slack];
+    }
+    function viewTop(focusY) {
+      const [lo, hi] = viewBounds();
+      return Math.max(lo, Math.min(hi, focusY - viewH * focusFy));
     }
     function drawLabel(ox, oys, SW) {
       const { text, lon, lat } = highlightLabel;
@@ -412,8 +420,12 @@
         if (destroyed) return;
         panTarget = null;
         offset = wrap(offset - (dxCss * dpr) / scale);
-        // vertical: move the focus latitude (clamped so the view never leaves the map)
-        focusLat = Math.max(-20, Math.min(62, focusLat + (dyCss * dpr) / scale / PX_PER_DEG));
+        // vertical: start from where the view actually is (focusLat may be outside the reachable range,
+        // e.g. after selecting New Zealand), move by the drag, and keep it inside the same bounds as draw()
+        const [lo, hi] = viewBounds();
+        const top = viewTop((WM.latTop - focusLat) * PX_PER_DEG) - (dyCss * dpr) / scale;
+        const clamped = Math.max(lo, Math.min(hi, top));
+        focusLat = WM.latTop - (clamped + viewH * focusFy) / PX_PER_DEG;
         force = true;
         // the running loop redraws next frame; while paused, schedule one coalesced draw
         if (!rafId && !panDrawQueued) panDrawQueued = requestAnimationFrame(() => { panDrawQueued = 0; draw(); });

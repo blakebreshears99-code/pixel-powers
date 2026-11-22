@@ -184,7 +184,7 @@
   const focusTarget = {};
 
   // ---------- Play: nation select ----------
-  let selected = -1, userPicked = true, fromFinder = false, onMotionPaused = () => {};
+  let selected = -1, userPicked = true, fromFinder = false, onMotionPaused = () => {}, finderReset = () => {};
   if (hasData) {
     const NAT = window.NATIONS, WM = window.WORLDMAP;
     const indexOf = name => (map ? map.nationIndex(name) : WM.nations.findIndex(n => n[0] === name));
@@ -230,6 +230,14 @@
     const findMsg = $("find-msg");
     // several nations share the prefix: list them as buttons to pick from directly
     const matchBox = $("find-matches");
+    function resetFinder(value = "", message = "") {
+      find.value = value;
+      clearMatches();
+      findMsg.classList.add("info");
+      findMsg.textContent = message;
+      if (selected >= 0) $("start-note").textContent = "Start files your orders for " + WM.nations[selected][0] + ". The campaign map is the next build.";
+    }
+    finderReset = resetFinder;
     function clearMatches() { matchBox.textContent = ""; matchBox.hidden = true; }
     function showMatches(hits) {
       findMsg.classList.add("info");
@@ -262,9 +270,8 @@
         fromFinder = true;
         if (id !== selected) select(id); // input + change can both deliver one datalist pick
         fromFinder = false;
-        find.value = WM.nations[id][0];
+        resetFinder(WM.nations[id][0]); // also clears a pending status when the pick is the current nation
         if (!matchMedia("(pointer: coarse)").matches) find.select();
-        findMsg.textContent = "";
       }
       else { findMsg.classList.remove("info"); findMsg.textContent = 'No nation matches "' + find.value.trim() + '".'; }
     };
@@ -585,10 +592,7 @@
       const f = $("find-nation");
       const committed = selected >= 0 && window.WORLDMAP && f.value.trim().toLowerCase() === WORLDMAP.nations[selected][0].toLowerCase();
       if (document.activeElement === f && f.value && !committed) {
-        f.value = "";
-        const m = $("find-msg");
-        m.classList.add("info");
-        m.textContent = "Search cleared. Press Escape again to leave.";
+        finderReset("", "Search cleared. Press Escape again to leave.");
         return;
       }
       if (toast.classList.contains("show")) { clearTimeout(timer); clearTimeout(pending); hideToast(); return; }
