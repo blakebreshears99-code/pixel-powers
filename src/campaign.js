@@ -227,7 +227,7 @@
     // the report prints out of the slot: restart the feed animation and tick like a teleprinter
     p.classList.remove("printing"); void p.offsetWidth; p.classList.add("printing");
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-      for (let i = 0; i < 6; i++) setTimeout(() => app.sfx.tick(), 60 + i * 90);
+      for (let i = 0; i < 9; i++) setTimeout(() => app.sfx.tick(), 40 + i * 78); // one tick per feed step (0.7s, 9 steps)
     requestAnimationFrame(keepStateVisible); // after the dossier has laid out
   }
   // if the dossier (or the screen edge) hides the selected state, pan it into the open map area
