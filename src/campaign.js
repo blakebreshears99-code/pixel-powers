@@ -62,6 +62,7 @@
     game.clock.onMonth(() => saveNow(true));
     const p = game.player;
     $("c-name").textContent = p.fullName;
+    $("c-plate").title = p.fullName;
     $("c-tag").textContent = p.tag;
     $("c-plate").style.setProperty("--c", p.color);
     const ideo = $("c-ideo");

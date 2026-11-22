@@ -904,3 +904,64 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
   .cstate.printer { bottom: 8px; max-height: none; }
   .printer .slot { height: 10px; }
 }
+
+/* =================== HOI4-style top bar (brass theme): flag | resources over departments | clock over system =================== */
+.cbar.hoi { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 4px 10px;
+  align-items: center; padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); flex-wrap: initial; }
+.cbar.hoi > * { order: 0; }
+.cflag { grid-row: 1 / 3; width: 86px; height: 64px; position: relative; display: grid; place-items: center;
+  background: var(--c, #555); border: 3px solid #8a6d2f; box-shadow: inset 0 0 0 2px #1a1612, inset 0 -10px 0 rgba(0,0,0,0.18), 0 3px 0 #000; }
+.cflag #c-tag { font: 14px "Press Start 2P", monospace; color: #fff; text-shadow: 2px 2px 0 #000; }
+.cflag .ideo { position: absolute; left: 4px; right: 4px; bottom: 3px; font-size: 7px; padding: 1px 0; text-align: center; }
+.cmid { display: grid; gap: 4px; min-width: 0; }
+.cbar.hoi .cres { flex-wrap: nowrap; gap: 3px; order: 0; flex-basis: auto; overflow: hidden; }
+.cbar.hoi .cres li { height: 26px; min-width: 0; padding: 0 8px; display: flex; gap: 6px; align-items: center; }
+.cbar.hoi .cres .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* names live in the tooltips, as in HOI4 */
+.cbar.hoi .cres .ic { width: 16px; height: 16px; grid-row: auto; }
+.cbar.hoi .cres b { font-size: 11px; }
+.cdesk { display: flex; gap: 4px; }
+.dept { display: grid; justify-items: center; gap: 2px; min-width: 62px; height: 40px; padding: 3px 6px 2px; cursor: pointer;
+  color: #f2ead8; background: linear-gradient(180deg, #4a4236, #2a251e); border: 2px solid #8a6d2f;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 2px 0 #000; }
+.dept .ic { width: 18px; height: 18px; color: #e8c878; }
+.dept span { font: 700 8px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; }
+.dept:disabled { opacity: 0.5; cursor: not-allowed; }
+.dept[aria-pressed="true"] { background: linear-gradient(180deg, #f2e3b6, #c9a45a); color: #1a1612; }
+.dept[aria-pressed="true"] .ic { color: #1a1612; }
+.dept:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
+.cright { grid-row: 1 / 3; display: grid; gap: 4px; justify-items: end; }
+.cbar.hoi .cclock { order: 0; flex-basis: auto; margin: 0; justify-content: flex-end; }
+.csys { display: flex; gap: 4px; }
+.cbar.hoi .cmenu { min-height: 30px; padding: 0 8px; }
+.cbar.hoi .cmenu span { display: inline; font-size: 10px; }
+.cbar.hoi .cdate { height: 34px; }
+/* phones: flag + clock on top, resources and departments scroll sideways underneath */
+@media (max-width: 860px) {
+  .cbar.hoi { grid-template-columns: auto minmax(0, 1fr); }
+  .cflag { grid-row: 1; width: 56px; height: 40px; }
+  .cflag #c-tag { font-size: 10px; }
+  .cright { grid-row: 1; grid-column: 2; }
+  .cmid { grid-column: 1 / 3; }
+  .cbar.hoi .cres, .cdesk { overflow-x: auto; scrollbar-width: none; }
+  .dept { min-width: 54px; }
+  .cbar.hoi .cmenu span { display: none; }
+}
+@media (max-height: 560px) and (min-width: 600px) {
+  .cbar.hoi { grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 8px; }
+  .cflag { grid-row: 1 / 3; width: 56px; height: 46px; }
+  .cmid { grid-column: 2; }
+  .cright { grid-row: 1 / 3; grid-column: 3; }
+  .dept { min-width: 0; height: 30px; padding: 2px 5px; }
+  .dept span { display: none; }
+  .cbar.hoi .cres li { height: 22px; padding: 0 5px; }
+  .cbar.hoi .cdate { height: 28px; }
+  .cbar.hoi .cmenu span { display: none; }
+  .speeds button { width: 28px !important; height: 28px !important; min-width: 28px !important; min-height: 28px !important; }
+}
+.cbar.hoi .cflag { grid-column: 1; }
+.cbar.hoi .cmid { grid-column: 2; grid-row: 1 / 3; }
+.cbar.hoi .cright { grid-column: 3; }
+@media (max-width: 860px) {
+  .cbar.hoi .cmid { grid-column: 1 / 3; grid-row: 2; }
+  .cbar.hoi .cright { grid-column: 2; grid-row: 1; }
+}
