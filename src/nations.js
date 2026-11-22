@@ -3,9 +3,9 @@
 window.NATIONS = {
   // ideology keys: democratic | fascist | communist | nonaligned
   majors: [
-    { name: "Germany", opening: "GERMAN REARMAMENT CONTINUES", news: ["REICH REOCCUPIES THE RHINELAND", "FOUR-YEAR PLAN FOR SELF-SUFFICIENCY ANNOUNCED", "BERLIN HOSTS THE OLYMPIC GAMES", "PACT WITH JAPAN SIGNED AGAINST THE COMINTERN"], leader: "Adolf Hitler", capital: [13.4, 52.5], tag: "GER", ideology: "fascist", government: "Single-party dictatorship", faction: "None (Anti-Comintern talks)",
+    { name: "Germany", opening: "GERMAN REARMAMENT CONTINUES", news: ["REICH REOCCUPIES THE RHINELAND", "FOUR-YEAR PLAN FOR SELF-SUFFICIENCY ANNOUNCED", "BERLIN HOSTS THE OLYMPIC GAMES", "PACT WITH JAPAN SIGNED AGAINST THE COMINTERN"], leader: "Adolf Hitler", capital: [13.4, 52.5], tag: "GER", ideology: "fascist", government: "Single-party dictatorship", faction: "None",
       civ: 30, mil: 14, manpower: "4.2M", difficulty: 2,
-      blurb: "A rearming industrial giant hemmed in on two fronts. Fast growth, fragile oil and rubber supply." },
+      blurb: "Germany is expanding its armed forces. Industry depends on imported oil and rubber." },
     { name: "United Kingdom", opening: "BALDWIN GOVERNMENT GREETS THE NEW YEAR", news: ["KING EDWARD VIII ABDICATES THE THRONE", "PARLIAMENT DEBATES REARMAMENT", "QUEEN MARY ENTERS ATLANTIC SERVICE", "BBC OPENS WORLD'S FIRST REGULAR TELEVISION SERVICE"], leader: "Stanley Baldwin", capital: [-0.1, 51.5], tag: "ENG", ideology: "democratic", government: "Constitutional monarchy", faction: "Allies (leader)",
       civ: 32, mil: 9, manpower: "3.1M", difficulty: 2,
       blurb: "The world's largest empire and strongest navy, stretched thin across every ocean." },

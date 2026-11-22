@@ -199,9 +199,9 @@
     buildType = b.dataset.build;
     document.querySelectorAll("#c-build [data-build]").forEach(x => x.setAttribute("aria-checked", String(x === b)));
     const infra = buildType === "infra";
-    $("cb-key").textContent = infra ? "Rail & roads level" : "Factory slots used";
-    $("cb-lo").textContent = infra ? "0" : "0%";
-    $("cb-hi").textContent = infra ? "5" : "100%";
+    $("cb-key").textContent = infra ? "Rail & roads level" : "State factory slots used";
+    $("cb-lo").textContent = infra ? "0" : "Room to build";
+    $("cb-hi").textContent = infra ? "5" : "Full";
     paintBuildMap();
   }));
   function buildAt(index) {
@@ -215,8 +215,11 @@
     paintMarks();
   }
 
-  function renderQueue() {
+  function renderQueue(focusId) {
     const list = game.construction.list(), box = $("cq-list");
+    // keep keyboard focus on the same order's Cancel button across the daily redraw
+    const held = focusId ?? (document.activeElement?.classList.contains("cq-x") ? Number(document.activeElement.dataset.id) : null);
+    $("cb-mark").hidden = !list.length;
     $("cq-empty").hidden = !!list.length;
     $("cq-count").textContent = list.length ? "(" + list.length + ")" : "";
     box.textContent = "";
@@ -237,10 +240,18 @@
       const x = document.createElement("button");
       x.type = "button"; x.className = "cq-x"; x.textContent = "\u00d7";
       x.setAttribute("aria-label", "Cancel " + NAMES[p.type] + " in " + (s ? s.name : "state"));
-      x.addEventListener("click", () => { game.construction.remove(p.id); renderQueue(); paintBuildMap(); paintMarks(); if (selectedState) renderPanel(); });
+      x.dataset.id = p.id;
+      x.addEventListener("click", () => {
+        const ids = game.construction.list().map(o => o.id), i = ids.indexOf(p.id);
+        const next = ids[i + 1] ?? ids[i - 1] ?? -1; // focus moves to a neighbour, or Close when the book is empty
+        game.construction.remove(p.id);
+        renderQueue(next); paintBuildMap(); paintMarks(); if (selectedState) renderPanel();
+        if (next === -1) $("cb-close").focus();
+      });
       li.appendChild(x);
       box.appendChild(li);
     }
+    if (held != null && held !== -1) box.querySelector('.cq-x[data-id="' + held + '"]')?.focus();
   }
 
   // ---------- saving: a slot per campaign, autosave every month ----------

@@ -1029,3 +1029,16 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 .topbar .go { font: 700 11px var(--mono); letter-spacing: 0.08em; }
 .cbuild .cq-x:hover { background: rgba(232, 241, 255, 0.25); color: #fff; }
 .cbuild .cq-x:active { transform: translateY(1px); }
+
+/* ---- theme round 4 (Sol 8.3) ---- */
+.cb-mark { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 10px var(--mono); text-transform: uppercase; color: #cfe0f7; }
+.cb-mark[hidden] { display: none; }
+.cb-mark i { width: 22px; height: 12px; border: 2px solid rgba(214, 64, 40, 0.9); border-radius: 50%; }
+.cb-legend span { font-size: 9px; }
+/* landscape: resource tiles shrink so the strip never runs into the clock */
+@media (max-height: 560px) and (min-width: 600px) {
+  .cbar.hoi .cres { gap: 2px; }
+  .cbar.hoi .cres li { padding: 0 3px; gap: 3px; }
+  .cbar.hoi .cres .ic { width: 12px; height: 12px; }
+  .cbar.hoi .cres b { font-size: 9px; padding: 1px 2px; }
+}
