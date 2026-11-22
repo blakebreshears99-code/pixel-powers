@@ -114,7 +114,6 @@
     if (history.state?.screen && history.state.screen !== "menu") history.back();
     else show("menu", { push: false });
   }
-  history.replaceState({ screen: "menu" }, "", location.pathname + location.search);
   window.addEventListener("popstate", e => show(e.state?.screen || "menu", { push: false }));
 
   document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
@@ -165,11 +164,21 @@
       all.appendChild(o);
     });
     const find = $("find-nation");
+    const findMsg = $("find-msg");
     const pickTyped = () => {
-      const id = WM.nations.findIndex(n => n[0].toLowerCase() === find.value.trim().toLowerCase());
-      if (id >= 0) { select(id); find.value = ""; }
+      const q = find.value.trim().toLowerCase();
+      if (!q) { findMsg.textContent = ""; return; }
+      // exact name first, then a unique prefix ("swe" -> Sweden)
+      let id = WM.nations.findIndex(n => n[0].toLowerCase() === q);
+      if (id < 0) {
+        const hits = WM.nations.map((n, i) => [n[0].toLowerCase(), i]).filter(([n]) => n.startsWith(q));
+        if (hits.length === 1) id = hits[0][1];
+      }
+      if (id >= 0) { select(id); find.value = ""; findMsg.textContent = ""; }
+      else findMsg.textContent = 'No nation matches "' + find.value.trim() + '".';
     };
     find.addEventListener("change", pickTyped);
+    find.addEventListener("input", () => { findMsg.textContent = ""; });
     find.addEventListener("keydown", e => { if (e.key === "Enter") pickTyped(); });
 
     function select(id) {
@@ -205,7 +214,6 @@
         $("card-blurb").textContent = "A smaller power. Survive, pick a side, or carve out your own path.";
       }
       majorList.querySelectorAll(".nation").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.id) === id)));
-      $("start-game").disabled = false;
       if (map) {
         map.setHighlight(id);
         // majors centre on their capital, not on the average of a global empire
@@ -224,15 +232,12 @@
       d.append(pips, " " + labels[n]);
     }
 
-    $("start-game").addEventListener("click", () => {
-      if (selected >= 0) say("Campaign map is next on the build list - you'll lead " + WM.nations[selected][0] + ".");
-    });
 
     // map: tap to select, drag to pan (Play screen only)
     const canvas = $("world");
     let drag = null;
     canvas.addEventListener("pointerdown", e => {
-      if (current !== "play" || !map) return;
+      if (current !== "play" || !map || !e.isPrimary || drag) return;
       drag = { x: e.clientX, y: e.clientY, last: e.clientX, moved: false, id: e.pointerId };
       canvas.setPointerCapture(e.pointerId);
     });
@@ -250,13 +255,14 @@
       const wasTap = !drag.moved;
       drag = null;
       canvas.classList.remove("dragging");
-      if (wasTap && e.type === "pointerup") {
+      if (wasTap && e.type === "pointerup" && current === "play") {
         const id = map.pick(e.clientX, e.clientY);
         if (id >= 0) select(id);
       }
     };
     canvas.addEventListener("pointerup", endDrag);
     canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("lostpointercapture", e => { if (drag && drag.id === e.pointerId) { drag = null; canvas.classList.remove("dragging"); } });
 
     onEnter.play = () => {
       map?.setAutoScroll(false);
@@ -264,6 +270,8 @@
     };
     focusTarget.play = () => majorList.querySelector('[aria-pressed="true"]') || find;
     onLeave.play = () => {
+      if (drag) { try { canvas.releasePointerCapture(drag.id); } catch (e) { /* already released */ } drag = null; }
+      canvas.classList.remove("dragging");
       canvas.style.cursor = "";
       if (!map) return;
       map.setHighlight(-1);
@@ -277,11 +285,14 @@
 
   // ---------- Load: validated saves rendered as text ----------
   onEnter.load = () => {
-    let saves = [];
+    let saves = [null, null, null];
     try {
       const parsed = JSON.parse(localStorage.getItem("pp.saves") || "[]");
       if (Array.isArray(parsed))
-        saves = parsed.filter(s => s && typeof s.nation === "string" && typeof s.date === "string").slice(0, 3);
+        saves = saves.map((_, i) => {
+          const s = parsed[i];
+          return s && typeof s.nation === "string" && typeof s.date === "string" ? s : null; // slot i stays slot i
+        });
     } catch (e) { /* ignore */ }
     const list = $("save-slots");
     list.textContent = "";
@@ -295,7 +306,6 @@
       li.append(b, small);
       list.appendChild(li);
     }
-    $("load-go").hidden = saves.length === 0; // no disabled dead-end button when nothing is saved
   };
 
   // ---------- Options: radio groups with one tab stop each ----------
@@ -374,9 +384,20 @@
     "NAVAL TREATY TALKS COLLAPSE", "NEW AIRLINER ENTERS SERVICE", "ROOSEVELT RE-ELECTED IN LANDSLIDE",
   ];
   const track = document.querySelector(".ticker-track");
-  for (let copy = 0; copy < 2; copy++) // doubled so the loop is seamless
-    HEADLINES.forEach(h => { const s = document.createElement("span"); s.textContent = h; track.appendChild(s); });
+  for (let copy = 0; copy < 2; copy++) // doubled so the loop is seamless; only the first copy is read aloud
+    HEADLINES.forEach(h => {
+      const s = document.createElement("span");
+      s.textContent = h;
+      if (copy) s.setAttribute("aria-hidden", "true");
+      track.appendChild(s);
+    });
 
   syncSegs();
   applySettings();
+
+  // Routing on load: the base history entry is always the menu, so Back from any screen lands there.
+  // Opening (or reloading) index.html#options restores that screen on top of it.
+  const initial = location.hash.slice(1);
+  history.replaceState({ screen: "menu" }, "", location.pathname + location.search);
+  if (initial && initial !== "menu" && screens[initial]) show(initial);
 })();

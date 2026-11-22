@@ -125,6 +125,7 @@
     // settings + screen-driven state
     let speedMul = 1, showCapitals = true, showPlanes = true, autoScroll = true;
     const highlightCache = new Map(), centreCache = new Map();
+    let panDrawQueued = 0;
     // Rough centre of a nation (lon, lat); averages on the unit circle so date-line nations work.
     function computeCentre(id) {
       let sy = 0, n = 0, ax = 0, ay = 0;
@@ -316,7 +317,11 @@
         return o >= 0 ? o : -1;
       },
       setHighlight(id) {
-        if (id >= 0 && !highlightCache.has(id)) highlightCache.set(id, buildHighlight(owner, id));
+        if (id >= 0 && !highlightCache.has(id)) {
+          highlightCache.set(id, buildHighlight(owner, id));
+          // keep at most 4 world-sized overlays (~2 MB each); drop the oldest
+          if (highlightCache.size > 4) highlightCache.delete(highlightCache.keys().next().value);
+        }
         highlightCanvas = id >= 0 ? highlightCache.get(id) : null;
         force = true; draw();
       },
@@ -339,7 +344,9 @@
       panBy(dxCss) {
         panTarget = null;
         offset = wrap(offset - (dxCss * dpr) / scale);
-        force = true; draw();
+        force = true;
+        // the running loop redraws next frame; while paused, schedule one coalesced draw
+        if (!rafId && !panDrawQueued) panDrawQueued = requestAnimationFrame(() => { panDrawQueued = 0; draw(); });
       },
       areaOf(id) { if (!areas) { areas = new Uint32Array(WM.nations.length); for (const o of owner) if (o >= 0) areas[o]++; } return areas[id] || 0; },
       nationIndex(name) { return WM.nations.findIndex(n => n[0] === name); },

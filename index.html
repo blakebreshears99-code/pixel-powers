@@ -27,7 +27,7 @@
       <button type="button" class="btn" data-go="quit"><span>Quit</span></button>
     </nav>
   </main>
-  <div id="ticker" aria-hidden="true"><div class="ticker-track"></div></div>
+  <div id="ticker" role="region" aria-label="1936 headlines"><div class="ticker-track"></div></div>
 
   <!-- ===== Play: nation select ===== -->
   <section id="play" class="screen" data-screen="play" aria-labelledby="play-h" hidden>
@@ -44,13 +44,14 @@
     </header>
 
     <aside class="panel majors" aria-label="Major powers">
+      <div class="field find">
+        <label for="find-nation">Find any nation</label>
+        <input id="find-nation" type="text" list="all-nations" placeholder="Type a name" autocomplete="off" aria-describedby="find-msg">
+        <datalist id="all-nations"></datalist>
+        <p id="find-msg" class="find-msg" aria-live="polite"></p>
+      </div>
       <h3 class="h3">Major powers</h3>
       <ul id="major-list" class="nation-list"></ul>
-      <div class="field find">
-        <label for="find-nation">Any nation</label>
-        <input id="find-nation" type="text" list="all-nations" placeholder="Type a name" autocomplete="off">
-        <datalist id="all-nations"></datalist>
-      </div>
       <p class="hint">Or tap a nation on the map. Drag to pan.</p>
     </aside>
 
@@ -72,9 +73,10 @@
         <dt>Difficulty</dt><dd id="card-diff">-</dd>
       </dl>
       <p class="blurb" id="card-blurb">Pick a nation to lead from 1936.</p>
+      <p class="soon" id="start-note">Campaign map coming soon - Start unlocks with it.</p>
       <div class="actions">
         <button type="button" class="btn" data-back><span>Back</span></button>
-        <button type="button" class="btn primary" id="start-game" disabled><span>Start</span></button>
+        <button type="button" class="btn primary" id="start-game" disabled aria-describedby="start-note"><span>Start</span></button>
       </div>
     </article>
   </section>
@@ -86,7 +88,6 @@
       <ul class="slots" id="save-slots"></ul>
       <div class="actions">
         <button type="button" class="btn" data-back><span>Back</span></button>
-        <button type="button" class="btn primary" id="load-go" hidden><span>Load</span></button>
       </div>
     </div>
   </section>
@@ -95,19 +96,9 @@
   <section id="multiplayer" class="screen" data-screen="multiplayer" aria-labelledby="mp-h" hidden>
     <div class="panel dialog">
       <h2 id="mp-h" class="h2">Multiplayer</h2>
-      <div class="field">
-        <label for="mp-name">Commander name</label>
-        <input id="mp-name" type="text" maxlength="16" autocomplete="nickname" placeholder="General" disabled>
-      </div>
-      <div class="field">
-        <label for="mp-code">Join code</label>
-        <input id="mp-code" type="text" maxlength="6" placeholder="ABC123" autocapitalize="characters" disabled>
-      </div>
-      <p class="note">Online play arrives in a later version. Hosting and joining are switched off for now.</p>
+      <p class="note">Online play arrives in a later version. You'll be able to host a 1936 game and invite friends with a short join code.</p>
       <div class="actions">
-        <button type="button" class="btn" data-back><span>Back</span></button>
-        <button type="button" class="btn" disabled><span>Host</span></button>
-        <button type="button" class="btn primary" disabled><span>Join</span></button>
+        <button type="button" class="btn primary" data-back><span>Back</span></button>
       </div>
     </div>
   </section>
