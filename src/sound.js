@@ -33,6 +33,7 @@ window.PixelSound = (function () {
       osc.connect(f); node = f;
     }
     node.connect(g); g.connect(a.destination);
+    osc.onended = () => { osc.disconnect(); node.disconnect(); g.disconnect(); };
     osc.start(t); osc.stop(t + dur + release + 0.02);
   }
 

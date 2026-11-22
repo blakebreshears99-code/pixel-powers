@@ -13,6 +13,7 @@
     const track = document.querySelector(".ticker-track");
     $("ticker-label").textContent = label;
     track.textContent = "";
+    track.style.animation = "none"; void track.offsetWidth; track.style.animation = ""; // restart from the start
     for (let copy = 0; copy < 2; copy++) // doubled so the loop is seamless; only the first copy is read aloud
       list.forEach(h => {
         const s = document.createElement("span");
@@ -326,7 +327,7 @@
       typing = setInterval(() => {
         i += 2;
         out.textContent = text.slice(0, i);
-        if (i % 6 === 0) sfx.tick();
+        if (i % 6 === 0 && wrap.offsetParent !== null) sfx.tick();
         if (i >= text.length) { clearInterval(typing); typing = 0; wrap.classList.add("done"); }
       }, 28);
     }

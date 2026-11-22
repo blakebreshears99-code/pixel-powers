@@ -201,10 +201,10 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .blurb { margin-top: 14px; }
 
 /* ---------- classified dossier card ---------- */
-.card { position: relative; }
+.card { position: relative; --pad: 20px; padding: var(--pad); }
 .dossier-tab {
   align-self: flex-start; flex: none;
-  margin: -20px 0 14px -20px; padding: 7px 22px 7px 14px;
+  margin: calc(-1 * var(--pad)) 0 14px calc(-1 * var(--pad)); padding: 7px 22px 7px 14px;
   font: 600 12px var(--mono); letter-spacing: 0.14em; text-transform: uppercase;
   color: #2a2113; background: #b89a5e;
   border-right: 3px solid var(--ink); border-bottom: 3px solid var(--ink);
@@ -272,7 +272,7 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .find { margin-bottom: 8px; }
   .find label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .nation { width: auto; flex: none; white-space: nowrap; }
-  .card { max-height: 46vh; padding: 14px; }
+  .card { max-height: 46vh; --pad: 14px; }
   .card-head { margin-bottom: 10px; }
   .stats { grid-template-columns: auto 1fr auto 1fr; gap: 8px 10px; padding: 10px 0; }
   .wide-only { display: none; }
@@ -297,7 +297,7 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .majors .h3 { display: none; }
   .nation-list { display: grid; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-right: 0; }
   .find { display: grid; }
-  .card { max-height: 100%; padding: 12px; }
+  .card { max-height: 100%; --pad: 12px; }
   .card-head { margin-bottom: 8px; }
   .stats { grid-template-columns: auto 1fr; }
   .wide-only { display: none; }
