@@ -9,6 +9,7 @@
   const Research = node ? require("./researchSystem.js") : root.PPResearchSystem;
   const Mods = node ? require("./modifiers.js") : root.PPModifiers;
   const TechData = node ? require("./techs.js") : root.PP_TECHS;
+  const AI = node ? require("./ai.js") : root.PPAI;
 
   // building slots per state type (civ + mil factories share them), as in HOI4's state categories
   const SLOTS = { wasteland: 0, enclave: 0, tiny_island: 0, small_island: 1, pastoral: 1, rural: 2, town: 4,
@@ -20,6 +21,31 @@
   // share of the population that can be recruited, by conscription law
   const CONSCRIPTION = { volunteer: 0.015, limited: 0.025, extensive: 0.05, service: 0.08 };
   const PP_PER_DAY = 2, PP_CAP = 999;
+  // share of civil factories busy making consumer goods, by economy law (HOI4's values)
+  // HOI4's five difficulties. The bonuses go to the player (easier) or to every computer nation (harder);
+  // the menu shows `about` and the exact numbers as a tooltip.
+  const DIFFICULTY = {
+    civilian: { name: "Civilian", about: "For learning the game. You get big bonuses.",
+      player: { civOutput: 0.3, milOutput: 0.3, researchSpeed: 0.2, stability: 0.15, manpowerRate: 0.01 }, ai: {} },
+    recruit: { name: "Recruit", about: "A little help while you find your feet.",
+      player: { civOutput: 0.15, milOutput: 0.15, researchSpeed: 0.1, stability: 0.05 }, ai: {} },
+    regular: { name: "Regular", about: "The intended experience. Nobody gets bonuses.", player: {}, ai: {} },
+    veteran: { name: "Veteran", about: "The computer nations get bonuses. For experienced players.",
+      player: {}, ai: { civOutput: 0.15, milOutput: 0.15, researchSpeed: 0.1, stability: 0.05 } },
+    elite: { name: "Elite", about: "The computer nations get big bonuses. Expect to lose.",
+      player: {}, ai: { civOutput: 0.3, milOutput: 0.3, researchSpeed: 0.2, stability: 0.15, manpowerRate: 0.01 } },
+  };
+  // Custom difficulty: the same five bonuses, each set by the player within these limits
+  const CUSTOM_LIMITS = { civOutput: [-0.5, 1, 0.05], milOutput: [-0.5, 1, 0.05], researchSpeed: [-0.5, 1, 0.05],
+    stability: [-0.3, 0.3, 0.05], manpowerRate: [-0.01, 0.03, 0.005] };
+  function cleanCustom(c) {
+    const side = o => Object.fromEntries(Object.entries(CUSTOM_LIMITS).map(([k, [lo, hi]]) => {
+      const v = Number(o && o[k]);
+      return [k, Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0];
+    }).filter(([, v]) => v));
+    return { name: "Custom", about: "Your own rules.", player: side(c && c.player), ai: side(c && c.ai) };
+  }
+  const CONSUMER = { civilian: 0.35, early: 0.3, partial: 0.25, war: 0.2, total: 0.1 };
 
   /**
    * map:    WORLDMAP (nations [name, colour, tag?], info[] with 1936 politics when imported from HOI4)
@@ -28,7 +54,9 @@
    * player: index into map.nations
    * estimate(id): fallback { civ, mil, manpower } for maps without state industry data
    */
-  function createGame({ map, states, start, player, estimate, save, techs = TechData && TechData.TECHS }) {
+  function createGame({ map, states, start, player, estimate, save, techs = TechData && TechData.TECHS, aiPlayer = false, difficulty = "regular", custom = null }) {
+    if (!DIFFICULTY[difficulty] && difficulty !== "custom") difficulty = "regular";
+    const level = difficulty === "custom" ? cleanCustom(custom) : DIFFICULTY[difficulty];
     const clock = Clock.createClock(start.date);
     const nations = map.nations.map(([name, color, tag], i) => {
       const info = (map.info && map.info[i]) || {};
@@ -45,6 +73,8 @@
         researched: [...(s.researched || start.researched || [])],
         focuses: [...(s.focuses || [])],
         laws: { ...start.defaultLaws, ...(s.laws || {}) },
+        ai: s.ai || null,
+        spirits: [...(s.spirits || [])],
         states: [],
       };
     });
@@ -59,32 +89,39 @@
     const hasIndustry = stateList.some(s => s.civ || s.mil);
 
     // what a nation has right now, derived from its states (or the estimate on maps without industry data)
-    // ---- research (the player's; AI nations come with the AI) ----
+    // ---- research: every nation has its own laboratories, researched set and bonuses ----
     const techList = techs || [];
     const techById = new Map(techList.map(t => [t.id, t]));
     const startYear = start.date.year;
     // a start date's research: techs dated before the start year, plus any the start file lists
-    const preResearched = techList.filter(t => t.year < startYear).map(t => t.id).concat(start.researched || []);
-    let research = Research.createResearch({ techs: techList, slots: nations[player].researchSlots, researched: preResearched });
-    let researchedIds = new Set(preResearched);
-    let effects = Mods.collect([]);
-    function refreshEffects() {
-      effects = Mods.collect([...researchedIds].map(id => techById.get(id)).filter(Boolean).map(t => ({ id: t.name, modifiers: t.modifiers || {} })));
+    const preResearched = n => techList.filter(t => t.year < startYear).map(t => t.id).concat(start.researched || [], n.researched || []);
+    const econ = nations.map(n => {
+      const done = preResearched(n);
+      return { research: Research.createResearch({ techs: techList, slots: n.researchSlots, researched: done }),
+        researched: new Set(done), effects: null, construction: Construction.createQueue() };
+    });
+    function refreshEffects(id) {
+      const e = econ[id];
+      const d = level, human = id === player && !aiPlayer;
+      e.effects = Mods.collect([...e.researched].map(t => techById.get(t)).filter(Boolean).map(t => ({ id: t.name, modifiers: t.modifiers || {} }))
+        .concat(nations[id].spirits.map(sp => ({ id: sp.name, modifiers: sp.modifiers || {} })))
+        .concat([{ id: "Difficulty: " + d.name, modifiers: human ? d.player : d.ai }]));
     }
-    refreshEffects();
+    nations.forEach(n => refreshEffects(n.id));
     const researchHooks = [];
-    function startResearch(id) {
-      if (!research.canResearch(id)) return { ok: false, why: "Not available" };
-      if (research.active().length >= game.player.researchSlots) return { ok: false, why: "Every laboratory is busy" };
-      research.start(id, clock.now().year, Math.round(effects.totals.researchSpeed * 100));
+    function startResearch(id, who = game.player.id) {
+      const e = econ[who];
+      if (!e.research.canResearch(id)) return { ok: false, why: "Not available" };
+      if (e.research.active().length >= nations[who].researchSlots) return { ok: false, why: "Every laboratory is busy" };
+      e.research.start(id, clock.now().year, Math.round(e.effects.totals.researchSpeed * 100));
       return { ok: true };
     }
-    function runResearch() {
-      const done = research.dailyTick();
+    function runResearch(who) {
+      const e = econ[who], done = e.research.dailyTick();
       if (!done.length) return;
-      for (const id of done) researchedIds.add(id);
-      refreshEffects();
-      for (const id of done) for (const fn of researchHooks) fn(techById.get(id));
+      for (const id of done) e.researched.add(id);
+      refreshEffects(who);
+      if (who === game.player.id) for (const id of done) for (const fn of researchHooks) fn(techById.get(id));
     }
 
     function resources(id) {
@@ -95,74 +132,93 @@
         ({ civ, mil, population } = estimate(id));
         for (const s of n.states) { civ += s.civ; mil += s.mil; } // factories built during the game
       }
-      const mine = id === game.player.id;
-      const rate = (CONSCRIPTION[n.laws.conscription] || CONSCRIPTION.volunteer) + (mine ? effects.totals.manpowerRate : 0);
+      const rate = (CONSCRIPTION[n.laws.conscription] || CONSCRIPTION.volunteer) + econ[id].effects.totals.manpowerRate;
       return { civ, mil, population, manpower: Math.round(population * rate), politicalPower: n.politicalPower, stability: n.stability };
     }
 
-    // ---- construction (the player's queue; AI nations come with the AI) ----
-    const construction = Construction.createQueue();
+    // ---- construction: one queue per nation ----
     const slotsOf = s => (s.category in SLOTS ? SLOTS[s.category] : 4);
-    const queued = (s, type) => construction.list().filter(p => p.stateId === s.index && p.type === type).length;
+    const queued = (s, type) => s.owner < 0 ? 0 : econ[s.owner].construction.list().filter(p => p.stateId === s.index && p.type === type).length;
+    // civil factories free for construction: minus consumer goods (economy law), plus research bonuses
+    function constructionFactories(id) {
+      const civ = resources(id).civ, n = nations[id];
+      const free = Math.max(0, Math.round(civ * (1 - (CONSUMER[n.laws.economy] ?? CONSUMER.civilian))));
+      return Math.round(free * (1 + econ[id].effects.totals.civOutput));
+    }
     // why a state can't take a building of this type, or null when it can
-    function canBuild(type, index) {
+    function canBuild(type, index, who = game.player.id) {
       const s = stateList[index - 1];
-      if (!s || s.owner !== game.player.id) return "Not your territory";
+      if (!s || s.owner !== who) return "Not your territory";
       if (type === "infra") return s.infra + queued(s, "infra") >= MAX_INFRA ? "Infrastructure is at maximum" : null;
       if (type !== "civ" && type !== "mil") return "Unknown building";
       const used = s.civ + s.mil + queued(s, "civ") + queued(s, "mil");
       return used >= slotsOf(s) ? "No free building slots" : null;
     }
-    function build(type, index) {
-      const why = canBuild(type, index);
+    function build(type, index, who = game.player.id) {
+      const why = canBuild(type, index, who);
       if (why) return { ok: false, why };
-      return { ok: true, project: construction.add(type, index) };
+      return { ok: true, project: econ[who].construction.add(type, index) };
     }
     const builtHooks = [];
-    function runConstruction() {
-      // civil output bonuses from research speed construction up (more points per factory)
-      const civ = resources(game.player.id).civ;
-      const done = construction.dailyTick(Math.round(civ * (1 + effects.totals.civOutput)));
+    function runConstruction(who) {
+      const q = econ[who].construction;
+      if (!q.list().length) return;
+      const done = q.dailyTick(constructionFactories(who));
       for (const d of done) {
         const s = stateList[d.stateId - 1];
-        if (!s) continue;
-        if (d.type === "infra") s.infra = Math.min(MAX_INFRA, s.infra + 1); else s[d.type] += 1;
-        for (const fn of builtHooks) fn(d, s);
+        if (!s || s.owner !== who) continue;
+        if (d.type === "infra") s.infra = Math.min(MAX_INFRA, (s.infra || 0) + 1); else s[d.type] = (s[d.type] || 0) + 1;
+        if (who === game.player.id) for (const fn of builtHooks) fn(d, s);
       }
     }
 
     const dayHooks = [];
+    let ai = null;
     clock.onDay(date => {
-      runConstruction();
-      runResearch();
-      for (const n of nations) n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + (n === game.player ? effects.totals.ppPerDay : 0));
+      for (const n of nations) {
+        if (ai && (n !== game.player || aiPlayer)) ai.day(n.id, date);
+        runConstruction(n.id);
+        runResearch(n.id);
+        n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
+      }
       for (const fn of dayHooks) fn(date);
     });
 
     let carry = 0; // fractional game hours between frames
     const game = {
-      clock, nations, states: stateList, player: nations[player], hasIndustry,
+      clock, nations, states: stateList, player: nations[player], hasIndustry, difficulty, level,
       speed: 1, paused: true,
-      resources, construction, canBuild, build, slotsOf, queued,
+      resources, canBuild, build, slotsOf, queued, constructionFactories,
       techs: techList, techById, startResearch,
-      get research() { return research; },
-      get effects() { return effects; },
-      isResearched: id => researchedIds.has(id),
-      excludedBy: id => research.excludedBy(id),
-      // best equipment researched so far, per equipment kind line (for Production)
-      equipment: () => techList.filter(t => t.equipment && researchedIds.has(t.id)).map(t => t.equipment),
-      cancelResearch: id => research.cancel(id),
+      // the player's (game.construction / game.research / game.effects) and anyone's (...Of(id))
+      get construction() { return econ[game.player.id].construction; },
+      get research() { return econ[game.player.id].research; },
+      get effects() { return econ[game.player.id].effects; },
+      constructionOf: id => econ[id].construction,
+      researchOf: id => econ[id].research,
+      effectsOf: id => econ[id].effects,
+      isResearched: (id, who = game.player.id) => econ[who].researched.has(id),
+      excludedBy: id => econ[game.player.id].research.excludedBy(id),
+      // equipment researched so far (for Production)
+      equipment: (who = game.player.id) => techList.filter(t => t.equipment && econ[who].researched.has(t.id)).map(t => t.equipment),
+      cancelResearch: id => econ[game.player.id].research.cancel(id),
       onResearched(fn) { researchHooks.push(fn); },
       onBuilt(fn) { builtHooks.push(fn); },
       // everything that changes during play, as plain data for PPSave
       toSave() {
         return {
-          start: start.id, date: clock.now(), player: game.player.id, speed: game.speed,
+          start: start.id, difficulty, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
           nations: nations.map(n => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws })),
           states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0]),
-          construction: construction.list(),
-          researched: [...researchedIds],
-          researching: research.active(),
+          construction: econ[game.player.id].construction.list(),
+          researched: [...econ[game.player.id].researched],
+          researching: econ[game.player.id].research.active(),
+          // computer nations: queue, researched (as tech indexes) and laboratories
+          ai: econ.map((e, i) => i === game.player.id ? 0 : {
+            q: e.construction.list().map(p => [p.type, p.stateId, p.progress]),
+            r: [...e.researched].map(id => techList.findIndex(t => t.id === id)).filter(x => x >= 0),
+            a: e.research.active().map(a => [techList.findIndex(t => t.id === a.id), a.daysLeft]),
+          }),
         };
       },
       serialize() {
@@ -185,15 +241,24 @@
     if (save) {
       save.nations.forEach((v, i) => { const n = nations[i]; if (!n) return; n.politicalPower = v.pp; n.stability = v.stability; n.laws = v.laws; });
       save.states.forEach(([c, m, inf], i) => { const st = stateList[i]; if (!st) return; st.civ = c; st.mil = m; st.infra = inf; });
-      construction.load(save.construction || []);
-      if (save.researched) {
-        researchedIds = new Set(save.researched);
-        research = Research.createResearch({ techs: techList, slots: nations[player].researchSlots, researched: save.researched });
-        research.loadActive(save.researching);
-        refreshEffects();
-      }
+      const restore = (who, researched, active) => {
+        const e = econ[who];
+        e.researched = new Set(researched);
+        e.research = Research.createResearch({ techs: techList, slots: nations[who].researchSlots, researched });
+        e.research.loadActive(active);
+        refreshEffects(who);
+      };
+      econ[player].construction.load(save.construction || []);
+      if (save.researched) restore(player, save.researched, save.researching);
+      (save.ai || []).forEach((a, i) => {
+        if (!a || !econ[i] || i === player) return;
+        econ[i].construction.load(a.q.map(([type, stateId, progress], k) => ({ id: k + 1, type, stateId, progress })));
+        restore(i, a.r.map(x => techList[x] && techList[x].id).filter(Boolean),
+          a.a.map(([x, daysLeft]) => ({ id: techList[x] && techList[x].id, daysLeft })).filter(x => x.id));
+      });
       if (save.speed) game.speed = save.speed;
     }
+    ai = AI ? AI.createAI(game) : null;
     return game;
   }
 
@@ -202,11 +267,11 @@
     const { meta, state } = Save.deserialize(text);
     const start = starts[state.start];
     if (!start) throw new Error("This save needs start date " + state.start + ", which this version doesn't have.");
-    const game = createGame({ map, states, start: { ...start, date: state.date }, player: state.player, estimate, save: state });
+    const game = createGame({ map, states, start: { ...start, date: state.date }, player: state.player, estimate, save: state, difficulty: state.difficulty, custom: state.custom || null });
     return { game, meta };
   }
 
-  const api = { createGame, loadGame, SPEEDS, CONSCRIPTION, SLOTS };
+  const api = { createGame, loadGame, SPEEDS, CONSCRIPTION, CONSUMER, DIFFICULTY, CUSTOM_LIMITS, cleanCustom, SLOTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PPGame = api;
 })(typeof window !== "undefined" ? window : globalThis);

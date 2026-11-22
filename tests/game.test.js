@@ -1,5 +1,6 @@
 // Campaign state checks for src/game/game.js. Run: node tests/game.test.js
 const assert = require("assert");
+const { loadGame } = require("../src/game/game.js");
 const { createGame, SPEEDS } = require("../src/game/game.js");
 const START = require("../src/game/start1936.js");
 
@@ -66,7 +67,6 @@ void bb;
 roomy.build("mil", 1);
 roomy.clock.advanceHours(24 * 10);
 const text = roomy.serialize();
-const { loadGame } = require("../src/game/game.js");
 const { game: back, meta } = loadGame(text, { map, states: [{ id: 1, name: "Saxony", owner: "GER", manpower: 1e6, civ: 30, mil: 0, infra: 4, category: "megalopolis" },
   { id: 2, name: "X", owner: "GER", manpower: 1e6, civ: 0, mil: 0, infra: 4, category: "rural" }], starts: { 1936: START } });
 assert.strictEqual(meta.tag, "GER");
@@ -97,3 +97,31 @@ assert.ok(back2.isResearched("inf_eq_1"));
 assert.deepStrictEqual(back2.research.active(), r1.research.active(), "laboratories keep their days left");
 
 console.log("all tests passed");
+
+// difficulty: bonuses go to the player (easy) or to every computer nation (hard)
+const { DIFFICULTY } = require("../src/game/game.js");
+const elite = createGame({ map, states, start: START, player: 0, difficulty: "elite" });
+assert.ok(Math.abs(elite.effectsOf(1).totals.civOutput - elite.effectsOf(0).totals.civOutput - DIFFICULTY.elite.ai.civOutput) < 1e-9);
+assert.strictEqual(elite.effectsOf(0).totals.civOutput, createGame({ map, states, start: START, player: 0 }).effects.totals.civOutput, "the player gets nothing on elite");
+const civilian = createGame({ map, states, start: START, player: 0, difficulty: "civilian" });
+assert.ok(Math.abs(civilian.effects.totals.researchSpeed - civilian.effectsOf(1).totals.researchSpeed - DIFFICULTY.civilian.player.researchSpeed) < 1e-9);
+assert.strictEqual(createGame({ map, states, start: START, player: 0, difficulty: "nonsense" }).difficulty, "regular");
+// the computer runs Poland: after a week it researches and builds; a save keeps both and the difficulty
+const ai = createGame({ map, states: states.map(s => ({ ...s, category: "city", infra: 3 })), start: START, player: 0, difficulty: "veteran" });
+for (let d = 0; d < 8; d++) ai.clock.advanceHours(24);
+assert.strictEqual(ai.researchOf(1).active().length, ai.nations[1].researchSlots, "AI fills its laboratories");
+assert.ok(ai.constructionOf(1).list().length >= 1, "AI queues construction");
+assert.strictEqual(ai.constructionOf(0).list().length, 0, "the AI never touches the player's queue");
+const aiBack = loadGame(ai.serialize(), { map, states: states.map(s => ({ ...s, category: "city", infra: 3 })), starts: { 1936: START } }).game;
+assert.strictEqual(aiBack.difficulty, "veteran");
+assert.deepStrictEqual(aiBack.researchOf(1).active(), ai.researchOf(1).active());
+assert.deepStrictEqual(aiBack.constructionOf(1).list().map(p => [p.type, p.stateId, p.progress]), ai.constructionOf(1).list().map(p => [p.type, p.stateId, p.progress]));
+console.log("difficulty + AI ok");
+// custom difficulty: values clamped, unknown keys dropped, kept by a save
+const cg = createGame({ map, states, start: START, player: 0, difficulty: "custom", custom: { player: { civOutput: 5, junk: 1 }, ai: { researchSpeed: -0.25 } } });
+assert.deepStrictEqual(cg.level.player, { civOutput: 1 });
+assert.deepStrictEqual(cg.level.ai, { researchSpeed: -0.25 });
+const cBack = loadGame(cg.serialize(), { map, states, starts: { 1936: START } }).game;
+assert.strictEqual(cBack.difficulty, "custom");
+assert.deepStrictEqual(cBack.level.ai, { researchSpeed: -0.25 });
+console.log("custom difficulty ok");

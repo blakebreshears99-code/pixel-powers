@@ -72,14 +72,18 @@
   const ALLOWED = {
     speed: ["0.5", "1", "2"], motion: ["auto", "on", "off"],
     planes: ["on", "off"], ticker: ["on", "off"], sound: ["on", "off"], mapstyle: ["classic", "atlas"],
+    difficulty: ["civilian", "recruit", "regular", "veteran", "elite", "custom"],
   };
-  const settings = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on", mapstyle: "classic" };
+  const settings = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on", mapstyle: "classic", difficulty: "regular" };
   const sfx = window.PixelSound || { setEnabled() {}, click() {}, tick() {}, horn() {} };
   try {
     const stored = JSON.parse(localStorage.getItem("pp.settings") || "{}");
     if (stored && typeof stored === "object")
       for (const k in ALLOWED) if (ALLOWED[k].includes(String(stored[k]))) settings[k] = String(stored[k]);
+    // custom difficulty values: clamped by the game's own limits
+    if (stored && stored.custom && window.PPGame) settings.custom = window.PPGame.cleanCustom(stored.custom);
   } catch (e) { /* ignore */ }
+  if (!settings.custom && window.PPGame) settings.custom = window.PPGame.cleanCustom(null);
   { const q = new URLSearchParams(location.search).get("mapstyle"); if (ALLOWED.mapstyle.includes(q)) settings.mapstyle = q; } // screenshots / sharing a look
   const saveSettings = () => { try { localStorage.setItem("pp.settings", JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 
@@ -422,12 +426,111 @@
     }
 
 
+    // ---- game difficulty (HOI4's five), with a typed slip as the hover/focus tooltip ----
+    (function difficultyPicker() {
+      const D = (window.PPGame && window.PPGame.DIFFICULTY) || {};
+      const row = $("diff-row"), tip = $("diff-tip");
+      const LABEL = { civOutput: "construction speed", milOutput: "factory output", researchSpeed: "research speed",
+        stability: "stability", manpowerRate: "of the population recruitable" };
+      const lines = mods => Object.entries(mods).map(([k, v]) => (v > 0 ? "+" : "") + Math.round(v * 1000) / 10 + "% " + (LABEL[k] || k));
+      const levelOf = key => key === "custom" ? { ...settings.custom, about: "Your own rules. Click to adjust." } : D[key];
+      function tipText(key) {
+        const d = levelOf(key), you = lines(d.player), them = lines(d.ai);
+        const none = key === "custom" && !you.length && !them.length ? "Nothing changed yet: plays like Regular." : "";
+        return [d.about, none, you.length ? "You get: " + you.join(", ") + "." : "", them.length ? "Every computer nation gets: " + them.join(", ") + "." : ""]
+          .filter(Boolean);
+      }
+      function showTip(b) {
+        tip.textContent = "";
+        const h = document.createElement("b"); h.textContent = levelOf(b.dataset.value).name; tip.appendChild(h);
+        for (const t of tipText(b.dataset.value)) { const p = document.createElement("span"); p.textContent = t; tip.appendChild(p); }
+        tip.hidden = false;
+        // centre the slip over the button, kept inside the dossier
+        const box = row.parentElement.getBoundingClientRect(), r = b.getBoundingClientRect();
+        tip.style.left = Math.max(0, Math.min(box.width - tip.offsetWidth, r.left - box.left + r.width / 2 - tip.offsetWidth / 2)) + "px";
+      }
+      const hideTip = () => { tip.hidden = true; };
+      function sync() {
+        row.querySelectorAll("button").forEach(b => {
+          const on = b.dataset.value === settings.difficulty;
+          b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1;
+        });
+      }
+      function pick(b) {
+        settings.difficulty = b.dataset.value; saveSettings(); sync(); sfx.click();
+        if (b.dataset.value === "custom" && !openingByKey) openSheet();
+      }
+      let openingByKey = false;
+      // ---- the Custom sheet: one slider per effect, for you and for the computer ----
+      const sheet = $("diff-sheet"), LIM = window.PPGame ? window.PPGame.CUSTOM_LIMITS : {};
+      const fmt = (k, v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "\u00b1") + Math.abs(Math.round(v * 1000) / 10) + "%";
+      function buildSheet() {
+        const body = $("ds-rows");
+        body.textContent = "";
+        for (const [k, [lo, hi, step]] of Object.entries(LIM)) {
+          const tr = document.createElement("tr");
+          const th = document.createElement("th"); th.scope = "row";
+          th.textContent = k === "manpowerRate" ? "Recruitable population" : LABEL[k].replace(/^./, c => c.toUpperCase());
+          tr.appendChild(th);
+          for (const side of ["player", "ai"]) {
+            const td = document.createElement("td"), input = document.createElement("input"), out = document.createElement("output");
+            input.type = "range"; input.min = lo; input.max = hi; input.step = step;
+            input.value = settings.custom[side][k] || 0;
+            input.setAttribute("aria-label", th.textContent + ", " + (side === "player" ? "you" : "computer nations"));
+            out.textContent = fmt(k, Number(input.value));
+            input.addEventListener("input", () => {
+              const v = Number(input.value);
+              out.textContent = fmt(k, v);
+              const next = { player: { ...settings.custom.player }, ai: { ...settings.custom.ai } };
+              next[side][k] = v;
+              settings.custom = window.PPGame.cleanCustom(next);
+              saveSettings();
+            });
+            td.append(input, out); tr.appendChild(td);
+          }
+          body.appendChild(tr);
+        }
+      }
+      function openSheet() {
+        buildSheet();
+        if (typeof sheet.showModal === "function") sheet.showModal(); else sheet.setAttribute("open", "");
+        sheet.querySelector("input").focus();
+      }
+      $("ds-reset").addEventListener("click", () => { settings.custom = window.PPGame.cleanCustom(null); saveSettings(); buildSheet(); sfx.click(); });
+      sheet.addEventListener("close", () => { const b = row.querySelector('[data-value="custom"]'); if (b) b.focus(); });
+      Object.keys(D).concat("custom").forEach((key, i) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.setAttribute("role", "radio"); b.dataset.value = key;
+        b.className = "diff-" + key;
+        b.innerHTML = key === "custom" ? '<i class="diff-pips" aria-hidden="true"><b class="dial"></b></i>'
+          : '<i class="diff-pips" aria-hidden="true">' + "<b></b>".repeat(i + 1) + "</i>";
+        b.append(key === "custom" ? "Custom\u2026" : D[key].name);
+        if (key === "custom") b.setAttribute("aria-haspopup", "dialog");
+        b.setAttribute("aria-describedby", "diff-tip");
+        b.addEventListener("click", () => pick(b));
+        b.addEventListener("mouseenter", () => showTip(b));
+        b.addEventListener("mouseleave", hideTip);
+        b.addEventListener("focus", () => showTip(b));
+        b.addEventListener("blur", hideTip);
+        row.appendChild(b);
+      });
+      row.addEventListener("keydown", e => {
+        const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        const bs = [...row.children], i = bs.findIndex(b => b.dataset.value === settings.difficulty);
+        const n = bs[(i + step + bs.length) % bs.length];
+        openingByKey = true; pick(n); openingByKey = false; n.focus();
+      });
+      sync();
+    })();
+
     $("start-game").addEventListener("click", () => {
       if (selected < 0) return;
       sfx.horn();
       finderReset(); // a pending query is dropped so the finder and the confirmation agree
       stampCard("Orders issued", true);
-      if (window.PPCampaign) window.PPCampaign.begin(selected);
+      if (window.PPCampaign) window.PPCampaign.begin(selected, settings.difficulty, { player: settings.custom.player, ai: settings.custom.ai });
     });
     // minor-nation figures on maps without industry data (same estimate the dossier shows)
     estimateNation = id => {
@@ -598,6 +701,7 @@
   const FOCUSABLE = "button:not([disabled]):not([hidden]):not([tabindex='-1']), input:not([disabled]), [tabindex='0']";
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
+      if (document.querySelector("dialog[open]")) return; // the open sheet closes itself
       const f = $("find-nation");
       const committed = selected >= 0 && window.WORLDMAP && f.value.trim().toLowerCase() === WORLDMAP.nations[selected][0].toLowerCase();
       if (document.activeElement === f && f.value && !committed) {

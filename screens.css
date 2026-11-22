@@ -1206,3 +1206,51 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 .rt-year { align-self: start; padding-top: 24px; }
 @media (max-width: 860px) { .rt-tree { grid-template-columns: 40px repeat(var(--cols, 4), 150px); gap: 16px 14px; } .rt-tab span { display: none; } }
 @media (max-height: 560px) and (min-width: 600px) { .rt-tree { grid-auto-rows: minmax(60px, auto); gap: 14px 14px; } .rt-tab span { display: none; } .rt-sub { display: none; } }
+
+/* ---- game difficulty on the dossier: five stamped choices, a typed slip as tooltip ---- */
+.diff-pick { position: relative; margin: 10px 0 4px; }
+.diff-h { display: block; font: 700 11px "Courier New", Courier, var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: #5a4e3c; margin-bottom: 4px; }
+.diff-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.diff-row button { display: grid; justify-items: center; gap: 3px; padding: 5px 2px 4px; min-height: 40px; cursor: pointer;
+  font: 700 10px "Courier New", Courier, var(--mono); text-transform: uppercase; letter-spacing: 0.02em;
+  color: #30271d; background: #d9ccaa; border: 2px solid #8f7952; }
+.diff-row button:hover { background: #e6dab9; }
+.diff-row button[aria-checked="true"] { background: #30271d; color: #ebe1c6; border-color: #30271d; }
+.diff-row button:focus-visible { outline: 3px dashed #8b2b22; outline-offset: 2px; }
+.diff-pips { display: flex; gap: 2px; height: 5px; }
+.diff-pips b { width: 5px; height: 5px; background: currentColor; }
+.diff-elite .diff-pips b, .diff-veteran .diff-pips b { background: #8b2b22; }
+.diff-row button[aria-checked="true"].diff-elite .diff-pips b, .diff-row button[aria-checked="true"].diff-veteran .diff-pips b { background: #e05a4a; }
+.diff-tip { position: absolute; bottom: calc(100% + 6px); width: 230px; z-index: 5; padding: 8px 10px; display: grid; gap: 4px;
+  background: #f4efdf; color: #30271d; border: 2px solid #30271d; box-shadow: 4px 4px 0 rgba(0,0,0,0.35);
+  font: 12px/1.35 "Courier New", Courier, var(--mono); pointer-events: none; }
+.diff-tip b { text-transform: uppercase; letter-spacing: 0.06em; }
+.diff-tip[hidden] { display: none; }
+@media (max-height: 760px) { .diff-pick { margin: 6px 0 2px; } .diff-row button { min-height: 34px; padding: 3px 2px; } }
+
+/* custom difficulty: 3 x 2 choices, and the paper form with sliders */
+.diff-row { grid-template-columns: repeat(3, 1fr); }
+.diff-pips b.dial { width: 9px; height: 5px; background: transparent; border: 2px solid currentColor; border-top: 0; }
+.diff-sheet { padding: 0; border: 3px solid #30271d; background: linear-gradient(180deg, #f4efdf, #e7dcc0); color: #30271d;
+  box-shadow: 8px 8px 0 rgba(0,0,0,0.45); width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.diff-sheet::backdrop { background: rgba(5, 10, 16, 0.6); }
+.diff-sheet form { padding: 16px 18px 14px; font-family: "Courier New", Courier, var(--mono); }
+.ds-form { margin: 0; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #8b2b22; }
+.diff-sheet h3 { margin: 2px 0 6px; font-size: 20px; text-transform: uppercase; letter-spacing: 0.04em; }
+.ds-note { margin: 0 0 10px; font-size: 13px; }
+.ds-grid { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ds-grid th { text-align: left; font-weight: 700; padding: 6px 4px; border-bottom: 2px dotted #8d7f62; }
+.ds-grid thead th { text-transform: uppercase; font-size: 11px; letter-spacing: 0.08em; text-align: center; }
+.ds-grid td { padding: 6px 4px; border-bottom: 2px dotted #8d7f62; text-align: center; }
+.ds-grid input[type=range] { width: 100%; accent-color: #30271d; display: block; }
+.ds-grid output { display: block; font-weight: 700; font-size: 12px; }
+.ds-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.ds-actions .more { color: #30271d; background: #d9ccaa; border: 2px solid #8f7952; padding: 0 12px; min-height: 40px; font: 700 12px "Courier New", Courier, var(--mono); }
+.diff-sheet { position: fixed; inset: 0; margin: auto; height: fit-content; }
+.ds-btn { min-height: 40px; padding: 0 14px; cursor: pointer; font: 700 13px "Courier New", Courier, var(--mono); text-transform: uppercase;
+  letter-spacing: 0.04em; color: #30271d; background: #d9ccaa; border: 2px solid #8f7952; }
+.ds-btn:hover { background: #e6dab9; }
+.ds-btn.ds-ok { background: #30271d; color: #ebe1c6; border-color: #30271d; min-width: 110px; }
+.ds-btn.ds-ok:hover { background: #4a3d2c; }
+.ds-btn:focus-visible { outline: 3px dashed #8b2b22; outline-offset: 2px; }
+.diff-pips b.dial { width: 8px; height: 6px; }

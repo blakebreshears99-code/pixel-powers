@@ -271,5 +271,41 @@ def main(hoi4):
     print(f"{W}x{H}, {len(nations)} nations, {len(kinds)} provinces, {len(states_out)} states, {len(js)//1024} KB data, {tiles_bytes//1024} KB tiles -> {OUT}")
 
 
+def find_hoi4():
+    """Your HOI4 folder: Steam's install path from the registry, then every Steam library it lists."""
+    roots = []
+    try:
+        import winreg
+        for hive, key in ((winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam"), (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam")):
+            try:
+                with winreg.OpenKey(hive, key) as k:
+                    for name in ("SteamPath", "InstallPath"):
+                        try:
+                            roots.append(Path(winreg.QueryValueEx(k, name)[0]))
+                        except OSError:
+                            pass
+            except OSError:
+                pass
+    except ImportError:  # not Windows
+        roots += [Path.home() / ".steam/steam", Path.home() / ".local/share/Steam", Path.home() / "Library/Application Support/Steam"]
+    roots += [Path(r"C:\Program Files (x86)\Steam"), Path(r"C:\Program Files\Steam")]
+    libs = []
+    for r in roots:
+        libs.append(r)
+        vdf = r / "steamapps/libraryfolders.vdf"
+        if vdf.exists():
+            libs += [Path(m.replace("\\\\", "\\")) for m in re.findall(r'"path"\s+"([^"]+)"', vdf.read_text(errors="replace"))]
+    for lib in libs:
+        d = lib / "steamapps/common/Hearts of Iron IV"
+        if (d / "map/provinces.bmp").exists():
+            return d
+    return None
+
+
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else r"C:\Program Files (x86)\Steam\steamapps\common\Hearts of Iron IV")
+    where = Path(sys.argv[1]) if len(sys.argv) > 1 else find_hoi4()
+    if not where or not (where / "map/provinces.bmp").exists():
+        sys.exit("Couldn't find Hearts of Iron IV. Run it again with your HOI4 folder, e.g.\n"
+                 '  python tools/import_hoi4.py "D:/SteamLibrary/steamapps/common/Hearts of Iron IV"')
+    print("Importing the map from", where)
+    main(where)

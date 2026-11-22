@@ -70,11 +70,31 @@
         <dt><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Civil works</dt><dd id="card-civ">-</dd>
         <dt><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg>Armament works</dt><dd id="card-mil">-</dd>
         <dt><svg class="ic" aria-hidden="true"><use href="#i-man"/></svg>Manpower</dt><dd id="card-man">-</dd>
-        <dt><svg class="ic" aria-hidden="true"><use href="#i-diff"/></svg>Difficulty</dt><dd id="card-diff">-</dd>
+        <dt title="How hard this nation is to play"><svg class="ic" aria-hidden="true"><use href="#i-diff"/></svg>Challenge</dt><dd id="card-diff">-</dd>
       </dl>
       <p class="blurb extra" id="card-blurb-p"><span id="card-blurb" class="sr">Pick a nation to lead from 1936.</span><span id="blurb-type" aria-hidden="true">Pick a nation to lead from 1936.</span><i class="caret" aria-hidden="true"></i></p>
       </div>
+      <div class="diff-pick">
+        <span class="diff-h" id="diff-h">Game difficulty</span>
+        <div class="diff-row" id="diff-row" role="radiogroup" aria-labelledby="diff-h"></div>
+        <div class="diff-tip" id="diff-tip" role="tooltip" hidden></div>
+      </div>
       <p class="soon" id="start-note" aria-live="polite"></p>
+      <dialog class="diff-sheet" id="diff-sheet" aria-labelledby="ds-h">
+        <form method="dialog">
+          <p class="ds-form">Form D-36</p>
+          <h3 id="ds-h">Custom difficulty</h3>
+          <p class="ds-note">Bonuses (+) or penalties (&minus;) for you and for every computer nation.</p>
+          <table class="ds-grid">
+            <thead><tr><th scope="col"><span class="sr">Effect</span></th><th scope="col">You</th><th scope="col">Computer</th></tr></thead>
+            <tbody id="ds-rows"></tbody>
+          </table>
+          <div class="ds-actions">
+            <button type="button" class="ds-btn" id="ds-reset">Reset to Regular</button>
+            <button type="submit" class="ds-btn ds-ok" id="ds-done">Done</button>
+          </div>
+        </form>
+      </dialog>
       <div class="actions">
         <button type="button" class="more" id="card-more" aria-expanded="false" aria-controls="card-gov card-faction card-blurb-p">More details</button>
         <button type="button" class="btn primary" id="start-game" aria-describedby="start-note"><span>Start</span></button>
@@ -328,6 +348,7 @@
   <script src="src/game/researchSystem.js" defer></script>
   <script src="src/game/modifiers.js" defer></script>
   <script src="src/game/techs.js" defer></script>
+  <script src="src/game/ai.js" defer></script>
   <script src="src/game/game.js" defer></script>
   <script src="src/game/start1936.js" defer></script>
   <script src="src/menu.js" defer></script>
