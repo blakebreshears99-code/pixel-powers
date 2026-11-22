@@ -1,0 +1,444 @@
+(function () {
+  const $ = id => document.getElementById(id);
+  const body = document.body;
+
+  // ---------- toast ----------
+  const toast = $("toast");
+  let timer, pending;
+  function hideToast() {
+    toast.classList.remove("show");
+    clearTimeout(pending);
+    pending = setTimeout(() => { toast.textContent = ""; }, 250); // drop stale text from the live region after the fade
+  }
+  function say(msg) {
+    // clear first so repeating the same message is announced again by screen readers
+    toast.textContent = "";
+    clearTimeout(timer); clearTimeout(pending);
+    pending = setTimeout(() => {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      timer = setTimeout(hideToast, 4000 + msg.length * 40); // long enough to read
+    }, 30);
+  }
+
+  // ---------- settings: validated against the allowed values, safe if storage is blocked ----------
+  const ALLOWED = {
+    speed: ["0.5", "1", "2"], motion: ["auto", "on", "off"],
+    capitals: ["on", "off"], planes: ["on", "off"], ticker: ["on", "off"],
+  };
+  const settings = { speed: "1", motion: "auto", capitals: "on", planes: "on", ticker: "on" };
+  try {
+    const stored = JSON.parse(localStorage.getItem("pp.settings") || "{}");
+    if (stored && typeof stored === "object")
+      for (const k in ALLOWED) if (ALLOWED[k].includes(String(stored[k]))) settings[k] = String(stored[k]);
+  } catch (e) { /* ignore */ }
+  const saveSettings = () => { try { localStorage.setItem("pp.settings", JSON.stringify(settings)); } catch (e) { /* ignore */ } };
+
+  // ---------- map (optional: every screen still works without it) ----------
+  const hasData = !!(window.WORLDMAP && Array.isArray(window.WORLDMAP.nations) && window.NATIONS);
+  const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const pauseBtn = $("pause");
+  let map = null;
+  try {
+    if (!window.PixelMap || !hasData) throw new Error("map scripts not loaded");
+    map = window.PixelMap.start($("world"), () => syncMotion());
+  } catch (err) {
+    console.error("World map failed to start:", err);
+  }
+
+  // Motion state comes from the map when it runs, otherwise straight from the setting / OS preference,
+  // so CSS motion (title bob, ticker) is always governed even without a canvas.
+  function motionPaused() {
+    if (map) return map.isPaused();
+    return settings.motion === "off" || (settings.motion === "auto" && motionQuery.matches);
+  }
+  function syncMotion() {
+    const p = motionPaused();
+    const tk = $("ticker");
+    if (p) tk.tabIndex = 0; else tk.removeAttribute("tabindex"); // paused headlines can be scrolled by keyboard
+    body.classList.toggle("map-live", !!map);
+    body.classList.toggle("paused", p);
+    body.classList.toggle("motion-ok", !p);
+    pauseBtn.hidden = !map || !["menu", "play"].includes(current);
+    pauseBtn.setAttribute("aria-pressed", String(p));
+    pauseBtn.title = p ? "Resume animation" : "Pause animation"; // visual tooltip only; accessible name stays stable
+  }
+  motionQuery.addEventListener?.("change", syncMotion);
+  pauseBtn.addEventListener("click", () => {
+    if (!map) return;
+    map.setPaused(!map.isPaused());
+    settings.motion = map.isPaused() ? "off" : "on";
+    saveSettings(); syncSegs(); syncMotion();
+  });
+
+  function applySettings(changed) {
+    body.classList.toggle("no-ticker", settings.ticker === "off");
+    if (map) {
+      map.configure({
+        speed: Number(settings.speed),
+        capitals: settings.capitals === "on",
+        planes: settings.planes === "on" && current === "menu", // aircraft belong to the title screen only
+      });
+      map.setAutoScroll(current === "menu"); // the map holds still behind Play and dialogs
+      if (!changed || changed === "motion") {
+        if (settings.motion === "on") map.setPaused(false);
+        else if (settings.motion === "off") map.setPaused(true);
+        else map.setMotionAuto();
+      }
+    }
+    syncMotion();
+  }
+
+  // ---------- screens + browser history ----------
+  const screens = {};
+  document.querySelectorAll(".screen").forEach(s => { screens[s.dataset.screen] = s; });
+  let current = "menu", lastMenuButton = null;
+  const onEnter = {}, onLeave = {};
+
+  // history can be unavailable (sandboxed frames, some file:// setups): navigation still works without it
+  const hist = (fn, ...args) => { try { history[fn](...args); } catch (e) { /* no history support */ } };
+  const isScreen = name => typeof name === "string" && Object.hasOwn(screens, name);
+  function show(name, { push = true } = {}) {
+    if (!isScreen(name) || name === current) return;
+    hideToast();
+    const prev = current;
+    screens[prev].hidden = true;
+    screens[name].hidden = false;
+    body.className = body.className.replace(/\bscreen-\S+/g, "").trim() + " screen-" + name;
+    current = name;
+    onLeave[prev]?.();
+    onEnter[name]?.();
+    if (push) hist("pushState", { screen: name }, "", name === "menu" ? location.pathname + location.search : "#" + name);
+    applySettings("screen");
+    // focus: a screen's preferred control, or the button that opened it when returning to the menu
+    const target = name === "menu" ? (screens.menu.querySelector('[data-go="' + prev + '"]') || lastMenuButton || screens.menu.querySelector(".btn"))
+      : focusTarget[name]?.() || screens[name].querySelector("button:not([disabled]):not([tabindex='-1']), input:not([disabled])");
+    target?.focus({ preventScroll: true });
+  }
+  // In-app Back mirrors the browser's Back button so the history stack stays consistent.
+  function back() {
+    if (history.state?.screen && history.state.screen !== "menu") history.back();
+    else show("menu", { push: false });
+  }
+  window.addEventListener("popstate", e => {
+    // entries made by editing the address bar have no state: fall back to the (validated) fragment
+    const hash = location.hash.slice(1);
+    const name = isScreen(e.state?.screen) ? e.state.screen : isScreen(hash) ? hash : "menu";
+    if (!isScreen(e.state?.screen)) hist("replaceState", { screen: name }, ""); // adopt the entry so Back works from it
+    show(name, { push: false });
+  });
+
+  document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
+    lastMenuButton = b;
+    show(b.dataset.go);
+  }));
+  document.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", back));
+  const focusTarget = {};
+
+  // ---------- Play: nation select ----------
+  let selected = -1;
+  if (hasData) {
+    const NAT = window.NATIONS, WM = window.WORLDMAP;
+    const indexOf = name => (map ? map.nationIndex(name) : WM.nations.findIndex(n => n[0] === name));
+    const ideologyOf = name => NAT.majors.find(n => n.name === name)?.ideology || NAT.minors[name] || "nonaligned";
+    const majorList = $("major-list");
+
+    NAT.majors.forEach(n => {
+      const id = indexOf(n.name);
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "nation";
+      b.dataset.id = id;
+      b.setAttribute("aria-pressed", "false");
+      const sw = document.createElement("i");
+      sw.className = "swatch";
+      sw.style.setProperty("--c", WM.nations[id]?.[1] || "#555");
+      const label = document.createElement("span");
+      label.textContent = n.name;
+      const dot = document.createElement("em");
+      dot.className = "ideo-dot " + n.ideology;
+      dot.setAttribute("aria-hidden", "true");
+      const sr = document.createElement("span");
+      sr.className = "sr";
+      sr.textContent = ", " + NAT.ideologyLabel[n.ideology];
+      b.append(sw, label, dot, sr);
+      b.addEventListener("click", () => select(id));
+      li.appendChild(b);
+      majorList.appendChild(li);
+    });
+
+    // every nation, keyboard reachable via a type-ahead field
+    const all = $("all-nations");
+    WM.nations.map(n => n[0]).sort().forEach(name => {
+      const o = document.createElement("option");
+      o.value = name;
+      all.appendChild(o);
+    });
+    const find = $("find-nation");
+    const findMsg = $("find-msg");
+    const pickTyped = () => {
+      const q = find.value.trim().toLowerCase();
+      if (!q) { findMsg.textContent = ""; return; }
+      // exact name first, then a unique prefix ("swe" -> Sweden)
+      let id = WM.nations.findIndex(n => n[0].toLowerCase() === q);
+      if (id < 0) {
+        let count = 0, only = -1;
+        for (let i = 0; i < WM.nations.length; i++)
+          if (WM.nations[i][0].toLowerCase().startsWith(q)) { count++; only = i; }
+        if (count === 1) id = only;
+        else if (count > 1) { findMsg.textContent = count + " nations start with that - type a few more letters."; return; }
+      }
+      if (id >= 0) { select(id); find.value = WM.nations[id][0]; find.select(); findMsg.textContent = ""; }
+      else findMsg.textContent = 'No nation matches "' + find.value.trim() + '".';
+    };
+    find.addEventListener("input", e => {
+      findMsg.textContent = "";
+      // a suggestion picked from the list arrives as one replacement (not typing), so select it right away;
+      // typed text waits for Enter so "Niger" doesn't fire while someone is typing "Nigeria"
+      const exact = WM.nations.some(n => n[0].toLowerCase() === find.value.trim().toLowerCase());
+      if (e.inputType === "insertReplacementText" || (e.inputType === undefined && exact)) pickTyped();
+    });
+    find.addEventListener("keydown", e => { if (e.key === "Enter") pickTyped(); });
+
+    function select(id) {
+      if (!(id >= 0 && id < WM.nations.length)) return;
+      selected = id;
+      const name = WM.nations[id][0];
+      const major = NAT.majors.find(n => n.name === name);
+      const ideo = ideologyOf(name);
+      $("card-plate").style.setProperty("--c", WM.nations[id][1]);
+      $("card-tag").textContent = major ? major.tag : name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase();
+      $("card-name").textContent = name;
+      $("card-ideo").textContent = NAT.ideologyLabel[ideo];
+      $("card-ideo").className = "ideo " + ideo;
+      if (major) {
+        $("card-leader").textContent = major.leader;
+        $("card-gov").textContent = major.government;
+        $("card-faction").textContent = major.faction;
+        $("card-civ").textContent = major.civ;
+        $("card-mil").textContent = major.mil;
+        $("card-man").textContent = major.manpower;
+        setPips(major.difficulty);
+        $("card-blurb").textContent = major.blurb;
+      } else {
+        // minor nations: rough figures scaled from land area
+        const area = map ? map.areaOf(id) : 0;
+        $("card-leader").textContent = "-";
+        $("card-gov").textContent = "Minor nation";
+        $("card-faction").textContent = "None";
+        $("card-civ").textContent = Math.max(1, Math.round(Math.sqrt(area) / 4));
+        $("card-mil").textContent = Math.max(1, Math.round(Math.sqrt(area) / 9));
+        $("card-man").textContent = Math.max(0.1, area / 9000).toFixed(1) + "M";
+        setPips(4);
+        $("card-blurb").textContent = "A smaller power. Survive, pick a side, or carve out your own path.";
+      }
+      majorList.querySelectorAll(".nation").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.id) === id)));
+      majorList.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
+      if (map) {
+        map.setHighlight(id);
+        // majors centre on their capital, not on the average of a global empire
+        const c = major?.capital || map.centreOf(id);
+        if (c) map.panTo(c[0], c[1]);
+      }
+    }
+    function setPips(n) {
+      const labels = ["", "Easy", "Normal", "Hard", "Very hard"];
+      const d = $("card-diff");
+      d.textContent = "";
+      const pips = document.createElement("span");
+      pips.className = "pips";
+      pips.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 4; i++) pips.appendChild(document.createElement(i < n ? "b" : "i"));
+      d.append(pips, " " + labels[n]);
+    }
+
+
+    // map: tap to select, drag to pan (Play screen only)
+    const canvas = $("world");
+    let drag = null;
+    canvas.addEventListener("pointerdown", e => {
+      if (current !== "play" || !map || !e.isPrimary || e.button !== 0 || drag) return;
+      drag = { x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY, moved: false, id: e.pointerId };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (current !== "play" || !map) return;
+      if (drag && drag.id === e.pointerId) {
+        if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; canvas.classList.add("dragging"); }
+        if (drag.moved) { map.panBy(e.clientX - drag.last, e.clientY - drag.lastY); drag.last = e.clientX; drag.lastY = e.clientY; }
+        return;
+      }
+      canvas.style.cursor = map.pick(e.clientX, e.clientY) >= 0 ? "pointer" : "grab";
+    });
+    const endDrag = e => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const wasTap = !drag.moved;
+      drag = null;
+      canvas.classList.remove("dragging");
+      if (wasTap && e.type === "pointerup" && current === "play") {
+        const id = map.pick(e.clientX, e.clientY);
+        if (id >= 0) select(id);
+      }
+    };
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("lostpointercapture", e => { if (drag && drag.id === e.pointerId) { drag = null; canvas.classList.remove("dragging"); } });
+
+    onEnter.play = () => {
+      map?.setAutoScroll(false);
+      select(selected >= 0 ? selected : indexOf("Germany"));
+    };
+    focusTarget.play = () => majorList.querySelector('[aria-pressed="true"]') || find;
+    onLeave.play = () => {
+      if (drag) { try { canvas.releasePointerCapture(drag.id); } catch (e) { /* already released */ } drag = null; }
+      canvas.classList.remove("dragging");
+      canvas.style.cursor = "";
+      if (!map) return;
+      map.setHighlight(-1);
+      map.resetView();
+      map.setAutoScroll(true);
+    };
+  } else {
+    $("major-list").closest(".majors").hidden = true;
+    $("card-blurb").textContent = "Map data failed to load. Reload the page to pick a nation.";
+  }
+
+  // ---------- Load: validated saves rendered as text ----------
+  onEnter.load = () => {
+    let saves = [null, null, null];
+    try {
+      const parsed = JSON.parse(localStorage.getItem("pp.saves") || "[]");
+      if (Array.isArray(parsed))
+        saves = saves.map((_, i) => {
+          const s = parsed[i];
+          return s && typeof s.nation === "string" && typeof s.date === "string" ? s : null; // slot i stays slot i
+        });
+    } catch (e) { /* ignore */ }
+    const list = $("save-slots");
+    list.textContent = "";
+    for (let i = 0; i < 3; i++) {
+      const s = saves[i];
+      const li = document.createElement("li");
+      li.className = "slot" + (s ? "" : " empty");
+      const b = document.createElement("b"), small = document.createElement("small");
+      b.textContent = s ? s.nation : "Slot " + (i + 1);
+      small.textContent = s ? s.date : "Empty";
+      li.append(b, small);
+      list.appendChild(li);
+    }
+  };
+
+  // ---------- Options: radio groups with one tab stop each ----------
+  function syncSegs() {
+    document.querySelectorAll(".seg").forEach(seg => {
+      const key = seg.dataset.setting;
+      seg.querySelectorAll("button").forEach(b => {
+        const on = b.dataset.value === settings[key];
+        b.setAttribute("aria-checked", String(on));
+        b.tabIndex = on ? 0 : -1;
+      });
+    });
+  }
+  function choose(seg, b) {
+    const key = seg.dataset.setting;
+    if (!ALLOWED[key].includes(b.dataset.value)) return;
+    settings[key] = b.dataset.value;
+    saveSettings(); syncSegs(); applySettings(key);
+  }
+  document.querySelectorAll(".seg").forEach(seg => {
+    seg.addEventListener("click", e => { const b = e.target.closest("button"); if (b) choose(seg, b); });
+    seg.addEventListener("keydown", e => {
+      const keys = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+      if (!(e.key in keys)) return;
+      const bs = [...seg.querySelectorAll("button")];
+      const i = bs.indexOf(document.activeElement);
+      const n = bs[(i + keys[e.key] + bs.length) % bs.length];
+      e.preventDefault(); e.stopPropagation();
+      choose(seg, n); n.focus();
+    });
+  });
+
+  document.querySelector(".bookmarks").addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const bs = [...document.querySelectorAll(".bookmark")];
+    const n = bs[(bs.indexOf(document.activeElement) + (e.key === "ArrowRight" ? 1 : -1) + bs.length) % bs.length];
+    e.preventDefault(); e.stopPropagation();
+    n.focus();
+  });
+  // dialogs close when the dimmed backdrop around them is clicked
+  document.querySelectorAll(".screen").forEach(s => {
+    if (!s.querySelector(".dialog")) return;
+    s.addEventListener("click", e => { if (e.target === s) back(); });
+  });
+
+  // ---------- Quit ----------
+  $("quit-confirm").addEventListener("click", () => {
+    window.close();
+    // browsers only let scripts close tabs they opened themselves
+    setTimeout(() => say("Your browser kept the tab open - close it to quit."), 150);
+  });
+
+  // ---------- keyboard: Escape, focus trap in dialogs, arrow navigation ----------
+  const FOCUSABLE = "button:not([disabled]):not([hidden]):not([tabindex='-1']), input:not([disabled]), [tabindex='0']";
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      if (toast.classList.contains("show")) { clearTimeout(timer); clearTimeout(pending); hideToast(); return; }
+      if (current !== "menu") back();
+      return;
+    }
+    if (e.key === "Tab" && current !== "menu" && current !== "play") {
+      // dialog screens keep focus inside the dialog
+      const items = [...screens[current].querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (!items.includes(document.activeElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      return;
+    }
+    // Arrow/Home/End steer through the visible screen's main buttons (not text fields or option groups)
+    if (document.activeElement?.matches("input, .seg button")) return;
+    const list = [...(current === "menu" ? screens.menu.querySelectorAll(".btn")
+      : screens[current].querySelectorAll(".nation, .btn:not([disabled]):not([hidden])"))];
+    const i = list.indexOf(document.activeElement);
+    const idle = !document.activeElement || document.activeElement === body || document.activeElement === document.documentElement;
+    if (i < 0 && !idle) return;
+    let next = null;
+    if (e.key === "ArrowDown") next = i < 0 ? 0 : (i + 1) % list.length;
+    else if (e.key === "ArrowUp") next = i < 0 ? list.length - 1 : (i - 1 + list.length) % list.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = list.length - 1;
+    if (next !== null && list.length) { e.preventDefault(); list[next].focus(); }
+  });
+
+  // ---------- news ticker (1936 headlines) ----------
+  const HEADLINES = [
+    "RHINELAND REMILITARISED", "CIVIL WAR ERUPTS IN SPAIN", "ITALIAN FORCES ENTER ADDIS ABABA",
+    "OLYMPIC GAMES OPEN IN BERLIN", "LEAGUE OF NATIONS LIFTS SANCTIONS", "FIVE-YEAR PLAN TARGETS RAISED",
+    "NAVAL TREATY TALKS COLLAPSE", "NEW AIRLINER ENTERS SERVICE", "ROOSEVELT RE-ELECTED IN LANDSLIDE",
+  ];
+  const track = document.querySelector(".ticker-track");
+  for (let copy = 0; copy < 2; copy++) // doubled so the loop is seamless; only the first copy is read aloud
+    HEADLINES.forEach(h => {
+      const s = document.createElement("span");
+      s.textContent = h;
+      if (copy) s.setAttribute("aria-hidden", "true");
+      track.appendChild(s);
+    });
+
+  syncSegs();
+  applySettings();
+
+  // Routing on load: the base history entry is always the menu, so Back from any screen lands there.
+  // Opening (or reloading) index.html#options restores that screen on top of it.
+  if (isScreen(history.state?.screen)) {
+    // reload of an entry this app created: reuse it as-is, no new history entries
+    if (history.state.screen !== "menu") show(history.state.screen, { push: false });
+  } else {
+    // fresh visit or deep link (index.html#options): menu base entry, then the requested screen on top
+    const initial = location.hash.slice(1);
+    hist("replaceState", { screen: "menu" }, "", location.pathname + location.search);
+    if (initial !== "menu" && isScreen(initial)) show(initial);
+  }
+})();
