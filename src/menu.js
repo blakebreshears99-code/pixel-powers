@@ -79,6 +79,7 @@
     if (p) tk.tabIndex = 0; else tk.removeAttribute("tabindex"); // paused headlines can be scrolled by keyboard
     body.classList.toggle("map-live", !!map);
     body.classList.toggle("paused", p);
+    if (p) onMotionPaused();
     body.classList.toggle("motion-ok", !p);
     pauseBtn.hidden = !map || !["menu", "play"].includes(current);
     pauseBtn.setAttribute("aria-pressed", String(p));
@@ -120,7 +121,12 @@
 
   // history can be unavailable (sandboxed frames, some file:// setups): navigation still works without it
   const hist = (fn, ...args) => { try { history[fn](...args); return true; } catch (e) { return false; } };
-  let pushedEntries = 0; // in-app entries we actually created on top of the menu
+  // Every entry this app writes is { app: true, screen, depth }: depth 0 = the menu base entry,
+  // depth 1 = a screen pushed on top of it. Back only calls history.back() when depth says there is
+  // an app-owned entry underneath; otherwise it rewrites the current entry to the menu.
+  const entry = (screen, depth) => ({ app: true, screen, depth });
+  const ownEntry = st => !!(st && st.app === true && isScreen(st.screen) && (st.depth === 0 || st.depth === 1));
+  const MENU_URL = () => location.pathname + location.search;
   const isScreen = name => typeof name === "string" && Object.hasOwn(screens, name);
   function show(name, { push = true } = {}) {
     if (!isScreen(name) || name === current) return;
@@ -132,7 +138,7 @@
     current = name;
     onLeave[prev]?.();
     onEnter[name]?.();
-    if (push && hist("pushState", { screen: name }, "", name === "menu" ? location.pathname + location.search : "#" + name)) pushedEntries++;
+    if (push) hist("pushState", entry(name, name === "menu" ? 0 : 1), "", name === "menu" ? MENU_URL() : "#" + name);
     applySettings("screen");
     // focus: a screen's preferred control, or the button that opened it when returning to the menu
     const target = name === "menu" ? (screens.menu.querySelector('[data-go="' + prev + '"]') || lastMenuButton || screens.menu.querySelector(".btn"))
@@ -141,17 +147,20 @@
   }
   // In-app Back mirrors the browser's Back button so the history stack stays consistent.
   function back() {
-    if (pushedEntries > 0 && history.state?.screen && history.state.screen !== "menu") {
+    if (ownEntry(history.state) && history.state.depth === 1) {
       try { history.back(); return; } catch (e) { /* fall through */ }
     }
+    // no app-owned menu entry underneath: turn this entry into the menu so reload doesn't reopen the screen
+    hist("replaceState", entry("menu", 0), "", MENU_URL());
     show("menu", { push: false });
   }
   window.addEventListener("popstate", e => {
     // entries made by editing the address bar have no state: fall back to the (validated) fragment
     const hash = location.hash.slice(1);
-    const name = isScreen(e.state?.screen) ? e.state.screen : isScreen(hash) ? hash : "menu";
-    pushedEntries = name === "menu" ? 0 : Math.max(pushedEntries, 1);
-    if (!isScreen(e.state?.screen)) hist("replaceState", { screen: name }, ""); // adopt the entry so Back works from it
+    const own = ownEntry(e.state);
+    const name = own ? e.state.screen : isScreen(hash) ? hash : "menu";
+    // an entry we didn't create (address-bar edit) is adopted at depth 0: nothing app-owned is assumed below it
+    if (!own) hist("replaceState", entry(name, 0), "");
     show(name, { push: false });
   });
 
@@ -163,7 +172,7 @@
   const focusTarget = {};
 
   // ---------- Play: nation select ----------
-  let selected = -1, userPicked = true;
+  let selected = -1, userPicked = true, onMotionPaused = () => {};
   if (hasData) {
     const NAT = window.NATIONS, WM = window.WORLDMAP;
     const indexOf = name => (map ? map.nationIndex(name) : WM.nations.findIndex(n => n[0] === name));
@@ -218,7 +227,7 @@
         else if (count > 1) { findMsg.textContent = count + " nations start with that - type a few more letters."; return; }
       }
       if (id >= 0) {
-        select(id);
+        if (id !== selected) select(id); // input + change can both deliver one datalist pick
         find.value = WM.nations[id][0];
         if (!matchMedia("(pointer: coarse)").matches) find.select();
         findMsg.textContent = "";
@@ -286,6 +295,13 @@
     }
     // typewriter blurb: screen readers get the full text at once (#card-blurb), the eye gets the typing
     let typing = 0;
+    function finishTyping() {
+      if (!typing) return;
+      clearInterval(typing); typing = 0;
+      $("blurb-type").textContent = $("card-blurb").textContent;
+      $("blurb-type").parentElement.classList.add("done");
+    }
+    onMotionPaused = finishTyping; // pausing animation completes the dossier text immediately
     function typeBlurb(text) {
       $("card-blurb").textContent = text;
       const out = $("blurb-type"), wrap = out.parentElement;
@@ -298,7 +314,7 @@
         i += 2;
         out.textContent = text.slice(0, i);
         if (i % 6 === 0) sfx.tick();
-        if (i >= text.length) { clearInterval(typing); wrap.classList.add("done"); }
+        if (i >= text.length) { clearInterval(typing); typing = 0; wrap.classList.add("done"); }
       }, 28);
     }
     function stampCard(text, approved) {
@@ -377,7 +393,12 @@
     };
   } else {
     $("major-list").closest(".majors").hidden = true;
-    $("card-blurb").textContent = "Map data failed to load. Reload the page to pick a nation.";
+    const msg = "Map data failed to load. Reload the page to pick a nation.";
+    $("card-blurb").textContent = msg;
+    $("blurb-type").textContent = msg;
+    document.querySelector(".blurb .caret").hidden = true;
+    $("start-game").disabled = true;
+    $("find-nation").disabled = true;
   }
 
   // ---------- Load: validated saves rendered as text ----------
@@ -493,10 +514,15 @@
     const idle = !document.activeElement || document.activeElement === body || document.activeElement === document.documentElement;
     if (i < 0 && !idle) return;
     let next = null;
-    const horizontal = document.activeElement?.classList.contains("nation") && getComputedStyle(document.activeElement.closest("ul")).display === "flex";
-    if (horizontal && e.key === "ArrowRight") next = (i + 1) % list.length;
-    else if (horizontal && e.key === "ArrowLeft") next = (i - 1 + list.length) % list.length;
-    else if (e.key === "ArrowDown") next = i < 0 ? 0 : (i + 1) % list.length;
+    const strip = document.activeElement?.classList.contains("nation") ? document.activeElement.closest("ul") : null;
+    if (strip && getComputedStyle(strip).display === "flex" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+      const ns = [...strip.querySelectorAll(".nation")];
+      const k = ns.indexOf(document.activeElement);
+      e.preventDefault();
+      ns[(k + (e.key === "ArrowRight" ? 1 : -1) + ns.length) % ns.length].focus();
+      return;
+    }
+    if (e.key === "ArrowDown") next = i < 0 ? 0 : (i + 1) % list.length;
     else if (e.key === "ArrowUp") next = i < 0 ? list.length - 1 : (i - 1 + list.length) % list.length;
     else if (e.key === "Home") next = 0;
     else if (e.key === "End") next = list.length - 1;
@@ -511,13 +537,13 @@
 
   // Routing on load: the base history entry is always the menu, so Back from any screen lands there.
   // Opening (or reloading) index.html#options restores that screen on top of it.
-  if (isScreen(history.state?.screen)) {
-    // reload of an entry this app created: reuse it as-is, no new history entries
-    if (history.state.screen !== "menu") { show(history.state.screen, { push: false }); pushedEntries = 1; }
+  if (ownEntry(history.state)) {
+    // reload of an entry this app created: reuse it as-is (its depth already says what is underneath)
+    if (history.state.screen !== "menu") show(history.state.screen, { push: false });
   } else {
     // fresh visit or deep link (index.html#options): menu base entry, then the requested screen on top
     const initial = location.hash.slice(1);
-    hist("replaceState", { screen: "menu" }, "", location.pathname + location.search);
+    hist("replaceState", entry("menu", 0), "", MENU_URL());
     if (initial !== "menu" && isScreen(initial)) show(initial);
   }
 })();

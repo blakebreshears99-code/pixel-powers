@@ -1,15 +1,20 @@
-// Tiny synthesized sound effects (no audio files). Created lazily on the first user gesture.
+// Tiny synthesized sound effects (no audio files).
+// The AudioContext is created and resumed only from a real user gesture; timer-driven
+// sounds (typewriter ticks) play only while the context is already running, so nothing queues up.
 window.PixelSound = (function () {
   let ctx = null, enabled = true;
 
-  function audio() {
-    if (!enabled) return null;
+  function unlock() {
+    if (!enabled) return;
     try {
       if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state === "suspended") ctx.resume();
-      return ctx;
-    } catch (e) { return null; }
+      if (ctx.state === "suspended") ctx.resume().catch(() => { /* stays silent */ });
+    } catch (e) { ctx = null; }
   }
+  // first pointer or key press anywhere unlocks audio
+  ["pointerdown", "keydown"].forEach(t => window.addEventListener(t, unlock, { capture: true, passive: true }));
+
+  const running = () => (enabled && ctx && ctx.state === "running" ? ctx : null);
 
   // one enveloped oscillator note
   function note(a, { type = "square", freq = 440, start = 0, dur = 0.05, gain = 0.05, attack = 0.004, release = 0.03, filter = 0 }) {
@@ -33,20 +38,22 @@ window.PixelSound = (function () {
 
   return {
     setEnabled(v) { enabled = v; },
-    // soft switch click when a nation is picked
+    // soft switch click when a nation is picked (called from a gesture)
     click() {
-      const a = audio(); if (!a) return;
+      unlock();
+      const a = running(); if (!a) return;
       note(a, { freq: 1400, dur: 0.012, gain: 0.035, release: 0.02 });
       note(a, { freq: 700, start: 0.018, dur: 0.012, gain: 0.025, release: 0.03 });
     },
-    // faint typewriter tick
+    // faint typewriter tick (timer-driven: never unlocks, never queues)
     tick() {
-      const a = audio(); if (!a) return;
+      const a = running(); if (!a) return;
       note(a, { type: "square", freq: 2200 + Math.random() * 400, dur: 0.004, gain: 0.012, release: 0.01 });
     },
-    // two-tone brass horn for Start
+    // two-tone brass horn for Start (called from a gesture)
     horn() {
-      const a = audio(); if (!a) return;
+      unlock();
+      const a = running(); if (!a) return;
       const opts = { type: "sawtooth", gain: 0.06, attack: 0.05, release: 0.25, filter: 1400 };
       note(a, { ...opts, freq: 196, dur: 0.28 });             // G3
       note(a, { ...opts, freq: 294, start: 0.3, dur: 0.55 }); // D4
