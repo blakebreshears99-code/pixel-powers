@@ -545,3 +545,7 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
   .speeds button { min-width: 34px; padding: 0 4px; font-size: 11px; }
   .cdate { padding: 0 6px; }
 }
+@media (max-height: 560px) and (min-width: 600px) {
+  .cmenu { order: 0; margin-left: 0; }
+  .cclock { order: 0; flex-basis: auto; margin-left: auto; justify-content: flex-start; }
+}
