@@ -555,3 +555,8 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
 @media (max-width: 599px) {
   #c-date { font: 600 12px var(--mono); min-width: 0; white-space: nowrap; }
 }
+/* round 4 (Gemini 9.4): smallest phones keep the clock row on screen; the green Play button shows the paused state */
+@media (max-width: 420px) {
+  .cpaused { display: none !important; }
+  .title-block, .topbar .h2 { flex: 0 1 auto; }
+}
