@@ -182,10 +182,11 @@
       else findMsg.textContent = 'No nation matches "' + find.value.trim() + '".';
     };
     find.addEventListener("change", pickTyped);
-    find.addEventListener("input", () => {
+    find.addEventListener("input", e => {
       findMsg.textContent = "";
-      const q = find.value.trim().toLowerCase();
-      if (q && WM.nations.some(n => n[0].toLowerCase() === q)) pickTyped(); // exact name (e.g. chosen from the list)
+      // a suggestion picked from the list arrives as one replacement (not typing), so select it right away;
+      // typed text waits for Enter so "Niger" doesn't fire while someone is typing "Nigeria"
+      if (e.inputType === "insertReplacementText" || e.inputType === undefined) pickTyped();
     });
     find.addEventListener("keydown", e => { if (e.key === "Enter") pickTyped(); });
 
