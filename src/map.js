@@ -20,8 +20,8 @@
   }
 
   const ZOOM = 2; // CSS pixels per map pixel
-  function build(lines) {
-    // owner grid: -1 ocean, -2 ice, >=0 nation id
+  // owner grid: -1 ocean, -2 ice, >=0 nation id
+  function decodeOwner() {
     const owner = new Int16Array(W * H);
     const raw = atob(WM.rle);
     for (let i = 0, k = 0; i < raw.length; i += 2) {
@@ -29,6 +29,11 @@
       const o = v === 0 ? -1 : v === 1 ? -2 : v - 2;
       owner.fill(o, k, k + n); k += n;
     }
+    return owner;
+  }
+
+  // the painted map at full resolution; lines (optional) mark province and state edges
+  function build(owner, lines) {
 
     // nation fills pulled ~12% toward grey so bright nations don't compete with the UI
     const colors = WM.nations.map(n => {
@@ -38,7 +43,7 @@
     const at = (x, y) => owner[Math.min(H - 1, Math.max(0, y)) * W + ((x + W) % W)];
 
     // nearLand: ocean pixels within 2px of land (separable box dilation, no per-pixel neighbourhood scan)
-    const R = 2, rows = new Uint8Array(W * H), nearLand = new Uint8Array(W * H);
+    const R = 4, rows = new Uint8Array(W * H), nearLand = new Uint8Array(W * H);
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
         let hit = 0;
@@ -77,7 +82,7 @@
           let k = 1;
           if (e === -1 || w === -1 || s2 === -1 || nn === -1) k = 0.55;
           else if ((e >= 0 && e !== o) || (w >= 0 && w !== o) || (s2 >= 0 && s2 !== o) || (nn >= 0 && nn !== o)) k = 0.68;
-          else if (lines) k = lines[i] === 2 ? 0.8 : lines[i] === 1 ? 0.89 : 1; // state / province edges
+          else if (lines) k = lines[i] === 2 ? 0.72 : lines[i] === 1 ? 0.84 : 1; // state / province edges
           r = (c[0] + n) * k; g = (c[1] + n) * k; b = (c[2] + n) * k;
         }
         const k4 = i * 4;
@@ -85,26 +90,172 @@
       }
     }
     ctx.putImageData(img, 0, 0);
-    return { canvas, owner };
+    return { canvas };
   }
 
-  // Overlay for one nation: translucent fill plus a bright 1px border, same size as the map.
+  // Overlay for one nation: translucent fill plus a bright 1px border, cropped to the nation's bounds.
   function buildHighlight(owner, id) {
+    let x0 = W, x1 = -1, y0 = H, y1 = -1;
+    for (let y = 0; y < H; y++) {
+      const row = y * W;
+      for (let x = 0; x < W; x++)
+        if (owner[row + x] === id) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+    }
+    if (x1 < 0) return null;
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
     const c = document.createElement("canvas");
-    c.width = W; c.height = H;
+    c.width = cw; c.height = ch;
     const g = c.getContext("2d");
-    const img = g.createImageData(W, H), d = img.data;
+    const img = g.createImageData(cw, ch), d = img.data;
     const at = (x, y) => owner[Math.min(H - 1, Math.max(0, y)) * W + ((x + W) % W)];
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++) {
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
         if (owner[y * W + x] !== id) continue;
         const edge = at(x + 1, y) !== id || at(x - 1, y) !== id || at(x, y + 1) !== id || at(x, y - 1) !== id;
-        const k = (y * W + x) * 4;
+        const k = ((y - y0) * cw + (x - x0)) * 4;
         d[k] = d[k + 1] = d[k + 2] = 255;
         d[k + 3] = edge ? 235 : 34; // light tint keeps the provinces readable
       }
     g.putImageData(img, 0, 0);
-    return c;
+    return { canvas: c, x: x0, y: y0 };
+  }
+
+  // ---------- curved country names (HOI4-style), painted along each landmass ----------
+  // Works on a 4x downsampled owner grid: every connected piece of a nation that is big enough
+  // gets its name bent along the piece's long axis, sized to fit its length and thickness.
+  // Each name is rendered once into a small sprite (pixel font, hard alpha) in map pixels.
+  function buildNames(owner) {
+    const S = 4, w = Math.floor(W / S), h = Math.floor(H / S);
+    const g = new Int16Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) g[y * w + x] = owner[(y * S + 2) * W + x * S + 2];
+    const seen = new Uint8Array(w * h);
+    let stack = new Int32Array(4096), list = new Int32Array(4096);
+    const out = [];
+    for (let start = 0; start < w * h; start++) {
+      const id = g[start];
+      if (id < 0 || seen[start]) continue;
+      // flood fill one piece (4-neighbours, no wrap: a piece split by the date line gets two names)
+      let sp = 0, n = 0;
+      stack[sp++] = start; seen[start] = 1;
+      while (sp) {
+        const i = stack[--sp];
+        if (n === list.length) { const l2 = new Int32Array(n * 2); l2.set(list); list = l2; }
+        list[n++] = i;
+        const x = i % w;
+        const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w];
+        for (const j of nb) {
+          if (j < 0 || j >= w * h || seen[j] || g[j] !== id) continue;
+          seen[j] = 1;
+          if (sp === stack.length) { const s2 = new Int32Array(sp * 2); s2.set(stack); stack = s2; }
+          stack[sp++] = j;
+        }
+      }
+      if (n < 90) continue; // too small for a readable name
+      const spec = layoutName(list, n, w, WM.nations[id][0].toUpperCase());
+      if (spec) { spec.id = id; out.push(spec); }
+    }
+    return out;
+
+    function layoutName(list, n, w, text) {
+      // principal axis of the piece
+      let mx = 0, my = 0;
+      for (let k = 0; k < n; k++) { mx += list[k] % w; my += (list[k] / w) | 0; }
+      mx /= n; my /= n;
+      let sxx = 0, syy = 0, sxy = 0;
+      for (let k = 0; k < n; k++) {
+        const dx = list[k] % w - mx, dy = ((list[k] / w) | 0) - my;
+        sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+      }
+      let th = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+      th = Math.max(-1.1, Math.min(1.1, th)); // steep for boots and spines (Italy, Chile), never on end
+      const ax = Math.cos(th), ay = Math.sin(th);
+      // thickness and centre line per unit step along the axis
+      let umin = Infinity, umax = -Infinity;
+      for (let k = 0; k < n; k++) {
+        const u = (list[k] % w - mx) * ax + (((list[k] / w) | 0) - my) * ay;
+        if (u < umin) umin = u; if (u > umax) umax = u;
+      }
+      const B = Math.floor(umax - umin) + 1;
+      const lo = new Float32Array(B).fill(Infinity), hi = new Float32Array(B).fill(-Infinity);
+      for (let k = 0; k < n; k++) {
+        const dx = list[k] % w - mx, dy = ((list[k] / w) | 0) - my;
+        const b = Math.floor(dx * ax + dy * ay - umin), v = -dx * ay + dy * ax;
+        if (v < lo[b]) lo[b] = v; if (v > hi[b]) hi[b] = v;
+      }
+      let tmax = 0;
+      for (let b = 0; b < B; b++) if (hi[b] - lo[b] > tmax) tmax = hi[b] - lo[b];
+      // longest run of bins that are reasonably thick: the body of the piece, not its spits
+      let best = [0, -1], run = -1;
+      for (let b = 0; b <= B; b++) {
+        const ok = b < B && hi[b] - lo[b] >= tmax * 0.22;
+        if (ok && run < 0) run = b;
+        if (!ok && run >= 0) { if (b - 1 - run > best[1] - best[0]) best = [run, b - 1]; run = -1; }
+      }
+      const [b0, b1] = best, span = b1 - b0 + 1;
+      if (span < 6) return null;
+      // quadratic centre line v(u) fitted through the run (weighted by thickness)
+      let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, t0 = 0, t1 = 0, t2 = 0, thick = [];
+      for (let b = b0; b <= b1; b++) {
+        const u = b - (b0 + b1) / 2, v = (lo[b] + hi[b]) / 2, wt = hi[b] - lo[b] + 1;
+        s0 += wt; s1 += wt * u; s2 += wt * u * u; s3 += wt * u ** 3; s4 += wt * u ** 4;
+        t0 += wt * v; t1 += wt * v * u; t2 += wt * v * u * u; thick.push(hi[b] - lo[b] + 1);
+      }
+      // solve [s0 s1 s2; s1 s2 s3; s2 s3 s4] c = [t0 t1 t2]
+      const det3 = (a, b, c, d, e, f, g2, h2, i2) => a * (e * i2 - f * h2) - b * (d * i2 - f * g2) + c * (d * h2 - e * g2);
+      const D = det3(s0, s1, s2, s1, s2, s3, s2, s3, s4);
+      let c0 = t0 / s0, c1 = 0, c2 = 0;
+      if (Math.abs(D) > 1e-6) {
+        c0 = det3(t0, s1, s2, t1, s2, s3, t2, s3, s4) / D;
+        c1 = det3(s0, t0, s2, s1, t1, s3, s2, t2, s4) / D;
+        c2 = det3(s0, s1, t0, s1, s2, t1, s2, s3, t2) / D;
+      }
+      // keep the bend gentle: at most ~a sixth of the run's half-length of sag
+      c1 = Math.max(-0.3, Math.min(0.3, c1)); // the axis carries the tilt; the fit only bends
+      const half = span / 2, sag = c2 * half * half, maxSag = half * 0.16;
+      if (Math.abs(sag) > maxSag) c2 *= maxSag / Math.abs(sag);
+      thick.sort((a, b) => a - b);
+      const tMed = thick[thick.length >> 1];
+      // size in full-res map pixels: fit 80% of the run's length and about half its thickness
+      const ADV = 1.25; // letter advance in ems (Press Start 2P is 1em wide, plus spacing)
+      let size = Math.min((span * 0.8 * S) / (text.length * ADV), tMed * S * 0.5, 48);
+      size = Math.floor(size / 2) * 2;
+      if (size < 8) return null;
+      // glyph centres along the curve, in full-res map pixels
+      const uc = (b0 + b1) / 2 + umin, total = (text.length * ADV * size) / S;
+      const glyphs = [], step = (ADV * size) / S;
+      // walk the curve by arc length so letters stay evenly spaced where it bends
+      const at = u => [c0 + c1 * u + c2 * u * u, c1 + 2 * c2 * u];
+      let u = -total / 2 / Math.sqrt(1 + c1 * c1);
+      for (let i = 0; i < text.length; i++) {
+        const uMid = u + step / 2 / Math.sqrt(1 + at(u)[1] ** 2);
+        const [v, dv] = at(uMid);
+        u += step / Math.sqrt(1 + at(uMid)[1] ** 2);
+        const bx = mx + (uc + uMid) * ax - v * ay, by = my + (uc + uMid) * ay + v * ax;
+        glyphs.push([text[i], (bx + 0.5) * S, (by + 0.5) * S, th + Math.atan(dv)]);
+      }
+      return renderName(glyphs, size);
+    }
+
+    function renderName(glyphs, size) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [, x, y] of glyphs) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const m = size; // margin for rotated glyphs
+      x0 = Math.floor(x0 - m); y0 = Math.floor(y0 - m); x1 = Math.ceil(x1 + m); y1 = Math.ceil(y1 + m);
+      const c = document.createElement("canvas");
+      c.width = x1 - x0; c.height = y1 - y0;
+      const g2 = c.getContext("2d");
+      g2.font = size + 'px "Press Start 2P", monospace';
+      g2.textAlign = "center"; g2.textBaseline = "middle"; g2.fillStyle = "#000";
+      for (const [ch, x, y, a] of glyphs) {
+        g2.save(); g2.translate(x - x0, y - y0); g2.rotate(a); g2.fillText(ch, 0, 0); g2.restore();
+      }
+      // hard edges: the map is pixel art, so no anti-aliased fringes
+      const img = g2.getImageData(0, 0, c.width, c.height), d = img.data;
+      for (let k = 3; k < d.length; k += 4) d[k] = d[k] >= 110 ? 255 : 0;
+      g2.putImageData(img, 0, 0);
+      return { canvas: c, x: x0, y: y0 };
+    }
   }
 
   // Small top-down aircraft, facing east.
@@ -119,18 +270,23 @@
     // validate the visible context before doing the expensive map build
     const ctx = screen.getContext("2d", { alpha: false });
     if (!ctx) throw new Error("2D canvas not available");
-    let { canvas: map, owner } = build();
-    // province and state lines arrive a moment later (deflated in worldmap.js); repaint once they're in
+    const owner = decodeOwner();
+    let map;
+    // province and state lines are deflated in worldmap.js: inflate first (a few ms), then paint the map
+    // once. Until then the screen shows open ocean; without DecompressionStream the map has no lines.
     if (WM.lines && window.DecompressionStream) {
+      map = document.createElement("canvas");
+      map.width = map.height = 1;
+      const g = map.getContext("2d"); g.fillStyle = "#183452"; g.fillRect(0, 0, 1, 1);
       const bytes = Uint8Array.from(atob(WM.lines), c => c.charCodeAt(0));
       new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()
-        .then(buf => {
-          if (destroyed || buf.byteLength !== W * H) return;
-          map = build(new Uint8Array(buf)).canvas;
+        .then(buf => new Uint8Array(buf), () => null)
+        .then(lines => {
+          if (destroyed) return;
+          map = build(owner, lines && lines.length === W * H ? lines : null).canvas;
           force = true; draw();
-        })
-        .catch(() => { /* lines are decoration; the map works without them */ });
-    }
+        });
+    } else map = build(owner).canvas;
     let destroyed = false;
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const SPEED_CSS = 20; // on-screen CSS pixels per second, same feel at every scale and DPR
@@ -155,6 +311,7 @@
     let focusFx = 0.5, focusFy = 0.5; // where in the viewport (0..1) a panned-to point should land
     let fontReady = !document.fonts;   // set once the pixel font has loaded
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
+    let names = [], namedIds = new Set(), highlightId = -1; // curved country names
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, lastBeat = 0, ready = false, rafId = 0;
 
@@ -220,8 +377,13 @@
         g.addColorStop(0, "rgba(24,52,82,1)"); g.addColorStop(1, "rgba(24,52,82,0)");
         ctx.fillStyle = g; ctx.fillRect(0, -oys, screen.width, 10 * scale);
       }
-      if (highlightCanvas) for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(highlightCanvas, x, -oys, SW, H * scale);
-      if (highlightCanvas && highlightLabel) drawLabel(ox, oys, SW);
+      if (names.length) drawNames(ox, oys, SW);
+      if (highlightCanvas) {
+        const hc = highlightCanvas, hx = hc.x * scale, hy = hc.y * scale - oys, hw = hc.canvas.width * scale, hh = hc.canvas.height * scale;
+        for (let x = -ox - SW; x < screen.width; x += SW)
+          if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(hc.canvas, x + hx, hy, hw, hh);
+      }
+      if (highlightCanvas && highlightLabel && !namedIds.has(highlightId)) drawLabel(ox, oys, SW);
       if (plane.on) drawPlane(ox, oys, SW);
       // capitals of the major powers: small steel squares with a dark rim, blinking slowly
       if (showCapitals) {
@@ -281,6 +443,25 @@
     }
     // when the pixel font finishes loading, re-measure and redraw once (even if the map is idle)
     document.fonts?.ready.then(() => { fontReady = true; if (destroyed) return; labelMetrics = null; force = true; draw(); });
+    // curved country names: built once the pixel font is loaded, off the first paint's critical path
+    const makeNames = () => {
+      if (destroyed) return;
+      names = buildNames(owner);
+      namedIds = new Set(names.map(n => n.id));
+      force = true; draw();
+    };
+    (document.fonts ? document.fonts.load('16px "Press Start 2P"').catch(() => {}) : Promise.resolve())
+      .then(() => setTimeout(makeNames, 0));
+    function drawNames(ox, oys, SW) {
+      ctx.globalAlpha = 0.42;
+      for (const nm of names) {
+        const nx = nm.x * scale, ny = nm.y * scale - oys, nw = nm.canvas.width * scale, nh = nm.canvas.height * scale;
+        if (ny > screen.height || ny + nh < 0) continue;
+        for (let x = -ox - SW; x < screen.width; x += SW)
+          if (x + nx + nw > 0 && x + nx < screen.width) ctx.drawImage(nm.canvas, x + nx, ny, nw, nh);
+      }
+      ctx.globalAlpha = 1;
+    }
 
     function drawPlane(ox, oys, SW) {
       // dotted contrail, fading with age
@@ -411,10 +592,11 @@
         highlightLabel = id >= 0 && label ? { text: String(label.text).toUpperCase(), lon: label.lon, lat: label.lat } : null;
         if (id >= 0 && !highlightCache.has(id)) {
           highlightCache.set(id, buildHighlight(owner, id));
-          // keep at most 4 world-sized overlays (~2 MB each); drop the oldest
+          // keep at most 4 overlays (cropped to each nation); drop the oldest
           if (highlightCache.size > 4) highlightCache.delete(highlightCache.keys().next().value);
         }
         highlightCanvas = id >= 0 ? highlightCache.get(id) : null;
+        highlightId = id;
         force = true; draw();
       },
       // Centre the view on a longitude/latitude (eased while animating, instant while paused).

@@ -16,8 +16,8 @@ from scipy.spatial import cKDTree
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-PX_PER_DEG = 6
-LAT_TOP, LAT_BOTTOM = 80, -72
+PX_PER_DEG = 16  # about HOI4's map scale (5632 px around the world)
+LAT_TOP, LAT_BOTTOM = 80, -60
 W, H = 360 * PX_PER_DEG, (LAT_TOP - LAT_BOTTOM) * PX_PER_DEG
 
 # 1936 owners -> list of Natural Earth names
@@ -111,16 +111,6 @@ def decode(topo):
         # each polygon = outer ring + its holes (lakes, enclaves such as Lesotho or San Marino)
         yield g["properties"]["name"], [[ring(r) for r in p] for p in polys]
 
-def fix_1936(v, lon, lat, index):
-    """Approximate 1936 borders where they differ from modern outlines. Returns a new id or None."""
-    g = lambda n: index.get(n)
-    soviet, finland = g("Soviet Union"), g("Finland")
-    # Finland held the Karelian Isthmus (Viipuri) and Petsamo: parts of modern states, so boxes
-    if v == soviet:
-        if 60.4 < lat < 62.2 and 27.8 < lon < 30.8: return finland
-        if 68.8 < lat < 70.0 and 28.4 < lon < 31.5: return finland
-    return None
-
 def geo_polys(geom):
     if geom is None: return []
     if geom["type"] == "Polygon": return [geom["coordinates"]]
@@ -129,13 +119,13 @@ def geo_polys(geom):
 
 def spacing(lon, lat):
     """Target province size in pixels: dense in Europe, coarse in deserts, tundra and ice."""
-    if abs(lat) > 62: return 26
-    if -12 < lon < 45 and 34 < lat < 62: return 9                                          # Europe
-    if (-15 < lon < 32 and 14 < lat < 32) or (35 < lon < 60 and 15 < lat < 32): return 22   # Sahara, Arabia
-    if 118 < lon < 145 and -32 < lat < -18: return 22                                       # Australian interior
-    if 90 < lon < 115 and 38 < lat < 48: return 20                                          # Gobi
-    if (lon < -100 and lat > 52) or (60 < lon < 180 and lat > 52): return 18                # Canada, Siberia
-    return 13
+    if abs(lat) > 62: return 48
+    if -12 < lon < 45 and 34 < lat < 62: return 15                                         # Europe
+    if (-15 < lon < 32 and 14 < lat < 32) or (35 < lon < 60 and 15 < lat < 32): return 42   # Sahara, Arabia
+    if 118 < lon < 145 and -32 < lat < -18: return 42                                       # Australian interior
+    if 90 < lon < 115 and 38 < lat < 48: return 38                                          # Gobi
+    if (lon < -100 and lat > 52) or (60 < lon < 180 and lat > 52): return 32                # Canada, Siberia
+    return 22
 
 def provinces(owner, state, seed=1936):
     """Province id per pixel: each admin-1 state split into warped Voronoi cells."""
@@ -172,8 +162,8 @@ def provinces(owner, state, seed=1936):
         a = g[y0, x0] * (1 - tx) + g[y0, x0 + 1] * tx
         b = g[y0 + 1, x0] * (1 - tx) + g[y0 + 1, x0 + 1] * tx
         return (a * (1 - ty) + b * ty) * amp
-    wx = xs + noise(7, 2.6, 1) + noise(3, 0.9, 2)
-    wy = ys + noise(7, 2.6, 3) + noise(3, 0.9, 4)
+    wx = xs + noise(18, 6.5, 1) + noise(7, 2.2, 2) + noise(3, 0.8, 5)
+    wy = ys + noise(18, 6.5, 3) + noise(7, 2.2, 4) + noise(3, 0.8, 6)
     st = state[ys, xs]
     seed_st = state[np.clip(seeds[:, 1].astype(int), 0, H - 1), seeds[:, 0].astype(int) % W]
     prov = np.zeros(len(xs), np.int64)
@@ -269,19 +259,17 @@ def main(src, admin_src, lakes_src):
                     md.polygon([px(lon + shift, lat) for lon, lat in unwrap(h)], fill=0)
             img.paste(value, mask=mask)
     # Modern names that need to be split before applying 1936 border fixes
-    pix = img.load()
-    china = index["China"]
-    for y in range(H):
-        lat = LAT_TOP - (y + 0.5) / PX_PER_DEG
-        for x in range(W):
-            lon = -180 + (x + 0.5) / PX_PER_DEG
-            v = pix[x, y]
-            if v == china and lon > 117.5 and lat > 41.5 and not (lat < 43 and lon > 121):
-                pix[x, y] = manchu
-            else:
-                fixed = fix_1936(v, lon, lat, index)
-                if fixed is not None:
-                    pix[x, y] = fixed
+    a = np.array(img, dtype=np.uint8)
+    LON = (-180 + (np.arange(W) + 0.5) / PX_PER_DEG)[None, :]
+    LAT = (LAT_TOP - (np.arange(H) + 0.5) / PX_PER_DEG)[:, None]
+    china, soviet, finland = index["China"], index["Soviet Union"], index["Finland"]
+    # eastern Inner Mongolia (Rehe / Hulunbuir) went to Manchukuo; Manchuria itself is done by state below
+    a[(a == china) & (LON > 117.5) & (LAT > 41.5) & ~((LAT < 43) & (LON > 121))] = manchu
+    # Finland held the Karelian Isthmus (Viipuri) and Petsamo: parts of modern states, so boxes
+    a[(a == soviet) & (LAT > 60.4) & (LAT < 62.2) & (LON > 27.8) & (LON < 30.8)] = finland
+    a[(a == soviet) & (LAT > 68.8) & (LAT < 70.0) & (LON > 28.4) & (LON < 31.5)] = finland
+    img = Image.fromarray(a, "L")
+    draw = ImageDraw.Draw(img)
     assert len(nations) + 2 < 256
 
     # larger lakes become water
