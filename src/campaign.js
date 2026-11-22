@@ -57,7 +57,8 @@
   $("np-go").addEventListener("click", () => { $("c-news").hidden = true; app.sfx.stamp?.(); $("c-name").focus(); });
   function setup(g) {
     game = g;
-    game.onDay(() => { renderBar(); renderQueue(); });
+    game.onDay(() => { renderBar(); renderQueue(); renderResearch(); });
+    game.onResearched(t => { telegram("Research complete - " + t.name); renderBar(); });
     game.onBuilt((d, s) => { telegram((NAMES[d.type] || "Building") + " complete in " + s.name); if (selectedState === s.index) renderPanel(); paintBuildMap(); paintMarks(); });
     game.clock.onMonth(() => saveNow(true));
     const p = game.player;
@@ -155,6 +156,87 @@
     const used = s.civ + s.mil, slots = game.slotsOf(s);
     $("sp-slots").textContent = used + " / " + slots;
   }
+  // ---------- research: a laboratory notebook ----------
+  let field = "industry";
+  const researching = () => !$("c-research").hidden;
+  const EFFECT = { civOutput: ["civil works output", 100, "%"], milOutput: ["armament output", 100, "%"], manpowerRate: ["recruitable population", 100, " pts"],
+    ppPerDay: ["political power a day", 1, ""], stability: ["stability", 100, "%"], researchSpeed: ["research speed", 100, "%"] };
+  const effectText = t => {
+    if (t.unlocks) return "Unlocks " + t.unlocks.replace(/_/g, " ");
+    return Object.entries(t.modifiers || {}).map(([k, v]) => { const e = EFFECT[k]; if (!e) return k; const n = +(v * e[1]).toFixed(2); return (n > 0 ? "+" : "") + n + e[2] + " " + e[0]; }).join(", ") || "-";
+  };
+  function setResearchTab(open) {
+    $("c-research").hidden = !open;
+    $("c-research-tab").setAttribute("aria-pressed", String(open));
+    if (open) { closePanel(); if (building()) setBuildTab(false); renderResearch(); app.sfx.page?.(); }
+  }
+  function renderResearch() {
+    if (!game || !researching()) return;
+    const FIELDS = (window.PP_TECHS && window.PP_TECHS.FIELDS) || {};
+    // field tabs (bookmark ribbons)
+    const tabs = document.querySelector("#c-research .rn-tabs");
+    if (!tabs.children.length) for (const [k, label] of Object.entries(FIELDS)) {
+      const b = document.createElement("button");
+      b.type = "button"; b.role = "tab"; b.className = "rn-tab " + k; b.dataset.field = k; b.textContent = label;
+      b.addEventListener("click", () => { field = k; renderResearch(); });
+      tabs.appendChild(b);
+    }
+    tabs.querySelectorAll(".rn-tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.field === field)));
+    // laboratories
+    const labs = $("rn-labs"), active = game.research.active();
+    labs.textContent = "";
+    for (let i = 0; i < game.player.researchSlots; i++) {
+      const a = active[i], t = a && game.techById.get(a.id), li = document.createElement("li");
+      li.className = "rn-lab" + (a ? "" : " idle");
+      if (a) {
+        const total = Math.max(a.daysLeft, window.PPResearch.researchDays(t, game.clock.now().year, 0));
+        li.innerHTML = '<span class="rn-n"></span><span class="rn-what"></span><span class="rn-days"></span><i class="rn-bar"><b></b></i><button type="button" class="rn-stop">Stop</button>';
+        li.querySelector(".rn-n").textContent = "Lab " + (i + 1);
+        li.querySelector(".rn-what").textContent = t.name;
+        li.querySelector(".rn-days").textContent = a.daysLeft + " days";
+        li.querySelector(".rn-bar b").style.width = Math.max(4, 100 - Math.round(100 * a.daysLeft / total)) + "%";
+        const stop = li.querySelector(".rn-stop");
+        stop.title = "Stop researching " + t.name + " (progress is lost)";
+        stop.addEventListener("click", () => { game.cancelResearch(a.id); renderResearch(); });
+      } else li.innerHTML = '<span class="rn-n">Lab ' + (i + 1) + '</span><span class="rn-what">- idle - pick a line of study below</span>';
+      labs.appendChild(li);
+    }
+    // this field's techs
+    $("rn-field").textContent = FIELDS[field] || field;
+    const list = $("rn-list"), year = game.clock.now().year, bonus = Math.round(game.effects.totals.researchSpeed * 100);
+    list.textContent = "";
+    for (const t of game.techs.filter(x => x.category === field)) {
+      const done = game.isResearched(t.id), on = active.some(a => a.id === t.id);
+      const missing = (t.requires || []).filter(r => !game.isResearched(r));
+      const li = document.createElement("li");
+      li.className = "rn-tech" + (done ? " done" : on ? " on" : missing.length ? " locked" : "");
+      li.innerHTML = '<span class="rn-year"></span><span class="rn-name"></span><span class="rn-eff"></span><span class="rn-act"></span>';
+      li.querySelector(".rn-year").textContent = t.year;
+      li.querySelector(".rn-name").textContent = t.name;
+      li.querySelector(".rn-eff").textContent = effectText(t);
+      const act = li.querySelector(".rn-act");
+      if (done) act.textContent = "\u2713 done";
+      else if (on) act.textContent = "in the lab";
+      else if (missing.length) act.textContent = "needs " + game.techById.get(missing[0]).name;
+      else {
+        const days = window.PPResearch.researchDays(t, year, bonus);
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "rn-go"; b.textContent = "Begin \u00b7 " + days + "d";
+        b.title = (t.year > year ? "Ahead of its time: takes longer. " : "") + "Research " + t.name;
+        b.addEventListener("click", () => {
+          const r = game.startResearch(t.id);
+          if (!r.ok) { telegram(r.why); return; }
+          app.sfx.stamp?.(); renderResearch();
+        });
+        act.appendChild(b);
+        if (t.year > year) li.classList.add("ahead");
+      }
+      list.appendChild(li);
+    }
+  }
+  $("c-research-tab").addEventListener("click", () => setResearchTab(!researching()));
+  $("rn-close").addEventListener("click", () => { setResearchTab(false); $("c-research-tab").focus(); });
+
   // ---------- construction queue ----------
   const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads" };
   // ---------- construction tab: pick a building, click a state; states coloured by how full they are ----------
@@ -187,6 +269,7 @@
     map.setStateOverlay(colours);
   }
   function setBuildTab(open) {
+    if (open && researching()) setResearchTab(false);
     $("c-build").hidden = !open;
     $("c-build-tab").setAttribute("aria-pressed", String(open));
     if (open) closePanel();
@@ -378,6 +461,7 @@
     if (e.key === "Escape") {
       if (!$("c-news").hidden) { $("np-go").click(); return; }
       if (!$("c-leave").hidden) closeLeave();
+      else if (researching()) setResearchTab(false);
       else if (building()) setBuildTab(false);
       else if (!$("state-panel").hidden) closePanel();
       return;
@@ -386,6 +470,7 @@
     if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
     else if (e.key === "1" || e.key === "2" || e.key === "3") { game.setSpeed(Number(e.key)); setPaused(false); }
     else if (e.key === "b" || e.key === "B") setBuildTab(!building());
+    else if (e.key === "r" || e.key === "R") setResearchTab(!researching());
   });
 
   // ---------- screen enter / leave ----------
@@ -413,6 +498,7 @@
     rafId = 0;
     closePanel();
     setBuildTab(false);
+    setResearchTab(false);
     $("c-leave").hidden = true;
     $("c-news").hidden = true;
     map.setPins([]); map.setMarks([]);
@@ -427,7 +513,8 @@
     const id = WM.nations.findIndex(n => n[0].toLowerCase() === dev.toLowerCase() || (n[2] || "").toLowerCase() === dev.toLowerCase());
     if (id >= 0) begin(id).then(() => {
       const q = new URLSearchParams(location.search);
-      if (q.has("build") || q.has("state")) $("c-news").hidden = true; // screenshots of the map, not the paper
+      if (q.has("build") || q.has("state") || q.has("research")) $("c-news").hidden = true; // screenshots of the map, not the paper
+      if (q.has("research")) { for (const id of (q.get("research") || "").split(",").filter(Boolean)) game.startResearch(id); setResearchTab(true); }
       if (q.has("build")) { setBuildTab(true); for (const sid of (q.get("build") || "").split(",").filter(Boolean)) buildAt(game.states.findIndex(s => s.id === Number(sid)) + 1); } if (new URLSearchParams(location.search).has("state")) openPanel(game.states.findIndex(s => s.id === Number(new URLSearchParams(location.search).get("state"))) + 1); });
   }
 })();

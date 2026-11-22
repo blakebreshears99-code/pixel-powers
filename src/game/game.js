@@ -6,6 +6,9 @@
   const Clock = node ? require("./clock.js") : root.PPClock;
   const Construction = node ? require("./construction.js") : root.PPConstruction;
   const Save = node ? require("./save.js") : root.PPSave;
+  const Research = node ? require("./researchSystem.js") : root.PPResearchSystem;
+  const Mods = node ? require("./modifiers.js") : root.PPModifiers;
+  const TechData = node ? require("./techs.js") : root.PP_TECHS;
 
   // building slots per state type (civ + mil factories share them), as in HOI4's state categories
   const SLOTS = { wasteland: 0, enclave: 0, tiny_island: 0, small_island: 1, pastoral: 1, rural: 2, town: 4,
@@ -25,7 +28,7 @@
    * player: index into map.nations
    * estimate(id): fallback { civ, mil, manpower } for maps without state industry data
    */
-  function createGame({ map, states, start, player, estimate, save }) {
+  function createGame({ map, states, start, player, estimate, save, techs = TechData && TechData.TECHS }) {
     const clock = Clock.createClock(start.date);
     const nations = map.nations.map(([name, color, tag], i) => {
       const info = (map.info && map.info[i]) || {};
@@ -56,6 +59,34 @@
     const hasIndustry = stateList.some(s => s.civ || s.mil);
 
     // what a nation has right now, derived from its states (or the estimate on maps without industry data)
+    // ---- research (the player's; AI nations come with the AI) ----
+    const techList = techs || [];
+    const techById = new Map(techList.map(t => [t.id, t]));
+    const startYear = start.date.year;
+    // a start date's research: techs dated before the start year, plus any the start file lists
+    const preResearched = techList.filter(t => t.year < startYear).map(t => t.id).concat(start.researched || []);
+    let research = Research.createResearch({ techs: techList, slots: nations[player].researchSlots, researched: preResearched });
+    let researchedIds = new Set(preResearched);
+    let effects = Mods.collect([]);
+    function refreshEffects() {
+      effects = Mods.collect([...researchedIds].map(id => techById.get(id)).filter(Boolean).map(t => ({ id: t.name, modifiers: t.modifiers || {} })));
+    }
+    refreshEffects();
+    const researchHooks = [];
+    function startResearch(id) {
+      if (!research.canResearch(id)) return { ok: false, why: "Not available" };
+      if (research.active().length >= game.player.researchSlots) return { ok: false, why: "Every laboratory is busy" };
+      research.start(id, clock.now().year, Math.round(effects.totals.researchSpeed * 100));
+      return { ok: true };
+    }
+    function runResearch() {
+      const done = research.dailyTick();
+      if (!done.length) return;
+      for (const id of done) researchedIds.add(id);
+      refreshEffects();
+      for (const id of done) for (const fn of researchHooks) fn(techById.get(id));
+    }
+
     function resources(id) {
       const n = nations[id];
       let civ = 0, mil = 0, population = 0;
@@ -64,7 +95,8 @@
         ({ civ, mil, population } = estimate(id));
         for (const s of n.states) { civ += s.civ; mil += s.mil; } // factories built during the game
       }
-      const rate = CONSCRIPTION[n.laws.conscription] || CONSCRIPTION.volunteer;
+      const mine = id === game.player.id;
+      const rate = (CONSCRIPTION[n.laws.conscription] || CONSCRIPTION.volunteer) + (mine ? effects.totals.manpowerRate : 0);
       return { civ, mil, population, manpower: Math.round(population * rate), politicalPower: n.politicalPower, stability: n.stability };
     }
 
@@ -88,7 +120,9 @@
     }
     const builtHooks = [];
     function runConstruction() {
-      const done = construction.dailyTick(resources(game.player.id).civ);
+      // civil output bonuses from research speed construction up (more points per factory)
+      const civ = resources(game.player.id).civ;
+      const done = construction.dailyTick(Math.round(civ * (1 + effects.totals.civOutput)));
       for (const d of done) {
         const s = stateList[d.stateId - 1];
         if (!s) continue;
@@ -100,7 +134,8 @@
     const dayHooks = [];
     clock.onDay(date => {
       runConstruction();
-      for (const n of nations) n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY);
+      runResearch();
+      for (const n of nations) n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + (n === game.player ? effects.totals.ppPerDay : 0));
       for (const fn of dayHooks) fn(date);
     });
 
@@ -109,14 +144,22 @@
       clock, nations, states: stateList, player: nations[player], hasIndustry,
       speed: 1, paused: true,
       resources, construction, canBuild, build, slotsOf, queued,
+      techs: techList, techById, startResearch,
+      get research() { return research; },
+      get effects() { return effects; },
+      isResearched: id => researchedIds.has(id),
+      cancelResearch: id => research.cancel(id),
+      onResearched(fn) { researchHooks.push(fn); },
       onBuilt(fn) { builtHooks.push(fn); },
       // everything that changes during play, as plain data for PPSave
       toSave() {
         return {
           start: start.id, date: clock.now(), player: game.player.id, speed: game.speed,
           nations: nations.map(n => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws })),
-          states: stateList.map(s => [s.civ, s.mil, s.infra]),
+          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0]),
           construction: construction.list(),
+          researched: [...researchedIds],
+          researching: research.active(),
         };
       },
       serialize() {
@@ -140,6 +183,12 @@
       save.nations.forEach((v, i) => { const n = nations[i]; if (!n) return; n.politicalPower = v.pp; n.stability = v.stability; n.laws = v.laws; });
       save.states.forEach(([c, m, inf], i) => { const st = stateList[i]; if (!st) return; st.civ = c; st.mil = m; st.infra = inf; });
       construction.load(save.construction || []);
+      if (save.researched) {
+        researchedIds = new Set(save.researched);
+        research = Research.createResearch({ techs: techList, slots: nations[player].researchSlots, researched: save.researched });
+        research.loadActive(save.researching);
+        refreshEffects();
+      }
       if (save.speed) game.speed = save.speed;
     }
     return game;

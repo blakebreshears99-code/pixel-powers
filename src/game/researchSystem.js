@@ -66,7 +66,13 @@
       return done.has(id);
     }
 
-    return { canResearch, start, cancel, dailyTick, active, isResearched };
+    // restore saved laboratories exactly (days left kept)
+    function loadActive(list) {
+      activeSlots.clear();
+      for (const a of list || []) if (techById.has(a.id) && !done.has(a.id) && activeSlots.size < slots) activeSlots.set(a.id, Math.max(1, a.daysLeft | 0));
+    }
+
+    return { canResearch, start, cancel, dailyTick, active, isResearched, loadActive };
   }
 
   const api = { createResearch };

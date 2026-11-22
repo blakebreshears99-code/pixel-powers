@@ -76,4 +76,23 @@ assert.deepStrictEqual(back.states.map(s => [s.civ, s.mil, s.infra]), roomy.stat
 assert.deepStrictEqual(back.construction.list(), roomy.construction.list());
 assert.throws(() => loadGame(text.replace('"start":"1936"', '"start":"1930"'), { map, states, starts: { 1936: START } }), /1930/);
 
+// research: pre-1936 techs are done, a started tech finishes and its effects apply; it survives save/load
+const r1 = createGame({ map, states, start: START, player: 0 });
+assert.ok(r1.isResearched("bright_foundry"), "1935 techs are researched at a 1936 start");
+assert.ok(!r1.isResearched("steel_beltline"));
+assert.strictEqual(r1.startResearch("mass_layout").ok, false, "locked behind requirements");
+assert.ok(r1.startResearch("steel_beltline").ok);
+assert.ok(r1.startResearch("chain_wireless").ok, "ahead-of-time research is allowed (it just takes longer)");
+const cw0 = r1.effects.totals.civOutput;
+let finished = [];
+r1.onResearched(t => finished.push(t.id));
+for (let d = 0; d < 200 && !finished.includes("steel_beltline"); d++) r1.clock.advanceHours(24);
+assert.ok(finished.includes("steel_beltline"));
+assert.ok(r1.effects.totals.civOutput > cw0, "finished research adds its bonus");
+r1.startResearch("power_grid");
+r1.clock.advanceHours(24 * 5);
+const back2 = require("../src/game/game.js").loadGame(r1.serialize(), { map, states, starts: { 1936: START } }).game;
+assert.ok(back2.isResearched("steel_beltline"));
+assert.deepStrictEqual(back2.research.active(), r1.research.active(), "laboratories keep their days left");
+
 console.log("all tests passed");

@@ -100,7 +100,7 @@
       </ul>
         <nav class="cdesk" aria-label="Government departments">
         <button type="button" class="dept" data-dept="politics" disabled aria-label="Politics (coming soon)" title="Politics - coming soon"><svg class="ic" aria-hidden="true"><use href="#i-pp"/></svg><span>Politics</span></button>
-        <button type="button" class="dept" data-dept="research" disabled aria-label="Research (coming soon)" title="Research - coming soon"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg><span>Research</span></button>
+        <button type="button" class="dept ctab" id="c-research-tab" data-dept="research" aria-pressed="false" aria-controls="c-research" title="Research (R)"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg><span>Research</span></button>
         <button type="button" class="dept" data-dept="diplomacy" disabled aria-label="Diplomacy (coming soon)" title="Diplomacy - coming soon"><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg><span>Diplomacy</span></button>
           <button type="button" class="dept ctab" id="c-build-tab" aria-pressed="false" aria-controls="c-build" title="Construction (B)"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span>Construction</span></button>
         <button type="button" class="dept" data-dept="production" disabled aria-label="Production (coming soon)" title="Production - coming soon"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Production</span></button>
@@ -150,6 +150,17 @@
         <button type="button" class="np-go" id="np-go">Take command</button>
       </article>
     </div>
+
+    <aside class="cresearch notebook" id="c-research" aria-labelledby="rn-h" hidden>
+      <div class="rn-tabs" role="tablist" aria-label="Fields of research"></div>
+      <div class="rn-page">
+        <button type="button" class="rn-close" id="rn-close" aria-label="Close research" title="Close (R or Esc)">&times;</button>
+        <h3 class="rn-h" id="rn-h">Laboratory notebook</h3>
+        <ol class="rn-labs" id="rn-labs" aria-label="Laboratories"></ol>
+        <h4 class="rn-field" id="rn-field">Industry</h4>
+        <ol class="rn-list" id="rn-list"></ol>
+      </div>
+    </aside>
 
     <aside class="panel cbuild" id="c-build" aria-labelledby="cb-h" hidden>
       <div class="cb-stamp" id="cb-stamp" aria-hidden="true">Filed</div>
@@ -313,6 +324,10 @@
   <script src="src/game/clock.js" defer></script>
   <script src="src/game/construction.js" defer></script>
   <script src="src/game/save.js" defer></script>
+  <script src="src/game/research.js" defer></script>
+  <script src="src/game/researchSystem.js" defer></script>
+  <script src="src/game/modifiers.js" defer></script>
+  <script src="src/game/techs.js" defer></script>
   <script src="src/game/game.js" defer></script>
   <script src="src/game/start1936.js" defer></script>
   <script src="src/menu.js" defer></script>
