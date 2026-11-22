@@ -101,7 +101,8 @@ def decode(topo):
             polys = g["arcs"]
         else:
             continue
-        yield g["properties"]["name"], [ring(p[0]) for p in polys]  # outer rings only
+        # each polygon = outer ring + its holes (lakes, enclaves such as Lesotho or San Marino)
+        yield g["properties"]["name"], [[ring(r) for r in p] for p in polys]
 
 def fix_1936(v, lon, lat, index):
     """Approximate 1936 borders where they differ from modern outlines. Returns a new id or None."""
@@ -144,19 +145,34 @@ def main(src):
         return ((lon + 180) * PX_PER_DEG, (LAT_TOP - lat) * PX_PER_DEG)
 
     manchu = nid("Manchukuo")
-    for name, rings in decode(topo):
+    def unwrap(r):
+        # unwrap rings that cross the date line so they can be drawn as one shape (plus +-360 copies)
+        un, prev = [], r[0][0]
+        for lon, lat in r:
+            while lon - prev > 180: lon -= 360
+            while lon - prev < -180: lon += 360
+            un.append((lon, lat)); prev = lon
+        return un
+
+    for name, polys in decode(topo):
         value = 1 if name == "Antarctica" else nid(owner_of.get(name, name))
-        for r in rings:
-            if len(r) < 3:
+        for poly in polys:
+            outer, holes = poly[0], [h for h in poly[1:] if len(h) >= 3]
+            if len(outer) < 3:
                 continue
-            # unwrap rings that cross the date line, then draw copies shifted by +-360
-            un, prev = [], r[0][0]
-            for lon, lat in r:
-                while lon - prev > 180: lon -= 360
-                while lon - prev < -180: lon += 360
-                un.append((lon, lat)); prev = lon
+            if not holes:
+                for shift in (-360, 0, 360):
+                    draw.polygon([px(lon + shift, lat) for lon, lat in unwrap(outer)], fill=value)
+                continue
+            # paint through a mask (outer minus holes) so a hole never overwrites an enclave
+            # drawn earlier, and the result doesn't depend on feature order
+            mask = Image.new("1", (W, H), 0)
+            md = ImageDraw.Draw(mask)
             for shift in (-360, 0, 360):
-                draw.polygon([px(lon + shift, lat) for lon, lat in un], fill=value)
+                md.polygon([px(lon + shift, lat) for lon, lat in unwrap(outer)], fill=1)
+                for h in holes:
+                    md.polygon([px(lon + shift, lat) for lon, lat in unwrap(h)], fill=0)
+            img.paste(value, mask=mask)
     # Modern names that need to be split before applying 1936 border fixes
     pix = img.load()
     china = index["China"]

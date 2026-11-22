@@ -225,7 +225,7 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 .blurb.done .caret { animation: caret 1s steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
 body.paused .blurb .caret { animation: none; opacity: 0; }
-body.paused .stamp.hit { animation: none; }
+body.paused .stamp.hit, body.paused .screen:not([hidden]) { animation: none; }
 
 /* ---------- news ticker (main menu only) ---------- */
 #ticker {

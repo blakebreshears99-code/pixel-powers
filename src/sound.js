@@ -39,9 +39,8 @@ window.PixelSound = (function () {
 
   return {
     setEnabled(v) { enabled = v; },
-    // soft switch click when a nation is picked (called from a gesture)
+    // soft switch click when a nation is picked (plays once a gesture has unlocked audio)
     click() {
-      unlock();
       const a = running(); if (!a) return;
       note(a, { freq: 1400, dur: 0.012, gain: 0.035, release: 0.02 });
       note(a, { freq: 700, start: 0.018, dur: 0.012, gain: 0.025, release: 0.03 });
@@ -51,9 +50,8 @@ window.PixelSound = (function () {
       const a = running(); if (!a) return;
       note(a, { type: "square", freq: 2200 + Math.random() * 400, dur: 0.004, gain: 0.012, release: 0.01 });
     },
-    // two-tone brass horn for Start (called from a gesture)
+    // two-tone brass horn for Start (plays once a gesture has unlocked audio)
     horn() {
-      unlock();
       const a = running(); if (!a) return;
       const opts = { type: "sawtooth", gain: 0.06, attack: 0.05, release: 0.25, filter: 1400 };
       note(a, { ...opts, freq: 196, dur: 0.28 });             // G3
