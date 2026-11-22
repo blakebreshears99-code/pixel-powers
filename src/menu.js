@@ -231,8 +231,11 @@
     // several nations share the prefix: list them as buttons to pick from directly
     function showMatches(hits) {
       findMsg.classList.add("info");
-      findMsg.textContent = hits.length + " matches: ";
-      hits.slice(0, 8).forEach(i => {
+      const shown = hits.slice(0, 8);
+      findMsg.textContent = hits.length > shown.length
+        ? "Showing " + shown.length + " of " + hits.length + " matches - type more letters: "
+        : hits.length + " matches: ";
+      shown.forEach(i => {
         const b = document.createElement("button");
         b.type = "button"; b.className = "match"; b.textContent = WM.nations[i][0];
         b.addEventListener("click", () => { find.value = WM.nations[i][0]; pickTyped(); find.focus(); });
@@ -321,7 +324,8 @@
         // majors centre on their capital, not on the average of a global empire
         const c = major?.capital || map.centreOf(id);
         map.setHighlight(id, c ? { text: name, lon: c[0], lat: c[1] } : null);
-        if (c) { const [fx, fy] = openMapFocus(); map.panTo(c[0], c[1], fx, fy); }
+        focusTarget3 = c; // keep the geographic target so layout changes can re-aim at it
+        aimAtSelection();
       }
     }
     // typewriter blurb: screen readers get the full text at once (#card-blurb), the eye gets the typing
@@ -357,6 +361,18 @@
       st.getAnimations().forEach(a => { a.cancel(); a.play(); }); // replays even if "hit" was already set
     }
     // centre of the map area left uncovered by the Play panels, as viewport fractions
+    // re-aim at the selected nation (selection, rotation/resize); dragging the map releases this
+    let focusTarget3 = null;
+    function aimAtSelection() {
+      if (!map || !focusTarget3) return;
+      const [fx, fy] = openMapFocus();
+      map.panTo(focusTarget3[0], focusTarget3[1], fx, fy);
+    }
+    let reaim = 0;
+    window.addEventListener("resize", () => {
+      if (current !== "play" || reaim) return;
+      reaim = requestAnimationFrame(() => { reaim = 0; if (current === "play") aimAtSelection(); });
+    });
     function openMapFocus() {
       const vw = innerWidth, vh = innerHeight;
       const majors = document.querySelector(".majors").getBoundingClientRect();
@@ -401,7 +417,7 @@
       if (current !== "play" || !map) return;
       if (drag && drag.id === e.pointerId) {
         if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; canvas.classList.add("dragging"); }
-        if (drag.moved) { map.panBy(e.clientX - drag.last, e.clientY - drag.lastY); drag.last = e.clientX; drag.lastY = e.clientY; }
+        if (drag.moved) { focusTarget3 = null; map.panBy(e.clientX - drag.last, e.clientY - drag.lastY); drag.last = e.clientX; drag.lastY = e.clientY; }
         return;
       }
       canvas.style.cursor = map.pick(e.clientX, e.clientY) >= 0 ? "pointer" : "grab";

@@ -382,7 +382,7 @@
       // fx/fy: viewport fractions for the target point (e.g. the gap between the Play panels)
       panTo(lon, lat, fx = 0.5, fy = 0.5) {
         focusFx = fx; focusFy = fy;
-        if (lat !== undefined) focusLat = Math.max(-20, Math.min(62, lat));
+        if (lat !== undefined) focusLat = lat; // draw() constrains the final viewport, not the target
         const target = wrap((lon + 180) * PX_PER_DEG - viewW * focusFx);
         if (paused) { offset = target; panTarget = null; force = true; draw(); }
         else { panTarget = target; wake(); }
