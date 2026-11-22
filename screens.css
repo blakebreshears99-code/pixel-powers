@@ -22,7 +22,7 @@ body.screen-play #world { touch-action: none; }
 body.screen-play #scrim {
   background:
     linear-gradient(to bottom, rgba(6,12,20,0.75) 0, rgba(6,12,20,0) 140px),
-    linear-gradient(to right, rgba(6,12,20,0.6) 0, rgba(6,12,20,0) 30%, rgba(6,12,20,0) 70%, rgba(6,12,20,0.6) 100%);
+    linear-gradient(to right, rgba(6,12,20,0) 0, rgba(6,12,20,0) 70%, rgba(6,12,20,0.6) 100%); /* only behind the dossier now that the left panel is gone */
 }
 body.screen-load #scrim, body.screen-multiplayer #scrim, body.screen-options #scrim,
 body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14, 0.62); }
