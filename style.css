@@ -135,10 +135,11 @@ body.paused #title { animation-play-state: paused; }
 .btn:active { color: var(--steel-hi); }
 .btn:active span { transform: translateY(2px); }
 
-.btn[data-action="multiplayer"] { margin-bottom: 12px; }
+#buttons .btn[data-go="multiplayer"] { margin-bottom: 12px; }
 .btn.primary span::before { opacity: 1; color: var(--brass); }
 .btn.primary:hover span::before, .btn.primary:focus-visible span::before { color: var(--brass-hi); }
-.btn.primary { font-size: 24px; min-height: 56px; margin-bottom: 12px; color: var(--steel); }
+.btn.primary { color: var(--steel); }
+#buttons .btn.primary { font-size: 24px; min-height: 56px; margin-bottom: 12px; }
 
 
 /* ---------- small UI ---------- */
@@ -199,8 +200,8 @@ body.paused #title { animation-play-state: paused; }
   #title { font-size: 32px; margin-bottom: 10px;
     text-shadow: var(--outline-3), 3px 5px 0 var(--steel-edge), 5px 7px 0 var(--ink); }
   #buttons { gap: 0; }
-  .btn.primary { min-height: 44px; margin-bottom: 0; }
-  .btn[data-action="multiplayer"] { margin-bottom: 4px; }
+  #buttons .btn.primary { min-height: 44px; margin-bottom: 0; }
+  #buttons .btn[data-go="multiplayer"] { margin-bottom: 4px; }
 }
 /* short AND wide (landscape phones): one-line title, feedback top-right clear of the menu column */
 @media (max-height: 560px) and (min-width: 601px) {

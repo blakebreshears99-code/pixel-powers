@@ -83,23 +83,49 @@
       }
     }
     ctx.putImageData(img, 0, 0);
-    return canvas;
+    return { canvas, owner };
   }
+
+  // Overlay for one nation: translucent fill plus a bright 1px border, same size as the map.
+  function buildHighlight(owner, id) {
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    const img = g.createImageData(W, H), d = img.data;
+    const at = (x, y) => owner[Math.min(H - 1, Math.max(0, y)) * W + ((x + W) % W)];
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        if (owner[y * W + x] !== id) continue;
+        const edge = at(x + 1, y) !== id || at(x - 1, y) !== id || at(x, y + 1) !== id || at(x, y - 1) !== id;
+        const k = (y * W + x) * 4;
+        d[k] = d[k + 1] = d[k + 2] = 255;
+        d[k + 3] = edge ? 235 : 60;
+      }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
+  // Small top-down aircraft, facing east.
+  const PLANE = [".#....", ".##...", "######", ".##...", ".#...."];
 
   // London, Paris, Berlin, Rome, Moscow, Tokyo, Washington
   const CAPITALS = [[-0.1, 51.5], [2.35, 48.86], [13.4, 52.52], [12.5, 41.9], [37.6, 55.75], [139.7, 35.7], [-77.0, 38.9]]
     .map(([lon, lat]) => [(lon + 180) * PX_PER_DEG, (WM.latTop - lat) * PX_PER_DEG]); // pre-projected to map pixels
 
-  // Returns a controller: { setPaused(bool), isPaused() }.
+  // Returns a controller: pause, settings, picking, highlight and panning (see bottom of start()).
   function start(screen, onChange) {
     // validate the visible context before doing the expensive map build
     const ctx = screen.getContext("2d", { alpha: false });
     if (!ctx) throw new Error("2D canvas not available");
-    const map = build();
+    const { canvas: map, owner } = build();
     let destroyed = false;
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const SPEED_CSS = 20; // on-screen CSS pixels per second, same feel at every scale and DPR
     let scale = 1, offset = 0, last = performance.now(), paused = motionQuery.matches;
+    // settings + screen-driven state
+    let speedMul = 1, showCapitals = true, showPlanes = true, autoScroll = true;
+    let areas = null, focusLat = 32, panTarget = null, highlightCanvas = null;
+    const plane = { on: false, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, lastBeat = 0, ready = false, rafId = 0;
 
     // The canvas runs at full device resolution and the map is drawn scaled up by an integer
@@ -133,18 +159,21 @@
     function draw() {
       const SW = W * scale; // one full map width in device pixels
       const ox = Math.round(offset * scale);
-      const focusY = (WM.latTop - 32) * PX_PER_DEG; // keep ~32N (Europe..North Africa) centred
+      const focusY = (WM.latTop - focusLat) * PX_PER_DEG; // default ~32N keeps Europe..North Africa centred
       const oy = Math.max(0, Math.min(H - viewH, focusY - viewH / 2));
       const oys = Math.round(oy * scale);
       // only redraw when the visible image actually moved by a device pixel
       const tick = Math.floor(animMs / 700);
       const beat = tick % CAPITALS.length; // frozen clock while paused keeps the exact visible state
+      if (plane.on) force = true; // the aircraft moves every frame while it is visible
       if (!force && ox === lastOx && oys === lastOys && screen.width === lastW && beat === lastBeat) return;
       force = false; lastOx = ox; lastOys = oys; lastW = screen.width; lastBeat = beat;
 
       for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(map, x, -oys, SW, H * scale);
+      if (highlightCanvas) for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(highlightCanvas, x, -oys, SW, H * scale);
+      if (plane.on) drawPlane(ox, oys, SW);
       // capitals of the major powers: small steel squares with a dark rim, blinking slowly
-      {
+      if (showCapitals) {
         // staggered blink: each capital dims on its own beat, never all at once
         for (let ci = 0; ci < CAPITALS.length; ci++) {
           if ((tick + ci) % CAPITALS.length === 0) continue;
@@ -159,6 +188,50 @@
       }
     }
 
+    function drawPlane(ox, oys, SW) {
+      // dotted contrail, fading with age
+      for (const p of plane.trail) {
+        const a = Math.max(0, 1 - (animMs - p.t) / 6000);
+        if (a <= 0) continue;
+        ctx.fillStyle = "rgba(233,238,242," + (0.55 * a) + ")";
+        const sx = ((Math.round(p.x * scale) - ox) % SW + SW) % SW, sy = Math.round(p.y * scale) - oys;
+        for (let x = sx - SW; x < screen.width; x += SW) ctx.fillRect(x, sy, scale, scale);
+      }
+      const sx = ((Math.round(plane.x * scale) - ox) % SW + SW) % SW, sy = Math.round(plane.y * scale) - oys;
+      for (let x = sx - SW; x < screen.width; x += SW) {
+        if (x < -8 * scale || x > screen.width) continue;
+        for (const [col, dy] of [["#0b0b0b", scale], ["#e9eef2", 0]]) {
+          ctx.fillStyle = col;
+          for (let r = 0; r < PLANE.length; r++)
+            for (let c = 0; c < PLANE[r].length; c++)
+              if (PLANE[r][c] === "#") ctx.fillRect(x + (c - 3) * scale, sy + (r - 2) * scale + dy, scale, scale);
+        }
+      }
+    }
+
+    // An aircraft crosses the visible map every so often, leaving a dotted contrail.
+    function stepPlane(dt) {
+      if (!plane.on) {
+        if (!showPlanes || animMs < plane.nextAt) return;
+        const top = (WM.latTop - focusLat) * PX_PER_DEG - viewH / 2;
+        Object.assign(plane, {
+          on: true, x: wrap(offset - 10), y: Math.max(12, top + viewH * (0.25 + Math.random() * 0.5)),
+          vx: 26 + Math.random() * 10, vy: (Math.random() - 0.5) * 4, trail: [], lastTrail: animMs,
+        });
+        return;
+      }
+      plane.x = wrap(plane.x + plane.vx * dt);
+      plane.y += plane.vy * dt;
+      if (animMs - plane.lastTrail > 220) { plane.trail.push({ x: plane.x - 3, y: plane.y, t: animMs }); plane.lastTrail = animMs; }
+      if (plane.trail.length > 40) plane.trail.shift();
+      const ahead = wrap(plane.x - offset);
+      if (ahead > viewW + 12 && ahead < W - 40) { // flew off the right edge
+        plane.on = false; plane.trail = [];
+        plane.nextAt = animMs + 25000 + Math.random() * 30000;
+        force = true;
+      }
+    }
+
     function frame(now) {
       rafId = 0;
       if (resizePending) { resizePending = false; resize(false); } // size first, then the single draw below
@@ -166,7 +239,16 @@
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       animMs += dt * 1000;
-      offset = wrap(offset + (SPEED_CSS * dpr / scale) * dt);
+      if (panTarget !== null) {
+        // ease toward the target along the shortest way round the globe
+        let d = panTarget - offset; if (d > W / 2) d -= W; if (d < -W / 2) d += W;
+        if (Math.abs(d) < 0.5) { offset = wrap(panTarget); panTarget = null; }
+        else offset = wrap(offset + d * Math.min(1, dt * 4));
+        force = true;
+      } else if (autoScroll) {
+        offset = wrap(offset + (SPEED_CSS * speedMul * dpr / scale) * dt);
+      }
+      stepPlane(dt);
       draw();
       rafId = requestAnimationFrame(frame);
     }
@@ -197,6 +279,46 @@
     return {
       setPaused(v) { userChoice = v; setPaused(v); },
       isPaused() { return paused; },
+      // --- settings ---
+      setSpeed(m) { speedMul = m; },
+      setCapitals(v) { showCapitals = v; force = true; draw(); },
+      setPlanes(v) { showPlanes = v; if (!v) { plane.on = false; plane.trail = []; } force = true; draw(); },
+      // --- screens ---
+      setAutoScroll(v) { autoScroll = v; },
+      // Nation id under a viewport point (CSS px), or -1 for sea/ice.
+      pick(clientX, clientY) {
+        const mx = Math.floor(wrap((clientX * dpr + lastOx) / scale));
+        const my = Math.floor((clientY * dpr + lastOys) / scale);
+        if (my < 0 || my >= H) return -1;
+        const o = owner[my * W + mx];
+        return o >= 0 ? o : -1;
+      },
+      setHighlight(id) {
+        highlightCanvas = id >= 0 ? buildHighlight(owner, id) : null;
+        force = true; draw();
+      },
+      // Centre the view on a longitude/latitude (eased while animating, instant while paused).
+      panTo(lon, lat) {
+        if (lat !== undefined) focusLat = Math.max(-20, Math.min(62, lat));
+        const target = wrap((lon + 180) * PX_PER_DEG - viewW / 2);
+        if (paused) { offset = target; panTarget = null; force = true; draw(); }
+        else panTarget = target;
+      },
+      resetView() { focusLat = 32; panTarget = null; force = true; draw(); },
+      // Rough centre of a nation (lon, lat); averages on the unit circle so date-line nations work.
+      centreOf(id) {
+        let sy = 0, n = 0, ax = 0, ay = 0;
+        for (let i = 0; i < owner.length; i++) {
+          if (owner[i] !== id) continue;
+          const t = ((i % W) / W) * Math.PI * 2;
+          ax += Math.cos(t); ay += Math.sin(t); sy += (i / W) | 0; n++;
+        }
+        if (!n) return null;
+        let t = Math.atan2(ay, ax); if (t < 0) t += Math.PI * 2;
+        return [(t / (Math.PI * 2)) * 360 - 180, WM.latTop - (sy / n) / PX_PER_DEG];
+      },
+      areaOf(id) { if (!areas) { areas = new Uint32Array(WM.nations.length); for (const o of owner) if (o >= 0) areas[o]++; } return areas[id] || 0; },
+      nationIndex(name) { return WM.nations.findIndex(n => n[0] === name); },
       destroy() {
         if (rafId) cancelAnimationFrame(rafId);
         rafId = 0; paused = true; destroyed = true;
