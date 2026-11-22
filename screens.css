@@ -144,7 +144,7 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
   padding: 8px 12px; background: var(--panel); border: 3px solid var(--ink); white-space: nowrap; }
 .startdate b { font: 14px "Press Start 2P", monospace; font-weight: normal; color: var(--brass-hi); margin-right: 8px; }
 .more { display: none; }
-.topbar { grid-area: top; padding-right: 56px; /* room for the pause control */ display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.topbar { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .bookmarks { display: flex; gap: 8px; }
 .title-block { display: grid; gap: 6px; }
 .title-block .hint { font: 13px var(--mono); color: var(--steel-mid); text-shadow: 1px 1px 0 var(--ink); }
@@ -330,7 +330,7 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .actions { margin-top: 12px; }
 }
 @media (max-width: 420px) {
-  .topbar { padding-right: 48px; }
+  .topbar { padding-right: 0; }
   .topbar .h2 { font-size: 13px; }
   .stats { grid-template-columns: auto 1fr; gap: 6px 10px; }
   .card-head .plate { width: 56px; height: 40px; }
