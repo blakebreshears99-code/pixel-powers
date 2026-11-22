@@ -86,6 +86,11 @@
   function run() { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && game && !game.paused) run(); });
 
+  // the bar's real height (it wraps on small screens) positions the dossier under it
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    screen.style.setProperty("--cbar-h", document.querySelector(".cbar").offsetHeight + "px");
+  }).observe(document.querySelector(".cbar"));
+
   // ---------- state panel ----------
   function renderPanel() {
     const s = game.states[selectedState - 1];

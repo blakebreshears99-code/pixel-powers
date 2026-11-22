@@ -304,6 +304,17 @@
       $("card-name").textContent = (WM.info && WM.info[id] && WM.info[id].fullName) || name;
       $("card-ideo").textContent = NAT.ideologyLabel[ideo];
       $("card-ideo").className = "ideo " + ideo;
+      // real 1936 industry (HOI4 import) overrides the bundled estimates, matching the campaign's numbers
+      const real = WM.info && WM.info[id] && WM.info[id].population ? WM.info[id] : null;
+      const showReal = () => {
+        if (!real) return;
+        const start = (window.PP_STARTS || {})["1936"], laws = { ...(start?.defaultLaws || {}), ...(start?.nations?.[real.tag]?.laws || {}) };
+        const rate = (window.PPGame?.CONSCRIPTION || {})[laws.conscription] || 0.015;
+        const man = real.population * rate;
+        $("card-civ").textContent = real.civ;
+        $("card-mil").textContent = real.mil;
+        $("card-man").textContent = man >= 1e6 ? (man / 1e6).toFixed(1) + "M" : Math.round(man / 1e3) + "K";
+      };
       if (major) {
         $("card-leader").textContent = major.leader;
         $("card-gov").textContent = major.government;
@@ -313,6 +324,7 @@
         $("card-man").textContent = major.manpower;
         setPips(major.difficulty);
         typeBlurb(major.blurb);
+        showReal();
       } else {
         // minor nations: rough figures scaled from land area
         const area = map ? map.areaOf(id) : null; // land area comes from the map; unknown without it
@@ -324,6 +336,7 @@
         $("card-man").textContent = area === null ? "-" : Math.max(0.1, area / 9000).toFixed(1) + "M";
         setPips(4);
         typeBlurb("A smaller power. Survive, pick a side, or carve out your own path.");
+        showReal();
       }
       if (map) {
         // majors centre on their capital, not on the average of a global empire

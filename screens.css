@@ -505,3 +505,19 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
   .cres .ic { grid-row: auto; }
 }
 @media (max-height: 560px) and (min-width: 600px) { .cres li { flex: none; gap: 4px; } .cres { gap: 4px; } }
+
+/* ---- round 2: stable clock status, dossier under the bar, two-row landscape bar ---- */
+.cpaused { display: block !important; visibility: hidden; font-size: 9px; padding: 4px 6px; }
+#campaign.is-paused .cpaused { visibility: visible; }
+.cstate { top: calc(var(--cbar-h, 70px) + 10px); }
+@media (max-width: 599px) { .cpaused { display: block !important; } }
+@media (max-height: 560px) and (min-width: 600px) {
+  .cbar { flex-wrap: wrap; row-gap: 6px; }
+  .cres { order: 3; flex-basis: 100%; justify-content: space-between; flex-wrap: nowrap; }
+  .cres li { flex: 1 1 0; justify-content: center; }
+  .cdate .cpaused { display: block !important; }
+  .cstate { top: calc(var(--cbar-h, 90px) + 8px); }
+  /* nation select: keep 1936, give the subtitle's room to the finder */
+  .startdate .sub { display: none; }
+  .topbar .find { flex: 1 1 260px; }
+}

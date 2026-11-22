@@ -196,6 +196,10 @@ def main(hoi4):
             "ideology": ideology, "capital": num(top, "capital", int),
             "stability": num(top, "set_stability", float, 0.5), "warSupport": num(top, "set_war_support", float, 0.5),
             "researchSlots": num(top, "set_research_slots", int, 3),
+            # 1936 totals from the nation's states, so nation select shows the same numbers as the campaign
+            "civ": sum(x["civ"] for x in state_info.values() if x["owner"] == tag),
+            "mil": sum(x["mil"] for x in state_info.values() if x["owner"] == tag),
+            "population": sum(x["manpower"] for x in state_info.values() if x["owner"] == tag),
         })
 
     # ---- grids ----
