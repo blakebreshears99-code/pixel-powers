@@ -135,6 +135,7 @@ body.screen-credits #scrim, body.screen-quit #scrim { background: rgba(4, 8, 14,
 #play > * { pointer-events: auto; min-width: 0; }
 #play { overflow: hidden; }
 .top-back { display: none; }
+.more { display: none; }
 .topbar { grid-area: top; padding-right: 56px; /* room for the pause control */ display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .bookmarks { display: flex; gap: 8px; }
 .bookmark {
@@ -309,6 +310,14 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .topbar .h2 { flex: 1 1 auto; }
   .bookmarks { flex-basis: 100%; }
   .card .actions { margin-top: 6px; }
+  .card .actions [data-back] { display: none; } /* the top-left arrow is the Back control here */
+  .card:not(.expanded) .extra { display: none; }
+  .more {
+    display: block; margin: 8px 0 0; min-height: 36px; padding: 0 10px;
+    font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--steel); background: var(--steel-deep); border: 2px solid var(--ink); cursor: pointer;
+  }
+  .more:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
   .card .actions .btn { min-height: 44px; }
   .majors { padding: 10px; }
   .majors .h3, .hint { display: none; }
@@ -352,6 +361,7 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   }
   .topbar .h2 { font-size: 16px; }
   .bookmark { min-height: 40px; padding: 4px 10px; }
+  .bookmarks { flex-basis: auto; }
   .majors { padding: 10px; max-height: 100%; }
   .majors .h3 { display: none; }
   .nation-list { display: grid; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-right: 0; }

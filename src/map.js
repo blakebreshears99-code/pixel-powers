@@ -201,7 +201,7 @@
         }
       }
       for (let x = -ox; x < screen.width; x += SW) ctx.drawImage(map, x, -oys, SW, H * scale);
-      if (oys < 0) { // feather the map's top edge into the open ocean above it
+      if (oys <= 0) { // feather the map's top (Arctic) edge whenever it is on screen
         const g = ctx.createLinearGradient(0, -oys, 0, -oys + 10 * scale);
         g.addColorStop(0, "rgba(24,52,82,1)"); g.addColorStop(1, "rgba(24,52,82,0)");
         ctx.fillStyle = g; ctx.fillRect(0, -oys, screen.width, 10 * scale);

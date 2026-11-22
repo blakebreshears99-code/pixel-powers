@@ -24,6 +24,14 @@
     old.replaceWith(track); // one DOM swap; the new element starts its scroll from the first headline
   }
 
+  // ---------- compact dossier: More / Less ----------
+  $("card-more").addEventListener("click", () => {
+    const open = !$("nation-card").classList.contains("expanded");
+    $("nation-card").classList.toggle("expanded", open);
+    $("card-more").setAttribute("aria-expanded", String(open));
+    $("card-more").textContent = open ? "Fewer details" : "More details";
+  });
+
   // ---------- wire hold: read the headlines without pausing everything ----------
   $("ticker-label").addEventListener("click", () => {
     const held = !$("ticker").classList.contains("held");
@@ -32,7 +40,7 @@
     const tf = getComputedStyle(track).transform;
     const shift = !held ? 0 : tf && tf !== "none" ? -new DOMMatrixReadOnly(tf).m41 : tk.scrollLeft;
     $("ticker").classList.toggle("held", held);
-    $("ticker-label").setAttribute("aria-label", held ? "Resume headlines" : "Hold headlines");
+    $("ticker-label").setAttribute("aria-pressed", String(held));
     $("ticker-label").dataset.state = held ? "Held" : "";
     if (held) tk.scrollLeft = shift; // the held strip shows the same headline that was moving past
     $("ticker-label").title = held ? "Resume the headlines" : "Hold the headlines";
@@ -618,7 +626,7 @@
     // Arrow/Home/End steer through the visible screen's main buttons (not text fields or option groups)
     if (document.activeElement?.matches("input, .seg button")) return;
     const list = [...(current === "menu" ? screens.menu.querySelectorAll(".btn")
-      : screens[current].querySelectorAll(".nation, .btn:not([disabled]):not([hidden])"))];
+      : screens[current].querySelectorAll(".nation, .btn:not([disabled]):not([hidden])"))].filter(el => el.offsetParent !== null);
     const i = list.indexOf(document.activeElement);
     const idle = !document.activeElement || document.activeElement === body || document.activeElement === document.documentElement;
     if (i < 0 && !idle) return;
