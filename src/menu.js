@@ -177,15 +177,16 @@
     });
     const find = $("find-nation");
     const findMsg = $("find-msg");
+    const lowerNames = WM.nations.map(n => n[0].toLowerCase());
     const pickTyped = () => {
       const q = find.value.trim().toLowerCase();
       if (!q) { findMsg.textContent = ""; return; }
       // exact name first, then a unique prefix ("swe" -> Sweden)
-      let id = WM.nations.findIndex(n => n[0].toLowerCase() === q);
+      let id = lowerNames.indexOf(q);
       if (id < 0) {
         let count = 0, only = -1;
         for (let i = 0; i < WM.nations.length; i++)
-          if (WM.nations[i][0].toLowerCase().startsWith(q)) { count++; only = i; }
+          if (lowerNames[i].startsWith(q)) { count++; only = i; }
         if (count === 1) id = only;
         else if (count > 1) { findMsg.textContent = count + " nations start with that - type a few more letters."; return; }
       }
@@ -196,7 +197,7 @@
       findMsg.textContent = "";
       // a suggestion picked from the list arrives as one replacement (not typing), so select it right away;
       // typed text waits for Enter so "Niger" doesn't fire while someone is typing "Nigeria"
-      const exact = WM.nations.some(n => n[0].toLowerCase() === find.value.trim().toLowerCase());
+      const exact = lowerNames.includes(find.value.trim().toLowerCase());
       if (e.inputType === "insertReplacementText" || (e.inputType === undefined && exact)) pickTyped();
     });
     find.addEventListener("keydown", e => { if (e.key === "Enter") pickTyped(); });
@@ -205,6 +206,8 @@
       if (!(id >= 0 && id < WM.nations.length)) return;
       selected = id;
       const name = WM.nations[id][0];
+      findMsg.textContent = "";
+      if (document.activeElement === find && matchMedia("(pointer: coarse)").matches) find.blur();
       const major = NAT.majors.find(n => n.name === name);
       const ideo = ideologyOf(name);
       $("card-plate").style.setProperty("--c", WM.nations[id][1]);
@@ -383,6 +386,8 @@
   const FOCUSABLE = "button:not([disabled]):not([hidden]):not([tabindex='-1']), input:not([disabled]), [tabindex='0']";
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
+      const f = $("find-nation");
+      if (document.activeElement === f && (f.value || $("find-msg").textContent)) { f.value = ""; $("find-msg").textContent = ""; return; }
       if (toast.classList.contains("show")) { clearTimeout(timer); clearTimeout(pending); hideToast(); return; }
       if (current !== "menu") back();
       return;

@@ -226,7 +226,7 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .bookmark { min-height: 44px; padding: 6px 10px; }
   .majors { padding: 10px; }
   .majors .h3, .hint { display: none; }
-  .nation-list { display: flex; overflow-x: auto; gap: 6px; scrollbar-width: none;
+  .nation-list { display: flex; overflow-x: auto; overscroll-behavior-x: contain; gap: 6px; scrollbar-width: none;
     -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); padding-right: 32px; }
   .find { margin-bottom: 8px; }
   .find label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
