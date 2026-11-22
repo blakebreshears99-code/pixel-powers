@@ -140,7 +140,7 @@
     const owner = game.nations[s.owner];
     $("sp-name").textContent = s.name;
     $("sp-no").textContent = String(s.id).padStart(3, "0");
-    $("sp-printed").textContent = "Printed " + game.clock.label();
+    $("sp-printed").textContent = "Dispatched " + dispatchTime();
     $("sp-owner").textContent = owner ? owner.fullName : "Unowned";
     $("sp-owner").style.setProperty("--c", owner ? owner.color : "#555");
     $("sp-cat").textContent = CATEGORY(s.category);
@@ -194,6 +194,7 @@
     renderQueue();
   }
   $("c-build-tab").addEventListener("click", () => setBuildTab(!building()));
+  $("cb-close").addEventListener("click", () => { setBuildTab(false); $("c-build-tab").focus(); });
   document.querySelectorAll("#c-build [data-build]").forEach(b => b.addEventListener("click", () => {
     buildType = b.dataset.build;
     document.querySelectorAll("#c-build [data-build]").forEach(x => x.setAttribute("aria-checked", String(x === b)));
@@ -232,7 +233,7 @@
       li.querySelector(".cq-what").textContent = s ? s.name : "?"; // the icon says what; the room goes to where
       li.title = NAMES[p.type] + " - " + (s ? s.name : "?");
       li.querySelector(".ic").setAttribute("aria-label", NAMES[p.type]); li.querySelector(".ic").removeAttribute("aria-hidden");
-      li.querySelector(".cq-days").textContent = days ? days + "d" : "waiting";
+      li.querySelector(".cq-days").textContent = share ? share + " civ \u00b7 " + days + "d" : "waiting";
       const x = document.createElement("button");
       x.type = "button"; x.className = "cq-x"; x.textContent = "\u00d7";
       x.setAttribute("aria-label", "Cancel " + NAMES[p.type] + " in " + (s ? s.name : "state"));

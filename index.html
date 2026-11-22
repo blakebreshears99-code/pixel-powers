@@ -34,7 +34,7 @@
   <!-- ===== Play: nation select ===== -->
   <section id="play" class="screen" data-screen="play" aria-labelledby="play-h" hidden>
     <header class="topbar">
-      <button type="button" class="top-back" data-back aria-label="Back to menu">&lsaquo;</button>
+      <button type="button" class="top-back" data-back aria-label="Back to menu">&lsaquo; Menu</button>
       <div class="title-block">
         <h2 id="play-h" class="h2" tabindex="-1">Select a nation</h2>
         <p class="hint" id="play-hint">Click any country on the map. Drag to look around.</p>
@@ -67,8 +67,8 @@
         <dt><svg class="ic" aria-hidden="true"><use href="#i-leader"/></svg>Leader</dt><dd id="card-leader">-</dd>
         <dt class="extra"><svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg>Government</dt><dd class="extra" id="card-gov">-</dd>
         <dt class="extra"><svg class="ic" aria-hidden="true"><use href="#i-faction"/></svg>Faction</dt><dd class="extra" id="card-faction">-</dd>
-        <dt><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Civ. factories</dt><dd id="card-civ">-</dd>
-        <dt><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg>Mil. factories</dt><dd id="card-mil">-</dd>
+        <dt><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Civil works</dt><dd id="card-civ">-</dd>
+        <dt><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg>Armament works</dt><dd id="card-mil">-</dd>
         <dt><svg class="ic" aria-hidden="true"><use href="#i-man"/></svg>Manpower</dt><dd id="card-man">-</dd>
         <dt><svg class="ic" aria-hidden="true"><use href="#i-diff"/></svg>Difficulty</dt><dd id="card-diff">-</dd>
       </dl>
@@ -95,8 +95,8 @@
         <li class="pp" title="Political power - spend it on laws and diplomacy (+2 a day)"><svg class="ic" aria-hidden="true"><use href="#i-pp"/></svg><span class="lbl">Pol. power</span><b id="r-pp">0</b></li>
         <li class="stab" title="Stability - how settled your country is"><svg class="ic" aria-hidden="true"><use href="#i-stab"/></svg><span class="lbl">Stability</span><b id="r-stab">0%</b></li>
         <li class="man" title="Manpower - people you can put in uniform"><svg class="ic" aria-hidden="true"><use href="#i-man"/></svg><span class="lbl">Manpower</span><b id="r-man">0</b></li>
-        <li class="civ" title="Civilian factories - build things and trade"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span class="lbl">Civ.</span><b id="r-civ">0</b></li>
-        <li class="mil" title="Military factories - make equipment"><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg><span class="lbl">Mil.</span><b id="r-mil">0</b></li>
+        <li class="civ" title="Civil works - build everything else (up to 15 on each works order)"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span class="lbl">Civ.</span><b id="r-civ">0</b></li>
+        <li class="mil" title="Armament works - make equipment for your forces"><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg><span class="lbl">Mil.</span><b id="r-mil">0</b></li>
       </ul>
         <nav class="cdesk" aria-label="Government departments">
         <button type="button" class="dept" data-dept="politics" disabled aria-label="Politics (coming soon)" title="Politics - coming soon"><svg class="ic" aria-hidden="true"><use href="#i-pp"/></svg><span>Politics</span></button>
@@ -153,7 +153,7 @@
 
     <aside class="panel cbuild" id="c-build" aria-labelledby="cb-h" hidden>
       <div class="cb-stamp" id="cb-stamp" aria-hidden="true">Filed</div>
-      <h3 class="cb-h" id="cb-h"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Construction</h3>
+      <div class="cb-tab"><h3 class="cb-h" id="cb-h"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Construction</h3><button type="button" class="cb-close" id="cb-close" aria-label="Close construction" title="Close (B or Esc)">&times;</button></div>
       <div class="cb-pick" role="radiogroup" aria-label="Building">
         <button type="button" role="radio" aria-checked="true" data-build="civ" class="civ"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span>Civil works</span></button>
         <button type="button" role="radio" aria-checked="false" data-build="mil" class="mil"><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg><span>Armament works</span></button>
@@ -169,7 +169,7 @@
 
     <aside class="cstate printer" id="state-panel" aria-labelledby="sp-name" hidden>
       <div class="slot" aria-hidden="true"><i></i></div>
-      <button type="button" class="close" id="sp-close" aria-label="Tear off and close the state report" title="Tear off">Tear</button>
+      <button type="button" class="close" id="sp-close" aria-label="Tear off and close the state report" title="Tear off and close (Esc)">Tear &times;</button>
       <div class="feed">
         <article class="sheet">
           <p class="memo"><span>State report</span><span>No. <b id="sp-no">-</b></span></p>
@@ -180,11 +180,11 @@
       <dl class="stats paper-stats">
         <dt><svg class="ic" aria-hidden="true"><use href="#i-city"/></svg>Type</dt><dd id="sp-cat">-</dd>
         <dt><svg class="ic" aria-hidden="true"><use href="#i-pop"/></svg>Population</dt><dd id="sp-pop">-</dd>
-        <dt><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Civ. factories</dt><dd id="sp-civ">-</dd>
-        <dt><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg>Mil. factories</dt><dd id="sp-mil">-</dd>
+        <dt><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Civil works</dt><dd id="sp-civ">-</dd>
+        <dt><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg>Armament works</dt><dd id="sp-mil">-</dd>
         <dt><svg class="ic" aria-hidden="true"><use href="#i-infra"/></svg>Infrastructure</dt><dd id="sp-infra">-</dd>
         <dt><svg class="ic" aria-hidden="true"><use href="#i-vp"/></svg>Victory points</dt><dd id="sp-vp">-</dd>
-        <dt><svg class="ic" aria-hidden="true"><use href="#i-city"/></svg>Building slots</dt><dd id="sp-slots">-</dd>
+        <dt><svg class="ic" aria-hidden="true"><use href="#i-city"/></svg>Works capacity</dt><dd id="sp-slots">-</dd>
       </dl>
           <div class="paper-stamp" aria-hidden="true">Classified</div>
           <p class="paper-foot" aria-hidden="true">Ministry of War &middot; Records office</p>
