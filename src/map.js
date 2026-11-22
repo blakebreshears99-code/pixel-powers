@@ -268,6 +268,14 @@
       }
       stepPlane(dt);
       draw();
+      // nothing left that can move: stop scheduling frames until something wakes the loop
+      if (!autoScroll && panTarget === null && !plane.on && !showPlanes && !showCapitals) return;
+      rafId = requestAnimationFrame(frame);
+    }
+    // restart the frame loop if it went idle (no-op while paused or already running)
+    function wake() {
+      if (destroyed || paused || rafId) return;
+      last = performance.now();
       rafId = requestAnimationFrame(frame);
     }
     function setPaused(v) {
@@ -276,6 +284,7 @@
       if (paused) {
         if (rafId) cancelAnimationFrame(rafId);
         rafId = 0;
+        if (panTarget !== null) { offset = wrap(panTarget); panTarget = null; force = true; draw(); }
         if (resizePending) { resizePending = false; resize(); } // don't lose a resize that was waiting on the loop
       } else if (!rafId) {
         // fold a queued paused-mode resize into the loop so it applies before the single draw
@@ -303,12 +312,12 @@
         if (speed !== undefined) speedMul = speed;
         if (capitals !== undefined) showCapitals = capitals;
         if (planes !== undefined) { showPlanes = planes; if (!planes) { plane.on = false; plane.trail = []; } }
-        force = true; draw();
+        force = true; draw(); wake();
       },
       isPaused() { return paused; },
       // --- settings ---
       // --- screens ---
-      setAutoScroll(v) { autoScroll = v; },
+      setAutoScroll(v) { autoScroll = v; wake(); },
       // Nation id under a viewport point (CSS px), or -1 for sea/ice.
       pick(clientX, clientY) {
         const mx = Math.floor(wrap((clientX * dpr + lastOx) / scale));
@@ -331,7 +340,7 @@
         if (lat !== undefined) focusLat = Math.max(-20, Math.min(62, lat));
         const target = wrap((lon + 180) * PX_PER_DEG - viewW / 2);
         if (paused) { offset = target; panTarget = null; force = true; draw(); }
-        else panTarget = target;
+        else { panTarget = target; wake(); }
       },
       resetView() { focusLat = 32; panTarget = null; force = true; draw(); },
       // Rough centre of a nation (lon, lat); averages on the unit circle so date-line nations work.

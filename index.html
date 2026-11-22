@@ -27,7 +27,7 @@
       <button type="button" class="btn" data-go="quit"><span>Quit</span></button>
     </nav>
   </main>
-  <div id="ticker" role="region" aria-label="1936 headlines" title="Hover to pause the headlines"><div class="ticker-track"></div></div>
+  <div id="ticker" role="region" aria-label="1936 headlines" title="Hover to pause the headlines"><b id="ticker-label">World</b><div class="ticker-track"></div></div>
 
   <!-- ===== Play: nation select ===== -->
   <section id="play" class="screen" data-screen="play" aria-labelledby="play-h" hidden>
@@ -57,6 +57,8 @@
     </aside>
 
     <article class="panel card" id="nation-card">
+      <div class="dossier-tab" aria-hidden="true">Dossier <b id="tab-tag">---</b></div>
+      <div class="stamp" id="stamp" aria-hidden="true">Eyes only</div>
       <div class="card-head">
         <div class="plate" id="card-plate"><span id="card-tag">---</span></div>
         <div>
@@ -74,12 +76,12 @@
         <dt>Manpower</dt><dd id="card-man">-</dd>
         <dt>Difficulty</dt><dd id="card-diff">-</dd>
       </dl>
-      <p class="blurb" id="card-blurb">Pick a nation to lead from 1936.</p>
-      <p class="soon" id="start-note">Campaign map coming soon - Start unlocks with it.</p>
+      <p class="blurb"><span id="card-blurb" class="sr">Pick a nation to lead from 1936.</span><span id="blurb-type" aria-hidden="true">Pick a nation to lead from 1936.</span><i class="caret" aria-hidden="true"></i></p>
+      <p class="soon" id="start-note">The campaign map is the next build - Start files your orders for it.</p>
       </div>
       <div class="actions">
         <button type="button" class="btn" data-back><span>Back</span></button>
-        <button type="button" class="btn primary" id="start-game" disabled aria-describedby="start-note"><span>Start</span></button>
+        <button type="button" class="btn primary" id="start-game" aria-describedby="start-note"><span>Start</span></button>
       </div>
     </article>
   </section>
@@ -142,6 +144,12 @@
             <button type="button" role="radio" data-value="off">Off</button>
           </div>
         </div>
+        <div class="opt"><span id="opt-sound-l">Sound</span>
+          <div class="seg" role="radiogroup" aria-labelledby="opt-sound-l" data-setting="sound">
+            <button type="button" role="radio" data-value="on">On</button>
+            <button type="button" role="radio" data-value="off">Off</button>
+          </div>
+        </div>
         <div class="opt"><span id="opt-news-l">News ticker</span>
           <div class="seg" role="radiogroup" aria-labelledby="opt-news-l" data-setting="ticker">
             <button type="button" role="radio" data-value="on">On</button>
@@ -191,6 +199,7 @@
 
   <script src="src/worldmap.js" defer></script>
   <script src="src/nations.js" defer></script>
+  <script src="src/sound.js" defer></script>
   <script src="src/map.js" defer></script>
   <script src="src/menu.js" defer></script>
 </body>

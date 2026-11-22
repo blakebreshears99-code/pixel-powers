@@ -1,6 +1,26 @@
 (function () {
   const $ = id => document.getElementById(id);
+  const HEADLINES = [
+    "RHINELAND REMILITARISED", "CIVIL WAR ERUPTS IN SPAIN", "ITALIAN FORCES ENTER ADDIS ABABA",
+    "OLYMPIC GAMES OPEN IN BERLIN", "LEAGUE OF NATIONS LIFTS SANCTIONS", "FIVE-YEAR PLAN TARGETS RAISED",
+    "NAVAL TREATY TALKS COLLAPSE", "NEW AIRLINER ENTERS SERVICE", "ROOSEVELT RE-ELECTED IN LANDSLIDE",
+  ];
+
   const body = document.body;
+
+  // ---------- news ticker content (world headlines, or the selected nation's wire) ----------
+  function setHeadlines(list, label) {
+    const track = document.querySelector(".ticker-track");
+    $("ticker-label").textContent = label;
+    track.textContent = "";
+    for (let copy = 0; copy < 2; copy++) // doubled so the loop is seamless; only the first copy is read aloud
+      list.forEach(h => {
+        const s = document.createElement("span");
+        s.textContent = h;
+        if (copy) s.setAttribute("aria-hidden", "true");
+        track.appendChild(s);
+      });
+  }
 
   // ---------- toast ----------
   const toast = $("toast");
@@ -24,9 +44,10 @@
   // ---------- settings: validated against the allowed values, safe if storage is blocked ----------
   const ALLOWED = {
     speed: ["0.5", "1", "2"], motion: ["auto", "on", "off"],
-    capitals: ["on", "off"], planes: ["on", "off"], ticker: ["on", "off"],
+    capitals: ["on", "off"], planes: ["on", "off"], ticker: ["on", "off"], sound: ["on", "off"],
   };
-  const settings = { speed: "1", motion: "auto", capitals: "on", planes: "on", ticker: "on" };
+  const settings = { speed: "1", motion: "auto", capitals: "on", planes: "on", ticker: "on", sound: "on" };
+  const sfx = window.PixelSound || { setEnabled() {}, click() {}, tick() {}, horn() {} };
   try {
     const stored = JSON.parse(localStorage.getItem("pp.settings") || "{}");
     if (stored && typeof stored === "object")
@@ -73,6 +94,7 @@
 
   function applySettings(changed) {
     body.classList.toggle("no-ticker", settings.ticker === "off");
+    sfx.setEnabled(settings.sound === "on");
     if (map) {
       map.configure({
         speed: Number(settings.speed),
@@ -136,7 +158,7 @@
   const focusTarget = {};
 
   // ---------- Play: nation select ----------
-  let selected = -1;
+  let selected = -1, userPicked = true;
   if (hasData) {
     const NAT = window.NATIONS, WM = window.WORLDMAP;
     const indexOf = name => (map ? map.nationIndex(name) : WM.nations.findIndex(n => n[0] === name));
@@ -211,7 +233,12 @@
       const major = NAT.majors.find(n => n.name === name);
       const ideo = ideologyOf(name);
       $("card-plate").style.setProperty("--c", WM.nations[id][1]);
-      $("card-tag").textContent = major ? major.tag : name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase();
+      const tag = major ? major.tag : name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase();
+      $("card-tag").textContent = tag;
+      $("tab-tag").textContent = tag;
+      stampCard("Eyes only", false);
+      if (selected !== -1 && userPicked) sfx.click();
+      setHeadlines(major?.news || NAT.minorNews.map(h => h.replace("{N}", name.toUpperCase())), tag + " wire");
       $("card-name").textContent = name;
       $("card-ideo").textContent = NAT.ideologyLabel[ideo];
       $("card-ideo").className = "ideo " + ideo;
@@ -223,18 +250,18 @@
         $("card-mil").textContent = major.mil;
         $("card-man").textContent = major.manpower;
         setPips(major.difficulty);
-        $("card-blurb").textContent = major.blurb;
+        typeBlurb(major.blurb);
       } else {
         // minor nations: rough figures scaled from land area
-        const area = map ? map.areaOf(id) : 0;
+        const area = map ? map.areaOf(id) : null; // land area comes from the map; unknown without it
         $("card-leader").textContent = "-";
         $("card-gov").textContent = "Minor nation";
         $("card-faction").textContent = "None";
-        $("card-civ").textContent = Math.max(1, Math.round(Math.sqrt(area) / 4));
-        $("card-mil").textContent = Math.max(1, Math.round(Math.sqrt(area) / 9));
-        $("card-man").textContent = Math.max(0.1, area / 9000).toFixed(1) + "M";
+        $("card-civ").textContent = area === null ? "-" : Math.max(1, Math.round(Math.sqrt(area) / 4));
+        $("card-mil").textContent = area === null ? "-" : Math.max(1, Math.round(Math.sqrt(area) / 9));
+        $("card-man").textContent = area === null ? "-" : Math.max(0.1, area / 9000).toFixed(1) + "M";
         setPips(4);
-        $("card-blurb").textContent = "A smaller power. Survive, pick a side, or carve out your own path.";
+        typeBlurb("A smaller power. Survive, pick a side, or carve out your own path.");
       }
       majorList.querySelectorAll(".nation").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.id) === id)));
       majorList.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
@@ -244,6 +271,29 @@
         const c = major?.capital || map.centreOf(id);
         if (c) map.panTo(c[0], c[1]);
       }
+    }
+    // typewriter blurb: screen readers get the full text at once (#card-blurb), the eye gets the typing
+    let typing = 0;
+    function typeBlurb(text) {
+      $("card-blurb").textContent = text;
+      const out = $("blurb-type"), wrap = out.parentElement;
+      clearInterval(typing);
+      wrap.classList.remove("done");
+      if (body.classList.contains("paused")) { out.textContent = text; wrap.classList.add("done"); return; }
+      let i = 0;
+      out.textContent = "";
+      typing = setInterval(() => {
+        i += 2;
+        out.textContent = text.slice(0, i);
+        if (i % 6 === 0) sfx.tick();
+        if (i >= text.length) { clearInterval(typing); wrap.classList.add("done"); }
+      }, 28);
+    }
+    function stampCard(text, approved) {
+      const st = $("stamp");
+      st.textContent = text;
+      st.classList.toggle("approved", approved);
+      st.classList.remove("hit"); void st.offsetWidth; st.classList.add("hit");
     }
     function setPips(n) {
       const labels = ["", "Easy", "Normal", "Hard", "Very hard"];
@@ -256,6 +306,13 @@
       d.append(pips, " " + labels[n]);
     }
 
+
+    $("start-game").addEventListener("click", () => {
+      if (selected < 0) return;
+      sfx.horn();
+      stampCard("Orders issued", true);
+      say("Orders filed for " + WM.nations[selected][0] + ". The campaign map is the next build - you'll take command there.");
+    });
 
     // map: tap to select, drag to pan (Play screen only)
     const canvas = $("world");
@@ -290,10 +347,14 @@
 
     onEnter.play = () => {
       map?.setAutoScroll(false);
+      userPicked = false;
       select(selected >= 0 ? selected : indexOf("Germany"));
+      userPicked = true;
     };
     focusTarget.play = () => majorList.querySelector('[aria-pressed="true"]') || find;
     onLeave.play = () => {
+      clearInterval(typing);
+      setHeadlines(HEADLINES, "World");
       if (drag) { try { canvas.releasePointerCapture(drag.id); } catch (e) { /* already released */ } drag = null; }
       canvas.classList.remove("dragging");
       canvas.style.cursor = "";
@@ -418,19 +479,7 @@
   });
 
   // ---------- news ticker (1936 headlines) ----------
-  const HEADLINES = [
-    "RHINELAND REMILITARISED", "CIVIL WAR ERUPTS IN SPAIN", "ITALIAN FORCES ENTER ADDIS ABABA",
-    "OLYMPIC GAMES OPEN IN BERLIN", "LEAGUE OF NATIONS LIFTS SANCTIONS", "FIVE-YEAR PLAN TARGETS RAISED",
-    "NAVAL TREATY TALKS COLLAPSE", "NEW AIRLINER ENTERS SERVICE", "ROOSEVELT RE-ELECTED IN LANDSLIDE",
-  ];
-  const track = document.querySelector(".ticker-track");
-  for (let copy = 0; copy < 2; copy++) // doubled so the loop is seamless; only the first copy is read aloud
-    HEADLINES.forEach(h => {
-      const s = document.createElement("span");
-      s.textContent = h;
-      if (copy) s.setAttribute("aria-hidden", "true");
-      track.appendChild(s);
-    });
+  setHeadlines(HEADLINES, "World");
 
   syncSegs();
   applySettings();
