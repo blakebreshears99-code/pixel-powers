@@ -630,7 +630,8 @@
     const list = [...(current === "menu" ? screens.menu.querySelectorAll(".btn")
       : screens[current].querySelectorAll(".nation, .btn:not([disabled]):not([hidden])"))].filter(el => el.offsetParent !== null);
     const i = list.indexOf(document.activeElement);
-    const idle = !document.activeElement || document.activeElement === body || document.activeElement === document.documentElement;
+    const idle = !document.activeElement || document.activeElement === body || document.activeElement === document.documentElement
+      || document.activeElement.matches(".h2[tabindex='-1']"); // a screen heading counts as "nothing picked yet"
     if (i < 0 && !idle) return;
     let next = null;
     const strip = document.activeElement?.classList.contains("nation") ? document.activeElement.closest("ul") : null;
