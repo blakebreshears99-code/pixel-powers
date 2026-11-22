@@ -89,6 +89,54 @@
     </article>
   </section>
 
+  <!-- ===== Campaign ===== -->
+  <section id="campaign" class="screen" data-screen="campaign" aria-labelledby="c-name" hidden>
+    <header class="cbar">
+      <div class="cnation">
+        <div class="plate" id="c-plate"><span id="c-tag">---</span></div>
+        <div>
+          <h2 class="cname" id="c-name">Nation</h2>
+          <span class="ideo" id="c-ideo">-</span>
+        </div>
+      </div>
+      <ul class="cres" aria-label="Resources">
+        <li title="Civilian factories: build things and trade"><b id="r-civ">0</b><small>Civ. factories</small></li>
+        <li title="Military factories: make equipment for your forces"><b id="r-mil">0</b><small>Mil. factories</small></li>
+        <li title="Manpower: people you can put in uniform under your conscription law"><b id="r-man">0</b><small>Manpower</small></li>
+        <li title="Political power: spend it on laws, advisors and diplomacy"><b id="r-pp">0</b><small>Political power</small></li>
+        <li title="Stability: how settled your country is"><b id="r-stab">0%</b><small>Stability</small></li>
+      </ul>
+      <div class="cclock">
+        <output id="c-date" aria-live="off">00:00, 1 Jan 1936</output>
+        <div class="speeds" role="group" aria-label="Game speed">
+          <button type="button" id="c-pause" aria-pressed="true" aria-label="Resume" title="Pause / resume (Space)"><i aria-hidden="true"></i></button>
+          <button type="button" data-speed="1" aria-pressed="true" title="Speed 1 (key 1)">1</button>
+          <button type="button" data-speed="2" aria-pressed="false" title="Speed 2 (key 2)">2</button>
+          <button type="button" data-speed="3" aria-pressed="false" title="Speed 3 (key 3)">3</button>
+        </div>
+      </div>
+      <button type="button" class="cmenu" id="c-menu" title="Leave the campaign (saving comes later)">Exit</button>
+    </header>
+
+    <p class="cpaused" aria-hidden="true">Paused</p>
+
+    <aside class="panel card cstate" id="state-panel" aria-labelledby="sp-name" hidden>
+      <div class="dossier-tab" aria-hidden="true">State dossier</div>
+      <button type="button" class="close" id="sp-close" aria-label="Close state dossier">&times;</button>
+      <h3 class="card-name" id="sp-name">State</h3>
+      <p class="owner" id="sp-owner">Owner</p>
+      <p class="yours" id="sp-yours" hidden>Your territory</p>
+      <dl class="stats">
+        <dt>Type</dt><dd id="sp-cat">-</dd>
+        <dt>Population</dt><dd id="sp-pop">-</dd>
+        <dt>Civ. factories</dt><dd id="sp-civ">-</dd>
+        <dt>Mil. factories</dt><dd id="sp-mil">-</dd>
+        <dt>Infrastructure</dt><dd id="sp-infra">-</dd>
+        <dt>Victory points</dt><dd id="sp-vp">-</dd>
+      </dl>
+    </aside>
+  </section>
+
   <!-- ===== Load ===== -->
   <section id="load" class="screen" data-screen="load" hidden>
     <div class="panel dialog" role="dialog" aria-modal="true" aria-labelledby="load-h">
@@ -199,6 +247,10 @@
   <script src="src/nations.js" defer></script>
   <script src="src/sound.js" defer></script>
   <script src="src/map.js" defer></script>
+  <script src="src/game/clock.js" defer></script>
+  <script src="src/game/game.js" defer></script>
+  <script src="src/game/start1936.js" defer></script>
   <script src="src/menu.js" defer></script>
+  <script src="src/campaign.js" defer></script>
 </body>
 </html>

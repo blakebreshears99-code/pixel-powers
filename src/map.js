@@ -23,28 +23,32 @@
     return owner;
   }
 
-  // Overlay for one nation: translucent fill plus a bright 1px border, cropped to the nation's bounds.
-  function buildHighlight(owner, id) {
+  // Overlay for one region: translucent fill plus a bright 1px border, cropped to its bounds.
+  // grid holds one id per cell; shift > 0 means a coarser grid (a cell covers 2^shift map pixels).
+  function buildHighlight(grid, id, shift = 0, fill = 34) {
+    const gw = W >> shift, gh = H >> shift;
     let x0 = W, x1 = -1, y0 = H, y1 = -1;
-    for (let y = 0; y < H; y++) {
-      const row = y * W;
-      for (let x = 0; x < W; x++)
-        if (owner[row + x] === id) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+    for (let y = 0; y < gh; y++) {
+      const row = y * gw;
+      for (let x = 0; x < gw; x++)
+        if (grid[row + x] === id) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
     }
+    if (x1 < 0) return null;
+    x0 <<= shift; y0 <<= shift; x1 = ((x1 + 1) << shift) - 1; y1 = Math.min(H - 1, ((y1 + 1) << shift) - 1);
+    const cell = (x, y) => grid[(Math.min(gh - 1, Math.max(0, y >> shift))) * gw + ((((x % W) + W) % W) >> shift)];
     if (x1 < 0) return null;
     const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
     const c = document.createElement("canvas");
     c.width = cw; c.height = ch;
     const g = c.getContext("2d");
     const img = g.createImageData(cw, ch), d = img.data;
-    const at = (x, y) => owner[Math.min(H - 1, Math.max(0, y)) * W + ((x + W) % W)];
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
-        if (owner[y * W + x] !== id) continue;
-        const edge = at(x + 1, y) !== id || at(x - 1, y) !== id || at(x, y + 1) !== id || at(x, y - 1) !== id;
+        if (cell(x, y) !== id) continue;
+        const edge = cell(x + 1, y) !== id || cell(x - 1, y) !== id || cell(x, y + 1) !== id || cell(x, y - 1) !== id;
         const k = ((y - y0) * cw + (x - x0)) * 4;
         d[k] = d[k + 1] = d[k + 2] = 255;
-        d[k + 3] = edge ? 235 : 34; // light tint keeps the provinces readable
+        d[k + 3] = edge ? 235 : fill; // light tint keeps the provinces readable
       }
     g.putImageData(img, 0, 0);
     return { canvas: c, x: x0, y: y0 };
@@ -249,6 +253,7 @@
     let fontReady = !document.fonts;   // set once the pixel font has loaded
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
+    let stateGrid = null, stateShift = 0, stateHighlight = null; // campaign: per-pixel states and the clicked one
     let zoom = 0; // CSS pixels per map pixel (2 = HOI4-like close view); 0 = whole world from the overview image
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, ready = false, rafId = 0;
@@ -342,6 +347,11 @@
       if (names.length && !ambient) drawNames(ox, oys, SW);
       if (highlightCanvas) {
         const hc = highlightCanvas, hx = hc.x * scale, hy = hc.y * scale - oys, hw = hc.canvas.width * scale, hh = hc.canvas.height * scale;
+        for (let x = -ox - SW; x < screen.width; x += SW)
+          if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(hc.canvas, x + hx, hy, hw, hh);
+      }
+      if (stateHighlight) {
+        const hc = stateHighlight, hx = hc.x * scale, hy = hc.y * scale - oys, hw = hc.canvas.width * scale, hh = hc.canvas.height * scale;
         for (let x = -ox - SW; x < screen.width; x += SW)
           if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(hc.canvas, x + hx, hy, hw, hh);
       }
@@ -538,6 +548,29 @@
         if (my < 0 || my >= H) return -1;
         const o = owner[my * W + mx];
         return o >= 0 ? o : -1;
+      },
+      // ---- states (campaign) ----
+      // WORLDSTATES: uint16 runs of 1-based state indices on a grid stateScale times coarser than the map
+      loadStates(ws) {
+        if (!ws || stateGrid) return !!stateGrid;
+        const shift = Math.log2(ws.stateScale || 1) | 0, gw = W >> shift, gh = H >> shift;
+        const bytes = Uint8Array.from(atob(ws.stateRle), ch => ch.charCodeAt(0));
+        const runs = new Uint16Array(bytes.buffer, 0, bytes.length >> 1);
+        const g = new Uint16Array(gw * gh);
+        for (let i = 0, k = 0; i < runs.length && k < g.length; i += 2) { g.fill(runs[i], k, k + runs[i + 1]); k += runs[i + 1]; }
+        stateGrid = g; stateShift = shift;
+        return true;
+      },
+      // 1-based state index under a screen point, or 0
+      stateAt(clientX, clientY) {
+        if (!stateGrid) return 0;
+        const mx = Math.floor(wrap((clientX * dpr + lastOx) / scale)), my = Math.floor((clientY * dpr + lastOys) / scale);
+        if (my < 0 || my >= H) return 0;
+        return stateGrid[(my >> stateShift) * (W >> stateShift) + (mx >> stateShift)] || 0;
+      },
+      setStateHighlight(index) {
+        stateHighlight = index > 0 && stateGrid ? buildHighlight(stateGrid, index, stateShift, 70) : null;
+        force = true; draw();
       },
       setHighlight(id, label) {
         highlightLabel = id >= 0 && label ? { text: String(label.text).toUpperCase(), lon: label.lon, lat: label.lat } : null;

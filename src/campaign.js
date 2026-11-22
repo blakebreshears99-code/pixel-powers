@@ -1,0 +1,192 @@
+// Campaign screen: top bar (nation, resources, clock), map clicks on states, state panel.
+// The rules live in src/game/*.js; this file only connects them to the page.
+(function () {
+  const app = window.PPApp, WM = window.WORLDMAP;
+  if (!app || !WM || !window.PPGame) return;
+  const $ = id => document.getElementById(id);
+  const map = app.map, canvas = $("world"), screen = $("campaign");
+  let game = null, rafId = 0, last = 0, selectedState = 0, statesReady = null;
+
+  // ---------- states are loaded only when a campaign starts ----------
+  function loadStates() {
+    if (window.WORLDSTATES) return Promise.resolve(window.WORLDSTATES);
+    if (statesReady) return statesReady;
+    const src = WM.source === "hoi4" ? "local/hoi4/worldstates.js" : "src/worldstates.js";
+    statesReady = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = () => (window.WORLDSTATES ? resolve(window.WORLDSTATES) : reject(new Error("no state data")));
+      s.onerror = () => { statesReady = null; reject(new Error("could not load " + src)); };
+      document.head.appendChild(s);
+    });
+    return statesReady;
+  }
+
+  // ---------- formatting ----------
+  const big = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(Math.round(n));
+  const pct = v => Math.round(v * 100) + "%";
+  const IDEO = { democratic: "Democratic", fascist: "Fascist", communist: "Communist", nonaligned: "Non-aligned" };
+  const CATEGORY = s => (s || "").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()) || "-";
+
+  // ---------- start ----------
+  async function begin(nationId) {
+    let ws;
+    try { ws = await loadStates(); } catch (e) { console.error(e); app.toast("State data failed to load - reload and try again."); return; }
+    map.loadStates(ws);
+    const start = (window.PP_STARTS || {})["1936"];
+    game = window.PPGame.createGame({ map: WM, states: ws.states, start, player: nationId, estimate: app.estimate });
+    game.onDay(renderBar);
+    const p = game.player;
+    $("c-name").textContent = p.fullName;
+    $("c-tag").textContent = p.tag;
+    $("c-plate").style.setProperty("--c", p.color);
+    const ideo = $("c-ideo");
+    ideo.textContent = IDEO[p.ideology] || p.ideology;
+    ideo.className = "ideo " + p.ideology;
+    closePanel();
+    renderBar();
+    app.show("campaign");
+  }
+
+  // ---------- top bar ----------
+  function renderBar() {
+    if (!game) return;
+    const r = game.resources(game.player.id);
+    $("r-civ").textContent = r.civ;
+    $("r-mil").textContent = r.mil;
+    $("r-man").textContent = big(r.manpower);
+    $("r-pp").textContent = Math.floor(r.politicalPower);
+    $("r-stab").textContent = pct(r.stability);
+    $("c-date").textContent = game.clock.label();
+  }
+  function renderSpeed() {
+    $("c-pause").setAttribute("aria-pressed", String(game.paused));
+    $("c-pause").setAttribute("aria-label", game.paused ? "Resume" : "Pause");
+    document.querySelectorAll("#campaign [data-speed]").forEach(b =>
+      b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === game.speed)));
+    screen.classList.toggle("is-paused", game.paused);
+  }
+  function setPaused(p) {
+    game.setPaused(p);
+    renderSpeed();
+    if (!p) run();
+  }
+
+  // ---------- time ----------
+  function frame(t) {
+    rafId = 0;
+    if (!game || app.current !== "campaign" || game.paused || document.hidden) return;
+    const dt = last ? (t - last) / 1000 : 0;
+    last = t;
+    if (game.step(dt)) { $("c-date").textContent = game.clock.label(); if (selectedState) renderPanel(); }
+    rafId = requestAnimationFrame(frame);
+  }
+  function run() { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && game && !game.paused) run(); });
+
+  // ---------- state panel ----------
+  function renderPanel() {
+    const s = game.states[selectedState - 1];
+    if (!s) return;
+    const owner = game.nations[s.owner];
+    $("sp-name").textContent = s.name;
+    $("sp-owner").textContent = owner ? owner.fullName : "Unowned";
+    $("sp-owner").style.setProperty("--c", owner ? owner.color : "#555");
+    $("sp-cat").textContent = CATEGORY(s.category);
+    $("sp-pop").textContent = s.manpower ? big(s.manpower) : "-";
+    $("sp-civ").textContent = game.hasIndustry ? s.civ : "-";
+    $("sp-mil").textContent = game.hasIndustry ? s.mil : "-";
+    $("sp-infra").textContent = s.infra ? s.infra + " / 5" : "-";
+    const vp = (s.vp || []).reduce((a, [, v]) => a + v, 0);
+    $("sp-vp").textContent = vp || "-";
+    $("sp-yours").hidden = !owner || owner.id !== game.player.id;
+  }
+  function openPanel(index) {
+    selectedState = index;
+    map.setStateHighlight(index);
+    renderPanel();
+    $("state-panel").hidden = false;
+  }
+  function closePanel() {
+    selectedState = 0;
+    $("state-panel").hidden = true;
+    map?.setStateHighlight(0);
+  }
+
+  // ---------- map: tap a state, drag to pan ----------
+  let drag = null;
+  canvas.addEventListener("pointerdown", e => {
+    if (app.current !== "campaign" || !e.isPrimary || e.button !== 0 || drag) return;
+    drag = { x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY, moved: false, id: e.pointerId };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (app.current !== "campaign") return;
+    if (drag && drag.id === e.pointerId) {
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; canvas.classList.add("dragging"); }
+      if (drag.moved) { map.panBy(e.clientX - drag.last, e.clientY - drag.lastY); drag.last = e.clientX; drag.lastY = e.clientY; }
+      return;
+    }
+    canvas.style.cursor = map.stateAt(e.clientX, e.clientY) ? "pointer" : "grab";
+  });
+  const endDrag = e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const tap = !drag.moved;
+    drag = null;
+    canvas.classList.remove("dragging");
+    if (tap && e.type === "pointerup" && app.current === "campaign") {
+      const index = map.stateAt(e.clientX, e.clientY);
+      if (index) { app.sfx.click(); openPanel(index); } else closePanel();
+    }
+  };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  // ---------- controls ----------
+  $("c-pause").addEventListener("click", () => setPaused(!game.paused));
+  document.querySelectorAll("#campaign [data-speed]").forEach(b => b.addEventListener("click", () => {
+    game.setSpeed(Number(b.dataset.speed));
+    setPaused(false);
+  }));
+  $("sp-close").addEventListener("click", closePanel);
+  $("c-menu").addEventListener("click", () => { setPaused(true); app.back(); });
+  document.addEventListener("keydown", e => {
+    if (app.current !== "campaign" || !game) return;
+    if (e.target.closest && e.target.closest("input, textarea")) return;
+    if (e.key === "Escape") { if (!$("state-panel").hidden) closePanel(); return; }
+    if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
+    else if (e.key === "1" || e.key === "2" || e.key === "3") { game.setSpeed(Number(e.key)); setPaused(false); }
+  });
+
+  // ---------- screen enter / leave ----------
+  app.onEnter.campaign = () => {
+    if (!game) return;
+    map.setAutoScroll(false);
+    map.setAmbient(false);
+    map.setZoom(2);
+    map.setHighlight(-1);
+    const c = map.centreOf(game.player.id);
+    if (c) map.panTo(c[0], c[1]);
+    app.setHeadlines(["1 JANUARY 1936 - YOUR GOVERNMENT AWAITS ORDERS", "PRESS SPACE TO START THE CLOCK, 1-3 TO SET THE SPEED",
+      "CLICK ANY STATE ON THE MAP FOR ITS DOSSIER"], game.player.tag + " wire");
+    renderBar();
+    renderSpeed();
+  };
+  app.focusTarget.campaign = () => $("c-pause");
+  app.onLeave.campaign = () => {
+    if (game) game.setPaused(true);
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    closePanel();
+    canvas.style.cursor = "";
+  };
+
+  window.PPCampaign = { begin, get game() { return game; } };
+
+  // dev shortcut for screenshots/tests: index.html?campaign=Germany starts that nation's campaign directly
+  const dev = new URLSearchParams(location.search).get("campaign");
+  if (dev) {
+    const id = WM.nations.findIndex(n => n[0].toLowerCase() === dev.toLowerCase() || (n[2] || "").toLowerCase() === dev.toLowerCase());
+    if (id >= 0) begin(id).then(() => { if (new URLSearchParams(location.search).has("state")) openPanel(game.states.findIndex(s => s.id === Number(new URLSearchParams(location.search).get("state"))) + 1); });
+  }
+})();

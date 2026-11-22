@@ -383,3 +383,63 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
   .screen:not([hidden]) { animation: none; }
   body:not(.motion-ok) .ticker-track { animation: none; }
 }
+
+/* ---------- Campaign: top bar (nation, resources, clock), state dossier ---------- */
+#campaign { position: fixed; inset: 0; pointer-events: none; }
+#campaign > * { pointer-events: auto; }
+body.screen-campaign #pause { display: none; } /* the campaign has its own pause */
+.cbar {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  background: rgba(6, 12, 20, 0.94); border-bottom: 3px solid var(--ink); box-shadow: 0 3px 0 var(--steel-deep);
+}
+.cnation { display: flex; align-items: center; gap: 10px; }
+.cnation .plate { width: 52px; height: 36px; display: grid; place-items: center; background: var(--c, #555);
+  border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.15); }
+.cnation .plate span { font: 10px "Press Start 2P", monospace; color: #fff; text-shadow: 1px 1px 0 var(--ink); }
+.cname { font: 13px "Press Start 2P", monospace; color: var(--steel-hi); margin: 0 0 6px; text-shadow: 2px 2px 0 var(--ink); }
+.cres { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; flex-wrap: wrap; }
+.cres li { display: grid; gap: 3px; min-width: 76px; padding: 5px 10px; background: var(--panel); border: 2px solid var(--ink);
+  box-shadow: inset 0 0 0 1px var(--steel-deep); cursor: help; }
+.cres b { font: 12px "Press Start 2P", monospace; color: var(--brass-hi); font-weight: normal; }
+.cres small { font: 600 10px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--steel-mid); }
+.cclock { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+#c-date { font: 12px "Press Start 2P", monospace; color: var(--steel-hi); min-width: 21ch; text-align: right; }
+.speeds { display: flex; gap: 4px; }
+.speeds button {
+  min-width: 36px; min-height: 36px; padding: 0 8px; font: 11px "Press Start 2P", monospace; color: var(--steel-mid);
+  background: var(--panel); border: 2px solid var(--ink); box-shadow: inset 0 0 0 1px var(--steel-deep); cursor: pointer;
+}
+.speeds button[aria-pressed="true"] { color: var(--ink); background: var(--brass); }
+.speeds button:focus-visible, .cmenu:focus-visible, .cstate .close:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
+#c-pause i { display: block; width: 10px; height: 12px; margin: auto;
+  background: linear-gradient(90deg, currentColor 0 35%, transparent 35% 65%, currentColor 65%); }
+#c-pause[aria-pressed="true"] i { width: 0; height: 0; background: none;
+  border-left: 10px solid currentColor; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+.cmenu { min-height: 36px; padding: 0 12px; font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--steel); background: var(--steel-deep); border: 2px solid var(--ink); cursor: pointer; }
+/* paused: a stamp under the bar and a slight dim, like a sealed file */
+.cpaused { position: absolute; top: 86px; left: 50%; transform: translateX(-50%) rotate(-2deg); margin: 0;
+  font: 14px "Press Start 2P", monospace; letter-spacing: 0.15em; color: #d9584a; padding: 8px 14px;
+  border: 3px solid #d9584a; background: rgba(6,12,20,0.75); pointer-events: none; display: none; }
+#campaign.is-paused .cpaused { display: block; }
+body.screen-campaign #world { transition: filter 0.2s steps(3); }
+body.screen-campaign:has(#campaign.is-paused) #world { filter: brightness(0.8) saturate(0.85); }
+.cstate { position: absolute; right: max(16px, env(safe-area-inset-right)); top: 96px; width: min(340px, calc(100vw - 32px));
+  max-height: calc(100% - 150px); overflow-y: auto; }
+.cstate .close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; font: 16px var(--mono);
+  color: var(--steel); background: var(--steel-deep); border: 2px solid var(--ink); cursor: pointer; }
+.cstate .owner { font: 600 13px var(--mono); color: var(--steel); display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; }
+.cstate .owner::before { content: ""; width: 14px; height: 10px; background: var(--c, #555); border: 2px solid var(--ink); }
+.cstate .yours { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--brass-hi); margin: 2px 0 0; }
+@media (max-width: 860px) {
+  .cbar { gap: 8px 10px; }
+  .cres { order: 3; flex-basis: 100%; }
+  .cres li { min-width: 0; flex: 1 1 0; padding: 4px 6px; }
+  .cres small { font-size: 9px; }
+  .cclock { margin-left: auto; }
+  #c-date { min-width: 0; font-size: 10px; }
+  .cpaused { top: 150px; }
+  .cstate { top: auto; bottom: max(44px, env(safe-area-inset-bottom)); left: 16px; right: 16px; width: auto; max-height: 45vh; }
+}

@@ -144,7 +144,7 @@
   // ---------- screens + browser history ----------
   const screens = {};
   document.querySelectorAll(".screen").forEach(s => { screens[s.dataset.screen] = s; });
-  let current = "menu", lastMenuButton = null;
+  let current = "menu", lastMenuButton = null, estimateNation = null;
   const onEnter = {}, onLeave = {};
 
   // history can be unavailable (sandboxed frames, some file:// setups): navigation still works without it
@@ -409,8 +409,16 @@
       sfx.horn();
       finderReset(); // a pending query is dropped so the finder and the confirmation agree
       stampCard("Orders issued", true);
-      $("start-note").textContent = "Orders filed for " + WM.nations[selected][0] + ". The campaign map is the next build.";
+      if (window.PPCampaign) window.PPCampaign.begin(selected);
     });
+    // minor-nation figures on maps without industry data (same estimate the dossier shows)
+    estimateNation = id => {
+      const major = NAT.majors.find(n => n.name === WM.nations[id][0]);
+      if (major) return { civ: major.civ, mil: major.mil, population: parseFloat(major.manpower) * 1e6 / 0.025 };
+      const area = map ? map.areaOf(id) : 0;
+      return { civ: Math.max(1, Math.round(Math.sqrt(area) / 4)), mil: Math.max(1, Math.round(Math.sqrt(area) / 9)),
+        population: Math.max(0.1, area / 9000) * 1e6 / 0.025 };
+    };
 
     // map: tap to select, drag to pan (Play screen only)
     const canvas = $("world");
@@ -580,10 +588,11 @@
         return;
       }
       if (toast.classList.contains("show")) { clearTimeout(timer); clearTimeout(pending); hideToast(); return; }
+      if (current === "campaign") return; // the campaign handles Escape itself (closes panels, never quits the game)
       if (current !== "menu") back();
       return;
     }
-    if (e.key === "Tab" && current !== "menu" && current !== "play") {
+    if (e.key === "Tab" && current !== "menu" && current !== "play" && current !== "campaign") {
       // dialog screens keep focus inside the dialog
       const items = [...screens[current].querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
       if (!items.length) return;
@@ -623,15 +632,23 @@
   syncSegs();
   applySettings();
 
+  // shared with src/campaign.js (loaded after this file)
+  window.PPApp = {
+    show, back, map, sfx, setHeadlines, toast: say,
+    get current() { return current; },
+    onEnter, onLeave, focusTarget,
+    estimate: id => (estimateNation ? estimateNation(id) : { civ: 0, mil: 0, population: 0 }),
+  };
+
   // Routing on load: the base history entry is always the menu, so Back from any screen lands there.
   // Opening (or reloading) index.html#options restores that screen on top of it.
   if (ownEntry(history.state)) {
     // reload of an entry this app created: reuse it as-is (its depth already says what is underneath)
-    if (history.state.screen !== "menu") show(history.state.screen, { push: false });
+    if (history.state.screen !== "menu") show(history.state.screen === "campaign" ? "play" : history.state.screen, { push: false });
   } else {
     // fresh visit or deep link (index.html#options): menu base entry, then the requested screen on top
     const initial = location.hash.slice(1);
     hist("replaceState", entry("menu", 0), "", MENU_URL());
-    if (initial !== "menu" && isScreen(initial)) show(initial);
+    if (initial !== "menu" && isScreen(initial)) show(initial === "campaign" ? "play" : initial);
   }
 })();
