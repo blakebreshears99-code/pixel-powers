@@ -1020,3 +1020,12 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 }
 @media (max-height: 560px) and (min-width: 600px) { .cflag .ideo { display: none; } }
 @media (max-width: 860px) { .cflag .ideo { display: none; } }
+
+/* ---- theme round 3 (Gemini 9.0) ---- */
+@media (max-width: 860px) { .cbar.hoi .cres { overflow: visible; } }
+@media (max-height: 560px) and (min-width: 600px) { .cbar.hoi .cres { overflow: visible; } }
+#nation-card .pips b { background: #8b2b22; border-color: #2a2520; }
+#nation-card .pips i { background: transparent; border-color: #8d7f62; }
+.topbar .go { font: 700 11px var(--mono); letter-spacing: 0.08em; }
+.cbuild .cq-x:hover { background: rgba(232, 241, 255, 0.25); color: #fff; }
+.cbuild .cq-x:active { transform: translateY(1px); }

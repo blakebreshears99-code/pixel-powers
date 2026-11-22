@@ -231,7 +231,7 @@
       li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-' + p.type + '"/></svg>'
         + '<span class="cq-what"></span><span class="cq-days"></span><i class="cq-bar"><b style="width:' + Math.floor(100 * p.progress / cost) + '%"></b></i>';
       li.querySelector(".cq-what").textContent = s ? s.name : "?"; // the icon says what; the room goes to where
-      li.title = NAMES[p.type] + " - " + (s ? s.name : "?");
+      li.title = NAMES[p.type] + " \u2014 " + (s ? s.name : "?") + (share ? " (" + share + " civ \u00b7 " + days + "d)" : " (waiting: every civil works is on an earlier order)");
       li.querySelector(".ic").setAttribute("aria-label", NAMES[p.type]); li.querySelector(".ic").removeAttribute("aria-hidden");
       li.querySelector(".cq-days").textContent = share ? share + " civ \u00b7 " + days + "d" : "waiting";
       const x = document.createElement("button");
