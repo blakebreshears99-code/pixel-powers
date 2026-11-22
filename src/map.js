@@ -60,11 +60,17 @@
     const canvas = document.createElement("canvas");
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext("2d");
-    const img = ctx.createImageData(W, H);
-    const d = img.data;
     const GRID = 15 * PX_PER_DEG;
-
+    // painted in horizontal strips: one full-map ImageData would be another ~50 MB at HOI4 scale
+    const STRIP = 128;
+    let img = null, d = null, y0 = 0;
     for (let y = 0; y < H; y++) {
+      if (y % STRIP === 0) {
+        if (img) ctx.putImageData(img, 0, y0);
+        y0 = y;
+        if (!img || H - y < STRIP) img = ctx.createImageData(W, Math.min(STRIP, H - y));
+        d = img.data;
+      }
       for (let x = 0; x < W; x++) {
         const i = y * W + x, o = owner[i];
         let r, g, b;
@@ -85,11 +91,11 @@
           else if (lines) k = lines[i] === 2 ? 0.72 : lines[i] === 1 ? 0.84 : 1; // state / province edges
           r = (c[0] + n) * k; g = (c[1] + n) * k; b = (c[2] + n) * k;
         }
-        const k4 = i * 4;
+        const k4 = ((y - y0) * W + x) * 4;
         d[k4] = r; d[k4 + 1] = g; d[k4 + 2] = b; d[k4 + 3] = 255;
       }
     }
-    ctx.putImageData(img, 0, 0);
+    ctx.putImageData(img, 0, y0);
     return { canvas };
   }
 
@@ -283,7 +289,8 @@
         .then(buf => new Uint8Array(buf), () => null)
         .then(lines => {
           if (destroyed) return;
-          map = build(owner, lines && lines.length === W * H ? lines : null).canvas;
+          try { map = build(owner, lines && lines.length === W * H ? lines : null).canvas; }
+          catch (e) { console.error("Map paint failed", e); return; } // keep the ocean placeholder
           force = true; draw();
         });
     } else map = build(owner).canvas;
@@ -311,7 +318,7 @@
     let focusFx = 0.5, focusFy = 0.5; // where in the viewport (0..1) a panned-to point should land
     let fontReady = !document.fonts;   // set once the pixel font has loaded
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
-    let names = [], namedIds = new Set(), highlightId = -1; // curved country names
+    let names = [], highlightId = -1, selectedNameShown = false; // curved country names
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, lastBeat = 0, ready = false, rafId = 0;
 
@@ -377,13 +384,14 @@
         g.addColorStop(0, "rgba(24,52,82,1)"); g.addColorStop(1, "rgba(24,52,82,0)");
         ctx.fillStyle = g; ctx.fillRect(0, -oys, screen.width, 10 * scale);
       }
+      selectedNameShown = false;
       if (names.length) drawNames(ox, oys, SW);
       if (highlightCanvas) {
         const hc = highlightCanvas, hx = hc.x * scale, hy = hc.y * scale - oys, hw = hc.canvas.width * scale, hh = hc.canvas.height * scale;
         for (let x = -ox - SW; x < screen.width; x += SW)
           if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(hc.canvas, x + hx, hy, hw, hh);
       }
-      if (highlightCanvas && highlightLabel && !namedIds.has(highlightId)) drawLabel(ox, oys, SW);
+      if (highlightCanvas && highlightLabel && !selectedNameShown) drawLabel(ox, oys, SW); // plate only when no painted name is in view
       if (plane.on) drawPlane(ox, oys, SW);
       // capitals of the major powers: small steel squares with a dark rim, blinking slowly
       if (showCapitals) {
@@ -447,18 +455,21 @@
     const makeNames = () => {
       if (destroyed) return;
       names = buildNames(owner);
-      namedIds = new Set(names.map(n => n.id));
       force = true; draw();
     };
     (document.fonts ? document.fonts.load('16px "Press Start 2P"').catch(() => {}) : Promise.resolve())
       .then(() => setTimeout(makeNames, 0));
     function drawNames(ox, oys, SW) {
       ctx.globalAlpha = 0.42;
+      selectedNameShown = false;
       for (const nm of names) {
         const nx = nm.x * scale, ny = nm.y * scale - oys, nw = nm.canvas.width * scale, nh = nm.canvas.height * scale;
         if (ny > screen.height || ny + nh < 0) continue;
         for (let x = -ox - SW; x < screen.width; x += SW)
-          if (x + nx + nw > 0 && x + nx < screen.width) ctx.drawImage(nm.canvas, x + nx, ny, nw, nh);
+          if (x + nx + nw > 0 && x + nx < screen.width) {
+            ctx.drawImage(nm.canvas, x + nx, ny, nw, nh);
+            if (nm.id === highlightId) selectedNameShown = true;
+          }
       }
       ctx.globalAlpha = 1;
     }
@@ -592,8 +603,8 @@
         highlightLabel = id >= 0 && label ? { text: String(label.text).toUpperCase(), lon: label.lon, lat: label.lat } : null;
         if (id >= 0 && !highlightCache.has(id)) {
           highlightCache.set(id, buildHighlight(owner, id));
-          // keep at most 4 overlays (cropped to each nation); drop the oldest
-          if (highlightCache.size > 4) highlightCache.delete(highlightCache.keys().next().value);
+          // keep at most 2 overlays (cropped to each nation); drop the oldest
+          if (highlightCache.size > 2) highlightCache.delete(highlightCache.keys().next().value);
         }
         highlightCanvas = id >= 0 ? highlightCache.get(id) : null;
         highlightId = id;
@@ -631,7 +642,7 @@
         // the running loop redraws next frame; while paused, schedule one coalesced draw
         if (!rafId && !panDrawQueued) panDrawQueued = requestAnimationFrame(() => { panDrawQueued = 0; draw(); });
       },
-      areaOf(id) { if (!areas) { areas = new Uint32Array(WM.nations.length); for (const o of owner) if (o >= 0) areas[o]++; } return areas[id] || 0; },
+      areaOf(id) { if (!areas) { areas = new Uint32Array(WM.nations.length); for (const o of owner) if (o >= 0) areas[o]++; } return Math.round((areas[id] || 0) * (3 / PX_PER_DEG) ** 2); }, // in 3 px/deg units (stats were calibrated there)
       nationIndex(name) { return WM.nations.findIndex(n => n[0] === name); },
       destroy() {
         if (rafId) cancelAnimationFrame(rafId);
