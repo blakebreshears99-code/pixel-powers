@@ -358,11 +358,28 @@ def main(src, admin_src, lakes_src):
                 sd.polygon([px(lon + shift, lat) for lon, lat in unwrap(poly[0])], fill=i)
     owner_np = np.array(img, dtype=np.int64)
     state_np = np.array(simg, dtype=np.int64)
+    # admin-1 polygons and country outlines don't line up exactly: land pixels a few px from any state
+    # (seams between states, coast slivers) take the nearest state, so state-based 1936 changes and
+    # province lines never leave thin stripes of the modern owner behind
+    from scipy.ndimage import distance_transform_edt
+    gap = (state_np == 0) & (owner_np >= 2)
+    dist, (iy, ix) = distance_transform_edt(state_np == 0, return_indices=True)
+    fill = gap & (dist <= 4)
+    state_np[fill] = state_np[iy[fill], ix[fill]]
     for i, f in enumerate(admin["features"], start=1):
         key = (f["properties"].get("admin"), f["properties"].get("name"))
         if key in STATE_1936:
             owner_np[(state_np == i) & (owner_np >= 2)] = index[STATE_1936[key]]
     del admin
+    # slivers: modern outlines and state polygons disagree by a few pixels (e.g. along the Oder, where
+    # Polish country pixels sit under a German state). Any strip of one nation at most 3 px wide with the
+    # same other nation on both sides joins that nation.
+    for _ in range(3):
+        for d in (1, 2, 3):
+            for axis in (0, 1):
+                a_, b_ = np.roll(owner_np, d, axis), np.roll(owner_np, -d, axis)
+                m = (a_ == b_) & (a_ != owner_np) & (a_ >= 2) & (owner_np >= 2)
+                owner_np[m] = a_[m]
     state_np[owner_np < 2] = 0
     prov = provinces(owner_np, state_np)
     mask = line_mask(owner_np, prov, state_np)
