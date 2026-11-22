@@ -37,7 +37,7 @@
         <button type="button" class="bookmark" role="radio" aria-checked="true" tabindex="0">
           <b>1936</b><small>The Gathering Storm</small>
         </button>
-        <button type="button" class="bookmark" role="radio" aria-checked="false" aria-disabled="true" tabindex="-1" title="Coming in a later version">
+        <button type="button" class="bookmark" role="radio" aria-checked="false" aria-disabled="true" tabindex="-1" id="bm-1939" title="Coming in a later version">
           <b>1939</b><small>Locked</small>
         </button>
       </div>
@@ -82,8 +82,8 @@
   </section>
 
   <!-- ===== Load ===== -->
-  <section id="load" class="screen" data-screen="load" aria-labelledby="load-h" hidden>
-    <div class="panel dialog">
+  <section id="load" class="screen" data-screen="load" hidden>
+    <div class="panel dialog" role="dialog" aria-modal="true" aria-labelledby="load-h">
       <h2 id="load-h" class="h2">Load game</h2>
       <ul class="slots" id="save-slots"></ul>
       <div class="actions">
@@ -93,8 +93,8 @@
   </section>
 
   <!-- ===== Multiplayer ===== -->
-  <section id="multiplayer" class="screen" data-screen="multiplayer" aria-labelledby="mp-h" hidden>
-    <div class="panel dialog">
+  <section id="multiplayer" class="screen" data-screen="multiplayer" hidden>
+    <div class="panel dialog" role="dialog" aria-modal="true" aria-labelledby="mp-h">
       <h2 id="mp-h" class="h2">Multiplayer</h2>
       <p class="note">Online play arrives in a later version. You'll be able to host a 1936 game and invite friends with a short join code.</p>
       <div class="actions">
@@ -104,8 +104,8 @@
   </section>
 
   <!-- ===== Options ===== -->
-  <section id="options" class="screen" data-screen="options" aria-labelledby="opt-h" hidden>
-    <div class="panel dialog">
+  <section id="options" class="screen" data-screen="options" hidden>
+    <div class="panel dialog" role="dialog" aria-modal="true" aria-labelledby="opt-h">
       <h2 id="opt-h" class="h2">Options</h2>
       <div class="opt"><span id="opt-speed-l">Map scroll</span>
         <div class="seg" role="radiogroup" aria-labelledby="opt-speed-l" data-setting="speed">
@@ -146,8 +146,8 @@
   </section>
 
   <!-- ===== Credits ===== -->
-  <section id="credits" class="screen" data-screen="credits" aria-labelledby="cr-h" hidden>
-    <div class="panel dialog">
+  <section id="credits" class="screen" data-screen="credits" hidden>
+    <div class="panel dialog" role="dialog" aria-modal="true" aria-labelledby="cr-h">
       <h2 id="cr-h" class="h2">Credits</h2>
       <dl class="credits">
         <dt>Game</dt><dd>Pixel Powers - a pocket grand strategy</dd>
@@ -162,8 +162,8 @@
   </section>
 
   <!-- ===== Quit ===== -->
-  <section id="quit" class="screen" data-screen="quit" aria-labelledby="quit-h" hidden>
-    <div class="panel dialog small" role="alertdialog" aria-labelledby="quit-h" aria-describedby="quit-d">
+  <section id="quit" class="screen" data-screen="quit" hidden>
+    <div class="panel dialog small" role="alertdialog" aria-modal="true" aria-labelledby="quit-h" aria-describedby="quit-d">
       <h2 id="quit-h" class="h2">Quit?</h2>
       <p id="quit-d" class="note">Leave Pixel Powers and close the game.</p>
       <div class="actions">

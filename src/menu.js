@@ -238,14 +238,14 @@
     let drag = null;
     canvas.addEventListener("pointerdown", e => {
       if (current !== "play" || !map || !e.isPrimary || drag) return;
-      drag = { x: e.clientX, y: e.clientY, last: e.clientX, moved: false, id: e.pointerId };
+      drag = { x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY, moved: false, id: e.pointerId };
       canvas.setPointerCapture(e.pointerId);
     });
     canvas.addEventListener("pointermove", e => {
       if (current !== "play" || !map) return;
       if (drag && drag.id === e.pointerId) {
         if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; canvas.classList.add("dragging"); }
-        if (drag.moved) { map.panBy(e.clientX - drag.last); drag.last = e.clientX; }
+        if (drag.moved) { map.panBy(e.clientX - drag.last, e.clientY - drag.lastY); drag.last = e.clientX; drag.lastY = e.clientY; }
         return;
       }
       canvas.style.cursor = map.pick(e.clientX, e.clientY) >= 0 ? "pointer" : "grab";
@@ -338,6 +338,8 @@
     });
   });
 
+  $("bm-1939").addEventListener("click", () => say("1939 start: unlocks in a later version, once the 1936 campaign is playable."));
+
   // ---------- Quit ----------
   $("quit-confirm").addEventListener("click", () => {
     window.close();
@@ -358,7 +360,8 @@
       const items = [...screens[current].querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
       if (!items.length) return;
       const first = items[0], last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      if (!items.includes(document.activeElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       return;
     }

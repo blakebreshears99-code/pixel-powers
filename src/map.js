@@ -341,9 +341,11 @@
         return c;
       },
       // Drag the map by a number of CSS pixels (positive = content moves right).
-      panBy(dxCss) {
+      panBy(dxCss, dyCss = 0) {
         panTarget = null;
         offset = wrap(offset - (dxCss * dpr) / scale);
+        // vertical: move the focus latitude (clamped so the view never leaves the map)
+        focusLat = Math.max(-20, Math.min(62, focusLat + (dyCss * dpr) / scale / PX_PER_DEG));
         force = true;
         // the running loop redraws next frame; while paused, schedule one coalesced draw
         if (!rafId && !panDrawQueued) panDrawQueued = requestAnimationFrame(() => { panDrawQueued = 0; draw(); });
