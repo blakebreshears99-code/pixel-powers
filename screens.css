@@ -521,3 +521,14 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
   .startdate .sub { display: none; }
   .topbar .find { flex: 1 1 260px; }
 }
+
+/* round 3: Start is the strongest button in the dossier; landscape keeps resource names */
+#start-game { background: var(--brass); border: 3px solid var(--ink); padding: 0 18px; }
+#start-game span { color: var(--ink); text-shadow: none; }
+#start-game span::before { display: none; }
+#start-game:hover, #start-game:focus-visible { background: var(--brass-hi); }
+@media (max-height: 560px) and (min-width: 600px) {
+  .cres .lbl { display: block; font-size: 8px; }
+  .cres li { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; height: auto; padding: 2px 6px 3px; }
+  .cres .ic { grid-row: 1 / 3; }
+}

@@ -184,9 +184,17 @@
       for (const [ch, x, y, a] of glyphs) {
         g2.save(); g2.translate(x - x0, y - y0); g2.rotate(a); g2.fillText(ch, 0, 0); g2.restore();
       }
-      // hard edges: the map is pixel art, so no anti-aliased fringes
-      const img = g2.getImageData(0, 0, c.width, c.height), d = img.data;
-      for (let k = 3; k < d.length; k += 4) d[k] = d[k] >= 110 ? 255 : 0;
+      // hard edges (pixel art): off-white glyphs with a 1px dark outline, readable on any country colour
+      const img = g2.getImageData(0, 0, c.width, c.height), d = img.data, cw = c.width, ch = c.height;
+      const on = new Uint8Array(cw * ch);
+      for (let k = 0; k < on.length; k++) on[k] = d[k * 4 + 3] >= 110 ? 1 : 0;
+      for (let y = 0; y < ch; y++)
+        for (let x = 0; x < cw; x++) {
+          const k = y * cw + x, o = k * 4;
+          if (on[k]) { d[o] = 236; d[o + 1] = 232; d[o + 2] = 218; d[o + 3] = 255; continue; }
+          const edge = (x > 0 && on[k - 1]) || (x < cw - 1 && on[k + 1]) || (y > 0 && on[k - cw]) || (y < ch - 1 && on[k + cw]);
+          if (edge) { d[o] = 14; d[o + 1] = 16; d[o + 2] = 20; d[o + 3] = 255; } else d[o + 3] = 0;
+        }
       g2.putImageData(img, 0, 0);
       return { canvas: c, x: x0, y: y0 };
     }
@@ -410,7 +418,7 @@
     (document.fonts ? document.fonts.load('16px "Press Start 2P"').catch(() => {}) : Promise.resolve())
       .then(() => setTimeout(makeNames, 0));
     function drawNames(ox, oys, SW) {
-      ctx.globalAlpha = 0.42;
+      ctx.globalAlpha = 0.6;
       selectedNameShown = false;
       for (const nm of names) {
         const nx = nm.x * scale, ny = nm.y * scale - oys, nw = nm.canvas.width * scale, nh = nm.canvas.height * scale;
