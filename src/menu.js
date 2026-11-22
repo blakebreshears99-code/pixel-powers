@@ -115,7 +115,13 @@
     if (history.state?.screen && history.state.screen !== "menu") history.back();
     else show("menu", { push: false });
   }
-  window.addEventListener("popstate", e => show(isScreen(e.state?.screen) ? e.state.screen : "menu", { push: false }));
+  window.addEventListener("popstate", e => {
+    // entries made by editing the address bar have no state: fall back to the (validated) fragment
+    const hash = location.hash.slice(1);
+    const name = isScreen(e.state?.screen) ? e.state.screen : isScreen(hash) ? hash : "menu";
+    if (!isScreen(e.state?.screen)) history.replaceState({ screen: name }, ""); // adopt the entry so Back works from it
+    show(name, { push: false });
+  });
 
   document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
     lastMenuButton = b;
@@ -186,7 +192,8 @@
       findMsg.textContent = "";
       // a suggestion picked from the list arrives as one replacement (not typing), so select it right away;
       // typed text waits for Enter so "Niger" doesn't fire while someone is typing "Nigeria"
-      if (e.inputType === "insertReplacementText" || e.inputType === undefined) pickTyped();
+      const exact = WM.nations.some(n => n[0].toLowerCase() === find.value.trim().toLowerCase());
+      if (e.inputType === "insertReplacementText" || (e.inputType === undefined && exact)) pickTyped();
     });
     find.addEventListener("keydown", e => { if (e.key === "Enter") pickTyped(); });
 

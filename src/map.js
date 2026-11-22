@@ -171,6 +171,7 @@
     const wrap = v => ((v % W) + W) % W;
 
     function draw() {
+      if (destroyed) return;
       const SW = W * scale; // one full map width in device pixels
       const ox = Math.round(offset * scale);
       const focusY = (WM.latTop - focusLat) * PX_PER_DEG; // default ~32N keeps Europe..North Africa centred
@@ -342,6 +343,7 @@
       },
       // Drag the map by a number of CSS pixels (positive = content moves right).
       panBy(dxCss, dyCss = 0) {
+        if (destroyed) return;
         panTarget = null;
         offset = wrap(offset - (dxCss * dpr) / scale);
         // vertical: move the focus latitude (clamped so the view never leaves the map)
