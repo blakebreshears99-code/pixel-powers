@@ -261,7 +261,7 @@
     let fontReady = !document.fonts;   // set once the pixel font has loaded
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
-    let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = []; // campaign: per-pixel states and the clicked one
+    let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let zoom = 0; // CSS pixels per map pixel (2 = HOI4-like close view); 0 = whole world from the overview image
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, ready = false, rafId = 0;
@@ -327,6 +327,7 @@
       }
       ctx.fillStyle = "#183452"; // open ocean under tiles still loading
       if (oys >= 0 && oys + screen.height <= H * scale) ctx.fillRect(0, 0, screen.width, screen.height);
+      ctx.filter = baseFilter; // e.g. the Atlas look: only the base geography, never the marks drawn on it
       if (scale < 1) { // zoomed all the way out: one overview image, no tiles
         const ov = overviewImage();
         if (ov) for (let x = -ox - SW; x < screen.width; x += SW)
@@ -346,6 +347,7 @@
           }
         }
       }
+      ctx.filter = "none";
       if (oys <= 0) { // feather the map's top (Arctic) edge whenever it is on screen
         const g = ctx.createLinearGradient(0, -oys, 0, -oys + 10 * scale);
         g.addColorStop(0, "rgba(24,52,82,1)"); g.addColorStop(1, "rgba(24,52,82,0)");
@@ -637,6 +639,7 @@
         return n ? [lonOf(((sx / n) + 0.5) * (1 << stateShift)), latOf(((sy / n) + 0.5) * (1 << stateShift))] : null;
       },
       // push-pins [{ lon, lat, colour }] and grease-pencil circles [{ lon, lat, r (map px) }], campaign only
+      setBaseFilter(f) { baseFilter = f || "none"; force = true; draw(); },
       setPins(pins) { mapPins = pins || []; force = true; draw(); },
       setMarks(marks) { mapMarks = marks || []; force = true; draw(); },
       // colours: Map(stateIndex -> [r, g, b, a]) or null. Drawn over the tiles, under the names.

@@ -196,7 +196,10 @@
   document.querySelectorAll("#c-build [data-build]").forEach(b => b.addEventListener("click", () => {
     buildType = b.dataset.build;
     document.querySelectorAll("#c-build [data-build]").forEach(x => x.setAttribute("aria-checked", String(x === b)));
-    $("cb-hint").textContent = buildType === "infra" ? "Click one of your states to improve its roads and rail." : "Click one of your states to build there.";
+    const infra = buildType === "infra";
+    $("cb-key").textContent = infra ? "Rail & roads level" : "Factory slots used";
+    $("cb-lo").textContent = infra ? "0" : "0%";
+    $("cb-hi").textContent = infra ? "5" : "100%";
     paintBuildMap();
   }));
   function buildAt(index) {

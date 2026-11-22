@@ -126,6 +126,7 @@
   function applySettings(changed) {
     body.classList.toggle("no-ticker", settings.ticker === "off");
     body.dataset.mapstyle = settings.mapstyle; // "atlas": the map as a faded printed atlas
+    map?.setBaseFilter(settings.mapstyle === "atlas" ? "sepia(0.5) saturate(0.6) contrast(0.88) brightness(1.12)" : "none");
     sfx.setEnabled(settings.sound === "on");
     if (map) {
       map.configure({
@@ -302,7 +303,8 @@
       $("tab-tag").textContent = tag;
       stampCard("Classified", false);
       if (selected !== -1 && userPicked) sfx.click();
-      setHeadlines(major?.news || NAT.minorNews.map(h => h.replace("{N}", name.toUpperCase())), tag + " wire");
+      const generic = NAT.minorNews.map(h => h.replace("{N}", name.toUpperCase()));
+      setHeadlines(major ? [major.opening, ...generic.slice(0, 3)] : generic, tag + " wire"); // dated 1 January, like the dossier
       $("card-name").textContent = (WM.info && WM.info[id] && WM.info[id].fullName) || name;
       $("card-ideo").textContent = NAT.ideologyLabel[ideo];
       $("card-ideo").className = "ideo " + ideo;

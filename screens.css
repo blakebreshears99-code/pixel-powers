@@ -875,3 +875,32 @@ body[data-mapstyle="atlas"] #world { filter: sepia(0.5) saturate(0.6) contrast(0
     linear-gradient(transparent, rgba(90, 70, 40, 0.25)) bottom / 100% 6px no-repeat scroll;
 }
 #nation-card::before { left: auto; right: 132px; }
+
+/* ---- theme round 2 (Sol 7.4) ---- */
+body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the map itself now, under the marks */
+.cb-key { margin: 0; font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: #ffe7a8; }
+/* landscape: instruction and key stay above the scrolling orders */
+@media (max-height: 560px) and (min-width: 600px) {
+  .cb-hint, .cb-legend { display: block; }
+  .cb-legend { display: grid; }
+  .cbuild { gap: 4px; padding: 8px; }
+  .cb-pick button { min-height: 30px; }
+  .cb-hint { font-size: 11px; }
+  /* report: a shallow slot, a big Tear target, and a sheet that scrolls to its last row */
+  .cstate.printer { display: flex; flex-direction: column; }
+  .printer .slot { height: 10px; flex: none; }
+  .printer .close { min-height: 44px; min-width: 44px; top: -6px; }
+  .printer .feed { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .sheet { max-height: none; }
+}
+.printer .close { font-size: 10px; }
+@media (min-width: 861px) {
+  .ctab span, .csave span { display: inline; font-size: 10px; }
+  .cmenu { gap: 6px; padding: 0 8px; }
+}
+.printer .slot { min-height: 0; padding: 0; display: block; }
+@media (max-width: 1500px) and (min-width: 861px) { .cnation > div { display: none; } }
+@media (max-height: 560px) and (min-width: 600px) {
+  .cstate.printer { bottom: 8px; max-height: none; }
+  .printer .slot { height: 10px; }
+}
