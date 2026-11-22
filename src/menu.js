@@ -71,15 +71,16 @@
   // ---------- settings: validated against the allowed values, safe if storage is blocked ----------
   const ALLOWED = {
     speed: ["0.5", "1", "2"], motion: ["auto", "on", "off"],
-    planes: ["on", "off"], ticker: ["on", "off"], sound: ["on", "off"],
+    planes: ["on", "off"], ticker: ["on", "off"], sound: ["on", "off"], mapstyle: ["classic", "atlas"],
   };
-  const settings = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on" };
+  const settings = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on", mapstyle: "classic" };
   const sfx = window.PixelSound || { setEnabled() {}, click() {}, tick() {}, horn() {} };
   try {
     const stored = JSON.parse(localStorage.getItem("pp.settings") || "{}");
     if (stored && typeof stored === "object")
       for (const k in ALLOWED) if (ALLOWED[k].includes(String(stored[k]))) settings[k] = String(stored[k]);
   } catch (e) { /* ignore */ }
+  { const q = new URLSearchParams(location.search).get("mapstyle"); if (ALLOWED.mapstyle.includes(q)) settings.mapstyle = q; } // screenshots / sharing a look
   const saveSettings = () => { try { localStorage.setItem("pp.settings", JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 
   // ---------- map (optional: every screen still works without it) ----------
@@ -124,6 +125,7 @@
 
   function applySettings(changed) {
     body.classList.toggle("no-ticker", settings.ticker === "off");
+    body.dataset.mapstyle = settings.mapstyle; // "atlas": the map as a faded printed atlas
     sfx.setEnabled(settings.sound === "on");
     if (map) {
       map.configure({

@@ -81,6 +81,7 @@
     el.classList.remove("flipping"); void el.offsetWidth; el.classList.add("flipping");
   }
   const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  const dispatchTime = () => { const d = game.clock.now(); return String(d.hour).padStart(2, "0") + "00 HRS \u00b7 " + d.day + " " + MONTHS[d.month - 1] + " " + d.year; };
   function renderBar() {
     if (!game) return;
     const r = game.resources(game.player.id);
@@ -89,7 +90,7 @@
     flip("r-man", big(r.manpower));
     flip("r-pp", Math.floor(r.politicalPower));
     flip("r-stab", pct(r.stability));
-    $("c-date").textContent = game.clock.label();
+    $("c-date").textContent = dispatchTime();
     const d = game.clock.now(), day = String(d.day);
     if ($("cal-day").textContent !== day) { // tear off yesterday's page
       const cal = document.querySelector(".calendar");
@@ -120,7 +121,7 @@
     if (!game || app.current !== "campaign" || game.paused || document.hidden) return;
     const dt = last ? (t - last) / 1000 : 0;
     last = t;
-    if (game.step(dt)) { $("c-date").textContent = game.clock.label(); if (selectedState) renderPanel(); }
+    if (game.step(dt)) { $("c-date").textContent = dispatchTime(); if (selectedState) renderPanel(); }
     rafId = requestAnimationFrame(frame);
   }
   function run() { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }
@@ -154,7 +155,7 @@
     $("sp-slots").textContent = used + " / " + slots;
   }
   // ---------- construction queue ----------
-  const NAMES = { civ: "Civ. factory", mil: "Mil. factory", infra: "Infrastructure" };
+  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail and roads" };
   // ---------- construction tab: pick a building, click a state; states coloured by how full they are ----------
   let buildType = "civ";
   const building = () => !$("c-build").hidden;
