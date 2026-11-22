@@ -298,7 +298,7 @@
       const tag = major ? major.tag : name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase();
       $("card-tag").textContent = tag;
       $("tab-tag").textContent = tag;
-      stampCard("Eyes only", false);
+      stampCard("Classified", false);
       if (selected !== -1 && userPicked) sfx.click();
       setHeadlines(major?.news || NAT.minorNews.map(h => h.replace("{N}", name.toUpperCase())), tag + " wire");
       $("card-name").textContent = (WM.info && WM.info[id] && WM.info[id].fullName) || name;
