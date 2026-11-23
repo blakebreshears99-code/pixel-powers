@@ -13,6 +13,7 @@
     return (h >>> 0) / 0x100000000;
   }
 
+  const MAJORS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "JAP", "USA"]);
   // research order by tab: the economy first, then what an army needs
   const TAB_WEIGHT = { industry: 0, electronics: 2, infantry: 2, doctrine: 3, artillery: 3, armor: 4, air: 5, naval: 6 };
   // island and naval powers care about the navy
@@ -84,12 +85,28 @@
     const { path, plan, historical } = game.pathOf(id) || {};
     const order = (plan && plan.branchOrder) || ["economy", "industry", "military", "army", "air", "navy", "political", "diplomacy"];
     const avoid = new Set(historical && plan && plan.avoid ? plan.avoid : []);
+    const year = game.clock.now().year, me = game.nations[id];
+    const strength = n => { const r = game.resources(n.id); return r.civ + r.mil * 2; };
     let best = null, bestScore = Infinity;
     for (const f of fs.available()) {
       if (f.path && path && f.path !== path) continue;
       if (avoid.has(f.id) && f.path !== path) continue; // "avoid" never blocks the path this nation is on
-      const b = order.indexOf(f.branch);
-      const score = f.y * 10 + (b < 0 ? order.length : b) * 2 + f.x / 100;
+      // never start a hopeless war: the enemy (with its friends) must not dwarf us, unless our side already fights it
+      // (a great power on its historical path follows history: Germany still attacks guaranteed Poland)
+      const wars = historical && MAJORS.has(me.tag) ? [] : (f.actions || []).filter(a => a.type === "war");
+      if (wars.some(a => {
+        const t = game.nations.find(n => n.tag === a.target);
+        if (!t || !t.states.length) return true;
+        if ([...game.allies(id)].some(x => game.atWarWith(x, t.id))) return false;
+        let mine = 0, theirs = 0;
+        for (const x of game.allies(id)) mine += strength(game.nations[x]);
+        for (const x of game.allies(t.id)) theirs += strength(game.nations[x]);
+        return theirs > mine * 1.5;
+      })) continue;
+      // politics and diplomacy are the story: taken as soon as their year has come (HOI4's AI does the same)
+      const story = (f.branch === "political" || f.branch === "diplomacy") && (!f.year || f.year <= year + 1);
+      const b = story ? -2 : order.indexOf(f.branch);
+      const score = f.y * 6 + (story ? -4 : (b < 0 ? order.length : b)) * 2 + f.x / 100 - (story && f.actions ? 15 : 0);
       if (score < bestScore) { bestScore = score; best = f; }
     }
     return best;

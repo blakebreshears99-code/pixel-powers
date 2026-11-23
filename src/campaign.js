@@ -408,7 +408,7 @@
 
 
   // ---------- events: a special edition with choices; world diplomacy on the wire ----------
-  const ACT_TEXT = { annex: "annexes", puppet: "takes as a subject", faction_create: "founds a faction", faction_join: "joins the faction of", faction_invite: "invites",
+  const ACT_TEXT = { annex: "annexes", puppet: "makes a subject of", faction_create: "founds", faction_join: "joins the faction of", faction_invite: "invites",
     guarantee: "guarantees", claim: "claims", war: "declares war on", peace: "makes peace with", leave_faction: "leaves its faction", event: "sends word to" };
   function optionSummary(o, ev) {
     const parts = [];
@@ -417,10 +417,15 @@
     if (r.ideology) parts.push("government becomes " + (IDEO_NAME[r.ideology] || r.ideology));
     if (r.spirit) parts.push("spirit: " + r.spirit.name);
     if (o.modifiers && Object.keys(o.modifiers).length) parts.push(effectText(o));
+    const from = game.pendingEvents[0] && game.pendingEvents[0].from, fromName = from !== undefined && game.nations[from] ? game.nations[from].name : "they";
+    const WE = { annex: "annex", puppet: "make a subject of", faction_create: "found", faction_join: "join the faction of", faction_invite: "invite", guarantee: "guarantee",
+      claim: "claim", war: "declare war on", peace: "make peace with", leave_faction: "leave our faction", event: "send word to" };
     for (const a of o.actions || []) {
-      const by = a.by === "FROM" ? "they" : a.by === "ROOT" || !a.by ? "we" : nationName(a.by);
-      const tg = a.target === "FROM" ? "them" : a.target === "ROOT" || a.target === "self" ? "us" : nationName(a.target);
-      parts.push(by + " " + (ACT_TEXT[a.type] || a.type) + (a.type === "faction_create" ? " (" + (a.name || "") + ")" : a.type === "leave_faction" ? "" : " " + tg));
+      const weAct = !a.by || a.by === "ROOT" || (a.by !== "FROM" && nationName(a.by) === game.player.name);
+      const subj = weAct ? "We" : a.by === "FROM" ? fromName : nationName(a.by);
+      const tg = a.target === "FROM" ? fromName : a.target === "ROOT" || a.target === "self" ? "us" : nationName(a.target);
+      const verb = weAct ? (WE[a.type] || a.type) : (ACT_TEXT[a.type] || a.type);
+      parts.push(subj + " " + verb + (a.type === "faction_create" ? " the " + (a.name || "faction") : a.type === "leave_faction" ? "" : " " + tg));
     }
     return parts.join("; ") || "No other effects";
   }
