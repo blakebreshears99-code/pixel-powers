@@ -331,12 +331,12 @@
         b.type = "button"; b.dataset.law = cat + ":" + l.key;
         b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on));
         b.className = "lw-law" + (on ? " on" : why ? " dear" : "");
-        b.innerHTML = '<span class="lw-name"></span><span class="lw-stat"></span><span class="lw-eff"></span><span class="lw-cost"></span>' + (on ? '<i class="seal" aria-hidden="true"></i>' : "");
+        b.innerHTML = '<svg class="lw-ic" aria-hidden="true"><use href="#' + l.icon + '"/></svg><span class="lw-name"></span>' + (on ? '<i class="seal" aria-hidden="true"></i>' : "");
         b.querySelector(".lw-name").textContent = l.name;
-        b.querySelector(".lw-stat").textContent = LAW_STAT(l);
-        b.querySelector(".lw-eff").textContent = Object.keys(l.modifiers).length ? effectText(l) : "No other effects";
-        b.querySelector(".lw-cost").textContent = on ? "In force" : l.cost + " PP";
-        b.title = l.name + "\n" + l.text + (LAW_STAT(l) ? "\n" + LAW_STAT(l) : "") + "\n" + (Object.keys(l.modifiers).length ? effectText(l) : "") + (why && !on ? "\n" + why : "");
+        b.setAttribute("aria-describedby", "lw-tip");
+        const tip = () => showLawTip(b, l, on, why);
+        b.addEventListener("mouseenter", tip); b.addEventListener("focus", tip);
+        b.addEventListener("mouseleave", hideLawTip); b.addEventListener("blur", hideLawTip);
         b.addEventListener("click", () => {
           if (on) return;
           const r = game.setLaw(cat, l.key);
@@ -349,7 +349,38 @@
     }
     if (held) body.querySelector('[data-law="' + held + '"]')?.focus();
   }
+  // HOI4-style tooltip: name, flavour, what it does (green good, red bad), what it costs
+  const GOOD_WHEN_LOW = new Set();
+  function showLawTip(el, l, on, why) {
+    const tip = $("lw-tip");
+    tip.textContent = "";
+    const add = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; tip.appendChild(e); return e; };
+    add("b", "lt-name", l.name);
+    add("i", "lt-text", l.text);
+    const ul = document.createElement("ul"); ul.className = "lt-eff";
+    if (LAW_STAT(l)) { const li = document.createElement("li"); li.className = "stat"; li.textContent = LAW_STAT(l); ul.appendChild(li); }
+    for (const [k, v] of Object.entries(l.modifiers)) {
+      const e = EFFECT[k]; if (!e) continue;
+      const n = +(v * e[1]).toFixed(2), li = document.createElement("li");
+      li.className = (v > 0) !== GOOD_WHEN_LOW.has(k) ? "good" : "bad";
+      li.textContent = (n > 0 ? "+" : "") + n + e[2] + " " + e[0];
+      ul.appendChild(li);
+    }
+    if (!ul.children.length) { const li = document.createElement("li"); li.textContent = "No other effects"; ul.appendChild(li); }
+    tip.appendChild(ul);
+    add("p", "lt-cost" + (on ? " on" : why ? " no" : ""), on ? "In force" : why ? why : "Enact for " + l.cost + " political power - click");
+    tip.hidden = false;
+    // beside the card, kept on screen
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = r.right + 8, y = r.top;
+    if (x + w > innerWidth - 8) x = r.left - w - 8;
+    if (x < 8) { x = Math.min(innerWidth - w - 8, Math.max(8, r.left)); y = r.bottom + 8; }
+    if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  const hideLawTip = () => { $("lw-tip").hidden = true; };
   function setLawsTab(open) {
+    hideLawTip();
     if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); closePanel(); }
     $("c-laws").hidden = !open;
     $("c-laws-tab").setAttribute("aria-pressed", String(open));
@@ -831,7 +862,7 @@
       const q = new URLSearchParams(location.search);
       if (q.has("build") || q.has("state") || q.has("research") || q.has("focus")) { $("c-news").hidden = true; setInert(false); } // screenshots of the map, not the paper
       if (q.has("days")) for (let d = 0, n = Number(q.get("days")) || 0; d < n; d++) game.clock.advanceHours(24); // see a later date (AI focuses, built factories)
-      if (q.has("laws")) { $("c-news").hidden = true; setInert(false); setLawsTab(true); }
+      if (q.has("laws")) { $("c-news").hidden = true; setInert(false); setLawsTab(true); const t = q.get("laws") && document.querySelector('[data-law="' + q.get("laws") + '"]'); if (t) t.dispatchEvent(new Event("mouseenter")); }
       if (q.has("focus")) { const id = q.get("focus"); if (id) game.startFocus(id); setFocusTab(true); }
       if (q.has("tab")) tab = q.get("tab");
       if (q.has("research")) { for (const id of (q.get("research") || "").split(",").filter(Boolean)) game.startResearch(id); setResearchTab(true); }

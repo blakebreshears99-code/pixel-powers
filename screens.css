@@ -1345,3 +1345,27 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 .lw-sec h4::before { content: "Art. " counter(art, upper-roman) " \2014  "; counter-increment: art; color: #8b2b22; }
 .lw-row { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
 @media (max-width: 700px) { .lw-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* law cards v2: a big pixel icon, the name underneath; everything else in the tooltip */
+.lw-law { min-height: 0; display: grid; justify-items: center; align-content: start; gap: 6px; padding: 10px 6px 8px; text-align: center; }
+.lw-ic { width: 44px; height: 44px; color: #2a2520; }
+.lw-law .lw-name { padding-right: 0; font-size: 12px; line-height: 1.2; }
+.lw-law.on { background: #fffaf0; }
+.lw-law.on .lw-ic { color: #8b1f17; }
+.lw-law.dear { opacity: 1; }
+.lw-law.dear .lw-ic { opacity: 0.45; }
+.lw-law.dear .lw-name { color: #6b5e48; }
+.lw-law .seal { width: 22px; height: 22px; right: 4px; top: 4px; }
+.lw-row { gap: 8px; }
+.lw-body { gap: 12px; }
+/* the tooltip: a dark HOI4-like slip, readable on the paper */
+.lw-tip { position: fixed; z-index: 40; width: 260px; display: grid; gap: 6px; padding: 10px 12px; pointer-events: none;
+  background: #1e1a14; color: #efe6cf; border: 2px solid #c9a45a; box-shadow: 4px 4px 0 rgba(0,0,0,0.5); font: 12px/1.4 "Courier New", Courier, var(--mono); }
+.lw-tip[hidden] { display: none; }
+.lt-name { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: #e8c878; }
+.lt-text { color: #cfc4a8; }
+.lt-eff { margin: 0; padding: 6px 0 0; list-style: none; border-top: 1px solid #5a4e3c; display: grid; gap: 2px; }
+.lt-eff li.good { color: #8fd17a; } .lt-eff li.bad { color: #ef7b6b; } .lt-eff li.stat { color: #9cc3ea; font-weight: 700; }
+.lt-cost { margin: 0; padding-top: 6px; border-top: 1px solid #5a4e3c; font-weight: 700; color: #e8c878; }
+.lt-cost.on { color: #8fd17a; } .lt-cost.no { color: #ef7b6b; }
+@media (max-height: 760px) { .lw-ic { width: 36px; height: 36px; } .lw-law { padding: 7px 4px 6px; } }

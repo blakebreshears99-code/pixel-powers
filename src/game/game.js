@@ -53,29 +53,29 @@
   // factories making consumer goods (economy). Names and effects are data, so they can be retuned freely.
   const LAWS = {
     conscription: { name: "Conscription", laws: [
-      { key: "volunteer", name: "Volunteer Army", cost: 0, rate: 0.015, modifiers: { civOutput: 0.05, stability: 0.05 }, text: "Only those who sign up serve. Workers stay at the bench and nobody complains." },
-      { key: "limited", name: "Limited Draft", cost: 100, rate: 0.025, modifiers: { civOutput: 0.02 }, text: "Young men are called up by lot for short terms." },
-      { key: "extensive", name: "Extensive Draft", cost: 150, rate: 0.05, modifiers: { civOutput: -0.05, stability: -0.03 }, text: "Most men of military age serve. Workshops feel the loss." },
-      { key: "service", name: "Universal Service", cost: 200, rate: 0.08, modifiers: { civOutput: -0.1, stability: -0.08 }, text: "Every able man is liable for service, for as long as needed. Five times the soldiers of a volunteer army." },
+      { icon: "l-volunteer", key: "volunteer", name: "Volunteer Army", cost: 0, rate: 0.015, modifiers: { civOutput: 0.05, stability: 0.05 }, text: "Only those who sign up serve. Workers stay at the bench and nobody complains." },
+      { icon: "l-limited", key: "limited", name: "Limited Draft", cost: 100, rate: 0.025, modifiers: { civOutput: 0.02 }, text: "Young men are called up by lot for short terms." },
+      { icon: "l-extensive", key: "extensive", name: "Extensive Draft", cost: 150, rate: 0.05, modifiers: { civOutput: -0.05, stability: -0.03 }, text: "Most men of military age serve. Workshops feel the loss." },
+      { icon: "l-service", key: "service", name: "Universal Service", cost: 200, rate: 0.08, modifiers: { civOutput: -0.1, stability: -0.08 }, text: "Every able man is liable for service, for as long as needed. Five times the soldiers of a volunteer army." },
     ] },
     economy: { name: "Economy", laws: [
-      { key: "civilian", name: "Civilian Economy", cost: 0, consumer: 0.35, modifiers: { civBuild: 0.15, milBuild: -0.5, milOutput: -0.1, stability: 0.05 }, text: "Shops come first. A third of industry makes goods for homes; arms plants wait." },
-      { key: "early", name: "Early Mobilisation", cost: 100, consumer: 0.3, modifiers: { civBuild: 0.1, milBuild: -0.2, milOutput: -0.05 }, text: "Arms contracts get priority for steel and skilled hands." },
-      { key: "partial", name: "Partial Mobilisation", cost: 150, consumer: 0.25, modifiers: { milBuild: 0.1, milOutput: 0.05, stability: -0.02 }, text: "Rationing begins. Factories retool for the armed forces." },
-      { key: "war", name: "War Economy", cost: 200, consumer: 0.2, modifiers: { civBuild: -0.15, milBuild: 0.2, milOutput: 0.1, stability: -0.05 }, text: "The state directs labour and materials toward the war." },
-      { key: "total", name: "Total Mobilisation", cost: 250, consumer: 0.1, modifiers: { civBuild: -0.3, milBuild: 0.3, milOutput: 0.15, stability: -0.1, manpowerRate: -0.005 }, text: "Everything for the front. Women and the old run the factories." },
+      { icon: "l-civilian", key: "civilian", name: "Civilian Economy", cost: 0, consumer: 0.35, modifiers: { civBuild: 0.15, milBuild: -0.5, milOutput: -0.1, stability: 0.05 }, text: "Shops come first. A third of industry makes goods for homes; arms plants wait." },
+      { icon: "l-early", key: "early", name: "Early Mobilisation", cost: 100, consumer: 0.3, modifiers: { civBuild: 0.1, milBuild: -0.2, milOutput: -0.05 }, text: "Arms contracts get priority for steel and skilled hands." },
+      { icon: "l-partial", key: "partial", name: "Partial Mobilisation", cost: 150, consumer: 0.25, modifiers: { milBuild: 0.1, milOutput: 0.05, stability: -0.02 }, text: "Rationing begins. Factories retool for the armed forces." },
+      { icon: "l-war", key: "war", name: "War Economy", cost: 200, consumer: 0.2, modifiers: { civBuild: -0.15, milBuild: 0.2, milOutput: 0.1, stability: -0.05 }, text: "The state directs labour and materials toward the war." },
+      { icon: "l-total", key: "total", name: "Total Mobilisation", cost: 250, consumer: 0.1, modifiers: { civBuild: -0.3, milBuild: 0.3, milOutput: 0.15, stability: -0.1, manpowerRate: -0.005 }, text: "Everything for the front. Women and the old run the factories." },
     ] },
     trade: { name: "Trade", laws: [
-      { key: "free", name: "Free Trade", cost: 100, modifiers: { civOutput: 0.1, civBuild: 0.05, researchSpeed: 0.05, milOutput: -0.05, stability: -0.02 }, text: "Open ports and low tariffs: foreign tools and ideas flow in, but arms makers face competition." },
-      { key: "export", name: "Export Focus", cost: 0, modifiers: { civOutput: 0.05, researchSpeed: 0.02 }, text: "Sell abroad to earn the currency for machinery." },
-      { key: "limited", name: "Limited Exports", cost: 100, modifiers: { civOutput: 0.02, milOutput: 0.03 }, text: "Strategic goods stay home for the country's own use." },
-      { key: "closed", name: "Closed Economy", cost: 150, modifiers: { milOutput: 0.1, milBuild: 0.1, stability: 0.05, civOutput: -0.05, researchSpeed: -0.05 }, text: "Autarky: nothing leaves, little comes in. Arms first, and a nation that can't be starved by blockade." },
+      { icon: "l-free", key: "free", name: "Free Trade", cost: 100, modifiers: { civOutput: 0.1, civBuild: 0.05, researchSpeed: 0.05, milOutput: -0.05, stability: -0.02 }, text: "Open ports and low tariffs: foreign tools and ideas flow in, but arms makers face competition." },
+      { icon: "l-export", key: "export", name: "Export Focus", cost: 0, modifiers: { civOutput: 0.05, researchSpeed: 0.02 }, text: "Sell abroad to earn the currency for machinery." },
+      { icon: "l-limited-trade", key: "limited", name: "Limited Exports", cost: 100, modifiers: { civOutput: 0.02, milOutput: 0.03 }, text: "Strategic goods stay home for the country's own use." },
+      { icon: "l-closed", key: "closed", name: "Closed Economy", cost: 150, modifiers: { milOutput: 0.1, milBuild: 0.1, stability: 0.05, civOutput: -0.05, researchSpeed: -0.05 }, text: "Autarky: nothing leaves, little comes in. Arms first, and a nation that can't be starved by blockade." },
     ] },
     research: { name: "Research & education", laws: [
-      { key: "academic", name: "Academic Freedom", cost: 0, modifiers: { stability: 0.03, ppPerDay: 0.1 }, text: "Universities choose their own work, at their own pace. Cheap, popular and quiet." },
-      { key: "grants", name: "State Research Grants", cost: 100, modifiers: { researchSpeed: 0.05, ppPerDay: -0.1 }, text: "Ministries fund the laboratories and expect results." },
-      { key: "institutes", name: "Technical Institutes", cost: 150, modifiers: { researchSpeed: 0.1, civOutput: -0.03, ppPerDay: -0.15 }, text: "Engineers are trained by the thousand; some leave the factory floor." },
-      { key: "bureau", name: "War Research Bureau", cost: 200, modifiers: { researchSpeed: 0.15, civOutput: -0.05, stability: -0.03, ppPerDay: -0.2 }, text: "Scientists are drafted into secret programmes under military control." },
+      { icon: "l-academic", key: "academic", name: "Academic Freedom", cost: 0, modifiers: { stability: 0.03, ppPerDay: 0.1 }, text: "Universities choose their own work, at their own pace. Cheap, popular and quiet." },
+      { icon: "l-grants", key: "grants", name: "State Research Grants", cost: 100, modifiers: { researchSpeed: 0.05, ppPerDay: -0.1 }, text: "Ministries fund the laboratories and expect results." },
+      { icon: "l-institutes", key: "institutes", name: "Technical Institutes", cost: 150, modifiers: { researchSpeed: 0.1, civOutput: -0.03, ppPerDay: -0.15 }, text: "Engineers are trained by the thousand; some leave the factory floor." },
+      { icon: "l-bureau", key: "bureau", name: "War Research Bureau", cost: 200, modifiers: { researchSpeed: 0.15, civOutput: -0.05, stability: -0.03, ppPerDay: -0.2 }, text: "Scientists are drafted into secret programmes under military control." },
     ] },
   };
   const lawOf = (cat, key) => (LAWS[cat] && LAWS[cat].laws.find(l => l.key === key)) || null;
