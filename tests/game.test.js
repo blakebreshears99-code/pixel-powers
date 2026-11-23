@@ -161,3 +161,17 @@ console.log("map identity, bundled tags, stability, AI reload ok");
   assert.ok(h >= 24 * 5 && h % 24 === 0, "turbo advances many whole days per step (" + h / 24 + ")");
   console.log("turbo ok (" + h / 24 + " days in one step)");
 }
+// population grows every month at the nation's yearly rate; war slows it; saves keep it
+{
+  const pg = createGame({ map, states: states.map(s => ({ ...s })), start: { ...START, popGrowth: 0.012, nations: { GER: { popGrowth: 0.006 } } }, player: 0 });
+  const p0 = pg.resources(0).population, q0 = pg.resources(1).population, m0 = pg.resources(0).manpower;
+  for (let d = 0; d < 365; d++) pg.clock.advanceHours(24);
+  const gGer = pg.resources(0).population / p0 - 1, gPol = pg.resources(1).population / q0 - 1;
+  assert.ok(Math.abs(gGer - 0.006) < 0.001 && Math.abs(gPol - 0.012) < 0.001, "a year of growth: GER " + gGer.toFixed(4) + ", POL " + gPol.toFixed(4));
+  assert.ok(pg.resources(0).manpower > m0, "more people, more recruits");
+  pg.doAction({ type: "war", target: "POL" }, { root: 0 });
+  assert.ok(pg.popRate(pg.nations[1]) < 0.012, "war slows growth");
+  const pb = loadGame(pg.serialize(), { map, states: states.map(s => ({ ...s })), starts: { 1936: START } }).game;
+  assert.strictEqual(pb.resources(0).population, pg.resources(0).population, "saved");
+  console.log("population ok (GER +" + (gGer * 100).toFixed(2) + "%, POL +" + (gPol * 100).toFixed(2) + "% a year)");
+}

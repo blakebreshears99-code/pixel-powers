@@ -124,6 +124,7 @@
         focuses: [...(s.focuses || [])],
         laws: { research: "academic", ...start.defaultLaws, ...(s.laws || {}) },
         ai: s.ai || null,
+        popGrowth: s.popGrowth ?? start.popGrowth ?? 0.011, popFactor: 1,
         spirits: [...(s.spirits || (focusData && focusData.spirits && focusData.spirits[key]) || [])],
         states: [],
       };
@@ -186,6 +187,7 @@
       if (hasIndustry) for (const s of n.states) { civ += s.civ; mil += s.mil; population += s.manpower; }
       else if (estimate) {
         ({ civ, mil, population } = estimate(id));
+        population = Math.round(population * (n.popFactor || 1)); // grown since 1936
         for (const s of n.states) { civ += s.civ; mil += s.mil; } // factories built during the game
       }
       const rate = ((lawOf("conscription", n.laws.conscription) || {}).rate ?? CONSCRIPTION.volunteer) + econ[id].effects.totals.manpowerRate;
@@ -499,6 +501,21 @@
     }
     const paths = nations.map(n => pathOf(n.id));
 
+    // ---- population: each state grows every month at the nation's yearly rate; war and unrest slow it ----
+    function popRate(n) {
+      const t = econ[n.id].effects.totals;
+      let r = (n.popGrowth || 0) + (t.popGrowth || 0);
+      if (atWar(n.id)) r -= 0.005;                                    // men at the front, fewer births, losses
+      const stab = Math.min(1, Math.max(0, n.stability + t.stability));
+      if (stab < 0.3) r -= 0.003;                                     // hunger and unrest
+      return r;
+    }
+    function growPopulation(n) {
+      const f = 1 + popRate(n) / 12;
+      n.popFactor = (n.popFactor || 1) * f;
+      for (const s of n.states) if (s.manpower) s.manpower = Math.round(s.manpower * f);
+    }
+
     const dayHooks = [];
     let ai = null;
     clock.onDay(date => {
@@ -508,6 +525,7 @@
         runResearch(n.id);
         runFocus(n.id, date.year);
         if (date.day === 1 && ai && (n !== game.player || aiPlayer)) aiLaws(n.id, date.year);
+        if (date.day === 1) growPopulation(n);
         n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
       }
       for (const fn of dayHooks) fn(date);
@@ -528,7 +546,7 @@
     const game = {
       clock, nations, states: stateList, player: nations[player], hasIndustry, difficulty, level,
       speed: 1, paused: true,
-      resources, canBuild, build, slotsOf, queued, constructionFactories, buildSpeed,
+      popRate, resources, canBuild, build, slotsOf, queued, constructionFactories, buildSpeed,
       techs: techList, techById, startResearch,
       // national focus: the player's (game.focus) and anyone's (focusOf(id)); the path the AI follows
       get focus() { return econ[game.player.id].focus; },
@@ -560,9 +578,9 @@
       toSave() {
         return {
           start: start.id, mapId, difficulty, historicalAI, seed, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
-          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0,
+          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
-          states: stateList.map(s => s.extraSlots ? [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots] : [s.civ || 0, s.mil || 0, s.infra || 0]),
+          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0]),
           construction: econ[game.player.id].construction.list(),
           researched: [...econ[game.player.id].researched],
           researching: econ[game.player.id].research.active(),
@@ -612,6 +630,7 @@
         if (v.ideology) n.ideology = v.ideology;
         if (v.name) n.fullName = v.name;
         if (v.mapName) n.mapName = v.mapName;
+        if (v.pop) n.popFactor = v.pop;
         if (v.slots) n.researchSlots = v.slots;
         if (v.spirits) n.spirits = v.spirits;
         if (v.focus) econ[i].focus.load(v.focus);
@@ -619,7 +638,7 @@
         econ[i].research.setSlots(n.researchSlots);
         refreshEffects(i);
       });
-      save.states.forEach(([c, m, inf, extra], i) => { const st = stateList[i]; if (!st) return; st.civ = c; st.mil = m; st.infra = inf; if (extra) st.extraSlots = extra; });
+      save.states.forEach(([c, m, inf, extra, pop], i) => { const st = stateList[i]; if (!st) return; st.civ = c; st.mil = m; st.infra = inf; if (extra) st.extraSlots = extra; if (pop) st.manpower = pop; });
       const restore = (who, researched, active) => {
         const e = econ[who];
         e.researched = new Set(researched);

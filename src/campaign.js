@@ -148,6 +148,8 @@
     flip("r-civ", r.civ);
     flip("r-mil", r.mil);
     flip("r-man", big(r.manpower));
+    { const rate = game.popRate(game.player); // the manpower box explains where soldiers come from
+      $("r-man").parentElement.title = "Manpower - people you can put in uniform\nPopulation " + big(r.population) + " (" + (rate >= 0 ? "+" : "") + (rate * 100).toFixed(1) + "% a year)"; }
     flip("r-pp", Math.floor(r.politicalPower));
     flip("r-stab", pct(r.stability));
     $("c-date").textContent = dispatchTime();
@@ -225,7 +227,7 @@
   const researching = () => !$("c-research").hidden;
   const EFFECT = { civOutput: ["civil works output", 100, "%"], milOutput: ["armament output", 100, "%"], manpowerRate: ["recruitable population", 100, " pts"],
     ppPerDay: ["political power a day", 1, ""], stability: ["stability", 100, "%"], researchSpeed: ["research speed", 100, "%"],
-    civBuild: ["civil works construction", 100, "%"], milBuild: ["armament works construction", 100, "%"] };
+    civBuild: ["civil works construction", 100, "%"], milBuild: ["armament works construction", 100, "%"], popGrowth: ["population growth a year", 100, "%"] };
   const effectText = t => {
     if (t.unlocks) return "Unlocks " + t.unlocks.replace(/_/g, " ");
     return Object.entries(t.modifiers || {}).map(([k, v]) => { const e = EFFECT[k]; if (!e) return k; const n = +(v * e[1]).toFixed(2); return (n > 0 ? "+" : "") + n + e[2] + " " + e[0]; }).join(", ") || "-";
