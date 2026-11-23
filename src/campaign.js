@@ -108,7 +108,7 @@
     map.setStateOwners(null);
     const changed = game.states.filter(s => { const o = ws0Owner.get(s.index); return o !== undefined && o !== s.owner; }).map(s => { const o = ws0Owner.get(s.index); return [s.index, s.owner, o, o, o >= 0 && !game.nations[o].states.length]; });
     if (changed.length) map.setStateOwners(changed);
-    selected.clear(); unitsSig = ""; occupied.clear();
+    selected.clear(); unitsSig = ""; occupied.clear(); dpWith = -1; dpProp = null; dpBusy = false;
     if (game.army) {
       for (const s of game.states) { const c = game.army.ctrlOf(s.index); if (c !== s.owner && c >= 0) occupied.set(s.index, [c, s.owner]); }
       game.army.on("occupy", (i, to, prev) => {
@@ -202,7 +202,7 @@
     rafId = requestAnimationFrame(frame);
   }
   let uiDirty = false;
-  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); if (selected.size) renderUnitsPanel(); }
+  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); if (selected.size) renderUnitsPanel(); if (game.clock.now().day === 1 || diploOpen()) renderDiplo(); }
   function run() { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && game && !game.paused) run(); });
 
@@ -232,6 +232,11 @@
     $("sp-vp").textContent = vp || "-";
     const mine = !!owner && owner.id === game.player.id;
     $("sp-yours").hidden = !mine;
+    $("sp-diplo").hidden = mine || !owner;
+    if (owner && !mine) $("sp-diplo").textContent = "Diplomacy with " + owner.name;
+    const occ = game.army ? game.army.ctrlOf(s.index) : s.owner;
+    $("sp-occ").hidden = occ === s.owner || occ < 0;
+    if (occ !== s.owner && occ >= 0) $("sp-occ").textContent = "Occupied by " + game.nations[occ].name;
     const used = s.civ + s.mil, slots = game.slotsOf(s);
     $("sp-slots").textContent = used + " / " + slots;
   }
@@ -249,7 +254,7 @@
     if (open && lawsOpen()) setLawsTab(false);
     $("c-research").hidden = !open;
     $("c-research-tab").setAttribute("aria-pressed", String(open));
-    if (open) { closePanel(); if (building()) setBuildTab(false); renderResearch(); app.sfx.page?.(); }
+    if (open) { closePanel(); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (diploOpen()) setDiploTab(false); renderResearch(); app.sfx.page?.(); }
   }
   const TAB_ICON = { infantry: "i-man", artillery: "i-mil", armor: "i-mil", doctrine: "i-flag", naval: "i-infra", air: "i-flask", industry: "i-civ", electronics: "i-hand" };
   const icn = id => '<svg class="ic" aria-hidden="true"><use href="#' + id + '"/></svg>';
@@ -459,7 +464,7 @@
     app.sfx.stamp?.(); renderProduction();
   });
   function setProdTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (armyOpen()) setArmyTab(false); closePanel(); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (armyOpen()) setArmyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
     $("c-prod").hidden = !open;
     $("c-prod-tab").setAttribute("aria-pressed", String(open));
     if (open) { delete $("pd-lines").dataset.sig; renderProduction(); app.sfx.page?.(); }
@@ -546,7 +551,7 @@
   function setLawsTab(open) {
     hideLawTip();
     if (open && prodOpen()) setProdTab(false);
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); closePanel(); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
     $("c-laws").hidden = !open;
     $("c-laws-tab").setAttribute("aria-pressed", String(open));
     if (open) { renderLaws(); app.sfx.page?.(); }
@@ -588,7 +593,14 @@
     const sender = p.from !== undefined && p.from !== game.player.id ? game.nations[p.from] : null;
     if (!(sender && window.PPFlags && window.PPFlags.paint($("ev-flag"), sender.id, sender.ideology, 1))) $("ev-flag").hidden = true;
     $("ev-title").textContent = ev.title;
-    $("ev-text").textContent = ev.text;
+    $("ev-text").textContent = ev.letter || ev.text;
+    // a letter from another government: its envoy writes it (once), word by word
+    if (ev.id === "_diplo" && !ev.letter && window.PPDiplomat && ev.proposal) {
+      ev.letter = ev.text;
+      const lands = ev.proposal.type === "cede" ? (ev.text.match(/hand over (.*?) - or face war/) || [])[1] || "" : "";
+      window.PPDiplomat.compose({ game, from: ev.proposal.from, type: ev.proposal.type, lands, onText: t => { if (game.pendingEvents[0] && game.pendingEvents[0].ev === ev) $("ev-text").textContent = t; } })
+        .then(t => { if (t) { ev.letter = t; game.diplomacy.log(ev.proposal.from, { who: "them", text: t }); } });
+    }
     const opts = $("ev-opts");
     opts.textContent = "";
     (ev.options || []).forEach((o, i) => {
@@ -821,7 +833,7 @@
   function setFocusTab(open) {
     hideLawTip();
     if (open && prodOpen()) setProdTab(false);
-    if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); closePanel(); }
+    if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
     $("c-focus").hidden = !open;
     $("c-focus-tab").setAttribute("aria-pressed", String(open));
     if (open) {
@@ -1194,7 +1206,7 @@
     if (!mine.length) ul.innerHTML = '<li class="pd-empty">No divisions. Train one above.</li>';
   }
   function setArmyTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); }
     $("c-army").hidden = !open;
     $("c-army-tab").setAttribute("aria-pressed", String(open));
     if (open) { delete $("ar-tpls").dataset.sig; delete $("ar-list").dataset.sig; $("ar-all").textContent = game.army.divisions.some(d => d.owner === game.player.id) && game.army.divisions.filter(d => d.owner === game.player.id).every(d => d.auto) ? "Take back command" : "All to the generals"; renderArmy(); app.sfx.page?.(); }
@@ -1209,6 +1221,197 @@
   });
   $("ar-sel").addEventListener("click", () => { selected.clear(); for (const d of game.army.divisions) if (d.owner === game.player.id) selected.add(d.id); setArmyTab(false); renderUnitsPanel(); paintUnits(); });
   $("ar-close").addEventListener("click", () => { setArmyTab(false); $("c-army-tab").focus(); });
+
+  // ---------- diplomacy: talk to any government; proposals weighed by the rules, answered in character ----------
+  const diploOpen = () => !$("c-diplo").hidden;
+  let dpWith = -1, dpProp = null, dpBusy = false, dpListSig = "";
+  const PROPS = {
+    alliance: "Propose an alliance", join: "Ask to join their alliance", nap: "Non-aggression pact", access: "Ask for military access",
+    call: "Call to arms against", plan: "Joint offensive against", peace: "Offer white peace", demand: "Demand the land you hold", cede: "Demand the land you claim",
+  };
+  const LEAN = { ACCEPT: ["Likely", "ok"], UNDECIDED: ["Persuadable", "maybe"], REFUSE: ["Unlikely", "no"] };
+  function diploStatus() {
+    const s = window.PPDiplomat ? window.PPDiplomat.state : "offline";
+    $("dp-status").innerHTML = s === "ready" ? '<b class="dp-on">Telegraph</b> envoys answer in their own words' : s === "offline" ? '<b class="dp-off">Pouch</b> no envoy model running - short written replies' : "Checking the telegraph...";
+  }
+  function renderDiploList() {
+    const D = game.diplomacy, me = game.player.id, q = ($("dp-search").value || "").trim().toLowerCase();
+    const nb = D.neighbours(me);
+    const list = game.nations.filter(n => n.id !== me && n.states.length && (!q || n.name.toLowerCase().includes(q) || n.tag.toLowerCase().includes(q)));
+    const rank = n => game.atWarWith(me, n.id) ? 0 : game.factionOf(n.id) && game.factionOf(n.id) === game.factionOf(me) ? 1 : nb.has(n.id) ? 2 : D.isMajor(n.id) ? 3 : 4;
+    list.sort((a, b) => rank(a) - rank(b) || D.power(b.id) - D.power(a.id));
+    const shown = list.slice(0, q ? 60 : 40);
+    const sig = shown.map(n => n.id + ":" + D.opinion(n.id, me) + ":" + rank(n)).join() + "|" + dpWith;
+    if (sig === dpListSig) return;
+    dpListSig = sig;
+    const ul = $("dp-list"); ul.textContent = "";
+    const heads = ["At war", "Allies", "Neighbours", "Great powers", "Others"];
+    let last = -1;
+    for (const n of shown) {
+      const r = rank(n);
+      if (r !== last) { const h = document.createElement("li"); h.className = "dp-sec"; h.textContent = heads[r]; ul.appendChild(h); last = r; }
+      const li = document.createElement("li"), b = document.createElement("button"), op = D.opinion(n.id, me);
+      b.type = "button"; b.className = "dp-n" + (n.id === dpWith ? " on" : ""); b.title = n.fullName;
+      b.innerHTML = '<i class="flag"></i><span></span><b class="' + (op >= 10 ? "pos" : op <= -10 ? "neg" : "") + '">' + (op > 0 ? "+" : "") + op + "</b>";
+      b.querySelector("span").textContent = n.name;
+      window.PPFlags && window.PPFlags.paint(b.querySelector(".flag"), n.id, n.ideology, 1);
+      b.addEventListener("click", () => openDiplo(n.id));
+      li.appendChild(b); ul.appendChild(li);
+    }
+  }
+  function renderDiploMain() {
+    const D = game.diplomacy, me = game.player.id, n = game.nations[dpWith];
+    $("dp-main").hidden = !n;
+    $("dp-empty").hidden = !!n;
+    if (!n) return;
+    window.PPFlags && window.PPFlags.paint($("dp-flag"), n.id, n.ideology, 2);
+    $("dp-name").textContent = n.fullName;
+    const fac = game.factionOf(n.id);
+    $("dp-sub").textContent = (IDEO[n.ideology] || n.ideology) + " · " + (fac ? fac.name : "no alliance") + " · " + (D.power(n.id) > D.power(me) * 1.3 ? "stronger than you" : D.power(n.id) < D.power(me) / 1.3 ? "weaker than you" : "about your strength");
+    const op = D.opinion(n.id, me);
+    $("dp-op").innerHTML = "<span>Their view of you</span><b>" + D.label(op) + " " + (op > 0 ? "+" : "") + op + '</b><i class="dp-bar"><b style="left:' + (50 + Math.min(0, op) / 2) + "%;width:" + Math.abs(op) / 2 + "%;background:" + (op >= 0 ? "#4f9a3c" : "#a8382c") + '"></b></i>';
+    $("dp-op").title = D.opinionParts(n.id, me).map(([t, v]) => (v > 0 ? "+" : "") + v + "  " + t).join("\n") || "Nothing between you yet";
+    const t = [];
+    if (game.atWarWith(me, n.id)) t.push("At war");
+    if (fac && fac === game.factionOf(me)) t.push("Allies");
+    if (D.hasNap(me, n.id)) t.push("Non-aggression pact");
+    if (D.access(n.id, me)) t.push("They grant you access");
+    if (D.access(me, n.id)) t.push("You grant them access");
+    if ((game.guarantees.get(me) || new Set()).has(n.id)) t.push("You guarantee them");
+    if ((game.guarantees.get(n.id) || new Set()).has(me)) t.push("They guarantee you");
+    const goal = D.goalOn(me, n.id); if (goal === "ready") t.push("War goal ready"); else if (goal) t.push("Justifying war: " + goal + " days");
+    $("dp-treaties").textContent = t.join(" · ") || "No treaties";
+    const care = D.interests(n.id).map(([l]) => l);
+    $("dp-care").innerHTML = care.length ? "<b>They care about:</b> " + care.map(esc).join(" · ") : "";
+    letterHint();
+    renderDiploActions();
+    renderDiploLog();
+  }
+  function myEnemiesFor(them) { const me = game.player.id; return [...game.diplomacy.enemiesOf(me)].filter(x => x !== them && game.nations[x].states.length); }
+  function renderDiploActions() {
+    const D = game.diplomacy, me = game.player.id, id = dpWith, box = $("dp-actions");
+    box.textContent = "";
+    const war = game.atWarWith(me, id);
+    const add = (label, cls, fn, tip) => { const b = document.createElement("button"); b.type = "button"; b.className = "dp-act " + (cls || ""); b.innerHTML = label; if (tip) b.title = tip; b.addEventListener("click", fn); box.appendChild(b); return b; };
+    const prop = (type, extra) => {
+      const a = D.assess(type, me, id, extra || {});
+      const [word, cls] = a.allowed ? LEAN[a.lean] : ["Not possible", "no"];
+      const tip = a.allowed ? a.reasons.map(([t, v]) => (v > 0 ? "+" : "") + v + "  " + t).join("\n") + (a.lean === "UNDECIDED" ? "\n\nUndecided: a good letter can win them over." : "") : a.why;
+      const label = PROPS[type] + (extra && extra.target !== undefined ? " " + esc(game.nations[extra.target].name) : "") + (a.cost ? " <i>" + a.cost + " PP</i>" : "");
+      const b = add(label + ' <em class="' + cls + '">' + word + "</em>", "prop" + (dpProp && dpProp.type === type && (dpProp.extra || {}).target === (extra || {}).target ? " on" : ""), () => {
+        if (!a.allowed) { telegram(a.why); return; }
+        dpProp = { type, extra: extra || {} }; renderDiploActions(); renderProp(); $("dp-text").focus();
+      }, tip);
+      if (!a.allowed) b.classList.add("off");
+    };
+    if (war) { prop("peace"); prop("demand"); }
+    else {
+      const fac = game.factionOf(id), mine = game.factionOf(me);
+      if (!(fac && fac === mine)) { prop("alliance"); if (fac) prop("join"); }
+      prop("nap"); prop("access");
+      if (D.claimsOn(me, id)) prop("cede");
+    }
+    for (const x of myEnemiesFor(id)) { if (!game.atWarWith(id, x)) prop("call", { target: x }); else prop("plan", { target: x }); }
+    if (!war) {
+      add("Improve relations <i>25 PP</i>", "act", () => { const r = D.improve(me, id); telegram(r.ok ? "Our embassy works to improve relations with " + game.nations[id].name : r.why); renderDiploMain(); renderBar(); });
+      add("Guarantee independence <i>15 PP</i>", "act", () => { const r = D.guarantee(me, id); if (!r.ok) telegram(r.why); renderDiploMain(); renderBar(); });
+      const g = D.goalOn(me, id);
+      if (!g) add("Justify a war goal <i>50 PP · 30 days</i>", "act", () => { const r = D.justify(me, id); telegram(r.ok ? "Justifying war against " + game.nations[id].name + " - ready in " + r.days + " days" : r.why); renderDiploMain(); renderBar(); });
+      add("Declare war", "act war", () => declareOn(id));
+    }
+  }
+  function declareOn(id) {
+    const D = game.diplomacy, c = D.canDeclare(game.player.id, id);
+    if (!c.ok) { telegram(c.why); return; }
+    const n = game.nations[id];
+    const warn = (c.goal ? "" : "Without a war goal your people will not understand: -" + Math.round(c.stabilityHit * 100) + "% stability.\n") + (c.nap ? "This breaks your non-aggression pact - the world will remember.\n" : "");
+    if (!confirm("Declare war on " + n.fullName + "?\n\n" + warn + "Their allies and guarantors may join them.")) return;
+    const r = D.declare(game.player.id, id);
+    if (!r.ok) telegram(r.why);
+    renderDiploMain(); renderBar();
+  }
+  // how the letter being written would land with them (the same rules the envoy's government uses)
+  function letterHint() {
+    const t = $("dp-text").value.trim(), el = $("dp-hint");
+    if (!t || dpWith < 0) { el.textContent = ""; return; }
+    const p = game.diplomacy.persuade(dpWith, game.player.id, t);
+    el.className = "dp-hint " + (p.score >= 12 ? "ok" : p.score >= 0 ? "maybe" : "no");
+    el.textContent = "Your letter: " + (p.score > 0 ? "+" : "") + p.score + (p.notes.length ? " - " + p.notes.map(([w, v]) => w.toLowerCase() + " " + (v > 0 ? "+" : "") + v).join(", ") : " - says nothing they care about");
+  }
+  function renderProp() {
+    const el = $("dp-prop");
+    if (!dpProp) { el.hidden = true; return; }
+    const D = game.diplomacy, a = D.assess(dpProp.type, game.player.id, dpWith, dpProp.extra);
+    el.hidden = false;
+    el.innerHTML = "<b>Proposal:</b> " + PROPS[dpProp.type] + (dpProp.extra.target !== undefined ? " " + esc(game.nations[dpProp.extra.target].name) : "") + ' <em class="' + (a.allowed ? LEAN[a.lean][1] : "no") + '">' + (a.allowed ? LEAN[a.lean][0] : a.why) + '</em> <button type="button" class="dp-x" aria-label="Cancel the proposal">×</button>';
+    el.querySelector(".dp-x").addEventListener("click", () => { dpProp = null; renderProp(); renderDiploActions(); });
+    $("dp-text").placeholder = a.lean === "UNDECIDED" ? "Add a letter to win them over (optional)..." : "Add a letter (optional), then send...";
+  }
+  function renderDiploLog() {
+    const ul = $("dp-log"), l = game.diplomacy.talk.get(dpWith) || [];
+    ul.textContent = "";
+    if (!l.length) { const li = document.createElement("li"); li.className = "dp-sys"; li.textContent = "No correspondence yet. Write to " + game.nations[dpWith].name + "'s government, or pick a proposal above."; ul.appendChild(li); }
+    for (const e of l) ul.appendChild(logEntry(e));
+    ul.scrollTop = ul.scrollHeight;
+  }
+  function logEntry(e) {
+    const li = document.createElement("li");
+    li.className = e.who === "me" ? "dp-me" : e.who === "them" ? "dp-them" : "dp-sys";
+    const p = document.createElement("p"); p.textContent = e.text; li.appendChild(p);
+    if (e.verdict && e.verdict !== "NONE") { const s = document.createElement("span"); s.className = "dp-stamp " + (e.verdict === "ACCEPT" ? "ok" : "no"); s.textContent = e.verdict === "ACCEPT" ? "Accepted" : "Refused"; li.appendChild(s); }
+    return li;
+  }
+  async function sendDiplo() {
+    if (dpBusy || dpWith < 0) return;
+    const D = game.diplomacy, me = game.player.id, them = dpWith, text = $("dp-text").value.trim();
+    let a = null;
+    if (dpProp) {
+      a = { ...D.assess(dpProp.type, me, them, dpProp.extra), extra: dpProp.extra };
+      if (!a.allowed) { telegram(a.why); return; }
+    }
+    if (!a && !text) { $("dp-text").focus(); return; }
+    dpBusy = true; $("dp-send").disabled = true; $("dp-text").disabled = true;
+    const mine = (a ? "[" + PROPS[a.type] + (a.extra.target !== undefined ? " " + game.nations[a.extra.target].name : "") + "] " : "") + text;
+    D.log(them, { who: "me", text: mine });
+    $("dp-text").value = "";
+    renderDiploLog();
+    const ul = $("dp-log"), live = document.createElement("li");
+    live.className = "dp-them typing"; live.innerHTML = "<p>…</p>"; ul.appendChild(live); ul.scrollTop = ul.scrollHeight;
+    const t0 = performance.now();
+    const r = await window.PPDiplomat.ask({ game, them, text, assessment: a, onText: t => { live.querySelector("p").textContent = t; ul.scrollTop = ul.scrollHeight; } });
+    live.remove();
+    D.log(them, { who: "them", text: r.text, verdict: r.verdict, mood: r.mood });
+    if (text && r.persuasion && r.persuasion.notes.length) D.log(them, { who: "sys", text: "Your letter: " + r.persuasion.notes.map(([w, v]) => w.toLowerCase() + " " + (v > 0 ? "+" : "") + v).join(", ") });
+    D.talkMood(them, me, r.mood);
+    if (a) {
+      if (r.verdict === "ACCEPT") { D.carryOut(a, a.extra); D.log(them, { who: "sys", text: ({ alliance: "Alliance agreed", join: "You join their alliance", nap: "Non-aggression pact signed", access: "Military access granted", call: "They join the war against", plan: "Joint offensive agreed against", peace: "Peace signed", demand: "Peace signed - the land is yours", cede: "They hand over the land" })[a.type] + (a.extra.target !== undefined ? " " + game.nations[a.extra.target].name : "") }); app.sfx.stamp?.(); }
+      else D.refused(a);
+      dpProp = null; renderProp();
+    }
+    if (window.PPDiplomat.state === "ready") console.debug("envoy reply in", Math.round(performance.now() - t0), "ms");
+    dpBusy = false; $("dp-send").disabled = false; $("dp-text").disabled = false;
+    diploStatus(); renderDiploMain(); dpListSig = ""; renderDiploList(); renderBar();
+    $("dp-text").focus();
+  }
+  function openDiplo(id) {
+    if (!diploOpen()) setDiploTab(true);
+    if (id !== dpWith) { dpWith = id; dpProp = null; renderProp(); }
+    dpListSig = ""; renderDiploList(); renderDiploMain();
+  }
+  function renderDiplo() { if (!game || !diploOpen() || dpBusy) return; renderDiploList(); if (dpWith >= 0) { renderDiploMain(); } }
+  function setDiploTab(open) {
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (armyOpen()) setArmyTab(false); closePanel(); }
+    $("c-diplo").hidden = !open;
+    $("c-diplo-tab").setAttribute("aria-pressed", String(open));
+    if (open) { dpListSig = ""; diploStatus(); window.PPDiplomat && window.PPDiplomat.check().then(diploStatus); renderDiploList(); renderDiploMain(); app.sfx.page?.(); }
+  }
+  $("c-diplo-tab").addEventListener("click", () => setDiploTab(!diploOpen()));
+  $("dp-close").addEventListener("click", () => { setDiploTab(false); $("c-diplo-tab").focus(); });
+  $("dp-search").addEventListener("input", () => { dpListSig = ""; renderDiploList(); });
+  $("dp-send").addEventListener("click", sendDiplo);
+  $("dp-text").addEventListener("input", letterHint);
+  $("dp-text").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendDiplo(); } e.stopPropagation(); });
+  $("sp-diplo").addEventListener("click", () => { const s = game.states[selectedState - 1]; if (s && s.owner >= 0) openDiplo(s.owner); });
 
   // ---------- map: tap a state, drag to pan ----------
   let drag = null;
@@ -1298,6 +1501,7 @@
       if (!$("c-news").hidden) { $("np-go").click(); return; }
       if (!$("c-event").hidden) return; // an event needs an answer
       if (!$("c-leave").hidden) closeLeave();
+      else if (diploOpen()) setDiploTab(false);
       else if (selected.size) clearSelection();
       else if (armyOpen()) setArmyTab(false);
       else if (prodOpen()) setProdTab(false);
@@ -1318,6 +1522,7 @@
     else if (e.key === "p" || e.key === "P") setLawsTab(!lawsOpen());
     else if (e.key === "e" || e.key === "E") setProdTab(!prodOpen());
     else if (e.key === "a" || e.key === "A") setArmyTab(!armyOpen());
+    else if (e.key === "d" || e.key === "D") setDiploTab(!diploOpen());
   });
 
   // ---------- screen enter / leave ----------

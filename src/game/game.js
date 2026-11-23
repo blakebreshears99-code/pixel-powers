@@ -16,6 +16,7 @@
   const Army = node ? require("./army.js") : root.PPArmy;
   const Graph = node ? require("./graph.js") : root.PPGraph;
   const OOB = node ? { "1936": require("./oob1936.js") } : root.PP_OOB;
+  const Diplomacy = node ? require("./diplomacy.js") : root.PPDiplomacy;
 
   // building slots per state type (civ + mil factories share them), as in HOI4's state categories
   const SLOTS = { wasteland: 0, enclave: 0, tiny_island: 0, small_island: 1, pastoral: 1, rural: 2, town: 4,
@@ -419,8 +420,8 @@
           if (!T || !alive(T)) return;
           const f = factionOf(actor) || (() => { const nf = { id: factions.length + 1, name: A.name + " Pact", leader: actor, members: [] }; factions.push(nf); joinFaction(actor, nf); return nf; })();
           fireEvent({ id: "_invite", title: "An invitation from " + A.name, text: A.name + " invites " + T.name + " to join the " + f.name + ".", picture: "f-handshake", receiver: T.tag,
-            options: [{ text: "Join the " + f.name, ai: T.ideology === A.ideology ? 70 : 25, actions: [{ type: "faction_join", target: "FROM" }] },
-              { text: "Decline politely", ai: T.ideology === A.ideology ? 30 : 75 }] }, target, actor);
+            options: [{ text: "Join the " + f.name, ai: inviteWeight(actor, target), actions: [{ type: "faction_join", target: "FROM" }] },
+              { text: "Decline politely", ai: 100 - inviteWeight(actor, target) }] }, target, actor);
           break;
         }
         case "leave_faction": { const f = factionOf(actor); if (f) f.members = f.members.filter(m => m !== actor); break; }
@@ -449,6 +450,9 @@
           for (let i = wars.length - 1; i >= 0; i--) { const w = wars[i]; if ((w.attackers.has(actor) && w.defenders.has(target)) || (w.attackers.has(target) && w.defenders.has(actor))) wars.splice(i, 1); }
           announce({ type: "peace", actor, target, text: A.name + " and " + T.name + " make peace" });
           break;
+        case "treaty": // a letter from a computer nation, answered by the player
+          if (diplo && T) diplo.answer(a.treaty, actor, target, a.yes !== false, a.extra || {});
+          break;
         case "government": // a change of government (revolution, coup, election)
           if (["fascist", "democratic", "communist", "nonaligned"].includes(a.ideology)) { applyReward(actor, { ideology: a.ideology }); refreshEffects(actor); }
           break;
@@ -459,6 +463,12 @@
           break;
         }
       }
+    }
+    // a computer nation weighs an invitation like any proposal (no more whole continents joining on a whim)
+    function inviteWeight(from, to) {
+      if (!diplo) return nations[to].ideology === nations[from].ideology ? 70 : 25;
+      const a = diplo.assess("alliance", from, to);
+      return !a.allowed ? 0 : a.lean === "ACCEPT" ? 85 : a.lean === "UNDECIDED" ? 30 : 4;
     }
     // effects of an event option or a focus: reward, permanent modifiers, actions
     function applyReward(whoId, r, ctx) {
@@ -602,7 +612,8 @@
     function capitalOf(id) {
       const n = nations[id], c = capitalIdx[id];
       if (c && stateList[c - 1].owner === id) return c;
-      const best = n.states.slice().sort((a, b) => (b.manpower || 0) - (a.manpower || 0))[0];
+      const vp = s => (s.vp || []).reduce((a, [, v]) => a + v, 0);
+      const best = n.states.slice().sort((a, b) => vp(b) - vp(a) || (b.manpower || 0) - (a.manpower || 0))[0];
       return best ? best.index : 0;
     }
     function removeFromWars(id) {
@@ -622,6 +633,28 @@
       });
     }
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
+    // ---- diplomacy: opinions, treaties, war goals, proposals (diplomacy.js) ----
+    const diplo = Diplomacy ? Diplomacy.createDiplomacy({ nations, factions, wars, guarantees, claims, doAction, atWarWith, atWar, allies, factionOf, resources, army, clock,
+      announce, transferStates, graph, states: stateList }) : null;
+    if (army && diplo) army.bindDiplomacy((owner, guest) => diplo.access(owner, guest), id => diplo.planTargets(id));
+    // once a month a computer government may write to the player: an offer, or an ultimatum
+    let letterRoll = (seed ^ 0x1e77e5) >>> 0;
+    const LETTER = {
+      alliance: (F, P) => ({ title: F.name + " offers an alliance", text: "The government of " + F.fullName + " proposes that " + P.name + " join it as an ally.", picture: "f-handshake", yes: "Accept the alliance", no: "Decline" }),
+      nap: (F, P) => ({ title: F.name + " proposes a pact", text: "The government of " + F.fullName + " proposes a non-aggression pact for two years.", picture: "f-dove", yes: "Sign the pact", no: "Decline" }),
+      cede: (F, P, lands) => ({ title: "An ultimatum from " + F.name, text: F.fullName + " demands that " + P.name + " hand over " + lands + " - or face war.", picture: "f-swords", yes: "Give in: hand over " + lands, no: "Refuse - let them come" }),
+    };
+    function letterToPlayer() {
+      letterRoll = (Math.imul(letterRoll, 1664525) + 1013904223) >>> 0;
+      const p = diplo.proposalFor(game.player.id, letterRoll / 0x100000000);
+      if (!p) return;
+      const F = nations[p.from], P = game.player;
+      const lands = p.type === "cede" ? P.states.filter(s => (claims.get(p.from) || new Set()).has(s.index)).map(s => s.name).slice(0, 4).join(", ") : "";
+      const L = LETTER[p.type](F, P, lands);
+      fireEvent({ id: "_diplo", proposal: { type: p.type, from: p.from }, title: L.title, text: L.text, picture: L.picture, receiver: P.tag,
+        options: [{ text: L.yes, actions: [{ type: "treaty", treaty: p.type, by: F.tag, target: P.tag, yes: true }] },
+          { text: L.no, actions: [{ type: "treaty", treaty: p.type, by: F.tag, target: P.tag, yes: false }] }] }, P.id, p.from);
+    }
     let warSig = "";
     const warSignature = () => wars.map(w => w.id + ":" + [...w.attackers].join(".") + "/" + [...w.defenders].join(".")).join("|");
     function runArmies(date) {
@@ -654,6 +687,7 @@
         if (date.day === 1) growPopulation(n);
         n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
       }
+      if (diplo && date.day === 1) { diplo.monthly(); if (!aiPlayer) letterToPlayer(); }
       runArmies(date);
       for (const fn of dayHooks) fn(date);
     });
@@ -681,7 +715,7 @@
       // production
       equipmentList: equipList, equipById, canMake, addLine, setLineFactories, switchLine, freeMil,
       // armies
-      army, graph, capitalOf,
+      army, graph, capitalOf, diplomacy: diplo,
       get production() { return econ[game.player.id].production; },
       productionOf: id => econ[id].production,
       removeLine: lineId => { try { return econ[game.player.id].production.remove(lineId); } catch (e) { return false; } },
@@ -722,12 +756,13 @@
           // computer nations: queue, researched (as tech indexes) and laboratories
           owners: stateList.map(s => s.owner),
           army: army ? army.toSave() : 0,
+          diplomacy: diplo ? diplo.toSave() : 0,
           diplo: {
             factions: factions.map(f => ({ ...f, members: [...f.members] })),
             wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start })),
             guarantees: [...guarantees].map(([g, s]) => [g, [...s]]), claims: [...claims].map(([c, s]) => [c, [...s]]),
             overlords: nations.map(n => n.overlord ?? -1),
-            pending: pendingEvents.map(p => ({ id: p.ev.id, ev: p.ev.id === "_invite" ? p.ev : 0, from: p.from })),
+            pending: pendingEvents.map(p => ({ id: p.ev.id, ev: p.ev.id.startsWith("_") ? p.ev : 0, from: p.from })),
           },
           ai: econ.map((e, i) => i === game.player.id ? 0 : {
             q: e.construction.list().map(p => [p.type, p.stateId, p.progress]),
@@ -807,6 +842,7 @@
       }
       if (save.speed) game.speed = save.speed;
       if (army && save.army) { army.load(save.army); warSig = warSignature(); }
+      if (diplo && save.diplomacy) diplo.load(save.diplomacy);
     }
     ai = AI ? AI.createAI(game) : null;
     // 1936: every nation's armament works are already producing (as in HOI4); the player can change it all
