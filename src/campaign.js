@@ -190,7 +190,7 @@
     rafId = requestAnimationFrame(frame);
   }
   let uiDirty = false;
-  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); }
+  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); }
   function run() { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && game && !game.paused) run(); });
 
@@ -376,6 +376,85 @@
 
 
 
+
+  // ---------- production: lines of armament works, a stockpile ----------
+  const prodOpen = () => !$("c-prod").hidden;
+  const FAM_ICON = { infantry_equipment: "f-rifle", artillery: "f-gun", anti_tank: "f-gun", anti_air: "f-gun", truck: "f-rail", apc: "f-rail",
+    light_tank: "f-tank", medium_tank: "f-tank", heavy_tank: "f-tank", fighter: "f-plane", cas: "f-plane", bomber: "f-bomber",
+    destroyer: "f-ship", cruiser: "f-ship", battleship: "f-ship", carrier: "f-anchor", submarine: "f-sub" };
+  const FAM_NAME = { infantry_equipment: "Rifles", artillery: "Artillery", anti_tank: "Anti-tank guns", anti_air: "Anti-air guns", truck: "Lorries", apc: "Half-tracks",
+    light_tank: "Light tanks", medium_tank: "Medium tanks", heavy_tank: "Heavy tanks", fighter: "Fighters", cas: "Close support", bomber: "Bombers",
+    destroyer: "Destroyers", cruiser: "Cruisers", battleship: "Battleships", carrier: "Carriers", submarine: "Submarines" };
+  const famOf = id => id.replace(/_\d+$/, "");
+  function renderProduction() {
+    if (!game || !prodOpen()) return;
+    const lines = game.production.toSave().lines, mil = game.resources(game.player.id).mil, used = lines.reduce((a, l) => a + l.factories, 0);
+    $("pd-works").innerHTML = icn("i-mil") + " <b>" + used + " / " + mil + "</b> armament works busy";
+    const bonus = 1 + game.effects.totals.milOutput;
+    const box = $("pd-lines"), sig = lines.map(l => l.id + l.equipmentId).join() + "|" + game.techs.filter(t => t.equipment && game.isResearched(t.id)).length;
+    const perMonth = l => { const e = game.equipById.get(l.equipmentId); return l.factories * l.efficiency * bonus * 30 / (e.stats.cost || 1); };
+    const fmt = v => v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig; box.textContent = "";
+      for (const l of lines) {
+        const e = game.equipById.get(l.equipmentId), li = document.createElement("li");
+        li.className = "pd-line"; li.dataset.id = l.id;
+        li.innerHTML = '<svg class="pd-ic" aria-hidden="true"><use href="#' + (FAM_ICON[famOf(e.id)] || "f-gears") + '"/></svg>'
+          + '<select class="pd-model" aria-label="Model"></select>'
+          + '<span class="pd-f"><button type="button" class="pd-minus" aria-label="One works fewer">−</button><b class="pd-n"></b><button type="button" class="pd-plus" aria-label="One works more">+</button></span>'
+          + '<i class="rt-bar pd-eff"><b></b></i><span class="pd-out"></span><button type="button" class="cq-x pd-x" aria-label="Stop this line">×</button>';
+        const sel = li.querySelector(".pd-model");
+        for (const m of game.equipmentList.filter(x => x.kind === e.kind && game.canMake(game.player.id, x.id))) {
+          const o = document.createElement("option"); o.value = m.id; o.textContent = m.name; o.selected = m.id === e.id; sel.appendChild(o);
+        }
+        sel.title = "Switch model (efficiency starts over)";
+        sel.addEventListener("change", () => { const r = game.switchLine(l.id, sel.value); if (!r.ok) telegram(r.why); app.sfx.click?.(); renderProduction(); });
+        li.querySelector(".pd-minus").addEventListener("click", () => { const cur = game.production.toSave().lines.find(x => x.id === l.id); game.setLineFactories(l.id, cur.factories - 1); renderProduction(); });
+        li.querySelector(".pd-plus").addEventListener("click", () => { const cur = game.production.toSave().lines.find(x => x.id === l.id); game.setLineFactories(l.id, cur.factories + 1); renderProduction(); });
+        li.querySelector(".pd-x").addEventListener("click", () => { game.removeLine(l.id); app.sfx.click?.(); renderProduction(); });
+        box.appendChild(li);
+      }
+      if (!lines.length) box.innerHTML = '<li class="pd-empty">No production lines yet. Add one below - rifles first.</li>';
+      // new line: researched models not in production yet
+      const sel = $("pd-new"); sel.textContent = "";
+      for (const m of game.equipmentList.filter(x => game.canMake(game.player.id, x.id) && !lines.some(l => l.equipmentId === x.id))) {
+        const o = document.createElement("option"); o.value = m.id; o.textContent = (FAM_NAME[famOf(m.id)] || m.kind) + ": " + m.name; sel.appendChild(o);
+      }
+    }
+    for (const l of lines) {
+      const li = box.querySelector('[data-id="' + l.id + '"]'); if (!li) continue;
+      li.querySelector(".pd-n").textContent = l.factories;
+      li.querySelector(".pd-eff b").style.width = Math.round(l.efficiency * 100) + "%";
+      li.querySelector(".pd-eff").title = "Efficiency " + Math.round(l.efficiency * 100) + "%";
+      li.querySelector(".pd-out").textContent = "~" + fmt(perMonth(l)) + " a month";
+    }
+    // stockpile by family
+    const st = {}; for (const [id, v] of Object.entries(game.player.stockpile)) { const f = famOf(id); st[f] = (st[f] || 0) + v; }
+    const ul = $("pd-stock"); ul.textContent = "";
+    for (const [f, v] of Object.entries(st).sort((a, b) => b[1] - a[1])) {
+      if (v < 1) continue;
+      const li = document.createElement("li");
+      li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg><b></b><span></span>';
+      li.querySelector("b").textContent = Math.floor(v).toLocaleString("en-GB"); li.querySelector("span").textContent = FAM_NAME[f] || f;
+      ul.appendChild(li);
+    }
+    if (!ul.children.length) ul.innerHTML = '<li class="pd-empty">Empty</li>';
+  }
+  $("pd-add").addEventListener("click", () => {
+    const id = $("pd-new").value; if (!id) return;
+    const r = game.addLine(id, 5);
+    if (!r.ok) { telegram(r.why); return; }
+    app.sfx.stamp?.(); renderProduction();
+  });
+  function setProdTab(open) {
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); closePanel(); }
+    $("c-prod").hidden = !open;
+    $("c-prod-tab").setAttribute("aria-pressed", String(open));
+    if (open) { delete $("pd-lines").dataset.sig; renderProduction(); app.sfx.page?.(); }
+  }
+  $("c-prod-tab").addEventListener("click", () => setProdTab(!prodOpen()));
+  $("pd-close").addEventListener("click", () => { setProdTab(false); $("c-prod-tab").focus(); });
+
   // ---------- politics: laws as a printed decree, the law in force under a wax seal ----------
   const lawsOpen = () => !$("c-laws").hidden;
   const LAW_STAT = l => l.rate !== undefined ? (Math.round(l.rate * 1000) / 10) + "% of people can serve"
@@ -454,6 +533,7 @@
   const hideLawTip = () => { $("lw-tip").hidden = true; };
   function setLawsTab(open) {
     hideLawTip();
+    if (open && prodOpen()) setProdTab(false);
     if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); closePanel(); }
     $("c-laws").hidden = !open;
     $("c-laws-tab").setAttribute("aria-pressed", String(open));
@@ -728,6 +808,7 @@
   }
   function setFocusTab(open) {
     hideLawTip();
+    if (open && prodOpen()) setProdTab(false);
     if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); closePanel(); }
     $("c-focus").hidden = !open;
     $("c-focus-tab").setAttribute("aria-pressed", String(open));
@@ -1011,6 +1092,7 @@
       if (!$("c-news").hidden) { $("np-go").click(); return; }
       if (!$("c-event").hidden) return; // an event needs an answer
       if (!$("c-leave").hidden) closeLeave();
+      else if (prodOpen()) setProdTab(false);
       else if (lawsOpen()) setLawsTab(false);
       else if (focusing()) setFocusTab(false);
       else if (researching()) setResearchTab(false);
@@ -1026,6 +1108,7 @@
     else if (e.key === "r" || e.key === "R") setResearchTab(!researching());
     else if (e.key === "f" || e.key === "F") setFocusTab(!focusing());
     else if (e.key === "p" || e.key === "P") setLawsTab(!lawsOpen());
+    else if (e.key === "e" || e.key === "E") setProdTab(!prodOpen());
   });
 
   // ---------- screen enter / leave ----------
@@ -1056,6 +1139,7 @@
     setResearchTab(false);
     setFocusTab(false);
     setLawsTab(false);
+    setProdTab(false);
     $("c-leave").hidden = true;
     $("c-news").hidden = true;
     $("c-event").hidden = true;
@@ -1076,6 +1160,7 @@
       // ?act=GER,annex,AUS - make a diplomatic action happen (testing the map and the news)
       for (const v of q.getAll("act")) { const [by, type, target] = v.split(","); const n = game.nations.find(x => x.tag === by); if (n) game.doAction({ type, target, ideology: target }, { root: n.id }); }
       if (q.has("days")) for (let d = 0, n = Number(q.get("days")) || 0; d < n; d++) game.clock.advanceHours(24); // see a later date (AI focuses, built factories)
+      if (q.has("prod")) { $("c-news").hidden = true; setInert(false); setProdTab(true); }
       if (q.has("laws")) { $("c-news").hidden = true; setInert(false); setLawsTab(true); const t = q.get("laws") && document.querySelector('[data-law="' + q.get("laws") + '"]'); if (t) t.dispatchEvent(new Event("mouseenter")); }
       if (q.has("focus")) { const id = q.get("focus"); if (id) game.startFocus(id); setFocusTab(true); }
       if (q.has("tab")) tab = q.get("tab");

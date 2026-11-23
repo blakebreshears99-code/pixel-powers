@@ -1420,3 +1420,29 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 .cstate .owner.has-flag::before, .sheet .owner.has-flag::before { display: none; }
 .owner .flag { margin-right: 6px; vertical-align: -3px; box-shadow: 0 0 0 1px #1a140c; }
 .ev-kicker .flag { margin-right: 6px; vertical-align: -3px; box-shadow: 0 0 0 1px #1a140c; }
+
+/* ---- production: the armaments ministry's order book ---- */
+.cprod { width: min(640px, calc(100vw - 32px)); }
+.pd-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; overflow: auto; flex: 0 1 auto; max-height: 46vh; }
+.pd-line { display: grid; grid-template-columns: 32px 1fr auto 110px 92px 28px; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(255,255,255,0.5); border: 2px solid #8d8063; }
+.pd-ic { width: 28px; height: 28px; color: #2a2520; }
+.pd-model { font: 700 12px "Courier New", Courier, var(--mono); background: #f8f3e4; border: 1px solid #8d8063; color: #2a2520; min-width: 0; }
+.pd-f { display: flex; align-items: center; gap: 4px; }
+.pd-f button { width: 24px; height: 24px; font: 700 14px var(--mono); background: #d9ccaa; border: 2px solid #8f7952; color: #2a2520; cursor: pointer; }
+.pd-f b { min-width: 22px; text-align: center; font-size: 14px; }
+.pd-eff { height: 8px; }
+.pd-out { font-size: 11px; color: #3e5a78; font-weight: 700; text-align: right; }
+.pd-x { position: static; }
+.pd-empty { list-style: none; color: #6b5e48; font-size: 12px; padding: 6px; }
+.pd-add { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 700; }
+.pd-add select { flex: 1; min-width: 0; font: 12px "Courier New", Courier, var(--mono); background: #f8f3e4; border: 1px solid #8d8063; padding: 4px; }
+.pd-h4 { margin: 4px 0 0; font: 700 12px "Courier New", Courier, var(--mono); text-transform: uppercase; letter-spacing: 0.14em; }
+.pd-stock { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px; overflow: auto; }
+.pd-stock li { display: grid; grid-template-columns: 22px auto 1fr; gap: 6px; align-items: center; font-size: 12px; }
+.pd-stock .ic { width: 20px; height: 20px; }
+#campaign:has(#c-prod:not([hidden])) .zoombox { display: none; }
+.pd-model, .pd-add select { color: #2a2520 !important; } .pd-model option, .pd-add select option { color: #2a2520; background: #f8f3e4; }
+.pd-line { grid-template-columns: 32px minmax(120px, 1fr) auto 90px 104px 28px; }
+.pd-line > .pd-ic { grid-column: 1; } .pd-line > .pd-model { grid-column: 2; } .pd-line > .pd-f { grid-column: 3; }
+.pd-line > .pd-eff { grid-column: 4; grid-row: 1; width: 100%; } .pd-line > .pd-out { grid-column: 5; grid-row: 1; white-space: nowrap; }
+.pd-line > .pd-x { grid-column: 6; grid-row: 1; width: 26px; height: 26px; }

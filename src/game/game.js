@@ -11,6 +11,7 @@
   const TechData = node ? require("./techs.js") : root.PP_TECHS;
   const AI = node ? require("./ai.js") : root.PPAI;
   const Focus = node ? require("./focus.js") : root.PPFocus;
+  const Production = node ? require("./production.js") : root.PPProduction;
   const FocusData = node ? require("./focusData.js") : root.PP_FOCUS;
 
   // building slots per state type (civ + mil factories share them), as in HOI4's state categories
@@ -151,6 +152,81 @@
       return { research: Research.createResearch({ techs: techList, slots: n.researchSlots, researched: done }),
         researched: new Set(done), effects: null, construction: Construction.createQueue() };
     });
+
+    // ---- production: military factories make equipment on lines (Inkling's engine) into a national stockpile ----
+    const equipList = techList.filter(t => t.equipment).map(t => ({ ...t.equipment, tech: t.id, year: t.year }));
+    const equipById = new Map(equipList.map(e => [e.id, e]));
+    const equipCosts = Object.fromEntries(equipList.map(e => [e.id, { cost: e.stats.cost || 1 }]));
+    econ.forEach((e, i) => { e.production = Production.createProduction({ costs: equipCosts }); nations[i].stockpile = {}; });
+    // equipment a nation can build: researched techs' equipment
+    const canMake = (who, eqId) => { const e = equipById.get(eqId); return !!e && econ[who].researched.has(e.tech); };
+    function runProduction(who) {
+      const p = econ[who].production, lines = p.toSave().lines;
+      if (!lines.length) return;
+      // lost factories (annexed, bombed later): the newest lines give theirs up first
+      let over = lines.reduce((a, l) => a + l.factories, 0) - resources(who).mil;
+      for (let i = lines.length - 1; over > 0 && i >= 0; i--) { const cut = Math.min(over, lines[i].factories); p.setFactories(lines[i].id, lines[i].factories - cut); over -= cut; }
+      const { produced } = p.dailyTick(econ[who].effects.totals.milOutput, resources(who).mil);
+      const st = nations[who].stockpile;
+      for (const [id, u] of Object.entries(produced)) st[id] = (st[id] || 0) + u;
+    }
+    function freeMil(who) { return Math.max(0, resources(who).mil - econ[who].production.toSave().lines.reduce((a, l) => a + l.factories, 0)); }
+    // the player's (and the AI's) production orders, checked
+    function addLine(eqId, factories = 1, who = game.player.id) {
+      if (!canMake(who, eqId)) return { ok: false, why: "Not researched yet" };
+      const p = econ[who].production;
+      if (p.toSave().lines.some(l => l.equipmentId === eqId)) return { ok: false, why: "Already in production" };
+      const f = Math.max(1, Math.min(Production.MAX_FACTORIES, factories, freeMil(who)));
+      if (freeMil(who) < 1) return { ok: false, why: "Every armament works is busy" };
+      return { ok: true, line: p.add(eqId, f) };
+    }
+    function setLineFactories(lineId, n, who = game.player.id) {
+      const p = econ[who].production, l = p.toSave().lines.find(x => x.id === lineId);
+      if (!l) return { ok: false, why: "No such line" };
+      const max = Math.min(Production.MAX_FACTORIES, l.factories + freeMil(who));
+      p.setFactories(lineId, Math.max(0, Math.min(max, n | 0)));
+      return { ok: true };
+    }
+    function switchLine(lineId, eqId, who = game.player.id) {
+      if (!canMake(who, eqId)) return { ok: false, why: "Not researched yet" };
+      try { econ[who].production.setEquipment(lineId, eqId); return { ok: true }; } catch (e) { return { ok: false, why: "Already in production" }; }
+    }
+    // what a computer nation wants out of its armament works (shares by kind), from its doctrine and the sea
+    const NAVAL = new Set(["ENG", "JAP", "USA"]);
+    function aiProduction(who) {
+      const n = nations[who], p = econ[who].production, mil = resources(who).mil;
+      if (!mil) return;
+      const naval = NAVAL.has(n.tag), armour = econ[who].researched.has("doc_armour");
+      // shares by model family (infantry_equipment, light_tank, fighter, destroyer...)
+      const plan = { infantry_equipment: 0.3, artillery: 0.14, anti_tank: 0.05, anti_air: 0.05, truck: 0.04,
+        light_tank: armour ? 0.06 : 0.06, medium_tank: armour ? 0.12 : 0.05, fighter: 0.1, cas: armour ? 0.06 : 0.03, bomber: 0.02,
+        destroyer: naval ? 0.1 : 0.03, submarine: naval ? 0.06 : 0.02, cruiser: naval ? 0.06 : 0, battleship: naval ? 0.04 : 0, carrier: naval ? 0.03 : 0 };
+      const family = id => id.replace(/_\d+$/, "");
+      const best = {};
+      for (const e of equipList) { const f = family(e.id); if (canMake(who, e.id) && (!best[f] || e.year > best[f].year)) best[f] = e; }
+      // a family is "made" by the line currently holding any model of it
+      const fam = l => family(l.equipmentId);
+      const kinds = Object.keys(plan).filter(k => best[k]);
+      const total = kinds.reduce((a, k) => a + plan[k], 0) || 1;
+      const lines = p.toSave().lines;
+      for (const k of kinds) {
+        const want = Math.min(Production.MAX_FACTORIES, Math.round(mil * plan[k] / total));
+        const eq = best[k];
+        // the line already making this kind (maybe an older model)
+        let line = lines.find(l => fam(l) === k);
+        if (line && line.equipmentId !== eq.id && !lines.some(l => l.equipmentId === eq.id)) { p.setEquipment(line.id, eq.id); }
+        if (!line && want > 0 && !lines.some(l => l.equipmentId === eq.id)) { try { const id = p.add(eq.id, 1); line = { id, factories: 1 }; lines.push({ id, equipmentId: eq.id, factories: 1 }); } catch (e) { continue; } }
+        if (line) p.setFactories(line.id, 0);
+      }
+      // then hand out factories by share
+      for (const k of kinds) {
+        const line = p.toSave().lines.find(l => fam(l) === k);
+        if (!line) continue;
+        const want = Math.min(Production.MAX_FACTORIES, Math.max(0, Math.round(mil * plan[k] / total)));
+        p.setFactories(line.id, Math.min(want, line.factories + freeMil(who)));
+      }
+    }
+
     // ---- national focus: every nation has its own tree (or the generic one) ----
     const trees = (focusData && focusData.trees) || {};
     const treeOf = n => trees[n.tag] || trees.GENERIC || [];
@@ -524,6 +600,8 @@
         runConstruction(n.id);
         runResearch(n.id);
         runFocus(n.id, date.year);
+        runProduction(n.id);
+        if (date.day === 1 && ai && (n !== game.player || aiPlayer)) aiProduction(n.id);
         if (date.day === 1 && ai && (n !== game.player || aiPlayer)) aiLaws(n.id, date.year);
         if (date.day === 1) growPopulation(n);
         n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
@@ -551,6 +629,11 @@
       // national focus: the player's (game.focus) and anyone's (focusOf(id)); the path the AI follows
       get focus() { return econ[game.player.id].focus; },
       focusOf: id => econ[id].focus, startFocus,
+      // production
+      equipmentList: equipList, equipById, canMake, addLine, setLineFactories, switchLine, freeMil,
+      get production() { return econ[game.player.id].production; },
+      productionOf: id => econ[id].production,
+      removeLine: lineId => { try { return econ[game.player.id].production.remove(lineId); } catch (e) { return false; } },
       laws: LAWS, lawOf, canSetLaw, setLaw, onLaw(fn) { lawHooks.push(fn); },
       // diplomacy and events
       factions, wars, guarantees, claims, factionOf, atWar, atWarWith, allies, doAction, transferStates,
@@ -579,6 +662,7 @@
         return {
           start: start.id, mapId, difficulty, historicalAI, seed, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
+            prod: econ[i].production.toSave(), stock: n.stockpile,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
           states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0]),
           construction: econ[game.player.id].construction.list(),
@@ -631,6 +715,8 @@
         if (v.name) n.fullName = v.name;
         if (v.mapName) n.mapName = v.mapName;
         if (v.pop) n.popFactor = v.pop;
+        if (v.prod) { try { econ[i].production.load(v.prod); } catch (e) { /* an older save: no lines */ } }
+        if (v.stock) n.stockpile = v.stock;
         if (v.slots) n.researchSlots = v.slots;
         if (v.spirits) n.spirits = v.spirits;
         if (v.focus) econ[i].focus.load(v.focus);
@@ -670,6 +756,8 @@
       if (save.speed) game.speed = save.speed;
     }
     ai = AI ? AI.createAI(game) : null;
+    // 1936: every nation's armament works are already producing (as in HOI4); the player can change it all
+    if (!save) for (const n of nations) if (n.states.length) aiProduction(n.id);
     if (ai && save && save.ai) save.ai.forEach((a, i) => { if (a && a.g) ai.setRngState(i, a.g); });
     return game;
   }
