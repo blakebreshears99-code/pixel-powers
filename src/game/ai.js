@@ -52,7 +52,7 @@
   }
 
   function freeSlots(game, s) {
-    return game.slotsOf(s) - s.civ - s.mil - game.queued(s, "civ") - game.queued(s, "mil");
+    return game.slotsOf(s) - s.civ - s.mil - (s.dock || 0) - game.queued(s, "civ") - game.queued(s, "mil") - game.queued(s, "dock");
   }
 
   function pickBuild(game, id, rng) {
@@ -73,6 +73,12 @@
       // no factory room left: improve infrastructure where it is lowest
       const low = n.states.filter(x => !game.canBuild("infra", x.index, id)).sort((a, b) => a.infra - b.infra || a.index - b.index)[0];
       return low ? { type: "infra", index: low.index } : null;
+    }
+    // dockyards: a naval power keeps about one for every two armament works, others a few, if it has a coast
+    const r = game.resources(id), naval = ["ENG", "USA", "JAP"].includes(n.tag);
+    if (game.coastalState && (r.dock || 0) < (naval ? r.mil / 2 : r.mil / 8) && rng() < (naval ? 0.35 : 0.1)) {
+      const yard = open.filter(x => game.coastalState(x)).sort((a, b) => b.infra - a.infra || (b.dock || 0) - (a.dock || 0) || a.index - b.index)[0];
+      if (yard) return { type: "dock", index: yard.index };
     }
     return { type: rng() < civShare(n, year) ? "civ" : "mil", index: s.index };
   }

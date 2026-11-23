@@ -20,6 +20,8 @@
   const Diplomacy = node ? require("./diplomacy.js") : root.PPDiplomacy;
 
   // building slots per state type (civ + mil factories share them), as in HOI4's state categories
+  // dockyards in 1936, for maps that don't say (our own): roughly HOI4's
+  const DOCKS_1936 = { ENG: 11, USA: 12, JAP: 8, GER: 4, ITA: 4, FRA: 5, SOV: 3, HOL: 1, SPR: 1, SWE: 1, ARG: 1, BRA: 1, TUR: 1, AST: 1, CAN: 1, CHL: 1, POL: 1, NOR: 1, DEN: 1, GRE: 1, YUG: 1, POR: 1 };
   const SLOTS = { wasteland: 0, enclave: 0, tiny_island: 0, small_island: 1, pastoral: 1, rural: 2, town: 4,
     large_town: 5, city: 6, large_city: 8, metropolis: 10, megalopolis: 12 };
   const MAX_INFRA = 5;
@@ -154,9 +156,13 @@
         raw.map((r, i) => [r - out[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left-- > 0) out[i]++; });
         list.forEach((s, i) => { s[key] = out[i]; });
       };
+      const coastal = s => !!(graph && graph.coast && graph.coast[s.index]);
       for (const n of nations) {
         if (!n.states.length) continue;
         const e = estimate(n.id) || {};
+        // dockyards: the naval powers' 1936 yards in their biggest coastal states
+        const yards = DOCKS_1936[n.tag] || 0, shore = n.states.filter(coastal);
+        if (yards && shore.length) split(shore, yards, s => Math.pow(s.weight, 1.2), "dock");
         split(n.states, e.civ || 0, s => s.weight, "civ");
         split(n.states, e.mil || 0, s => Math.pow(s.weight, 1.3), "mil"); // arms works cluster in the big industrial cities
         split(n.states, e.population || 0, s => s.weight, "manpower");
@@ -187,54 +193,68 @@
     function runProduction(who) {
       const p = econ[who].production, lines = p.toSave().lines;
       if (!lines.length) return;
-      // lost factories (annexed, bombed later): the newest lines give theirs up first
-      let over = lines.reduce((a, l) => a + l.factories, 0) - resources(who).mil;
-      for (let i = lines.length - 1; over > 0 && i >= 0; i--) { const cut = Math.min(over, lines[i].factories); p.setFactories(lines[i].id, lines[i].factories - cut); over -= cut; }
-      const { produced } = p.dailyTick(econ[who].effects.totals.milOutput, resources(who).mil);
+      // lost factories or yards (annexed, bombed later): the newest lines give theirs up first
+      const r = resources(who);
+      for (const [yard, cap] of [[false, r.mil], [true, r.dock || 0]]) {
+        const mine = lines.filter(l => isShip(l.equipmentId) === yard);
+        let over = mine.reduce((a, l) => a + l.factories, 0) - cap;
+        for (let i = mine.length - 1; over > 0 && i >= 0; i--) { const cut = Math.min(over, mine[i].factories); p.setFactories(mine[i].id, mine[i].factories - cut); mine[i].factories -= cut; over -= cut; }
+      }
+      const { produced } = p.dailyTick(econ[who].effects.totals.milOutput, r.mil + (r.dock || 0));
       const st = nations[who].stockpile;
       for (const [id, u] of Object.entries(produced)) st[id] = (st[id] || 0) + u;
     }
-    function freeMil(who) { return Math.max(0, resources(who).mil - econ[who].production.toSave().lines.reduce((a, l) => a + l.factories, 0)); }
+    // ships are built in dockyards; everything else in armament works
+    const isShip = eqId => (equipById.get(eqId) || {}).kind === "ship";
+    const used = (who, yard) => econ[who].production.toSave().lines.filter(l => isShip(l.equipmentId) === yard).reduce((a, l) => a + l.factories, 0);
+    function freeMil(who) { return Math.max(0, resources(who).mil - used(who, false)); }
+    function freeDock(who) { return Math.max(0, (resources(who).dock || 0) - used(who, true)); }
+    const freeFor = (who, eqId) => (isShip(eqId) ? freeDock(who) : freeMil(who));
     // the player's (and the AI's) production orders, checked
     function addLine(eqId, factories = 1, who = game.player.id) {
       if (!canMake(who, eqId)) return { ok: false, why: "Not researched yet" };
       const p = econ[who].production;
       if (p.toSave().lines.some(l => l.equipmentId === eqId)) return { ok: false, why: "Already in production" };
-      const f = Math.max(1, Math.min(Production.MAX_FACTORIES, factories, freeMil(who)));
-      if (freeMil(who) < 1) return { ok: false, why: "Every armament works is busy" };
+      const f = Math.max(1, Math.min(Production.MAX_FACTORIES, factories, freeFor(who, eqId)));
+      if (freeFor(who, eqId) < 1) return { ok: false, why: isShip(eqId) ? ((resources(who).dock || 0) ? "Every dockyard is busy" : "You have no dockyards - build them in a coastal state") : "Every armament works is busy" };
       return { ok: true, line: p.add(eqId, f) };
     }
     function setLineFactories(lineId, n, who = game.player.id) {
       const p = econ[who].production, l = p.toSave().lines.find(x => x.id === lineId);
       if (!l) return { ok: false, why: "No such line" };
-      const max = Math.min(Production.MAX_FACTORIES, l.factories + freeMil(who));
+      const max = Math.min(Production.MAX_FACTORIES, l.factories + freeFor(who, l.equipmentId));
       p.setFactories(lineId, Math.max(0, Math.min(max, n | 0)));
       return { ok: true };
     }
     function switchLine(lineId, eqId, who = game.player.id) {
       if (!canMake(who, eqId)) return { ok: false, why: "Not researched yet" };
+      const l = econ[who].production.toSave().lines.find(x => x.id === lineId);
+      if (l && isShip(l.equipmentId) !== isShip(eqId)) return { ok: false, why: "Ships are built in dockyards, other equipment in armament works" };
       try { econ[who].production.setEquipment(lineId, eqId); return { ok: true }; } catch (e) { return { ok: false, why: "Already in production" }; }
     }
     // what a computer nation wants out of its armament works (shares by kind), from its doctrine and the sea
     const NAVAL = new Set(["ENG", "JAP", "USA"]);
     function aiProduction(who) {
-      const n = nations[who], p = econ[who].production, mil = resources(who).mil;
-      if (!mil) return;
+      const n = nations[who], p = econ[who].production, mil = resources(who).mil, dock = resources(who).dock || 0;
+      if (!mil && !dock) return;
       const naval = NAVAL.has(n.tag), armour = econ[who].researched.has("doc_armour");
       // shares by model family (infantry_equipment, light_tank, fighter, destroyer...)
       const plan = { infantry_equipment: 0.3, artillery: 0.14, anti_tank: 0.05, anti_air: 0.05, truck: 0.04,
         light_tank: armour ? 0.06 : 0.06, medium_tank: armour ? 0.12 : 0.05, fighter: 0.1, cas: armour ? 0.06 : 0.03, bomber: 0.02,
-        destroyer: naval ? 0.1 : 0.03, submarine: naval ? 0.06 : 0.02, cruiser: naval ? 0.06 : 0, battleship: naval ? 0.04 : 0, carrier: naval ? 0.03 : 0 };
+        destroyer: naval ? 0.3 : 0.5, submarine: naval ? 0.25 : 0.5, cruiser: naval ? 0.2 : 0, battleship: naval ? 0.15 : 0, carrier: naval ? 0.1 : 0 };
+      const SHIPS = new Set(["destroyer", "submarine", "cruiser", "battleship", "carrier"]);
       const family = id => id.replace(/_\d+$/, "");
       const best = {};
       for (const e of equipList) { const f = family(e.id); if (canMake(who, e.id) && (!best[f] || e.year > best[f].year)) best[f] = e; }
       // a family is "made" by the line currently holding any model of it
       const fam = l => family(l.equipmentId);
-      const kinds = Object.keys(plan).filter(k => best[k]);
-      const total = kinds.reduce((a, k) => a + plan[k], 0) || 1;
+      const kinds = Object.keys(plan).filter(k => best[k] && (SHIPS.has(k) ? dock > 0 : mil > 0));
+      // two budgets: ships share the dockyards, the rest share the armament works
+      const totalOf = k => kinds.filter(x => SHIPS.has(x) === SHIPS.has(k)).reduce((a, x) => a + plan[x], 0) || 1;
+      const capOf = k => (SHIPS.has(k) ? dock : mil);
       const lines = p.toSave().lines;
       for (const k of kinds) {
-        const want = Math.min(Production.MAX_FACTORIES, Math.round(mil * plan[k] / total));
+        const want = Math.min(Production.MAX_FACTORIES, Math.round(capOf(k) * plan[k] / totalOf(k)));
         const eq = best[k];
         // the line already making this kind (maybe an older model)
         let line = lines.find(l => fam(l) === k);
@@ -246,8 +266,8 @@
       for (const k of kinds) {
         const line = p.toSave().lines.find(l => fam(l) === k);
         if (!line) continue;
-        const want = Math.min(Production.MAX_FACTORIES, Math.max(0, Math.round(mil * plan[k] / total)));
-        p.setFactories(line.id, Math.min(want, line.factories + freeMil(who)));
+        const want = Math.min(Production.MAX_FACTORIES, Math.max(0, Math.round(capOf(k) * plan[k] / totalOf(k))));
+        p.setFactories(line.id, Math.min(want, line.factories + freeFor(who, line.equipmentId)));
       }
     }
 
@@ -285,7 +305,8 @@
       const n = nations[id];
       let civ = 0, mil = 0, population = 0;
       // conquered (non-core) states give 40% of their factories and 20% of their people
-      if (hasIndustry) { for (const s of n.states) { const k = s.core >= 0 && s.core !== id ? 1 : 0; civ += s.civ * (k ? 0.4 : 1); mil += s.mil * (k ? 0.4 : 1); population += s.manpower * (k ? 0.2 : 1); } civ = Math.round(civ); mil = Math.round(mil); }
+      let dock = 0;
+      if (hasIndustry) { for (const s of n.states) { const k = s.core >= 0 && s.core !== id ? 1 : 0; civ += s.civ * (k ? 0.4 : 1); mil += s.mil * (k ? 0.4 : 1); dock += (s.dock || 0) * (k ? 0.4 : 1); population += s.manpower * (k ? 0.2 : 1); } civ = Math.round(civ); mil = Math.round(mil); dock = Math.round(dock); }
       else if (estimate) {
         ({ civ, mil, population } = estimate(id));
         population = Math.round(population * (n.popFactor || 1)); // grown since 1936
@@ -293,11 +314,14 @@
       }
       const rate = ((lawOf("conscription", n.laws.conscription) || {}).rate ?? CONSCRIPTION.volunteer) + econ[id].effects.totals.manpowerRate;
       const stability = Math.min(1, Math.max(0, n.stability + econ[id].effects.totals.stability));
-      return { civ, mil, population, manpower: Math.round(population * rate), politicalPower: n.politicalPower, stability };
+      return { civ, mil, dock, population, manpower: Math.round(population * rate), politicalPower: n.politicalPower, stability };
     }
 
     // ---- construction: one queue per nation ----
     const slotsOf = s => (s.category in SLOTS ? SLOTS[s.category] : 4) + (s.extraSlots || 0);
+    // factories and dockyards share a state's building slots
+    const slotsUsed = s => s.civ + s.mil + (s.dock || 0) + queued(s, "civ") + queued(s, "mil") + queued(s, "dock");
+    const coastalState = s => !!(graph && graph.coast && graph.coast[s.index]);
     const queued = (s, type) => s.owner < 0 ? 0 : econ[s.owner].construction.count(s.index, type);
     // civil factories free for construction: minus consumer goods (economy law), plus research bonuses
     function constructionFactories(id) {
@@ -308,16 +332,16 @@
     // construction speed per building type (1 = normal): economy laws favour civil or military works
     function buildSpeed(who) {
       const t = econ[who].effects.totals;
-      return { civ: Math.max(0.1, 1 + t.civBuild), mil: Math.max(0.1, 1 + t.milBuild), infra: 1 };
+      return { civ: Math.max(0.1, 1 + t.civBuild), mil: Math.max(0.1, 1 + t.milBuild), dock: Math.max(0.1, 1 + t.milBuild), infra: 1 };
     }
     // why a state can't take a building of this type, or null when it can
     function canBuild(type, index, who = game.player.id) {
       const s = stateList[index - 1];
       if (!s || s.owner !== who) return "Not your territory";
       if (type === "infra") return s.infra + queued(s, "infra") >= MAX_INFRA ? "Infrastructure is at maximum" : null;
-      if (type !== "civ" && type !== "mil") return "Unknown building";
-      const used = s.civ + s.mil + queued(s, "civ") + queued(s, "mil");
-      return used >= slotsOf(s) ? "No free building slots" : null;
+      if (type !== "civ" && type !== "mil" && type !== "dock") return "Unknown building";
+      if (type === "dock" && !coastalState(s)) return "Dockyards need a coast";
+      return slotsUsed(s) >= slotsOf(s) ? "No free building slots" : null;
     }
     function build(type, index, who = game.player.id) {
       const why = canBuild(type, index, who);
@@ -347,7 +371,7 @@
           if (s) s.infra = (s.infra || 0) + 1;
           continue;
         }
-        const room = n.states.filter(x => slotsOf(x) - x.civ - x.mil - queued(x, "civ") - queued(x, "mil") > 0)
+        const room = n.states.filter(x => slotsOf(x) - slotsUsed(x) > 0 && (type !== "dock" || coastalState(x)))
           .sort((a, b) => (b.infra || 0) - (a.infra || 0) || b.civ + b.mil - a.civ - a.mil || a.index - b.index);
         // no room anywhere: the biggest state gets an extra building slot for it (as HOI4's focuses do)
         let s = room[0];
@@ -748,7 +772,7 @@
       get focus() { return econ[game.player.id].focus; },
       focusOf: id => econ[id].focus, startFocus,
       // production
-      equipmentList: equipList, equipById, canMake, addLine, setLineFactories, switchLine, freeMil,
+      equipmentList: equipList, equipById, canMake, addLine, setLineFactories, switchLine, freeMil, freeDock, isShip, coastalState,
       // armies
       army, navy, graph, capitalOf, diplomacy: diplo,
       get production() { return econ[game.player.id].production; },
@@ -784,7 +808,7 @@
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
-          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1]), shared: shared ? 1 : 0,
+          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0]), shared: shared ? 1 : 0,
           construction: econ[game.player.id].construction.list(),
           researched: [...econ[game.player.id].researched],
           researching: econ[game.player.id].research.active(),
@@ -848,7 +872,7 @@
       });
       // a save from before factories were shared out holds only what was built in play: add it to the shares
       const add = shared && !save.shared;
-      save.states.forEach(([c, m, inf, extra, pop, core], i) => { const st = stateList[i]; if (!st) return; st.civ = add ? st.civ + c : c; st.mil = add ? st.mil + m : m; st.infra = add ? Math.max(st.infra, inf) : inf; if (extra) st.extraSlots = extra; if (pop && !add) st.manpower = pop; if (core >= 0) st.core = core; });
+      save.states.forEach(([c, m, inf, extra, pop, core, dock], i) => { const st = stateList[i]; if (!st) return; st.civ = add ? st.civ + c : c; st.mil = add ? st.mil + m : m; st.infra = add ? Math.max(st.infra, inf) : inf; if (extra) st.extraSlots = extra; if (pop && !add) st.manpower = pop; if (core >= 0) st.core = core; if (dock !== undefined) st.dock = dock; });
       const restore = (who, researched, active) => {
         const e = econ[who];
         e.researched = new Set(researched);

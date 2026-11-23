@@ -106,4 +106,28 @@ assert.ok(one.n.control(1, ENG) > 0.9, "Britain controls the North Sea");
   assert.strictEqual(back.navy.fleets.length, n.fleets.length);
   assert.deepStrictEqual(back.navy.fleetsOf(GER)[0].ships, n.fleetsOf(GER)[0].ships);
 }
+// ---- dockyards: built on coasts, and the only place ships are built ----
+{
+  const b = make();
+  const hamburg = b.states[0];
+  hamburg.dock = 0;
+  for (const l of b.production.toSave().lines.filter(l => b.isShip(l.equipmentId))) b.removeLine(l.id);
+  assert.ok(!b.addLine("destroyer_0").ok, "no dockyards, no destroyers");
+  assert.ok(/dockyards/i.test(b.addLine("destroyer_0").why));
+  const graphInland = { ...graph, coast: [false, false, true, true, true] };
+  const inland = createGame({ map, states, start: { ...START, oob }, player: 0, graph: graphInland, pgraph: { ...pgraph, coast: graphInland.coast }, seed: 3 });
+  assert.strictEqual(inland.canBuild("dock", 1), "Dockyards need a coast");
+  hamburg.extraSlots = 30; // room to build
+  assert.strictEqual(b.canBuild("dock", 1), null, "Hamburg is on the coast");
+  hamburg.dock = 3;
+  const mil0 = b.freeMil(GER);
+  const r = b.addLine("destroyer_0", 2);
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.strictEqual(b.freeDock(GER), 1, "the line runs on dockyards");
+  assert.strictEqual(b.freeMil(GER), mil0, "not on armament works");
+  b.player.stockpile = {};
+  for (let i = 0; i < 400; i++) b.clock.advanceHours(24);
+  const fleetShips = b.navy.fleetsOf(GER).reduce((a, f) => a + (f.ships.destroyer_0 || 0), 0);
+  assert.ok(fleetShips > 12, "new destroyers came off the slipways and joined the fleet: " + fleetShips);
+}
 console.log("navy tests passed");

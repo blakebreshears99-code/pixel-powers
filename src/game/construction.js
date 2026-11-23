@@ -4,7 +4,7 @@
   // local/drafts/construction.js
   // Plain JS, no imports. Construction queue for "Pixel Powers".
 
-  const COST = { civ: 10800, mil: 7200, infra: 3000 };
+  const COST = { civ: 10800, mil: 7200, infra: 3000, dock: 5400 };
   const FACTORY_POINTS = 5;
   const MAX_FACTORIES_PER_PROJECT = 15;
 

@@ -107,8 +107,11 @@ console.log("treaty tests passed");
   g5.nations[HUN].stockpile = {};
   D5.signTreaty(GER, HUN, r5.terms);
   assert.strictEqual(g5.nations[HUN].stockpile.infantry_equipment_0, 100, "the first shipment goes at once");
-  for (let i = 0; i < 65; i++) g5.clock.advanceHours(24);
-  assert.strictEqual(g5.nations[HUN].stockpile.infantry_equipment_0, 300, "then one every month");
+  // the same game without the treaty: Hungary's own factories make the same rifles, so the difference is the shipments
+  const c5 = make(); c5.player.stockpile = { infantry_equipment_0: 1000 }; c5.nations[HUN].stockpile = {};
+  for (let i = 0; i < 65; i++) { g5.clock.advanceHours(24); c5.clock.advanceHours(24); }
+  const got = (g5.nations[HUN].stockpile.infantry_equipment_0 || 0) - (c5.nations[HUN].stockpile.infantry_equipment_0 || 0);
+  assert.ok(Math.abs(got - 300) < 1, "then one every month: " + got);
 }
 
 // ---- a leader may tear up a promise when a war it wants is in reach ----

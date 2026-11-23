@@ -242,6 +242,7 @@
     $("sp-pop").textContent = s.manpower ? big(s.manpower) : "-";
     $("sp-civ").textContent = game.hasIndustry ? s.civ : "-";
     $("sp-mil").textContent = game.hasIndustry ? s.mil : "-";
+    $("sp-dock").textContent = game.hasIndustry ? (s.dock || 0) + (game.coastalState(s) ? "" : " (inland)") : "-";
     $("sp-infra").textContent = s.infra ? s.infra + " / 5" : "-";
     const vp = (s.vp || []).reduce((a, [, v]) => a + v, 0);
     $("sp-vp").textContent = vp || "-";
@@ -420,8 +421,9 @@
   const famOf = id => id.replace(/_\d+$/, "");
   function renderProduction() {
     if (!game || !prodOpen()) return;
-    const lines = game.production.toSave().lines, mil = game.resources(game.player.id).mil, used = lines.reduce((a, l) => a + l.factories, 0);
-    $("pd-works").innerHTML = icn("i-mil") + " <b>" + used + " / " + mil + "</b> armament works busy";
+    const lines = game.production.toSave().lines, res = game.resources(game.player.id), mil = res.mil, dock = res.dock || 0;
+    const used = lines.filter(l => !game.isShip(l.equipmentId)).reduce((a, l) => a + l.factories, 0), yards = lines.filter(l => game.isShip(l.equipmentId)).reduce((a, l) => a + l.factories, 0);
+    $("pd-works").innerHTML = icn("i-mil") + " <b>" + used + " / " + mil + "</b> armament works busy · &#9875; <b>" + yards + " / " + dock + "</b> dockyards busy";
     const bonus = 1 + game.effects.totals.milOutput;
     const box = $("pd-lines"), sig = lines.map(l => l.id + l.equipmentId).join() + "|" + game.techs.filter(t => t.equipment && game.isResearched(t.id)).length;
     const perMonth = l => { const e = game.equipById.get(l.equipmentId); return l.factories * l.efficiency * bonus * 30 / (e.stats.cost || 1); };
@@ -883,7 +885,7 @@
   }
 
   // ---------- construction queue ----------
-  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads" };
+  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads", dock: "Dockyard" };
   // ---------- construction tab: pick a building, click a state; states coloured by how full they are ----------
   let buildType = "civ";
   const building = () => !$("c-build").hidden;
@@ -892,7 +894,8 @@
   function fullness(s) {
     if (buildType === "infra") return (s.infra + game.queued(s, "infra")) / 5;
     const slots = game.slotsOf(s);
-    return slots ? (s.civ + s.mil + game.queued(s, "civ") + game.queued(s, "mil")) / slots : 1;
+    if (buildType === "dock" && !game.coastalState(s)) return 1; // inland: no dockyards
+    return slots ? (s.civ + s.mil + (s.dock || 0) + game.queued(s, "civ") + game.queued(s, "mil") + game.queued(s, "dock")) / slots : 1;
   }
   // map dressing: grease-pencil circles round states with work queued
   function paintMarks() {
