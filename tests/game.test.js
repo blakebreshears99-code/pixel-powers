@@ -101,10 +101,10 @@ console.log("all tests passed");
 // difficulty: bonuses go to the player (easy) or to every computer nation (hard)
 const { DIFFICULTY } = require("../src/game/game.js");
 const elite = createGame({ map, states, start: START, player: 0, difficulty: "elite" });
-assert.ok(Math.abs(elite.effectsOf(1).totals.civOutput - elite.effectsOf(0).totals.civOutput - DIFFICULTY.elite.ai.civOutput) < 1e-9);
+assert.ok(Math.abs(elite.effectsOf(1).totals.civOutput - createGame({ map, states, start: START, player: 0 }).effectsOf(1).totals.civOutput - DIFFICULTY.elite.ai.civOutput) < 1e-9);
 assert.strictEqual(elite.effectsOf(0).totals.civOutput, createGame({ map, states, start: START, player: 0 }).effects.totals.civOutput, "the player gets nothing on elite");
 const civilian = createGame({ map, states, start: START, player: 0, difficulty: "civilian" });
-assert.ok(Math.abs(civilian.effects.totals.researchSpeed - civilian.effectsOf(1).totals.researchSpeed - DIFFICULTY.civilian.player.researchSpeed) < 1e-9);
+assert.ok(Math.abs(civilian.effects.totals.researchSpeed - createGame({ map, states, start: START, player: 0 }).effects.totals.researchSpeed - DIFFICULTY.civilian.player.researchSpeed) < 1e-9);
 assert.strictEqual(createGame({ map, states, start: START, player: 0, difficulty: "nonsense" }).difficulty, "regular");
 // the computer runs Poland: after a week it researches and builds; a save keeps both and the difficulty
 const ai = createGame({ map, states: states.map(s => ({ ...s, category: "city", infra: 3 })), start: START, player: 0, difficulty: "veteran" });

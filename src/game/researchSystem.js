@@ -3,7 +3,8 @@
   "use strict";
   const { researchDays } = (typeof module !== "undefined" && module.exports ? require("./research.js") : root.PPResearch);
 
-  function createResearch({ techs, slots, researched = [] }) {
+  function createResearch({ techs, slots: slotCount, researched = [] }) {
+    let slots = slotCount;
     const techById = new Map();
     for (const t of techs) {
       techById.set(t.id, t);
@@ -86,7 +87,10 @@
     }
 
     const activeCount = () => activeSlots.size;
-    return { canResearch, start, cancel, dailyTick, active, activeCount, isResearched, loadActive, excludedBy };
+    // a focus can add a laboratory or hand over a technology
+    function setSlots(n) { slots = n; }
+    function grant(id) { if (!techById.has(id) || excludedBy(id)) return false; activeSlots.delete(id); const had = done.has(id); done.add(id); return !had; }
+    return { canResearch, start, cancel, dailyTick, active, activeCount, isResearched, loadActive, excludedBy, setSlots, grant };
   }
 
   const api = { createResearch };

@@ -10,6 +10,8 @@
   const Mods = node ? require("./modifiers.js") : root.PPModifiers;
   const TechData = node ? require("./techs.js") : root.PP_TECHS;
   const AI = node ? require("./ai.js") : root.PPAI;
+  const Focus = node ? require("./focus.js") : root.PPFocus;
+  const FocusData = node ? require("./focusData.js") : root.PP_FOCUS;
 
   // building slots per state type (civ + mil factories share them), as in HOI4's state categories
   const SLOTS = { wasteland: 0, enclave: 0, tiny_island: 0, small_island: 1, pastoral: 1, rural: 2, town: 4,
@@ -54,7 +56,8 @@
    * player: index into map.nations
    * estimate(id): fallback { civ, mil, manpower } for maps without state industry data
    */
-  function createGame({ map, states, start, player, estimate, save, techs = TechData && TechData.TECHS, aiPlayer = false, difficulty = "regular", custom = null }) {
+  function createGame({ map, states, start, player, estimate, save, techs = TechData && TechData.TECHS, aiPlayer = false, difficulty = "regular", custom = null,
+    historicalAI = true, seed = Math.floor(Math.random() * 0x7fffffff), focusData = FocusData }) {
     if (!DIFFICULTY[difficulty] && difficulty !== "custom") difficulty = "regular";
     const level = difficulty === "custom" ? cleanCustom(custom) : DIFFICULTY[difficulty];
     const clock = Clock.createClock(start.date);
@@ -76,7 +79,7 @@
         focuses: [...(s.focuses || [])],
         laws: { ...start.defaultLaws, ...(s.laws || {}) },
         ai: s.ai || null,
-        spirits: [...(s.spirits || [])],
+        spirits: [...(s.spirits || (focusData && focusData.spirits && focusData.spirits[key]) || [])],
         states: [],
       };
     });
@@ -102,10 +105,15 @@
       return { research: Research.createResearch({ techs: techList, slots: n.researchSlots, researched: done }),
         researched: new Set(done), effects: null, construction: Construction.createQueue() };
     });
+    // ---- national focus: every nation has its own tree (or the generic one) ----
+    const trees = (focusData && focusData.trees) || {};
+    const treeOf = n => trees[n.tag] || trees.GENERIC || [];
+    econ.forEach((e, i) => { e.focus = Focus.createFocus(treeOf(nations[i])); });
     function refreshEffects(id) {
       const e = econ[id];
       const d = level, human = id === player && !aiPlayer;
       e.effects = Mods.collect([...e.researched].map(t => techById.get(t)).filter(Boolean).map(t => ({ id: t.name, modifiers: t.modifiers || {} }))
+        .concat(e.focus ? e.focus.doneList().map(f => e.focus.byId.get(f)).filter(f => f && f.modifiers).map(f => ({ id: f.name, modifiers: f.modifiers })) : [])
         .concat(nations[id].spirits.map(sp => ({ id: sp.name, modifiers: sp.modifiers || {} })))
         .concat([{ id: "Difficulty: " + d.name, modifiers: human ? d.player : d.ai }]));
     }
@@ -140,7 +148,7 @@
     }
 
     // ---- construction: one queue per nation ----
-    const slotsOf = s => (s.category in SLOTS ? SLOTS[s.category] : 4);
+    const slotsOf = s => (s.category in SLOTS ? SLOTS[s.category] : 4) + (s.extraSlots || 0);
     const queued = (s, type) => s.owner < 0 ? 0 : econ[s.owner].construction.count(s.index, type);
     // civil factories free for construction: minus consumer goods (economy law), plus research bonuses
     function constructionFactories(id) {
@@ -175,6 +183,61 @@
       }
     }
 
+    // ---- focus rewards ----
+    const focusHooks = [];
+    // n factories of a type into the nation's best states with room (most infrastructure first)
+    function placeBuildings(n, type, count) {
+      for (let k = 0; k < count; k++) {
+        if (type === "infra") {
+          const s = n.states.filter(x => (x.infra || 0) < MAX_INFRA).sort((a, b) => (a.infra || 0) - (b.infra || 0) || b.civ + b.mil - a.civ - a.mil)[0];
+          if (s) s.infra = (s.infra || 0) + 1;
+          continue;
+        }
+        const room = n.states.filter(x => slotsOf(x) - x.civ - x.mil - queued(x, "civ") - queued(x, "mil") > 0)
+          .sort((a, b) => (b.infra || 0) - (a.infra || 0) || b.civ + b.mil - a.civ - a.mil || a.index - b.index);
+        // no room anywhere: the biggest state gets an extra building slot for it (as HOI4's focuses do)
+        let s = room[0];
+        if (!s) { s = [...n.states].sort((a, b) => slotsOf(b) - slotsOf(a) || a.index - b.index)[0]; if (s) s.extraSlots = (s.extraSlots || 0) + 1; }
+        if (s) s[type] = (s[type] || 0) + 1;
+      }
+    }
+    function applyFocus(who, f) {
+      const n = nations[who], e = econ[who], r = f.reward || {};
+      for (const type of ["civ", "mil", "infra"]) if (r[type]) placeBuildings(n, type, r[type]);
+      if (r.researchSlot) { n.researchSlots += r.researchSlot; e.research.setSlots(n.researchSlots); }
+      if (r.spirit && !n.spirits.some(s => s.id === r.spirit.id)) n.spirits.push(r.spirit);
+      if (r.removeSpirit) n.spirits = n.spirits.filter(s => s.id !== r.removeSpirit);
+      if (r.ideology) n.ideology = r.ideology;
+      for (const t of r.tech || []) if (e.research.grant(t)) e.researched.add(t);
+      // diplomacy (war, annexation, factions...) arrives with the diplomacy phase: kept so it can act then
+      if (f.actions) (n.pendingActions = n.pendingActions || []).push(...f.actions.map(a => ({ ...a, focus: f.id })));
+      refreshEffects(who);
+      for (const fn of focusHooks) fn(n, f);
+    }
+    function runFocus(who, year) {
+      const f = econ[who].focus.dailyTick(year);
+      if (f) applyFocus(who, f);
+    }
+    function startFocus(id, who = game.player.id) {
+      const fs = econ[who].focus;
+      if (fs.current) return { ok: false, why: "Already working on " + fs.byId.get(fs.current.id).name };
+      const st = fs.byId.has(id) ? fs.status(id) : "missing";
+      if (st !== "open") return { ok: false, why: st === "excluded" ? "Ruled out by " + fs.byId.get(fs.excludedBy(id)).name : st === "locked" ? "Needs " + fs.missing(id).map(x => fs.byId.get(x).name).join(" / ") : "Not available" };
+      fs.start(id);
+      return { ok: true };
+    }
+    // the political path each computer nation follows this game: history, or (when allowed) sometimes another
+    const aiPlans = (focusData && focusData.ai) || {};
+    function pathOf(who) {
+      const n = nations[who], tag = trees[n.tag] ? n.tag : "GENERIC", plan = aiPlans[tag] || {};
+      if (tag === "GENERIC") return { path: ["fascist", "democratic", "communist", "nonaligned"].includes(n.ideology) ? n.ideology : "nonaligned", plan, historical: true };
+      if (historicalAI || !plan.alternatives) return { path: plan.historical, plan, historical: true };
+      let r = (Math.imul(seed ^ (who * 2654435761), 1597334677) >>> 0) / 0x100000000;
+      for (const [p, w] of Object.entries(plan.alternatives)) { if (r < w * 0.5) return { path: p, plan, historical: false }; r -= w * 0.5; }
+      return { path: plan.historical, plan, historical: true };
+    }
+    const paths = nations.map(n => pathOf(n.id));
+
     const dayHooks = [];
     let ai = null;
     clock.onDay(date => {
@@ -182,6 +245,7 @@
         if (ai && (n !== game.player || aiPlayer)) ai.day(n.id, date);
         runConstruction(n.id);
         runResearch(n.id);
+        runFocus(n.id, date.year);
         n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
       }
       for (const fn of dayHooks) fn(date);
@@ -204,6 +268,11 @@
       speed: 1, paused: true,
       resources, canBuild, build, slotsOf, queued, constructionFactories,
       techs: techList, techById, startResearch,
+      // national focus: the player's (game.focus) and anyone's (focusOf(id)); the path the AI follows
+      get focus() { return econ[game.player.id].focus; },
+      focusOf: id => econ[id].focus, startFocus, pathOf: id => paths[id], historicalAI, seed,
+      cancelFocus: () => econ[game.player.id].focus.cancel(),
+      onFocus(fn) { focusHooks.push(fn); },
       // the player's (game.construction / game.research / game.effects) and anyone's (...Of(id))
       get construction() { return econ[game.player.id].construction; },
       get research() { return econ[game.player.id].research; },
@@ -221,9 +290,10 @@
       // everything that changes during play, as plain data for PPSave
       toSave() {
         return {
-          start: start.id, mapId, difficulty, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
-          nations: nations.map(n => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws })),
-          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0]),
+          start: start.id, mapId, difficulty, historicalAI, seed, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
+          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws,
+            ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
+          states: stateList.map(s => s.extraSlots ? [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots] : [s.civ || 0, s.mil || 0, s.infra || 0]),
           construction: econ[game.player.id].construction.list(),
           researched: [...econ[game.player.id].researched],
           researching: econ[game.player.id].research.active(),
@@ -254,8 +324,18 @@
       },
     };
     if (save) {
-      save.nations.forEach((v, i) => { const n = nations[i]; if (!n) return; n.politicalPower = v.pp; n.stability = v.stability; n.laws = v.laws; });
-      save.states.forEach(([c, m, inf], i) => { const st = stateList[i]; if (!st) return; st.civ = c; st.mil = m; st.infra = inf; });
+      save.nations.forEach((v, i) => {
+        const n = nations[i]; if (!n) return;
+        n.politicalPower = v.pp; n.stability = v.stability; n.laws = v.laws;
+        if (v.ideology) n.ideology = v.ideology;
+        if (v.slots) n.researchSlots = v.slots;
+        if (v.spirits) n.spirits = v.spirits;
+        if (v.focus) econ[i].focus.load(v.focus);
+        if (v.acts) n.pendingActions = v.acts;
+        econ[i].research.setSlots(n.researchSlots);
+        refreshEffects(i);
+      });
+      save.states.forEach(([c, m, inf, extra], i) => { const st = stateList[i]; if (!st) return; st.civ = c; st.mil = m; st.infra = inf; if (extra) st.extraSlots = extra; });
       const restore = (who, researched, active) => {
         const e = econ[who];
         e.researched = new Set(researched);
@@ -279,11 +359,12 @@
   }
 
   // a game from a save string: { game } or throws with a readable message
-  function loadGame(text, { map, states, starts, estimate }) {
+  function loadGame(text, { map, states, starts, estimate, focusData }) {
     const { meta, state } = Save.deserialize(text);
     const start = starts[state.start];
     if (!start) throw new Error("This save needs start date " + state.start + ", which this version doesn't have.");
-    const game = createGame({ map, states, start: { ...start, date: state.date }, player: state.player, estimate, save: state, difficulty: state.difficulty, custom: state.custom || null });
+    const game = createGame({ map, states, start: { ...start, date: state.date }, player: state.player, estimate, save: state, difficulty: state.difficulty, custom: state.custom || null,
+      historicalAI: state.historicalAI !== false, seed: state.seed || 1, ...(focusData ? { focusData } : {}) });
     return { game, meta };
   }
 

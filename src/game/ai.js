@@ -76,6 +76,25 @@
     return { type: rng() < civShare(n, year) ? "civ" : "mil", index: s.index };
   }
 
+  // next national focus: stay on this game's political path, favour the plan's branch order,
+  // then the top of the tree (lower rows first), then left to right
+  function pickFocus(game, id) {
+    const fs = game.focusOf(id);
+    if (!fs || fs.current) return null;
+    const { path, plan, historical } = game.pathOf(id) || {};
+    const order = (plan && plan.branchOrder) || ["economy", "industry", "military", "army", "air", "navy", "political", "diplomacy"];
+    const avoid = new Set(historical && plan && plan.avoid ? plan.avoid : []);
+    let best = null, bestScore = Infinity;
+    for (const f of fs.available()) {
+      if (f.path && path && f.path !== path) continue;
+      if (avoid.has(f.id)) continue;
+      const b = order.indexOf(f.branch);
+      const score = f.y * 10 + (b < 0 ? order.length : b) * 2 + f.x / 100;
+      if (score < bestScore) { bestScore = score; best = f; }
+    }
+    return best;
+  }
+
   function createAI(game) {
     // one seeded generator per nation; its state is saved so a reloaded game decides the same way
     const seeds = new Map();
@@ -90,6 +109,8 @@
         const t = pickResearch(game, id);
         if (!t || !game.startResearch(t.id, id).ok) break;
       }
+      // national focus: always working on one
+      if (game.focusOf && !game.focusOf(id).current) { const f = pickFocus(game, id); if (f) game.startFocus(f.id, id); }
       // construction: once a week, enough orders to use every civil factory (15 per order)
       if ((date.day + id) % 7) return;
       const q = game.constructionOf(id), want = Math.min(12, Math.max(1, Math.ceil(game.constructionFactories(id) / 15)));
@@ -98,7 +119,7 @@
         if (!b || !game.build(b.type, b.index, id).ok) break;
       }
     }
-    return { day, pickResearch: id => pickResearch(game, id), pickBuild: id => pickBuild(game, id, rngOf(id)),
+    return { day, pickResearch: id => pickResearch(game, id), pickFocus: id => pickFocus(game, id), pickBuild: id => pickBuild(game, id, rngOf(id)),
       rngState: id => seeds.get(id) || 0, setRngState: (id, s) => { if (s) seeds.set(id, s >>> 0); } };
   }
 
