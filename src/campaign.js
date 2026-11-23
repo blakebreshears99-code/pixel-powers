@@ -1094,7 +1094,8 @@
     if (G && G.provinces && G.centre[p]) return map.lonLatOf(G.centre[p][0] + 0.5, G.centre[p][1] + 0.5);
     return map.stateCentre(A ? A.stateOf(p) : p);
   }
-  const pName = p => stName(game.army ? game.army.stateOf(p) : p);
+  // a province's own name (the biggest city in it, on our own map), else its state's
+  const pName = p => { const G = game.army && game.army.graph, n = G && G.names && G.names[p]; return n ? n + ", " + stName(game.army.stateOf(p)) : stName(game.army ? game.army.stateOf(p) : p); };
   // what a click on the map points at, for orders: the province (or the state's main province)
   function targetAt(x, y) {
     const A = game.army; if (!A) return 0;

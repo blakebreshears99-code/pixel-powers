@@ -142,7 +142,26 @@
       if (owner) owner.states.push(out);
       return out;
     });
-    const hasIndustry = stateList.some(s => s.civ || s.mil);
+    let hasIndustry = stateList.some(s => s.civ || s.mil);
+    // our own map has no factory data, only how many people live in each state (weight): share each nation's
+    // 1936 totals (the estimate) out over its states, so states have factories and people to win and lose
+    const shared = !hasIndustry && !!estimate && stateList.some(s => s.weight > 0);
+    if (shared) {
+      const split = (list, total, w, key) => {
+        const W = list.reduce((a, s) => a + w(s), 0) || 1, raw = list.map(s => total * w(s) / W), out = raw.map(Math.floor);
+        let left = Math.round(total) - out.reduce((a, b) => a + b, 0);
+        raw.map((r, i) => [r - out[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left-- > 0) out[i]++; });
+        list.forEach((s, i) => { s[key] = out[i]; });
+      };
+      for (const n of nations) {
+        if (!n.states.length) continue;
+        const e = estimate(n.id) || {};
+        split(n.states, e.civ || 0, s => s.weight, "civ");
+        split(n.states, e.mil || 0, s => Math.pow(s.weight, 1.3), "mil"); // arms works cluster in the big industrial cities
+        split(n.states, e.population || 0, s => s.weight, "manpower");
+      }
+      hasIndustry = true;
+    }
 
     // what a nation has right now, derived from its states (or the estimate on maps without industry data)
     // ---- research: every nation has its own laboratories, researched set and bonuses ----
@@ -751,7 +770,7 @@
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
-          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1]),
+          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1]), shared: shared ? 1 : 0,
           construction: econ[game.player.id].construction.list(),
           researched: [...econ[game.player.id].researched],
           researching: econ[game.player.id].research.active(),
@@ -813,7 +832,9 @@
         econ[i].research.setSlots(n.researchSlots);
         refreshEffects(i);
       });
-      save.states.forEach(([c, m, inf, extra, pop, core], i) => { const st = stateList[i]; if (!st) return; st.civ = c; st.mil = m; st.infra = inf; if (extra) st.extraSlots = extra; if (pop) st.manpower = pop; if (core >= 0) st.core = core; });
+      // a save from before factories were shared out holds only what was built in play: add it to the shares
+      const add = shared && !save.shared;
+      save.states.forEach(([c, m, inf, extra, pop, core], i) => { const st = stateList[i]; if (!st) return; st.civ = add ? st.civ + c : c; st.mil = add ? st.mil + m : m; st.infra = add ? Math.max(st.infra, inf) : inf; if (extra) st.extraSlots = extra; if (pop && !add) st.manpower = pop; if (core >= 0) st.core = core; });
       const restore = (who, researched, active) => {
         const e = econ[who];
         e.researched = new Set(researched);

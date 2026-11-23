@@ -1,10 +1,15 @@
 """Build src/worldmap.js from Natural Earth data (public domain).
 
-Usage: python tools/build_worldmap.py countries-10m.json admin1.geojson lakes.geojson
-Sources:
+Usage: python tools/build_worldmap.py countries-10m.json admin1.geojson lakes.geojson [places.geojson NE1_50M_SR_W.tif SR_50M.tif]
+Sources (all public domain):
   https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-10m.json
   https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson
   https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_lakes.geojson
+  https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_populated_places_simple.geojson
+  https://naciscdn.org/naturalearth/50m/raster/NE1_50M_SR_W.zip (land cover, for terrain)
+  https://naciscdn.org/naturalearth/50m/raster/SR_50M.zip (shaded relief, for hills and mountains)
+With the last three, the armies' province map is written too (src/worldstates.js: provinces), our own
+equivalent of the one tools/import_hoi4.py reads from a HOI4 install.
 
 Modern countries are merged into their 1936 owners, then rasterized to a pixel owner grid.
 Province lines: real states (admin-1) split into generated provinces (seeded, warped Voronoi
@@ -119,13 +124,13 @@ def geo_polys(geom):
 
 def spacing(lon, lat):
     """Target province size in pixels: dense in Europe, coarse in deserts, tundra and ice."""
-    if abs(lat) > 62: return 48
-    if -12 < lon < 45 and 34 < lat < 62: return 15                                         # Europe
-    if (-15 < lon < 32 and 14 < lat < 32) or (35 < lon < 60 and 15 < lat < 32): return 42   # Sahara, Arabia
-    if 118 < lon < 145 and -32 < lat < -18: return 42                                       # Australian interior
-    if 90 < lon < 115 and 38 < lat < 48: return 38                                          # Gobi
-    if (lon < -100 and lat > 52) or (60 < lon < 180 and lat > 52): return 32                # Canada, Siberia
-    return 22
+    if abs(lat) > 62: return 44
+    if -12 < lon < 45 and 34 < lat < 62: return 12.5                                       # Europe
+    if (-15 < lon < 32 and 14 < lat < 32) or (35 < lon < 60 and 15 < lat < 32): return 40   # Sahara, Arabia
+    if 118 < lon < 145 and -32 < lat < -18: return 40                                       # Australian interior
+    if 90 < lon < 115 and 38 < lat < 48: return 36                                          # Gobi
+    if (lon < -100 and lat > 52) or (60 < lon < 180 and lat > 52): return 30                # Canada, Siberia
+    return 18.5
 
 def provinces(owner, state, seed=1936):
     """Province id per pixel: each admin-1 state split into warped Voronoi cells."""
@@ -188,6 +193,183 @@ def provinces(owner, state, seed=1936):
     grid = np.zeros((H, W), np.int64)
     grid[ys, xs] = prov
     return grid
+
+TERRAIN = ["plains", "forest", "hills", "mountain", "desert", "jungle", "urban", "marsh", "ocean"]
+# famous wetlands the land-cover image can't tell apart: (lon0, lat0, lon1, lat1)
+MARSHES = [(23.5, 51.0, 30.5, 53.0), (29.0, 6.0, 32.5, 9.5), (-58.5, -20.5, -55.5, -16.0), (22.0, -20.0, 24.0, -18.5),
+           (-81.5, 25.0, -80.3, 26.6), (46.0, 30.5, 48.0, 32.0), (75.0, 56.0, 82.0, 58.5), (88.0, 21.5, 90.0, 22.5)]
+
+
+def b64u16(values):
+    return base64.b64encode(np.asarray(values, np.uint16).astype("<u2").tobytes()).decode()
+
+
+def sea_cells(water, spacing_px=56, seed=1937):
+    """Sea provinces: plain Voronoi cells over the open water (jittered grid seeds, wider far from land)."""
+    from scipy.ndimage import distance_transform_edt
+    rng = np.random.default_rng(seed)
+    far = distance_transform_edt(water)
+    seeds = []
+    for y in range(0, H, spacing_px // 2):
+        for x in range(0, W, spacing_px // 2):
+            sx, sy = x + rng.uniform(0, spacing_px // 2), min(H - 1, y + rng.uniform(0, spacing_px // 2))
+            ix, iy = int(sx) % W, int(sy)
+            if not water[iy, ix]: continue
+            # dense along the coasts (where navies fight and land), sparse in mid-ocean
+            keep = 1.0 if far[iy, ix] < 60 else 0.35 if far[iy, ix] < 200 else 0.15
+            if rng.uniform() < keep * 0.5: seeds.append((sx, sy))
+    seeds = np.array(seeds)
+    ys, xs = np.nonzero(water)
+    # wrap round the world: copies of the seeds either side
+    big = np.r_[seeds, seeds + [W, 0], seeds - [W, 0]]
+    _, k = cKDTree(big).query(np.c_[xs, ys])
+    g = np.zeros((H, W), np.int64)
+    g[ys, xs] = (k % len(seeds)) + 1
+    return g
+
+
+def province_data(prov, owner, state_grid, places_src, lc_src, sr_src):
+    """The armies' (and later the navies') map in the same format as tools/import_hoi4.py writes:
+    land provinces 1..L (each inside one state), then sea provinces; which touch; straits; terrain;
+    victory points and names from real cities."""
+    from scipy.ndimage import label
+    Image.MAX_IMAGE_PIXELS = None
+    land = state_grid > 0
+    # land: compact ids, keeping only pixels inside a state
+    key = np.where(land, prov, 0)
+    uniq, inv = np.unique(key, return_inverse=True)
+    lg = inv.reshape(H, W).astype(np.int64)          # 0 = not land, 1..L
+    if uniq[0] != 0: lg += 1
+    L = int(lg.max())
+    # water: the oceans and seas (big connected water); small enclosed lakes stay off the map
+    water = (owner == 0)
+    lab, n = label(water)
+    sizes = np.bincount(lab.ravel())
+    sizes[0] = 0
+    ocean = sizes[lab] > 4000
+    sg = sea_cells(ocean)
+    S = int(sg.max())
+    g = np.where(lg > 0, lg, np.where(sg > 0, sg + L, 0))
+    n_all = L + S + 1
+    yy, xx = np.mgrid[0:H, 0:W]
+    cnt = np.bincount(g.ravel(), minlength=n_all)
+    # centres: circular mean in x (provinces may straddle the seam)
+    ang = xx.ravel() * (2 * np.pi / W)
+    cxs = np.bincount(g.ravel(), weights=np.cos(ang), minlength=n_all)
+    cxn = np.bincount(g.ravel(), weights=np.sin(ang), minlength=n_all)
+    cx = (np.arctan2(cxn, cxs) % (2 * np.pi)) * W / (2 * np.pi)
+    cy = np.bincount(g.ravel(), weights=yy.ravel(), minlength=n_all) / np.maximum(cnt, 1)
+    del yy, xx, ang
+    # state of each land province (its pixels' majority; provinces are cut inside states, so it is exact)
+    st = np.zeros(L + 1, np.int64)
+    m = lg > 0
+    pairs_ls = np.unique(lg[m].astype(np.int64) * 65536 + state_grid[m])
+    for k in pairs_ls: st[k // 65536] = k % 65536
+    # touching pairs
+    pr = []
+    for a, b in ((g, np.roll(g, -1, axis=1)), (g[:-1], g[1:])):
+        mm = (a != b) & (a > 0) & (b > 0)
+        lo, hi = np.minimum(a[mm], b[mm]).astype(np.int64), np.maximum(a[mm], b[mm]).astype(np.int64)
+        pr.append(np.unique(lo * 65536 + hi))
+    keys = np.unique(np.concatenate(pr))
+    # straits: land, at most 4 px (~25 km) of water, other land - along rows and columns
+    touch = set(keys.tolist())
+    straits = set()
+    for arr in (lg, lg.T):
+        for row in arr:
+            nz = np.flatnonzero(row)
+            if nz.size < 2: continue
+            gap = np.diff(nz)
+            for i in np.flatnonzero((gap > 1) & (gap <= 5)):
+                a, b = int(row[nz[i]]), int(row[nz[i + 1]])
+                if a != b:
+                    k = min(a, b) * 65536 + max(a, b)
+                    if k not in touch: straits.add(k)
+    pairs = np.empty(keys.size * 2, np.int64)
+    pairs[0::2], pairs[1::2] = keys // 65536, keys % 65536
+    strait_list = [v for k in sorted(straits) for v in (k // 65536, k % 65536)]
+    # ---- terrain, from the land-cover colours and the relief ----
+    lc = Image.open(lc_src).convert("RGB"); sr = Image.open(sr_src).convert("L")
+    RW, RH = lc.size
+    # sample both rasters on our grid (equirectangular, 30 px/deg -> 16 px/deg)
+    box = (0, (90 - LAT_TOP) * RH / 180, RW, (90 - LAT_BOTTOM) * RH / 180)
+    lcs = np.asarray(lc.resize((W, H), Image.BILINEAR, box=box), np.float32)
+    srs = np.asarray(sr.resize((W, H), Image.BILINEAR, box=box), np.float32)
+    rough = np.abs(np.diff(srs, axis=1, append=srs[:, :1])) + np.abs(np.diff(srs, axis=0, append=srs[-1:]))
+    r_, g_, b_ = lcs[..., 0], lcs[..., 1], lcs[..., 2]
+    green = g_ - (r_ + b_) / 2            # vegetation
+    arid = r_ - g_ + (r_ - b_) * 0.5     # tan and red: dry land
+    bright = (r_ + g_ + b_) / 3
+    lm = lg > 0
+    def mean(v):
+        return np.bincount(lg[lm], weights=v[lm], minlength=L + 1) / np.maximum(np.bincount(lg[lm], minlength=L + 1), 1)
+    R, GR, AR, BR = mean(rough), mean(green), mean(arid), mean(bright)
+    lat_c = LAT_TOP - cy[:L + 1] / PX_PER_DEG
+    lon_c = -180 + cx[:L + 1] / PX_PER_DEG
+    terr = np.zeros(L + 1, np.int64)                                  # plains
+    rq = np.quantile(R[1:], [0.70, 0.83])
+    terr[R >= rq[0]] = 2                                              # hills
+    terr[R >= rq[1]] = 3                                              # mountain
+    flat = terr == 0
+    aq = np.quantile(AR[1:], 0.90)
+    terr[flat & (AR >= aq) & (np.abs(lat_c) < 50)] = 4               # desert
+    gq = np.quantile(GR[1:], 0.62)
+    forest = flat & (GR >= gq) & (terr == 0)
+    terr[forest] = 1                                                  # forest
+    terr[forest & (np.abs(lat_c) < 14) & (GR >= np.quantile(GR[1:], 0.75))] = 5   # jungle: the lushest tropical forest
+    for x0, y0, x1, y1 in MARSHES:
+        terr[(terr <= 1) & (lon_c >= x0) & (lon_c <= x1) & (lat_c >= y0) & (lat_c <= y1)] = 7
+    # ---- cities: victory points, names, cities make provinces urban ----
+    places = json.loads(Path(places_src).read_text(encoding="utf-8"))["features"]
+    vp = np.zeros(L + 1, np.int64)
+    names = {}
+    best = np.zeros(L + 1, np.float64)
+    city_pop = np.zeros(L + 1, np.float64)   # every town counts toward a state's people
+    for f in places:
+        pp = f["properties"]
+        fc = (pp.get("featurecla") or "").lower()
+        lon0, lat0 = f["geometry"]["coordinates"][:2]
+        if LAT_BOTTOM < lat0 < LAT_TOP:
+            k0 = int(lg[min(H - 1, int((LAT_TOP - lat0) * PX_PER_DEG)), int((lon0 + 180) * PX_PER_DEG) % W])
+            if k0: city_pop[k0] += float(pp.get("pop_max") or 0)
+        if float(pp.get("pop_max") or 0) < 300_000 and "capital" not in fc: continue  # towns: no victory points
+        lon, lat = f["geometry"]["coordinates"][:2]
+        if not (LAT_BOTTOM < lat < LAT_TOP): continue
+        x, y = int((lon + 180) * PX_PER_DEG) % W, int((LAT_TOP - lat) * PX_PER_DEG)
+        k = int(lg[min(H - 1, y), x])
+        if not k:  # a coastal city just off our coastline: the nearest land province within 3 px
+            win = lg[max(0, y - 3):y + 4, max(0, x - 3):x + 4]
+            if not win.any(): continue
+            k = int(win[win > 0][0])
+        pop = float(pp.get("pop_max") or 0)
+        cap = "capital" in (pp.get("featurecla") or "").lower() and "admin-0" in (pp.get("featurecla") or "").lower()
+        v = int(max(1, min(40, round(np.log10(max(pop, 5e4) / 5e4) * 12)))) + (10 if cap else 0)
+        vp[k] = max(vp[k], v)
+        if pop > best[k]:
+            best[k] = pop; names[k] = pp.get("name") or pp.get("nameascii")
+        if pop >= 1_500_000: terr[k] = 6                              # urban
+    vpl = [v for k in np.flatnonzero(vp) for v in (int(k), int(vp[k]))]
+    tcode = "".join("abcdefghi"[t] for t in terr[1:])
+    xy = np.empty((L + S) * 2, np.int64)
+    xy[0::2], xy[1::2] = np.round(cx[1:]) % W, np.round(cy[1:])
+    counts = {TERRAIN[t]: int((terr[1:] == t).sum()) for t in range(8)}
+    # per state: people (towns plus a rural share by how livable the land is), victory points, size
+    livable = np.array([1.0, 0.8, 0.6, 0.25, 0.08, 0.35, 1.0, 0.3])[terr]
+    area = np.bincount(lg[lm], minlength=L + 1).astype(np.float64)
+    rural = area * livable * 260.0
+    nst = int(state_grid.max())
+    facts = {"weight": np.bincount(st, weights=city_pop + rural, minlength=nst + 1),
+             "towns": np.bincount(st, weights=city_pop, minlength=nst + 1),
+             "livable": np.bincount(st, weights=area * livable, minlength=nst + 1),
+             "area": np.bincount(st, weights=area, minlength=nst + 1),
+             "provinces": np.bincount(st[1:], minlength=nst + 1),
+             "vp": {}}
+    for k in np.flatnonzero(vp): facts["vp"].setdefault(int(st[k]), []).append([int(k), int(vp[k])])
+    print(f"provinces: {L} land, {S} sea, {keys.size} touching pairs, {len(straits)} straits, {len(vpl) // 2} with victory points; terrain {counts}")
+    return facts, ("{ land: %d, sea: %d, terrainCodes: %s, scale: 2,\n    state: \"%s\",\n    xy: \"%s\",\n    pairs: \"%s\",\n    straits: \"%s\",\n    terrain: \"%s\",\n    vp: \"%s\",\n    names: %s,\n    rle: \"%s\" }"
+            % (L, S, json.dumps(TERRAIN), b64u16(st[1:]), b64u16(xy), b64u16(pairs), b64u16(strait_list), tcode, b64u16(vpl),
+               json.dumps({str(k): v for k, v in sorted(names.items()) if v}, ensure_ascii=False, separators=(",", ":")), rle16(g[1::2, 1::2])))
+
 
 def line_mask(owner, prov, state):
     """1 = province edge, 2 = state edge; only inside one owner (country borders are drawn by the client)."""
@@ -314,7 +496,7 @@ def rle16(values):
     arr[0::2], arr[1::2] = vals, counts
     return base64.b64encode(arr.astype("<u2").tobytes()).decode()
 
-def main(src, admin_src, lakes_src):
+def main(src, admin_src, lakes_src, places_src=None, lc_src=None, sr_src=None):
     topo = json.loads(Path(src).read_text(encoding="utf-8"))
     owner_of = {n: o for o, names in OWNERS.items() for n in names}
     nations = []  # index 0 = ocean, 1 = ice
@@ -434,6 +616,22 @@ def main(src, admin_src, lakes_src):
     state_grid = np.where(land, lut[state_np], 0)
     states_out = [{"id": sid, "name": names[sid - 1], "owner": nations[best[sid][1] - 2][0], "manpower": 0, "category": "",
                    "civ": 0, "mil": 0, "dock": 0, "infra": 0, "provinces": 0, "vp": []} for sid in used]
+    prov_js = ""
+    if sr_src:
+        facts, prov_js = province_data(prov, owner_np, state_grid, places_src, lc_src, sr_src)
+        # no factories here: the game shares each nation's 1936 totals out over its states by `weight`
+        dens = facts["weight"][1:] / np.maximum(facts["area"][1:], 1)
+        q = np.quantile(dens[facts["area"][1:] > 0], [0.2, 0.45, 0.7, 0.9])
+        # how big its towns are decides how much can be built there (building slots)
+        CATS = [(8e6, "megalopolis"), (3e6, "metropolis"), (1e6, "large_city"), (4e5, "city"), (1.5e5, "large_town"), (4e4, "town")]
+        for i, so in enumerate(states_out, start=1):
+            w = float(facts["weight"][i])
+            so["weight"] = int(round(w))
+            so["infra"] = 1 + int(np.searchsorted(q, dens[i - 1]))
+            towns, liv = float(facts["towns"][i]), float(facts["livable"][i]) / max(1.0, float(facts["area"][i]))
+            so["category"] = next((c for t, c in CATS if towns >= t), "rural" if liv > 0.4 else "pastoral" if liv > 0.15 else "wasteland")
+            so["provinces"] = int(facts["provinces"][i])
+            so["vp"] = sorted(facts["vp"].get(i, []), key=lambda x: -x[1])
 
     # run-length encode as (value, count<=255) byte pairs
     data = owner_np.astype(np.uint8).tobytes()
@@ -453,6 +651,7 @@ def main(src, admin_src, lakes_src):
         f"  // painted map: assets/map/<col>_<row>.png, {TILE_W}x{TILE_H} px each\n"
         f"  // states (modern admin-1 regions; no factory data on this map): 1-based index runs on a half-resolution grid (stateScale 2)\n"
         f"  tiles: {{ w: {TILE_W}, h: {TILE_H}, cols: {-(-W // TILE_W)}, rows: {-(-H // TILE_H)}, overview: {OVERVIEW} }},\n}};\n"
+        "window.PP_OWN_MAP = window.WORLDMAP; // kept for src/mapchoice.js when a HOI4 import replaces it\n"
     )
     Path("src/worldmap.js").write_text(js, encoding="utf-8")
     # states load only when a campaign starts (src/menu.js), keeping the title screen light
@@ -461,10 +660,11 @@ def main(src, admin_src, lakes_src):
         "window.WORLDSTATES = {\n"
     f"  states: {json.dumps(states_out, separators=(',', ':'))},\n"
     f"  stateScale: 2, stateRle: \"{rle16(state_grid[1::2, 1::2])}\",\n"
-        "};\n"
+    + (f"  provinces: {prov_js},\n" if prov_js else "")
+    + "};\n"
     )
     Path("src/worldstates.js").write_text(sjs, encoding="utf-8")
     print(f"{W}x{H}, {len(nations)} nations, {len(np.unique(prov)) - 1} provinces, {len(js)//1024} KB data, {tiles_bytes//1024} KB tiles")
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:7])

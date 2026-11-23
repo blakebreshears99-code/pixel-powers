@@ -96,7 +96,7 @@
       return Math.max(15, Math.hypot(dx, p[1] - q[1]) * KM_PER_PX);
     }
     return { adj, sea, coast: seaOf.map(l => l.length > 0), centre, dist, size: L, state, provsOf, main, terrain, vp, seaOf, seaAdj, seaSize: P.sea,
-      rle: P.rle, scale: P.scale || 2, provinces: true };
+      rle: P.rle, scale: P.scale || 2, provinces: true, names: P.names || {} };
   }
   // each state is its own single province (no province data)
   function identity(world, g) {

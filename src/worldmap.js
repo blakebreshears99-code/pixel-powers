@@ -8,3 +8,4 @@ window.WORLDMAP = {
   // states (modern admin-1 regions; no factory data on this map): 1-based index runs on a half-resolution grid (stateScale 2)
   tiles: { w: 480, h: 448, cols: 12, rows: 5, overview: 4 },
 };
+window.PP_OWN_MAP = window.WORLDMAP; // kept for src/mapchoice.js when a HOI4 import replaces it
