@@ -32,12 +32,12 @@
   const CATEGORY = s => (s || "").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()) || "-";
 
   // ---------- start ----------
-  async function begin(nationId, difficulty = "regular", custom = null) {
+  async function begin(nationId, difficulty = "regular", custom = null, historicalAI = true) {
     let ws;
     try { ws = await loadStates(); } catch (e) { console.error(e); app.toast("State data failed to load - reload and try again."); return; }
     map.loadStates(ws);
     const start = (window.PP_STARTS || {})["1936"];
-    setup(window.PPGame.createGame({ map: WM, states: ws.states, start, player: nationId, estimate: app.estimate, difficulty, custom }));
+    setup(window.PPGame.createGame({ map: WM, states: ws.states, start, player: nationId, estimate: app.estimate, difficulty, custom, historicalAI }));
     slot = -1;
     app.show("campaign");
     showNewspaper();

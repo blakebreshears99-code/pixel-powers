@@ -72,9 +72,9 @@
   const ALLOWED = {
     speed: ["0.5", "1", "2"], motion: ["auto", "on", "off"],
     planes: ["on", "off"], ticker: ["on", "off"], sound: ["on", "off"], mapstyle: ["classic", "atlas"],
-    difficulty: ["civilian", "recruit", "regular", "veteran", "elite", "custom"],
+    difficulty: ["civilian", "recruit", "regular", "veteran", "elite", "custom"], histai: ["on", "off"],
   };
-  const settings = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on", mapstyle: "classic", difficulty: "regular" };
+  const settings = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on", mapstyle: "classic", difficulty: "regular", histai: "on" };
   const sfx = window.PixelSound || { setEnabled() {}, click() {}, tick() {}, horn() {} };
   try {
     const stored = JSON.parse(localStorage.getItem("pp.settings") || "{}");
@@ -531,7 +531,7 @@
       sfx.horn();
       finderReset(); // a pending query is dropped so the finder and the confirmation agree
       stampCard("Orders issued", true);
-      if (window.PPCampaign) window.PPCampaign.begin(selected, settings.difficulty, { player: settings.custom.player, ai: settings.custom.ai });
+      if (window.PPCampaign) window.PPCampaign.begin(selected, settings.difficulty, { player: settings.custom.player, ai: settings.custom.ai }, settings.histai !== "off");
     });
     // minor-nation figures on maps without industry data (same estimate the dossier shows)
     estimateNation = id => {
