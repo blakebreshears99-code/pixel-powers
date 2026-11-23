@@ -62,7 +62,7 @@
   $("np-go").addEventListener("click", () => { $("c-news").hidden = true; setInert(false); app.sfx.stamp?.(); $("c-name").focus(); });
   function setup(g) {
     game = g;
-    game.onDay(() => { renderBar(); renderQueue(); renderResearch(); renderFocus(); });
+    game.onDay(() => { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); });
     focusTreeFor = null; recentNews.length = 0;
     game.onFocus((n, f) => {
       focusNews(n, f);
@@ -179,6 +179,7 @@
   };
   function setResearchTab(open) {
     if (open && focusing()) setFocusTab(false);
+    if (open && lawsOpen()) setLawsTab(false);
     $("c-research").hidden = !open;
     $("c-research-tab").setAttribute("aria-pressed", String(open));
     if (open) { closePanel(); if (building()) setBuildTab(false); renderResearch(); app.sfx.page?.(); }
@@ -306,6 +307,55 @@
   $("c-research-tab").addEventListener("click", () => setResearchTab(!researching()));
   $("rn-close").addEventListener("click", () => { setResearchTab(false); $("c-research-tab").focus(); });
 
+
+
+  // ---------- politics: laws as a printed decree, the law in force under a wax seal ----------
+  const lawsOpen = () => !$("c-laws").hidden;
+  const LAW_STAT = l => l.rate !== undefined ? (Math.round(l.rate * 1000) / 10) + "% of people can serve"
+    : l.consumer !== undefined ? Math.round(l.consumer * 100) + "% of civil works on consumer goods" : "";
+  function renderLaws() {
+    if (!game || !lawsOpen()) return;
+    const p = game.player, body = $("lw-body");
+    $("lw-pp").innerHTML = icn("i-pp") + " <b>" + Math.floor(p.politicalPower) + "</b> political power";
+    const held = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.law;
+    body.textContent = "";
+    for (const [cat, group] of Object.entries(game.laws)) {
+      const sec = document.createElement("section");
+      sec.className = "lw-sec";
+      const h = document.createElement("h4"); h.textContent = group.name; sec.appendChild(h);
+      const row = document.createElement("div"); row.className = "lw-row"; row.style.setProperty("--n", group.laws.length); row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", group.name);
+      for (const l of group.laws) {
+        const on = p.laws[cat] === l.key, why = on ? null : game.canSetLaw(cat, l.key);
+        const b = document.createElement("button");
+        b.type = "button"; b.dataset.law = cat + ":" + l.key;
+        b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on));
+        b.className = "lw-law" + (on ? " on" : why ? " dear" : "");
+        b.innerHTML = '<span class="lw-name"></span><span class="lw-stat"></span><span class="lw-eff"></span><span class="lw-cost"></span>' + (on ? '<i class="seal" aria-hidden="true"></i>' : "");
+        b.querySelector(".lw-name").textContent = l.name;
+        b.querySelector(".lw-stat").textContent = LAW_STAT(l);
+        b.querySelector(".lw-eff").textContent = Object.keys(l.modifiers).length ? effectText(l) : "No other effects";
+        b.querySelector(".lw-cost").textContent = on ? "In force" : l.cost + " PP";
+        b.title = l.name + "\n" + l.text + (LAW_STAT(l) ? "\n" + LAW_STAT(l) : "") + "\n" + (Object.keys(l.modifiers).length ? effectText(l) : "") + (why && !on ? "\n" + why : "");
+        b.addEventListener("click", () => {
+          if (on) return;
+          const r = game.setLaw(cat, l.key);
+          if (!r.ok) { telegram(r.why); return; }
+          app.sfx.stamp?.(); telegram("Law enacted - " + l.name); renderBar(); renderLaws();
+        });
+        row.appendChild(b);
+      }
+      sec.appendChild(row); body.appendChild(sec);
+    }
+    if (held) body.querySelector('[data-law="' + held + '"]')?.focus();
+  }
+  function setLawsTab(open) {
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); closePanel(); }
+    $("c-laws").hidden = !open;
+    $("c-laws-tab").setAttribute("aria-pressed", String(open));
+    if (open) { renderLaws(); app.sfx.page?.(); }
+  }
+  $("c-laws-tab").addEventListener("click", () => setLawsTab(!lawsOpen()));
+  $("lw-close").addEventListener("click", () => { setLawsTab(false); $("c-laws-tab").focus(); });
 
   // ---------- national focus: HOI4-style tree, one focus at a time ----------
   const focusing = () => !$("c-focus").hidden;
@@ -454,7 +504,7 @@
     $("fo-wires").querySelectorAll("path").forEach(p => p.classList.toggle("lit", lit.has(p.dataset.from)));
   }
   function setFocusTab(open) {
-    if (open) { if (researching()) setResearchTab(false); if (building()) setBuildTab(false); closePanel(); }
+    if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); closePanel(); }
     $("c-focus").hidden = !open;
     $("c-focus-tab").setAttribute("aria-pressed", String(open));
     if (open) {
@@ -512,6 +562,7 @@
   function setBuildTab(open) {
     if (open && researching()) setResearchTab(false);
     if (open && focusing()) setFocusTab(false);
+    if (open && lawsOpen()) setLawsTab(false);
     $("c-build").hidden = !open;
     $("c-build-tab").setAttribute("aria-pressed", String(open));
     if (open) closePanel();
@@ -717,6 +768,7 @@
     if (e.key === "Escape") {
       if (!$("c-news").hidden) { $("np-go").click(); return; }
       if (!$("c-leave").hidden) closeLeave();
+      else if (lawsOpen()) setLawsTab(false);
       else if (focusing()) setFocusTab(false);
       else if (researching()) setResearchTab(false);
       else if (building()) setBuildTab(false);
@@ -730,6 +782,7 @@
     else if (e.key === "b" || e.key === "B") setBuildTab(!building());
     else if (e.key === "r" || e.key === "R") setResearchTab(!researching());
     else if (e.key === "f" || e.key === "F") setFocusTab(!focusing());
+    else if (e.key === "p" || e.key === "P") setLawsTab(!lawsOpen());
   });
 
   // ---------- screen enter / leave ----------
@@ -759,6 +812,7 @@
     setBuildTab(false);
     setResearchTab(false);
     setFocusTab(false);
+    setLawsTab(false);
     $("c-leave").hidden = true;
     $("c-news").hidden = true;
     setInert(false);
@@ -776,6 +830,7 @@
       const q = new URLSearchParams(location.search);
       if (q.has("build") || q.has("state") || q.has("research") || q.has("focus")) { $("c-news").hidden = true; setInert(false); } // screenshots of the map, not the paper
       if (q.has("days")) for (let d = 0, n = Number(q.get("days")) || 0; d < n; d++) game.clock.advanceHours(24); // see a later date (AI focuses, built factories)
+      if (q.has("laws")) { $("c-news").hidden = true; setInert(false); setLawsTab(true); }
       if (q.has("focus")) { const id = q.get("focus"); if (id) game.startFocus(id); setFocusTab(true); }
       if (q.has("tab")) tab = q.get("tab");
       if (q.has("research")) { for (const id of (q.get("research") || "").split(",").filter(Boolean)) game.startResearch(id); setResearchTab(true); }

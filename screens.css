@@ -1305,3 +1305,43 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 @media (prefers-reduced-motion: reduce) { #c-focus-tab.idle .ic { animation: none; } }
 @media (max-width: 860px) { .fo-top { grid-template-columns: 1fr; } }
 #campaign:has(#c-focus:not([hidden]), #c-research:not([hidden])) .zoombox { display: none; }
+
+/* ---- politics: the laws as a printed decree; the law in force carries a red wax seal ---- */
+.claws { position: absolute; left: max(16px, env(safe-area-inset-left)); top: calc(var(--cbar-h, 90px) + 12px); bottom: max(44px, env(safe-area-inset-bottom));
+  width: min(780px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 10px; color: #2a2520;
+  background: radial-gradient(ellipse at 20% 0%, rgba(255,255,255,0.5), transparent 60%), linear-gradient(180deg, #f3ead2, #e6dab9);
+  border: 3px double #6b5e48; outline: 2px solid #2a2520; box-shadow: 8px 8px 0 rgba(0,0,0,0.45); font-family: "Courier New", Courier, var(--mono); }
+.claws[hidden] { display: none; }
+.lw-head { display: grid; grid-template-columns: 1fr auto auto; grid-template-rows: auto auto; align-items: end; gap: 0 14px; border-bottom: 3px double #2a2520; padding-bottom: 6px; }
+.lw-kicker { grid-column: 1; margin: 0; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8b2b22; }
+.lw-h { grid-column: 1; margin: 0; font: 700 22px Georgia, "Times New Roman", serif; letter-spacing: 0.04em; text-transform: uppercase; }
+.lw-pp { grid-column: 2; grid-row: 1 / 3; margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.lw-pp .ic { width: 18px; height: 18px; } .lw-pp b { font-size: 18px; }
+.lw-close { grid-column: 3; grid-row: 1 / 3; position: static; width: 34px; height: 30px; font: 700 15px var(--mono); color: #2a2520; background: rgba(0,0,0,0.06); border: 2px solid #6b5e48; cursor: pointer; }
+.lw-body { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; gap: 10px; padding-right: 4px; }
+.lw-sec h4 { margin: 0 0 4px; font: 700 13px "Courier New", Courier, var(--mono); text-transform: uppercase; letter-spacing: 0.14em; }
+.lw-sec h4::before { content: "\00a7  "; color: #8b2b22; }
+.lw-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+.lw-law { position: relative; display: grid; gap: 2px; align-content: start; text-align: left; min-height: 92px; padding: 7px 9px 6px; cursor: pointer;
+  font-family: inherit; color: #2a2520; background: rgba(255,255,255,0.45); border: 2px solid #8d8063; }
+.lw-law:hover { background: #fff; border-color: #2a2520; }
+.lw-law:focus-visible { outline: 3px dashed #2a2520; outline-offset: 2px; }
+.lw-name { font-weight: 700; font-size: 13px; padding-right: 26px; }
+.lw-stat { font-size: 11px; color: #3e5a78; font-weight: 700; }
+.lw-eff { font-size: 11px; color: #4a4232; }
+.lw-cost { margin-top: auto; font-size: 11px; font-weight: 700; color: #6b5e48; text-transform: uppercase; letter-spacing: 0.06em; }
+.lw-law.on { background: #fffaf0; border-color: #2a2520; box-shadow: inset 0 0 0 1px #2a2520; cursor: default; }
+.lw-law.on .lw-cost { color: #8b2b22; }
+.lw-law.dear .lw-cost { color: #8b2b22; }
+.lw-law.dear { opacity: 0.75; }
+/* the seal: a lumpy red disc with a pressed rim and a star */
+.lw-law .seal { position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; border-radius: 50% 46% 52% 48%;
+  background: radial-gradient(circle at 35% 30%, #d0574a, #8b1f17 60%, #5e120c); box-shadow: 0 0 0 2px #7a1a13, 1px 2px 0 rgba(0,0,0,0.35), inset 0 0 0 4px rgba(0,0,0,0.18); }
+.lw-law .seal::after { content: "\2605"; position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,215,190,0.75); font-size: 13px; }
+.lw-foot { margin: 0; font-size: 11px; color: #6b5e48; border-top: 1px dashed #8d8063; padding-top: 4px; }
+#campaign:has(#c-laws:not([hidden])) .zoombox { display: none; }
+@media (max-height: 760px) { .lw-law { min-height: 78px; } .lw-body { gap: 6px; } }
+.lw-body { counter-reset: art; }
+.lw-sec h4::before { content: "Art. " counter(art, upper-roman) " \2014  "; counter-increment: art; color: #8b2b22; }
+.lw-row { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
+@media (max-width: 700px) { .lw-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -47,6 +47,50 @@
     }).filter(([, v]) => v));
     return { name: "Custom", about: "Your own rules.", player: side(c && c.player), ai: side(c && c.ai) };
   }
+
+  // ---- laws: four categories, each a ladder; changing one costs political power ----
+  // rate = share of the population that can be recruited (conscription); consumer = share of civil
+  // factories making consumer goods (economy). Names and effects are data, so they can be retuned freely.
+  const LAWS = {
+    conscription: { name: "Conscription", laws: [
+      { key: "volunteer", name: "Volunteer Army", cost: 0, rate: 0.015, modifiers: {}, text: "Only those who sign up serve. Few soldiers, no complaints." },
+      { key: "limited", name: "Limited Draft", cost: 100, rate: 0.025, modifiers: {}, text: "Young men are called up by lot for short terms." },
+      { key: "extensive", name: "Extensive Draft", cost: 150, rate: 0.05, modifiers: { civOutput: -0.05, stability: -0.03 }, text: "Most men of military age serve. Workshops feel the loss." },
+      { key: "service", name: "Universal Service", cost: 200, rate: 0.08, modifiers: { civOutput: -0.1, stability: -0.08 }, text: "Every able man is liable for service, for as long as needed." },
+    ] },
+    economy: { name: "Economy", laws: [
+      { key: "civilian", name: "Civilian Economy", cost: 0, consumer: 0.35, modifiers: { stability: 0.05 }, text: "Shops come first. A third of industry makes goods for homes." },
+      { key: "early", name: "Early Mobilisation", cost: 100, consumer: 0.3, modifiers: { milOutput: 0.05 }, text: "Arms contracts get priority for steel and skilled hands." },
+      { key: "partial", name: "Partial Mobilisation", cost: 150, consumer: 0.25, modifiers: { milOutput: 0.1, stability: -0.02 }, text: "Rationing begins. Factories retool for the armed forces." },
+      { key: "war", name: "War Economy", cost: 200, consumer: 0.2, modifiers: { milOutput: 0.15, stability: -0.05 }, text: "The state directs labour and materials toward the war." },
+      { key: "total", name: "Total Mobilisation", cost: 250, consumer: 0.1, modifiers: { milOutput: 0.2, stability: -0.1, manpowerRate: -0.005 }, text: "Everything for the front. Women and the old run the factories." },
+    ] },
+    trade: { name: "Trade", laws: [
+      { key: "free", name: "Free Trade", cost: 100, modifiers: { civOutput: 0.1, researchSpeed: 0.05, stability: -0.02 }, text: "Open ports and low tariffs: foreign tools and ideas flow in." },
+      { key: "export", name: "Export Focus", cost: 0, modifiers: { civOutput: 0.05, researchSpeed: 0.02 }, text: "Sell abroad to earn the currency for machinery." },
+      { key: "limited", name: "Limited Exports", cost: 100, modifiers: { civOutput: 0.02, milOutput: 0.03 }, text: "Strategic goods stay home for the country's own use." },
+      { key: "closed", name: "Closed Economy", cost: 150, modifiers: { milOutput: 0.06, researchSpeed: -0.03, stability: 0.02 }, text: "Autarky: nothing leaves, little comes in, all of it for the state." },
+    ] },
+    research: { name: "Research & education", laws: [
+      { key: "academic", name: "Academic Freedom", cost: 0, modifiers: {}, text: "Universities choose their own work, at their own pace." },
+      { key: "grants", name: "State Research Grants", cost: 100, modifiers: { researchSpeed: 0.05, ppPerDay: -0.1 }, text: "Ministries fund the laboratories and expect results." },
+      { key: "institutes", name: "Technical Institutes", cost: 150, modifiers: { researchSpeed: 0.1, civOutput: -0.03, ppPerDay: -0.15 }, text: "Engineers are trained by the thousand; some leave the factory floor." },
+      { key: "bureau", name: "War Research Bureau", cost: 200, modifiers: { researchSpeed: 0.15, civOutput: -0.05, stability: -0.03, ppPerDay: -0.2 }, text: "Scientists are drafted into secret programmes under military control." },
+    ] },
+  };
+  const lawOf = (cat, key) => (LAWS[cat] && LAWS[cat].laws.find(l => l.key === key)) || null;
+  // the law a computer nation aims for in each category, by year and government
+  function lawTargets(n, year) {
+    const hawk = n.ideology === "fascist" || n.ideology === "communist";
+    const rearm = (n.ai && n.ai.rearm) || (hawk ? 1937 : 1939);
+    const after = year - rearm;
+    return {
+      conscription: after < 0 ? (hawk ? "limited" : "volunteer") : after < 2 ? "limited" : "extensive",
+      economy: after < 0 ? (hawk ? "partial" : "civilian") : after === 0 ? "partial" : after < 3 ? "war" : "total",
+      trade: hawk && after >= 1 ? "limited" : n.laws.trade,
+      research: after < 0 ? "academic" : "grants",
+    };
+  }
   const CONSUMER = { civilian: 0.35, early: 0.3, partial: 0.25, war: 0.2, total: 0.1 };
 
   /**
@@ -77,7 +121,7 @@
         researchSlots: s.researchSlots ?? info.researchSlots ?? 3,
         researched: [...(s.researched || start.researched || [])],
         focuses: [...(s.focuses || [])],
-        laws: { ...start.defaultLaws, ...(s.laws || {}) },
+        laws: { research: "academic", ...start.defaultLaws, ...(s.laws || {}) },
         ai: s.ai || null,
         spirits: [...(s.spirits || (focusData && focusData.spirits && focusData.spirits[key]) || [])],
         states: [],
@@ -115,6 +159,7 @@
       e.effects = Mods.collect([...e.researched].map(t => techById.get(t)).filter(Boolean).map(t => ({ id: t.name, modifiers: t.modifiers || {} }))
         .concat(e.focus ? e.focus.doneList().map(f => e.focus.byId.get(f)).filter(f => f && f.modifiers).map(f => ({ id: f.name, modifiers: f.modifiers })) : [])
         .concat(nations[id].spirits.map(sp => ({ id: sp.name, modifiers: sp.modifiers || {} })))
+        .concat(Object.entries(nations[id].laws).map(([c, k]) => lawOf(c, k)).filter(l => l && Object.keys(l.modifiers).length).map(l => ({ id: l.name, modifiers: l.modifiers })))
         .concat([{ id: "Difficulty: " + d.name, modifiers: human ? d.player : d.ai }]));
     }
     nations.forEach(n => refreshEffects(n.id));
@@ -142,7 +187,7 @@
         ({ civ, mil, population } = estimate(id));
         for (const s of n.states) { civ += s.civ; mil += s.mil; } // factories built during the game
       }
-      const rate = (CONSCRIPTION[n.laws.conscription] || CONSCRIPTION.volunteer) + econ[id].effects.totals.manpowerRate;
+      const rate = ((lawOf("conscription", n.laws.conscription) || {}).rate ?? CONSCRIPTION.volunteer) + econ[id].effects.totals.manpowerRate;
       const stability = Math.min(1, Math.max(0, n.stability + econ[id].effects.totals.stability));
       return { civ, mil, population, manpower: Math.round(population * rate), politicalPower: n.politicalPower, stability };
     }
@@ -153,7 +198,7 @@
     // civil factories free for construction: minus consumer goods (economy law), plus research bonuses
     function constructionFactories(id) {
       const civ = resources(id).civ, n = nations[id];
-      const free = Math.max(0, Math.round(civ * (1 - (CONSUMER[n.laws.economy] ?? CONSUMER.civilian))));
+      const free = Math.max(0, Math.round(civ * (1 - ((lawOf("economy", n.laws.economy) || {}).consumer ?? CONSUMER.civilian))));
       return Math.round(free * (1 + econ[id].effects.totals.civOutput));
     }
     // why a state can't take a building of this type, or null when it can
@@ -218,6 +263,35 @@
       const f = econ[who].focus.dailyTick(year);
       if (f) applyFocus(who, f);
     }
+    // change a law: costs political power; returns { ok } or { ok: false, why }
+    function canSetLaw(cat, key, who = game.player.id) {
+      const n = nations[who], law = lawOf(cat, key);
+      if (!law) return "Unknown law";
+      if (n.laws[cat] === key) return "Already in force";
+      if (n.politicalPower < law.cost) return "Needs " + law.cost + " political power (you have " + Math.floor(n.politicalPower) + ")";
+      return null;
+    }
+    function setLaw(cat, key, who = game.player.id) {
+      const why = canSetLaw(cat, key, who);
+      if (why) return { ok: false, why };
+      const n = nations[who];
+      n.politicalPower -= lawOf(cat, key).cost;
+      n.laws[cat] = key;
+      refreshEffects(who);
+      for (const fn of lawHooks) fn(n, cat, lawOf(cat, key));
+      return { ok: true };
+    }
+    const lawHooks = [];
+    // computer nations: one step toward their target law when they can pay for it (checked monthly)
+    function aiLaws(who, year) {
+      const n = nations[who], t = lawTargets(n, year);
+      for (const cat of ["economy", "conscription", "research", "trade"]) {
+        const ladder = LAWS[cat].laws.map(l => l.key), cur = ladder.indexOf(n.laws[cat]), want = ladder.indexOf(t[cat]);
+        if (cur < 0 || want < 0 || cur === want) continue;
+        const next = ladder[cur + Math.sign(want - cur)];
+        if (setLaw(cat, next, who).ok) return; // one change a month
+      }
+    }
     function startFocus(id, who = game.player.id) {
       const fs = econ[who].focus;
       if (fs.current) return { ok: false, why: "Already working on " + fs.byId.get(fs.current.id).name };
@@ -246,6 +320,7 @@
         runConstruction(n.id);
         runResearch(n.id);
         runFocus(n.id, date.year);
+        if (date.day === 1 && ai && (n !== game.player || aiPlayer)) aiLaws(n.id, date.year);
         n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
       }
       for (const fn of dayHooks) fn(date);
@@ -270,7 +345,8 @@
       techs: techList, techById, startResearch,
       // national focus: the player's (game.focus) and anyone's (focusOf(id)); the path the AI follows
       get focus() { return econ[game.player.id].focus; },
-      focusOf: id => econ[id].focus, startFocus, pathOf: id => paths[id], historicalAI, seed,
+      focusOf: id => econ[id].focus, startFocus,
+      laws: LAWS, lawOf, canSetLaw, setLaw, onLaw(fn) { lawHooks.push(fn); }, pathOf: id => paths[id], historicalAI, seed,
       cancelFocus: () => econ[game.player.id].focus.cancel(),
       onFocus(fn) { focusHooks.push(fn); },
       // the player's (game.construction / game.research / game.effects) and anyone's (...Of(id))
@@ -368,7 +444,7 @@
     return { game, meta };
   }
 
-  const api = { createGame, loadGame, SPEEDS, CONSCRIPTION, CONSUMER, DIFFICULTY, CUSTOM_LIMITS, cleanCustom, SLOTS };
+  const api = { createGame, loadGame, SPEEDS, CONSCRIPTION, CONSUMER, LAWS, DIFFICULTY, CUSTOM_LIMITS, cleanCustom, SLOTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PPGame = api;
 })(typeof window !== "undefined" ? window : globalThis);
