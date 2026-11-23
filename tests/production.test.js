@@ -166,12 +166,13 @@ expectThrow(() => dup2.setEquipment(idDup2, 'artillery_1'),
 // --- test summary ---
 if (failures === 0) {
   console.log('production2 tests passed (' + n + ' assertions)');
-  process.exit(0);
+  // (continues with the in-game checks below)
 } else {
   console.log('production2 tests FAILED: ' + failures + ' of ' + n + ' failed');
   process.exit(1);
 }
 // in the game: 1936 lines exist, equipment flows into the stockpile, the player's orders are checked
+const A = require("assert");
 {
   const { createGame, loadGame } = require("../src/game/game.js");
   const START = require("../src/game/start1936.js");
@@ -180,13 +181,13 @@ if (failures === 0) {
     { id: 2, name: "Warszawa", owner: "POL", manpower: 3e6, civ: 5, mil: 6, infra: 3, category: "city" }];
   const g = createGame({ map, states, start: START, player: 0, focusData: { trees: {}, ai: {}, spirits: {} } });
   const lines = g.production.toSave().lines;
-  assert.ok(lines.length >= 3, "1936 production lines exist");
-  assert.ok(lines.reduce((a, l) => a + l.factories, 0) <= 20, "never more works than the nation has");
+  A.ok(lines.length >= 3, "1936 production lines exist");
+  A.ok(lines.reduce((a, l) => a + l.factories, 0) <= 20, "never more works than the nation has");
   for (let d = 0; d < 60; d++) g.clock.advanceHours(24);
-  assert.ok((g.player.stockpile.infantry_equipment_0 || 0) > 100, "rifles pile up");
-  assert.strictEqual(g.addLine("medium_tank_2", 5).ok, false, "can't build what isn't researched");
+  A.ok((g.player.stockpile.infantry_equipment_0 || 0) > 100, "rifles pile up");
+  A.strictEqual(g.addLine("medium_tank_2", 5).ok, false, "can't build what isn't researched");
   const back = loadGame(g.serialize(), { map, states, starts: { 1936: START }, focusData: { trees: {}, ai: {}, spirits: {} } }).game;
-  assert.deepStrictEqual(back.production.toSave().lines.map(l => l.equipmentId), g.production.toSave().lines.map(l => l.equipmentId), "lines saved");
-  assert.ok(Math.abs(back.player.stockpile.infantry_equipment_0 - g.player.stockpile.infantry_equipment_0) < 1e-6, "stockpile saved");
+  A.deepStrictEqual(back.production.toSave().lines.map(l => l.equipmentId), g.production.toSave().lines.map(l => l.equipmentId), "lines saved");
+  A.ok(Math.abs(back.player.stockpile.infantry_equipment_0 - g.player.stockpile.infantry_equipment_0) < 1e-6, "stockpile saved");
   console.log("production in the game ok");
 }
