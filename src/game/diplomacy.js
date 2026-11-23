@@ -6,6 +6,7 @@
 // the diplomacy model (src/diplomat.js) reads the player's message and decides, in character.
 (function (root) {
   const DAY = d => d.year * 372 + (d.month - 1) * 31 + (d.day - 1);
+  const Treaty = typeof module !== "undefined" && module.exports ? require("./treaty.js") : root.PPTreaty;
   const FIRM = 25;        // |score| at or above this is a firm answer; below it, persuasion decides
   const NAP_DAYS = 730, PLAN_DAYS = 120, JUSTIFY_DAYS = 30;
   const COST = { improve: 25, justify: 50, guarantee: 15, alliance: 0, join: 0, nap: 10, access: 10, call: 10, plan: 0, demand: 25 };
@@ -82,6 +83,8 @@
     const talk = new Map();      // nation id -> [{ who: "me"|"them"|"sys", text, verdict, day }]  the player's correspondence
     const talkBudget = new Map(); // nation id -> opinion gained by talk this month (capped)
     const asked = new Map();      // "type:from" -> day the computer last wrote to the player with that offer
+    const treaties = [];          // { id, a, b, name, signed, terms: [standing promises: noWar, demil] } written treaties in force
+    let treatySeq = 1;
 
     // ---- strength and neighbours ----
     function power(id) {
@@ -116,6 +119,7 @@
       if ((guarantees.get(b) || new Set()).has(a)) out.push(["They guarantee us", 25]);
       if ((guarantees.get(a) || new Set()).has(b)) out.push(["We guarantee them", 10]);
       if (hasNap(a, b)) out.push(["Non-aggression pact", 10]);
+      if (treaties.some(t => (t.a === a && t.b === b) || (t.a === b && t.b === a))) out.push(["Treaty partners", 10]);
       if (access.has(key(a, b)) || access.has(key(b, a))) out.push(["Military access", 5]);
       const enA = enemiesOf(a), enB = enemiesOf(b);
       if ([...enA].some(x => enB.has(x))) out.push(["Common enemy", 25]);
@@ -319,13 +323,15 @@
       if (from === to || !nations[to].states.length) return { ok: false, why: "No" };
       if (atWarWith(from, to)) return { ok: false, why: "Already at war" };
       const g = goalOn(from, to);
-      return { ok: true, goal: g === "ready", nap: hasNap(from, to), stabilityHit: (g === "ready" ? 0 : 0.15) + (hasNap(from, to) ? 0.1 : 0) };
+      const t = promiseNotToAttack(from, to);
+      return { ok: true, goal: g === "ready", nap: hasNap(from, to), treaty: t ? t.name : "", stabilityHit: (g === "ready" ? 0 : 0.15) + (hasNap(from, to) ? 0.1 : 0) + (t ? 0.15 : 0) };
     }
     function declare(from, to) {
       const c = canDeclare(from, to); if (!c.ok) return c;
       const F = nations[from];
       if (c.stabilityHit) F.stability = Math.max(0, F.stability - c.stabilityHit);
       if (c.nap) { naps.delete(pair(from, to)); for (const n of nations) if (n.id !== from && n.states.length) addOpinion(n.id, from, -10, "Broke a pact"); }
+      if (c.treaty) breach(from, promiseNotToAttack(from, to), "attacked " + nations[to].name, true);
       goals.delete(key(from, to));
       doAction({ type: "war", target: "FROM" }, { root: from, from: to });
       return { ok: true };
@@ -339,7 +345,133 @@
       talkBudget.clear();
       for (const [k, until] of naps) if (until <= today()) naps.delete(k);
       for (let i = plans.length - 1; i >= 0; i--) if (plans[i].until <= today()) plans.splice(i, 1);
+      policeTreaties();
     }
+
+    // ---- written treaties: terms read from a letter, weighed, signed, kept (or broken) ----
+    function readLetter(from, to, text) { return Treaty ? Treaty.readTreaty(text, { me: from, them: to, nations, states }) : { terms: [], unread: [] }; }
+    const describeTerm = t => (Treaty ? Treaty.describe(t, nations, states) : t.type);
+    const stateWorth = s => 8 + (s.civ || 0) * 4 + (s.mil || 0) * 5 + (s.vp || []).reduce((a, [, v]) => a + v, 0) * 0.4;
+    const ARMS_WORTH = { infantry_equipment: 0.01, artillery: 0.15, light_tank: 0.4, medium_tank: 0.6, truck: 0.05, anti_tank: 0.12, anti_air: 0.12 };
+    const stockOf = (id, fam) => Object.entries(nations[id].stockpile || {}).reduce((a, [k, v]) => a + (k.replace(/_\d+$/, "") === fam ? v : 0), 0);
+    // how `to` weighs a treaty `from` proposes: one score, its reasons, a lean - like any other proposal
+    function assessTreaty(from, to, terms) {
+      const R = [], add = (t, v) => { if (v) R.push([t, Math.round(v)]); };
+      let allowed = true, why = "";
+      const no = w => { allowed = false; why = why || w; };
+      const T = nations[to], op = opinion(to, from), ratio = power(from) / Math.max(1, power(to));
+      if (!terms.length) no("No terms the courts could hold anyone to");
+      if (atWarWith(from, to)) no("You are at war - make peace first");
+      if (!T.states.length) no(T.name + " no longer exists");
+      const part = (type, drop) => { const a = assess(type, from, to); if (!a.allowed) no(a.why); return a.reasons.filter(([t]) => t !== drop).reduce((s, [, v]) => s + v, 0); };
+      add("Their opinion of you", op / 3);
+      for (const t of terms) {
+        const mine = t.by === to, other = t.by === to ? from : to; // `mine`: a promise or gift from the reader
+        switch (t.type) {
+          case "cede": {
+            const list = t.states.map(i => states[i - 1]).filter(Boolean);
+            if (list.some(s => s.owner !== t.by)) no("Some of that land has changed hands");
+            const w = list.reduce((a, s) => a + stateWorth(s), 0);
+            if (mine) { add("Giving up " + list.map(s => s.name).join(", "), -w - 15); if (ratio > 3) add("Your overwhelming strength", 12); }
+            else { add("Gaining " + list.map(s => s.name).join(", "), w * 0.8); const c = claims.get(to); if (c && list.some(s => c.has(s.index))) add("Land they have long claimed", 15); }
+            break;
+          }
+          case "nap": if (hasNap(from, to)) no("A pact is already in force"); else add("Non-aggression", part("nap", "Their opinion of you")); break;
+          case "alliance": add("Alliance", part("alliance", "Their opinion of you")); break;
+          case "access": if (mine) add("Your troops on their soil", part("access", "Their opinion of you")); else add("Passage for their troops", 5); break;
+          case "noWar": {
+            const X = t.target, xo = opinion(to, X);
+            if (!nations[X] || !nations[X].states.length) { no("No such country"); break; }
+            if (mine) {
+              if (atWarWith(to, X)) no("They are at war with " + nations[X].name);
+              else if (X === from) add("A promise not to attack you", 5 - (claimsOn(to, from) ? 30 : 0) - (goals.has(key(to, from)) ? 40 : 0));
+              else add("Their hands tied over " + nations[X].name, claimsOn(to, X) ? -35 : goals.has(key(to, X)) ? -50 : xo < -30 ? -15 : -3);
+            } else if (X === to) add("Your promise not to attack them", 8 + (ratio > 1.5 ? 10 : 0) + (ratio > 3 ? 7 : 0)); // worth more from the strong, but only a promise
+            else add(xo > 20 || allies(to).has(X) ? "You spare their friend " + nations[X].name : xo < -30 ? "You spare their rival " + nations[X].name : "", xo > 20 || allies(to).has(X) ? 12 : xo < -30 ? -8 : 0);
+            break;
+          }
+          case "guarantee": {
+            const X = t.target;
+            if (mine) add(X === from ? "Bound to defend you" : "Bound to defend " + nations[X].name, -15 - (X !== from && opinion(to, X) < 0 ? 15 : 0));
+            else add(X === to ? "Your protection" : opinion(to, X) > 20 ? "You protect their friend" : opinion(to, X) < -30 ? "You would shield their rival" : "", X === to ? 20 : opinion(to, X) > 20 ? 10 : opinion(to, X) < -30 ? -15 : 0);
+            break;
+          }
+          case "demil": {
+            const n = t.states.length, border = t.states.some(i => (graph ? graph.adj[i] : []).some(j => states[j - 1] && states[j - 1].owner === other));
+            if (mine) add("No troops in " + t.states.map(i => states[i - 1].name).join(", "), -18 * n - (border ? 10 : 0));
+            else add("You keep troops away", 10 * n + (ratio > 1.2 ? 10 : 0));
+            break;
+          }
+          case "arms": {
+            const v = Math.min(40, t.amount * (ARMS_WORTH[t.family] || 0.05));
+            if (stockOf(t.by, t.family) < t.amount) no((t.by === from ? "You don't" : "They don't") + " have " + t.amount.toLocaleString("en-GB") + " of those in stock");
+            if (mine) add("Handing over arms", -v * 1.5); else add("Your arms", v);
+            break;
+          }
+        }
+      }
+      const score = R.reduce((s, [, v]) => s + v, 0);
+      const lean = !allowed ? "REFUSE" : score >= FIRM ? "ACCEPT" : score <= -FIRM ? "REFUSE" : "UNDECIDED";
+      return { type: "treaty", from, to, allowed, why, score, reasons: R, lean, cost: 0, terms };
+    }
+    // the treaty is signed: what happens now happens now; the promises are kept on file
+    function signTreaty(from, to, terms) {
+      const cap = states[(nations[to].states.find(s => s.vp && s.vp.length) || nations[to].states[0] || {}).index - 1];
+      const name = "Treaty of " + (cap ? cap.name : nations[to].name);
+      const standing = [];
+      for (const t of terms) {
+        switch (t.type) {
+          case "cede": { const list = t.states.map(i => states[i - 1]).filter(s => s && s.owner === t.by); for (const s of list) if (s.core === undefined) s.core = t.by; if (list.length) transferStates(list, t.to); break; }
+          case "nap": naps.set(pair(from, to), today() + (t.months || 24) * 31); break;
+          case "access": access.add(key(t.by, t.by === from ? to : from)); break;
+          case "alliance": doAction({ type: "faction_join", target: "FROM" }, { root: to, from }); break;
+          case "guarantee": doAction({ type: "guarantee", target: "FROM" }, { root: t.by, from: t.target }); break;
+          case "arms": { // newest models first
+            const give = t.by, get = give === from ? to : from, st = nations[give].stockpile, out = nations[get].stockpile;
+            let left = t.amount;
+            for (const [k, v] of Object.entries(st).filter(([k]) => k.replace(/_\d+$/, "") === t.family).sort((a, b) => b[0].localeCompare(a[0]))) {
+              const n = Math.min(v, left); st[k] = v - n; out[k] = (out[k] || 0) + n; left -= n; if (left <= 0) break;
+            }
+            break;
+          }
+          case "noWar": case "demil": standing.push({ ...t, until: today() + (t.months || 24) * 31 }); break;
+        }
+      }
+      if (standing.length || terms.length > 1) treaties.push({ id: treatySeq++, a: from, b: to, name, signed: today(), terms: standing, text: terms.map(describeTerm) });
+      addOpinion(to, from, 8, "Signed a treaty with us");
+      announce({ type: "treaty", actor: from, target: to, text: nations[from].name + " and " + nations[to].name + " sign the " + name });
+      return name;
+    }
+    // a standing promise by `a` not to attack `b` (or a treaty pact between them)
+    function promiseNotToAttack(a, b) {
+      return treaties.find(t => (t.a === a || t.b === a) && t.terms.some(x => x.type === "noWar" && x.by === a && x.target === b && x.until > today())) || null;
+    }
+    const bound = (a, b) => !!promiseNotToAttack(a, b);
+    // a treaty broken: the breaker loses face everywhere, the wronged side has a reason for war; the treaty is void
+    function breach(by, t, what, declared) {
+      if (!t) return;
+      const wronged = t.a === by ? t.b : t.a;
+      nations[by].stability = Math.max(0, nations[by].stability - (declared ? 0 : 0.15)); // a declaration already paid above
+      addOpinion(wronged, by, -50, "Broke our treaty");
+      for (const n of nations) if (n.id !== by && n.id !== wronged && n.states.length) addOpinion(n.id, by, -15, "Broke a treaty");
+      if (!atWarWith(wronged, by)) goals.set(key(wronged, by), { ready: today() });
+      const i = treaties.indexOf(t); if (i >= 0) treaties.splice(i, 1);
+      announce({ type: "breach", actor: by, target: wronged, text: nations[by].name + " breaks the " + t.name + " (" + what + ")" });
+    }
+    // monthly: promises run out; troops where they were promised not to be break the treaty
+    function policeTreaties() {
+      for (let i = treaties.length - 1; i >= 0; i--) {
+        const t = treaties[i];
+        t.terms = t.terms.filter(x => x.until > today());
+        if (!t.terms.length) { treaties.splice(i, 1); continue; }
+        if (!army) continue;
+        for (const x of t.terms) if (x.type === "demil") {
+          const zone = new Set(x.states);
+          if (army.divisions.some(d => d.owner === x.by && !d.train && zone.has(army.stateOf(d.prov)))) { breach(x.by, t, "troops in " + x.states.map(s => states[s - 1].name).join(", ")); break; }
+        }
+      }
+    }
+    const treatiesOf = id => treaties.filter(t => t.a === id || t.b === id);
 
     // ---- persuasion: a letter is judged against what its reader cares about ----
     // what a government cares about: [label, [words that touch it]] - shown to the player as a hint
@@ -444,7 +576,7 @@
 
     function toSave() {
       return { mods: [...mods].map(([k, m]) => [k, Math.round(m.v * 10) / 10, m.why]), naps: [...naps], access: [...access], goals: [...goals].map(([k, g]) => g.ultimatum ? [k, g.ready, g.ultimatum] : [k, g.ready]),
-        plans, talk: [...talk].map(([id, l]) => [id, l.slice(-12)]), asked: [...asked] };
+        plans, talk: [...talk].map(([id, l]) => [id, l.slice(-12)]), asked: [...asked], treaties, treatySeq };
     }
     function load(s) {
       if (!s) return;
@@ -455,12 +587,14 @@
       plans.push(...(s.plans || []));
       for (const [id, l] of s.talk || []) talk.set(id, l);
       for (const [k, v] of s.asked || []) asked.set(k, v);
+      treaties.push(...(s.treaties || [])); treatySeq = s.treatySeq || treaties.length + 1;
     }
 
     return {
       FIRM, COST, label, opinion, opinionParts, addOpinion, power, neighbours, isMajor, claimsOn, hasNap, enemiesOf,
       assess, carryOut, refused, persuade, interests, proposalFor, answer, improve, guarantee, justify, goalOn, canDeclare, declare, planTargets, monthly,
       talk, log, talkMood, access: (a, b) => access.has(key(a, b)), toSave, load,
+      readLetter, assessTreaty, signTreaty, describeTerm, treatiesOf, bound, promiseNotToAttack, breach, treaties,
     };
   }
 

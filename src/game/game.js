@@ -460,6 +460,10 @@
         }
         case "war": {
           if (!T) return;
+          if (diplo && diplo.bound(actor, target)) {
+            if (actor !== game.player.id || aiPlayer) return; // the computer keeps its word
+            diplo.breach(actor, diplo.promiseNotToAttack(actor, target), "attacked " + T.name);
+          }
           const w = declareWar(actor, target);
           if (w) announce({ type: "war", actor, target, war: w.name, text: A.name + " declares war on " + T.name });
           break;

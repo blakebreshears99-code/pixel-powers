@@ -1301,7 +1301,9 @@
     if ((game.guarantees.get(me) || new Set()).has(n.id)) t.push("You guarantee them");
     if ((game.guarantees.get(n.id) || new Set()).has(me)) t.push("They guarantee you");
     const goal = D.goalOn(me, n.id); if (goal === "ready") t.push("War goal ready"); else if (goal) t.push("Justifying war: " + goal + " days");
+    for (const w of D.treatiesOf(n.id).filter(w => w.a === me || w.b === me)) t.push(w.name);
     $("dp-treaties").textContent = t.join(" · ") || "No treaties";
+    $("dp-treaties").title = D.treatiesOf(n.id).filter(w => w.a === me || w.b === me).map(w => w.name + ":\n  " + w.text.join("\n  ")).join("\n\n");
     const care = D.interests(n.id).map(([l]) => l);
     $("dp-care").innerHTML = care.length ? "<b>They care about:</b> " + care.map(esc).join(" · ") : "";
     letterHint();
@@ -1345,7 +1347,7 @@
     const D = game.diplomacy, c = D.canDeclare(game.player.id, id);
     if (!c.ok) { telegram(c.why); return; }
     const n = game.nations[id];
-    const warn = (c.goal ? "" : "Without a war goal your people will not understand: -" + Math.round(c.stabilityHit * 100) + "% stability.\n") + (c.nap ? "This breaks your non-aggression pact - the world will remember.\n" : "");
+    const warn = (c.goal ? "" : "Without a war goal your people will not understand: -" + Math.round(c.stabilityHit * 100) + "% stability.\n") + (c.nap ? "This breaks your non-aggression pact - the world will remember.\n" : "") + (c.treaty ? "This breaks the " + c.treaty + ": stability falls, every government trusts you less, and they gain a reason for war.\n" : "");
     if (!confirm("Declare war on " + n.fullName + "?\n\n" + warn + "Their allies and guarantors may join them.")) return;
     const r = D.declare(game.player.id, id);
     if (!r.ok) telegram(r.why);
@@ -1358,6 +1360,24 @@
     const p = game.diplomacy.persuade(dpWith, game.player.id, t);
     el.className = "dp-hint " + (p.score >= 12 ? "ok" : p.score >= 0 ? "maybe" : "no");
     el.textContent = "Your letter: " + (p.score > 0 ? "+" : "") + p.score + (p.notes.length ? " - " + p.notes.map(([w, v]) => w.toLowerCase() + " " + (v > 0 ? "+" : "") + v).join(", ") : " - says nothing they care about");
+    treatyPreview(t);
+  }
+  // terms the game can hold both sides to, read out of the letter as it is written (and how they'd take them)
+  function letterTerms(text) {
+    if (dpProp || !text) return null;
+    const r = game.diplomacy.readLetter(game.player.id, dpWith, text);
+    return r.terms.length ? r : null;
+  }
+  function treatyPreview(text) {
+    const box = $("dp-terms"), r = text !== undefined ? letterTerms(text) : null;
+    if (!r) { box.hidden = true; box.textContent = ""; return; }
+    const D = game.diplomacy, a = D.assessTreaty(game.player.id, dpWith, r.terms), p = D.persuade(dpWith, game.player.id, text);
+    const lean = !a.allowed ? ["Not possible", "no"] : a.lean !== "UNDECIDED" ? LEAN[a.lean] : a.score + p.score >= 0 ? ["Likely", "ok"] : ["Persuadable", "maybe"];
+    box.hidden = false;
+    box.innerHTML = '<b>Treaty terms</b> <em class="' + lean[1] + '">' + lean[0] + "</em>" + (a.allowed ? "" : ' <span class="dp-why">' + esc(a.why) + "</span>")
+      + "<ol>" + r.terms.map(t => "<li>" + esc(D.describeTerm(t)) + "</li>").join("") + "</ol>"
+      + (r.unread.length ? '<p class="dp-unread">Not terms (only words): ' + r.unread.slice(0, 3).map(u => "&ldquo;" + esc(u) + "&rdquo;").join(", ") + "</p>" : "");
+    box.title = a.reasons.map(([t, v]) => (v > 0 ? "+" : "") + v + "  " + t).join("\n");
   }
   function renderProp() {
     const el = $("dp-prop");
@@ -1395,10 +1415,13 @@
     if (dpProp) {
       a = { ...D.assess(dpProp.type, me, them, dpProp.extra), extra: dpProp.extra };
       if (!a.allowed) { telegram(a.why); return; }
+    } else {
+      const r = letterTerms(text);
+      if (r) { a = { ...D.assessTreaty(me, them, r.terms), extra: { terms: r.terms } }; if (!a.allowed) { telegram(a.why); return; } }
     }
     if (!a && !text) { $("dp-text").focus(); return; }
     dpBusy = true; $("dp-send").disabled = true; $("dp-text").disabled = true;
-    const mine = (a ? "[" + PROPS[a.type] + (a.extra.target !== undefined ? " " + game.nations[a.extra.target].name : "") + "] " : "") + text;
+    const mine = (a && a.type !== "treaty" ? "[" + PROPS[a.type] + (a.extra.target !== undefined ? " " + game.nations[a.extra.target].name : "") + "] " : a ? "[Treaty] " : "") + text;
     D.log(them, { who: "me", text: mine });
     $("dp-text").value = "";
     renderDiploLog();
@@ -1411,7 +1434,8 @@
     if (text && r.persuasion && r.persuasion.notes.length) D.log(them, { who: "sys", text: "Your letter: " + r.persuasion.notes.map(([w, v]) => w.toLowerCase() + " " + (v > 0 ? "+" : "") + v).join(", ") });
     D.talkMood(them, me, r.mood);
     if (a) {
-      if (r.verdict === "ACCEPT") { D.carryOut(a, a.extra); D.log(them, { who: "sys", text: ({ alliance: "Alliance agreed", join: "You join their alliance", nap: "Non-aggression pact signed", access: "Military access granted", call: "They join the war against", plan: "Joint offensive agreed against", peace: "Peace signed", demand: "Peace signed - the land is yours", cede: "They hand over the land" })[a.type] + (a.extra.target !== undefined ? " " + game.nations[a.extra.target].name : "") }); app.sfx.stamp?.(); }
+      if (r.verdict === "ACCEPT" && a.type === "treaty") { const nm = D.signTreaty(me, them, a.extra.terms); D.log(them, { who: "sys", text: nm + " signed: " + a.extra.terms.map(D.describeTerm).join("; ") }); app.sfx.stamp?.(); paintUnits(); }
+      else if (r.verdict === "ACCEPT") { D.carryOut(a, a.extra); D.log(them, { who: "sys", text: ({ alliance: "Alliance agreed", join: "You join their alliance", nap: "Non-aggression pact signed", access: "Military access granted", call: "They join the war against", plan: "Joint offensive agreed against", peace: "Peace signed", demand: "Peace signed - the land is yours", cede: "They hand over the land" })[a.type] + (a.extra.target !== undefined ? " " + game.nations[a.extra.target].name : "") }); app.sfx.stamp?.(); }
       else D.refused(a);
       dpProp = null; renderProp();
     }

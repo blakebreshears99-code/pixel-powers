@@ -92,6 +92,7 @@
       access: "military access: to let " + me.name + "'s troops pass through your land", call: "to declare war on " + X + " at " + me.name + "'s side",
       plan: "a joint offensive against " + X + " in the coming months", peace: "a white peace: the war ends and all occupied land is returned",
       demand: "peace, with you handing over the land " + me.name + "'s armies hold", cede: "an ultimatum: hand over the land " + me.name + " claims, or face war",
+      treaty: "a treaty with these terms: " + ((extra && extra.terms) || []).map(t => g.diplomacy.describeTerm(t)).join("; "),
     })[type] || type;
   }
   function briefing(g, themId, a) {

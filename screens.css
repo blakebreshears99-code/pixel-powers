@@ -1544,3 +1544,9 @@ em.ok { color: #2f6b2a; } em.maybe { color: #9a6a10; } em.no { color: #a8382c; }
 @media (max-width: 760px) { .dp-body { grid-template-columns: 1fr; } .dp-side { max-height: 26vh; } }
 .dp-care { margin: 0; font-size: 11px; color: #4b4130; } .dp-care b { color: #8b2b22; }
 .dp-hint { margin: 0; min-height: 14px; font-size: 11px; font-weight: 700; } .dp-hint.ok { color: #2f6b2a; } .dp-hint.maybe { color: #9a6a10; } .dp-hint.no { color: #a8382c; }
+/* treaty terms read from the letter being written */
+.dp-terms { margin: 2px 0 0; padding: 4px 8px; background: #fbf6e6; border: 1px dashed #b39364; font-size: 11px; }
+.dp-terms b { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.dp-terms em { font-style: normal; font-weight: 700; margin-left: 4px; } .dp-terms em.ok { color: #2f6b2a; } .dp-terms em.maybe { color: #9a6a10; } .dp-terms em.no { color: #a8382c; }
+.dp-terms ol { margin: 2px 0 0 16px; padding: 0; } .dp-terms li { margin: 1px 0; }
+.dp-terms .dp-why { color: #a8382c; } .dp-terms .dp-unread { margin: 2px 0 0; color: #6b5e48; font-style: italic; }
