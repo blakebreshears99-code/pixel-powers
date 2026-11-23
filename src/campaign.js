@@ -124,6 +124,17 @@
       game.army.on("battle", ev => { if (ev.type === "destroyed" && ev.division.owner === game.player.id) telegram(ev.division.name + " encircled and destroyed in " + stName(ev.state)); });
       flushOccupation(); paintUnits();
     }
+    // sea battles and lost fleets that concern us
+    if (game.navy) {
+      const me = game.player.id;
+      game.navy.on("battle", b => {
+        if (!b.sides.some(side => side.includes(me))) return;
+        const lost = o => Math.round(Object.values(b.sunk[o] || {}).reduce((a, n) => a + n, 0));
+        const ours = lost(me), theirs = b.sides.find(side => !side.includes(me)).reduce((a, o) => a + lost(o), 0);
+        telegram("Battle of the " + b.name + ": we lost " + ours + " ships, the enemy " + theirs);
+      });
+      game.navy.on("sunk", f => { if (f.owner === me) telegram("The " + f.name + " is lost"); });
+    }
     game.onOwners((list, to, prev) => { map.setStateOwners(list.map((s, i) => [s.index, to, prev[i], ws0Owner.get(s.index), prev[i] >= 0 && !game.nations[prev[i]].states.length])); paintBuildMap(); });
     const p = game.player;
     ideology1936.clear();
