@@ -87,7 +87,7 @@
     let best = null, bestScore = Infinity;
     for (const f of fs.available()) {
       if (f.path && path && f.path !== path) continue;
-      if (avoid.has(f.id)) continue;
+      if (avoid.has(f.id) && f.path !== path) continue; // "avoid" never blocks the path this nation is on
       const b = order.indexOf(f.branch);
       const score = f.y * 10 + (b < 0 ? order.length : b) * 2 + f.x / 100;
       if (score < bestScore) { bestScore = score; best = f; }
