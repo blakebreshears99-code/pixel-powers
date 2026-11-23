@@ -72,6 +72,10 @@
 
   function createDiplomacy(ctx) {
     const { nations, factions, wars, guarantees, claims, doAction, atWarWith, atWar, allies, factionOf, resources, army, clock, announce, transferStates, graph, states } = ctx;
+    const playerId = () => (ctx.playerId ? ctx.playerId() : -1); // the human's nation (-1 when the computer plays everyone)
+    let roll = ((ctx.seed || 1) ^ 0x7ea7e5) >>> 0;
+    const chance = () => { roll = (Math.imul(roll, 1664525) + 1013904223) >>> 0; return roll / 0x100000000; };
+    const leaders = new Map();    // nation id -> { name, title, manner } when events (not the calendar) changed who leads
     const today = () => DAY(clock.now());
     const key = (a, b) => a + ">" + b;
     const pair = (a, b) => Math.min(a, b) + "-" + Math.max(a, b);
@@ -346,6 +350,8 @@
       for (const [k, until] of naps) if (until <= today()) naps.delete(k);
       for (let i = plans.length - 1; i >= 0; i--) if (plans[i].until <= today()) plans.splice(i, 1);
       policeTreaties();
+      temptations();
+      politics();
     }
 
     // ---- written treaties: terms read from a letter, weighed, signed, kept (or broken) ----
@@ -403,7 +409,7 @@
             break;
           }
           case "arms": {
-            const v = Math.min(40, t.amount * (ARMS_WORTH[t.family] || 0.05));
+            const v = Math.min(t.monthly ? 50 : 40, t.amount * (ARMS_WORTH[t.family] || 0.05) * (t.monthly ? Math.min(12, t.months || 12) * 0.5 : 1));
             if (stockOf(t.by, t.family) < t.amount) no((t.by === from ? "You don't" : "They don't") + " have " + t.amount.toLocaleString("en-GB") + " of those in stock");
             if (mine) add("Handing over arms", -v * 1.5); else add("Your arms", v);
             break;
@@ -426,14 +432,7 @@
           case "access": access.add(key(t.by, t.by === from ? to : from)); break;
           case "alliance": doAction({ type: "faction_join", target: "FROM" }, { root: to, from }); break;
           case "guarantee": doAction({ type: "guarantee", target: "FROM" }, { root: t.by, from: t.target }); break;
-          case "arms": { // newest models first
-            const give = t.by, get = give === from ? to : from, st = nations[give].stockpile, out = nations[get].stockpile;
-            let left = t.amount;
-            for (const [k, v] of Object.entries(st).filter(([k]) => k.replace(/_\d+$/, "") === t.family).sort((a, b) => b[0].localeCompare(a[0]))) {
-              const n = Math.min(v, left); st[k] = v - n; out[k] = (out[k] || 0) + n; left -= n; if (left <= 0) break;
-            }
-            break;
-          }
+          case "arms": ship(t.by, t.by === from ? to : from, t.family, t.amount); if (t.monthly) standing.push({ ...t, until: today() + (t.months || 12) * 31 }); break;
           case "noWar": case "demil": standing.push({ ...t, until: today() + (t.months || 24) * 31 }); break;
         }
       }
@@ -441,6 +440,15 @@
       addOpinion(to, from, 8, "Signed a treaty with us");
       announce({ type: "treaty", actor: from, target: to, text: nations[from].name + " and " + nations[to].name + " sign the " + name });
       return name;
+    }
+    // equipment from one stockpile to another, newest models first; returns how much went
+    function ship(give, get, fam, amount) {
+      const st = nations[give].stockpile, out = nations[get].stockpile;
+      let left = amount;
+      for (const [k, v] of Object.entries(st).filter(([k]) => k.replace(/_\d+$/, "") === fam).sort((a, b) => b[0].localeCompare(a[0]))) {
+        const n = Math.min(v, left); if (n <= 0) continue; st[k] = v - n; out[k] = (out[k] || 0) + n; left -= n; if (left <= 0) break;
+      }
+      return amount - Math.max(0, left);
     }
     // a standing promise by `a` not to attack `b` (or a treaty pact between them)
     function promiseNotToAttack(a, b) {
@@ -465,6 +473,11 @@
         t.terms = t.terms.filter(x => x.until > today());
         if (!t.terms.length) { treaties.splice(i, 1); continue; }
         if (!army) continue;
+        // this month's shipments (what is in stock goes; a missed one is noticed)
+        for (const x of t.terms) if (x.type === "arms" && x.monthly) {
+          const get = x.by === t.a ? t.b : t.a, sent = ship(x.by, get, x.family, x.amount);
+          if (sent < x.amount * 0.5) addOpinion(get, x.by, -5, "Missed a shipment");
+        }
         for (const x of t.terms) if (x.type === "demil") {
           const zone = new Set(x.states);
           if (army.divisions.some(d => d.owner === x.by && !d.train && zone.has(army.stateOf(d.prov)))) { breach(x.by, t, "troops in " + x.states.map(s => states[s - 1].name).join(", ")); break; }
@@ -472,6 +485,81 @@
       }
     }
     const treatiesOf = id => treaties.filter(t => t.a === id || t.b === id);
+
+    // ---- governments that break their word: when a promise stands between them and a war they want ----
+    function temptations() {
+      const me = playerId();
+      for (const t of [...treaties]) for (const x of t.terms) {
+        if (x.type !== "noWar" || x.by === me || x.until <= today()) continue;
+        const a = x.by, b = x.target, A = nations[a];
+        if (!A.states.length || !nations[b].states.length || atWarWith(a, b)) continue;
+        const want = goalOn(a, b) === "ready" || claimsOn(a, b);
+        if (!want || power(a) < power(b) * 1.8) continue;
+        const odds = A.ideology === "fascist" || A.ideology === "communist" ? 0.12 : 0.01;
+        if (chance() >= odds) continue;
+        // half the time they explain themselves first; the other half the troops simply cross
+        if (b === me && chance() < 0.5) announce({ type: "letter", actor: a, target: b, purpose: "telling them plainly that you are tearing up the " + t.name + " and why: you no longer consider yourself bound by it, and your armies are marching", text: nations[a].name + " repudiates the " + t.name });
+        breach(a, t, "attacked " + nations[b].name);
+        doAction({ type: "war", target: "FROM" }, { root: a, from: b });
+        break;
+      }
+    }
+
+    // ---- other governments notice your laws: rearming worries some and pleases others ----
+    const RISE = { conscription: ["extensive", "service"], economy: ["partial", "war", "total"], trade: ["closed"] };
+    const FALL = { conscription: ["volunteer"], economy: ["civilian"] };
+    function lawChanged(n, cat, law) {
+      if (!law || n.id !== playerId()) return;
+      const up = (RISE[cat] || []).includes(law.key), down = (FALL[cat] || []).includes(law.key);
+      if (!up && !down) return;
+      const watchers = nations.filter(x => x.id !== n.id && x.states.length && (isMajor(x.id) || neighbours(n.id).has(x.id)));
+      for (const x of watchers) {
+        const kin = x.ideology === n.ideology && x.ideology !== "democratic", fear = neighbours(n.id).has(x.id) && power(n.id) > power(x.id);
+        if (up) addOpinion(x.id, n.id, kin ? 3 : x.ideology === "democratic" || fear ? -4 : 0, kin ? "Strong like us" : "Rearming");
+        else addOpinion(x.id, n.id, x.ideology === "democratic" ? 3 : 0, "Peaceful policy");
+      }
+      // at most two letters: a friend's and a worried one
+      const what = law.name + " (" + cat + ")";
+      const friend = watchers.filter(x => opinion(x.id, n.id) > 10).sort((a, b) => opinion(b.id, n.id) - opinion(a.id, n.id))[0];
+      const worried = watchers.filter(x => x !== friend && (x.ideology === "democratic" || neighbours(n.id).has(x.id)) && opinion(x.id, n.id) < 20).sort((a, b) => power(b.id) - power(a.id))[0];
+      if (up && friend) announce({ type: "letter", actor: friend.id, target: n.id, purpose: "congratulating them, as a friend, on adopting " + what + " - a sign of strength", text: friend.name + " writes about our " + law.name });
+      if (up && worried) announce({ type: "letter", actor: worried.id, target: n.id, purpose: "expressing your concern that they have adopted " + what + ", and asking what they intend by it", text: worried.name + " writes, concerned by our " + law.name });
+      if (down && worried) announce({ type: "letter", actor: worried.id, target: n.id, purpose: "welcoming their move to " + what + " as a step toward peace", text: worried.name + " welcomes our " + law.name });
+    }
+
+    // ---- who leads: the calendar, unless events made a change (a war, a defeat, an election) ----
+    const ym = () => { const d = clock.now(); return d.year * 100 + d.month; };
+    function setLeader(id, L, why) {
+      const cur = leaders.get(id);
+      if (cur && cur.name === L.name) return;
+      leaders.set(id, L);
+      announce({ type: "leader", actor: id, target: id, text: L.name + " becomes " + L.title + " of " + nations[id].name + (why ? " " + why : "") });
+    }
+    function politics() {
+      const d = clock.now(), byTag = t => nations.find(n => n.tag === t && n.states.length);
+      const ENG = byTag("ENG"), FRA = byTag("FRA"), USA = byTag("USA");
+      // Britain: when appeasement fails - Britain at war with a great dictatorship, or a nation it guaranteed attacked
+      if (ENG && ENG.ideology === "democratic" && ym() >= 193705 && ym() < 194005 && !leaders.has(ENG.id)) {
+        const g = guarantees.get(ENG.id) || new Set();
+        const failed = [...enemiesOf(ENG.id)].some(x => isMajor(x) && nations[x].ideology !== "democratic") || [...g].some(x => [...enemiesOf(x)].some(y => nations[y].ideology === "fascist"));
+        if (failed) { setLeader(ENG.id, { name: "Winston Churchill", title: "Prime Minister", manner: "vivid, defiant and eloquent; relishes a fine phrase and never yields" }, "as appeasement collapses"); ENG.stability = Math.min(1, ENG.stability + 0.05); }
+      }
+      // France: a lost war brings the old marshal
+      if (FRA && army && atWar(FRA.id) && army.coreShareLost(FRA.id) > 0.25 && !(leaders.get(FRA.id) || {}).name?.includes("Pétain"))
+        setLeader(FRA.id, { name: "Philippe Pétain", title: "Head of the French State", manner: "old, stiff and fatherly; seeks an armistice" }, "as the front collapses");
+      // elections in November: a discontented democracy turns its government out
+      if (d.month === 11 && d.day === 1) {
+        if (USA && USA.ideology === "democratic" && d.year === 1940 && USA.stability < 0.4) setLeader(USA.id, { name: "Wendell Willkie", title: "President", manner: "a plain-spoken businessman, new to office; keen to prove himself" }, "after the election");
+        if (ENG && ENG.ideology === "democratic" && d.year % 4 === 1 && !atWar(ENG.id) && ENG.stability < 0.35) setLeader(ENG.id, { name: "Clement Attlee", title: "Prime Minister", manner: "terse, modest and reforming" }, "after the election");
+        for (const n of nations) {
+          if (n.ideology !== "democratic" || !n.states.length || [ENG, FRA, USA].includes(n) || (d.year - 1936) % 4 !== n.id % 4) continue;
+          if (n.stability < 0.3) setLeader(n.id, { name: "the new Prime Minister of " + n.name, title: "Prime Minister", manner: "new to office, cautious and eager to steady the country", generic: true }, "after the government falls");
+        }
+      }
+      // a change of government (ideology) ends an elected leader's term
+      for (const [id] of leaders) if (nations[id].ideology !== "democratic") leaders.delete(id);
+    }
+    const leaderOf = id => leaders.get(id) || null;
 
     // ---- persuasion: a letter is judged against what its reader cares about ----
     // what a government cares about: [label, [words that touch it]] - shown to the player as a hint
@@ -576,7 +664,7 @@
 
     function toSave() {
       return { mods: [...mods].map(([k, m]) => [k, Math.round(m.v * 10) / 10, m.why]), naps: [...naps], access: [...access], goals: [...goals].map(([k, g]) => g.ultimatum ? [k, g.ready, g.ultimatum] : [k, g.ready]),
-        plans, talk: [...talk].map(([id, l]) => [id, l.slice(-12)]), asked: [...asked], treaties, treatySeq };
+        plans, talk: [...talk].map(([id, l]) => [id, l.slice(-12)]), asked: [...asked], treaties, treatySeq, leaders: [...leaders], roll };
     }
     function load(s) {
       if (!s) return;
@@ -588,13 +676,15 @@
       for (const [id, l] of s.talk || []) talk.set(id, l);
       for (const [k, v] of s.asked || []) asked.set(k, v);
       treaties.push(...(s.treaties || [])); treatySeq = s.treatySeq || treaties.length + 1;
+      for (const [id, L] of s.leaders || []) leaders.set(id, L);
+      if (s.roll) roll = s.roll;
     }
 
     return {
       FIRM, COST, label, opinion, opinionParts, addOpinion, power, neighbours, isMajor, claimsOn, hasNap, enemiesOf,
       assess, carryOut, refused, persuade, interests, proposalFor, answer, improve, guarantee, justify, goalOn, canDeclare, declare, planTargets, monthly,
       talk, log, talkMood, access: (a, b) => access.has(key(a, b)), toSave, load,
-      readLetter, assessTreaty, signTreaty, describeTerm, treatiesOf, bound, promiseNotToAttack, breach, treaties,
+      readLetter, assessTreaty, signTreaty, describeTerm, treatiesOf, bound, promiseNotToAttack, breach, treaties, lawChanged, leaderOf, setLeader,
     };
   }
 

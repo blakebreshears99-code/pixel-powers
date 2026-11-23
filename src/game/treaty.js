@@ -75,7 +75,7 @@
     const other = id => (id === me ? them : me);
     const add = t => { if (!terms.some(x => JSON.stringify(x) === JSON.stringify(t))) terms.push(t); };
 
-    let lastArms = -1, lastCede = false;
+    let lastArms = -1, lastCede = false, lastMonthly = false;
     for (const c of clauses) {
       const lc = c.toLowerCase();
       let read = false;
@@ -91,7 +91,8 @@
       // a promise not to attack someone
       if (/stay out of|keep out of|leave .* alone|(won'?t|will not|shall not|never|promise not to|not)( to)? (attack|invade|declare war|go to war|march on|move against|touch)/.test(lc) && !/troops out of|army out of|soldiers out of/.test(lc)) {
         const by = subject(c, them);
-        let target = countryIn(c.replace(new RegExp("^\\s*(" + esc(N(by).name) + ")\\b", "i"), ""), by);
+        // the target is whoever is named after the subject ("You will never attack me": me, not you)
+        let target = countryIn(c.replace(new RegExp("^\\s*(?:and |also |then )?(" + esc(N(by).name) + "|you'll|you|i'll|i|we'll|we)\\b", "i"), ""), by);
         if (target < 0) target = other(by);
         if (target === other(by) && target !== -1 && /each other/.test(lc)) add({ type: "nap", months: months(c) || DEFAULT_MONTHS });
         else if (target >= 0 && target !== by) add({ type: "noWar", by, target, months: months(c) || DEFAULT_MONTHS });
@@ -125,7 +126,10 @@
         // "... 500 rifles and 20 tanks": a clause that starts with the number carries on the one before
         const by = /^\d/.test(lc) && lastArms >= 0 ? lastArms : /\b(send|give|hand)\s+(me|us)\b/.test(lc) ? them : subject(c, /\b(i|we)\b/.test(lc) ? me : them);
         lastArms = by;
-        if (n > 0) { add({ type: "arms", by, family: ARMS[arms[2]], amount: Math.min(100000, n) }); read = true; }
+        // "every month" / "monthly": a standing shipment, for the treaty's length
+        const monthly = /every month|each month|monthly|a month\b|per month/.test(lc) || (/^\d/.test(lc) && lastMonthly);
+        lastMonthly = monthly;
+        if (n > 0) { add(monthly ? { type: "arms", by, family: ARMS[arms[2]], amount: Math.min(100000, n), monthly: true, months: months(c) || 12 } : { type: "arms", by, family: ARMS[arms[2]], amount: Math.min(100000, n) }); read = true; }
       }
       if (!read && !/^(in return|in exchange|or else|please|thank you|sincerely|yours|regards|dear)\b/i.test(c)) unread.push(c);
     }
@@ -144,7 +148,7 @@
       case "alliance": return "Alliance";
       case "guarantee": return n(t.by) + " guarantees " + n(t.target);
       case "demil": return n(t.by) + " keeps no troops in " + st(t.states) + span(t.months);
-      case "arms": return n(t.by) + " sends " + t.amount.toLocaleString("en-GB") + " " + ({ infantry_equipment: "rifles", artillery: "guns", light_tank: "tanks", truck: "lorries", anti_tank: "anti-tank guns", anti_air: "anti-air guns" }[t.family] || t.family);
+      case "arms": return n(t.by) + " sends " + t.amount.toLocaleString("en-GB") + " " + ({ infantry_equipment: "rifles", artillery: "guns", light_tank: "tanks", truck: "lorries", anti_tank: "anti-tank guns", anti_air: "anti-air guns" }[t.family] || t.family) + (t.monthly ? " every month" + span(t.months) : "");
     }
     return t.type;
   }

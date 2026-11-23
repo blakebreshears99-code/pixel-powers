@@ -97,3 +97,53 @@ D4.signTreaty(GER, CZE, D4.readLetter(GER, CZE, "I will never attack you.").term
 const { game: back } = loadGame(g4.serialize(), { map, states, graph, starts: { "1936": { ...START, oob } } });
 assert.ok(back.diplomacy.bound(GER, CZE));
 console.log("treaty tests passed");
+
+// ---- monthly arms shipments: read, sent each month while the treaty lasts ----
+{
+  const g5 = make(), D5 = g5.diplomacy;
+  const r5 = D5.readLetter(GER, HUN, "I will send you 100 rifles every month for a year.");
+  assert.deepStrictEqual(r5.terms, [{ type: "arms", by: GER, family: "infantry_equipment", amount: 100, monthly: true, months: 12 }]);
+  g5.player.stockpile = { infantry_equipment_0: 1000 };
+  g5.nations[HUN].stockpile = {};
+  D5.signTreaty(GER, HUN, r5.terms);
+  assert.strictEqual(g5.nations[HUN].stockpile.infantry_equipment_0, 100, "the first shipment goes at once");
+  for (let i = 0; i < 65; i++) g5.clock.advanceHours(24);
+  assert.strictEqual(g5.nations[HUN].stockpile.infantry_equipment_0, 300, "then one every month");
+}
+
+// ---- a leader may tear up a promise when a war it wants is in reach ----
+{
+  const g6 = make(HUN), D6 = g6.diplomacy;
+  D6.signTreaty(HUN, GER, D6.readLetter(HUN, GER, "You will never attack me.").terms);
+  g6.claims.set(GER, new Set([3]));
+  let broke = false, letter = null;
+  g6.onDiplomacy(e => { if (e.type === "breach") broke = true; if (e.type === "letter") letter = e; });
+  for (let i = 0; i < 30 * 40 && !broke; i++) g6.clock.advanceHours(24);
+  assert.ok(broke && g6.atWarWith(GER, HUN), "Germany, much stronger and claiming Pest, breaks its word sooner or later");
+  assert.ok(D6.opinion(FRA, GER) < 0 && !D6.bound(GER, HUN));
+}
+
+// ---- the player's laws: other governments notice and write ----
+{
+  const g7 = make(), D7 = g7.diplomacy, letters = [];
+  g7.onDiplomacy(e => { if (e.type === "letter") letters.push(e); });
+  const op0 = D7.opinion(FRA, GER);
+  g7.player.politicalPower = 999;
+  assert.ok(g7.setLaw("economy", "war").ok);
+  assert.ok(D7.opinion(FRA, GER) < op0, "democracies are worried by a war economy");
+  assert.ok(letters.length >= 1 && letters.every(l => l.target === GER && l.purpose), "a letter or two arrives about it");
+}
+
+// ---- events change leaders: Britain turns to Churchill when appeasement fails ----
+{
+  const m2 = { nations: [...map.nations, ["United Kingdom", "#c33", "ENG"]], info: [...map.info, { tag: "ENG", ideology: "democratic", capital: 8 }] };
+  const st2 = [...states, { id: 8, name: "Home Counties", owner: "ENG", manpower: 9e6, civ: 9, mil: 4, infra: 4, vp: [[6, 30]] }];
+  const adj2 = adj.map(l => l.slice()); adj2.push([5]); adj2[5].push(8);
+  const g8 = createGame({ map: m2, states: st2, start: { ...START, oob, date: { year: 1938, month: 1, day: 1, hour: 0 } }, player: 0, graph: { ...graph, adj: adj2, sea: adj2.map(() => []), size: 8, centre: adj2.map((_, i) => [i * 40, 0]) }, seed: 9 });
+  const ENG = 5;
+  g8.guarantees.set(ENG, new Set([CZE]));
+  g8.diplomacy.declare(GER, CZE);
+  for (let i = 0; i < 35; i++) g8.clock.advanceHours(24);
+  assert.strictEqual((g8.diplomacy.leaderOf(ENG) || {}).name, "Winston Churchill", "a guaranteed nation attacked: Chamberlain falls");
+}
+console.log("treaty extras passed");

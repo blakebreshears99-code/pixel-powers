@@ -577,7 +577,8 @@
       for (const fn of lawHooks) fn(n, cat, lawOf(cat, key));
       return { ok: true };
     }
-    const lawHooks = [];
+    // other governments notice the player's laws (diplomacy is created further down; laws change only in play)
+    const lawHooks = [(n, cat, law) => { let d = null; try { d = diplo; } catch (e) { return; } if (d) d.lawChanged(n, cat, law); }];
     // computer nations: one step toward their target law when they can pay for it (checked monthly)
     function aiLaws(who, year) {
       const n = nations[who], t = lawTargets(n, year);
@@ -660,7 +661,7 @@
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
     // ---- diplomacy: opinions, treaties, war goals, proposals (diplomacy.js) ----
     const diplo = Diplomacy ? Diplomacy.createDiplomacy({ nations, factions, wars, guarantees, claims, doAction, atWarWith, atWar, allies, factionOf, resources, army, clock,
-      announce, transferStates, graph, states: stateList }) : null;
+      announce, transferStates, graph, states: stateList, seed, playerId: () => (aiPlayer ? -1 : game.player.id) }) : null;
     if (army && diplo) army.bindDiplomacy((owner, guest) => diplo.access(owner, guest), id => diplo.planTargets(id));
     // once a month a computer government may write to the player: an offer, or an ultimatum
     let letterRoll = (seed ^ 0x1e77e5) >>> 0;

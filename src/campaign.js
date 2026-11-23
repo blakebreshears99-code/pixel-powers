@@ -626,6 +626,8 @@
   }
   function onDiplomacy(e) {
     const me = game.player.id, mine = e.actor === me || e.target === me || e.from === me;
+    if (e.type === "letter" && e.target === me) { receiveLetter(e); return; }
+    if (e.type === "leader" && e.actor !== me && (game.diplomacy.isMajor(e.actor) || game.diplomacy.neighbours(me).has(e.actor))) { telegram(e.text); recentNews.unshift(e.text.toUpperCase()); app.setHeadlines(recentNews, "World wire"); return; }
     const big = ["war", "annex", "puppet", "faction", "peace", "capitulate"].includes(e.type);
     if (big || mine) {
       recentNews.unshift(e.text.toUpperCase()); recentNews.length = Math.min(recentNews.length, 8);
@@ -636,6 +638,14 @@
     renderBar();
   }
 
+  // a leader writes on their own account (your laws, a treaty torn up): the envoy words it, it goes in the file
+  function receiveLetter(e) {
+    const D = game.diplomacy, by = leaderName(e.actor);
+    telegram("Letter from " + by);
+    const done = t => { D.log(e.actor, { who: "them", text: t, by }); if (dpWith === e.actor && !$("c-diplo").hidden) renderDiploLog(); };
+    if (window.PPDiplomat && window.PPDiplomat.state !== "offline") window.PPDiplomat.compose({ game, from: e.actor, type: "custom", purpose: e.purpose }).then(t => done(t || e.text)).catch(() => done(e.text));
+    else done(e.text);
+  }
   // ---------- national focus: HOI4-style tree, one focus at a time ----------
   const focusing = () => !$("c-focus").hidden;
   const BRANCH_ICON = { economy: "i-civ", industry: "i-civ", military: "i-man", army: "i-man", navy: "i-infra", air: "i-flask", political: "i-flag", diplomacy: "i-hand" };

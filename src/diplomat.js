@@ -59,6 +59,8 @@
   // the person who speaks for a country today (a country that has changed its government gets a nameless new leader)
   function leaderOf(g, id) {
     const n = g.nations[id], d = g.clock.now(), ym = d.year * 100 + d.month;
+    const ev = g.diplomacy && g.diplomacy.leaderOf && g.diplomacy.leaderOf(id); // a war, a defeat or an election changed it
+    if (ev) return { name: ev.name, title: ev.title, manner: ev.manner || "", generic: !!ev.generic };
     const list = n.ideology === ideologyAtStart(g, id) && LEADERS[n.tag];
     const L = list && list.find(([until]) => !until || ym < until);
     if (L) return { name: L[1], title: L[2], manner: L[3] };
@@ -287,14 +289,15 @@
     nap: P => "proposing a non-aggression pact for two years with " + P,
     cede: (P, lands) => "demanding that " + P + " hand over " + lands + " to you, or face war",
   };
-  async function compose({ game, from, type, lands, onText }) {
+  async function compose({ game, from, type, lands, purpose, onText }) {
     if (state === "offline") return null;
     const P = game.player.name;
+    if (purpose) PURPOSE.custom = () => purpose;
     const messages = [{ role: "system", content: briefing(game, from, null).replace(/- Write the letter first[\s\S]*$/, "- Write only the letter, then end with the tag [NONE|NEUTRAL].") },
       { role: "user", content: "(Write a personal letter to the leader of " + P + ", " + PURPOSE[type](P, lands) + ". Make your reasons plain, in your own voice.)" }];
     const OPEN = { alliance: ["I propose", "Let us stand together", "I write to invite you", "I offer you my hand"], nap: ["I propose a pact", "Let there be peace between us", "I offer you a pact"],
       cede: ["I demand", "I will be plain", "This is my final word", "Hear my terms"] }[type];
-    const opener = OPEN ? OPEN[Math.floor(Math.random() * OPEN.length)] : null;
+    const opener = OPEN && type !== "custom" ? OPEN[Math.floor(Math.random() * OPEN.length)] : null;
     try { const out = await stream(messages, ["NONE"], onText, opener); state = "ready"; return out.text; }
     catch (e) { state = "offline"; return null; }
   }
