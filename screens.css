@@ -1369,3 +1369,40 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 .lt-cost { margin: 0; padding-top: 6px; border-top: 1px solid #5a4e3c; font-weight: 700; color: #e8c878; }
 .lt-cost.on { color: #8fd17a; } .lt-cost.no { color: #ef7b6b; }
 @media (max-height: 760px) { .lw-ic { width: 36px; height: 36px; } .lw-law { padding: 7px 4px 6px; } }
+
+/* ---- events: a special edition with a big pixel picture and the choices as stamped slips ---- */
+.evpaper { max-width: 520px; display: grid; gap: 8px; text-align: center; }
+.ev-kicker { margin: 0; font: 700 11px "Courier New", Courier, monospace; letter-spacing: 0.18em; text-transform: uppercase; color: #8b2b22; }
+.ev-pic { justify-self: center; width: 92px; height: 92px; display: grid; place-items: center; background: #2a2520; border: 3px double #e8dcc0; box-shadow: 3px 3px 0 rgba(0,0,0,0.3); }
+.ev-ic { width: 64px; height: 64px; color: #e8c878; }
+.ev-title { margin: 2px 0 0; }
+.ev-text { margin: 0; font: 15px/1.5 Georgia, "Times New Roman", serif; text-align: justify; }
+.ev-opts { display: grid; gap: 6px; margin-top: 6px; }
+.ev-opt { display: grid; gap: 2px; text-align: left; padding: 8px 12px; cursor: pointer; font-family: Georgia, "Times New Roman", serif;
+  color: #1e1a14; background: #f8f3e4; border: 2px solid #2a2520; box-shadow: 3px 3px 0 rgba(0,0,0,0.25); }
+.ev-opt:hover { background: #fff; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 rgba(0,0,0,0.3); }
+.ev-opt:focus-visible { outline: 3px dashed #8b2b22; outline-offset: 2px; }
+.ev-o-text { font-weight: 700; font-size: 15px; }
+.ev-o-eff { font: 12px "Courier New", Courier, monospace; color: #4a4232; }
+/* at war: a red stamp under the flag */
+.atwar { display: block; margin-top: 2px; padding: 0 4px; font: 7px "Press Start 2P", monospace; color: #fff; background: #a1271d; border: 1px solid #2a0b08; text-transform: uppercase; animation: warblink 2s steps(2) infinite; }
+.atwar[hidden] { display: none; }
+@keyframes warblink { 50% { background: #6e1a13; } }
+@media (prefers-reduced-motion: reduce) { .atwar { animation: none; } }
+
+/* focus cards v2: HOI4 layout - a big icon on top, the name underneath */
+.fo-card.rt-card { width: 124px; height: 92px; grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto; justify-items: center; text-align: center; gap: 2px; padding: 6px 5px 4px; }
+.fo-ic { width: 34px; height: 34px; color: #2a2520; }
+.fo-card .rt-name { font-size: 11px; line-height: 1.15; align-self: center; }
+.fo-card .rt-meta { font-size: 10px; }
+.fo-card .rt-bar { grid-column: 1; width: 100%; }
+.fo-card.done .fo-ic { color: #2f6b2a; }
+.fo-card.on .fo-ic { color: #8a6d2f; }
+.fo-card.locked .fo-ic, .fo-card.excluded .fo-ic { opacity: 0.4; }
+.fo-card.open:not(:disabled) .fo-ic { color: #1e1a14; }
+.fo-card.political .fo-ic, .fo-card.diplomacy .fo-ic { color: #7a3b34; }
+.fo-card.done.political .fo-ic, .fo-card.done.diplomacy .fo-ic { color: #2f6b2a; }
+.fo-ptag { left: 0; right: 0; max-width: none; text-align: center; top: auto; bottom: 0; font-size: 8px; padding: 0 2px; }
+.fo-card.path { padding-bottom: 12px; }
+.lt-days { color: #b9ab88; font-size: 11px; }
+.lt-req { margin: 0; color: #cfc4a8; font-size: 11px; }

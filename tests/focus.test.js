@@ -74,8 +74,9 @@ assert.ok(back.focus.isDone("g1") && back.focus.isDone("g2"));
 assert.strictEqual(back.player.ideology, "democratic");
 assert.strictEqual(back.player.researchSlots, 4);
 assert.deepStrictEqual(back.player.spirits.map(s => s.id), ["boom"]);
-assert.deepStrictEqual(back.player.pendingActions, [{ type: "annex", target: "POL", focus: "g2" }]);
-assert.strictEqual(back.resources(0).mil, 5);
+assert.deepStrictEqual(back.player.states.map(s => s.name).sort(), ["Brandenburg", "Silesia", "Warszawa"], "the annexation happened (and is saved)");
+assert.strictEqual(back.nations[1].states.length, 0);
+assert.strictEqual(back.resources(0).mil, 6, "Warszawa's armament works came with it");
 
 // ---- AI: works on a focus every day, follows history unless told otherwise ----
 const hist = createGame({ map, states: states.map(s => ({ ...s })), start: START, player: 1, focusData: data });

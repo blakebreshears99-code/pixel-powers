@@ -251,18 +251,172 @@
         if (s) s[type] = (s[type] || 0) + 1;
       }
     }
-    function applyFocus(who, f) {
-      const n = nations[who], e = econ[who], r = f.reward || {};
+
+    // ---- diplomacy: factions, guarantees, claims, subjects, wars, events ----
+    // Focus and event actions happen at once. Fighting arrives with armies; the state of war is real now.
+    const factions = [];          // { id, name, leader, members: [nation ids] }
+    const wars = [];              // { id, name, attackers: Set, defenders: Set, start }
+    const guarantees = new Map(); // guarantor id -> Set of guaranteed ids
+    const claims = new Map();     // claimant id -> Set of state indexes (or of nation ids when no states named)
+    const events = (focusData && focusData.events) || {};
+    const pendingEvents = [];     // the player's unanswered events: { id, from }
+    const diploHooks = [];        // fn({ type, actor, target, faction, war, text })
+    const tagged = t => nations.find(x => x.tag === t) || null;
+    const alive = n => !!n && n.states.length > 0;
+    const factionOf = id => factions.find(f => f.members.includes(id)) || null;
+    const allies = id => { const f = factionOf(id); const s = new Set(f ? f.members : [id]); for (const n of nations) if (n.overlord === id || n.id === nations[id].overlord) s.add(n.id); return s; };
+    const atWarWith = (a, b) => wars.some(w => (w.attackers.has(a) && w.defenders.has(b)) || (w.attackers.has(b) && w.defenders.has(a)));
+    const atWar = id => wars.some(w => w.attackers.has(id) || w.defenders.has(id));
+    function announce(e) { for (const fn of diploHooks) fn(e); }
+    // move states to a new owner (annexation, ceding); refreshes both nations
+    const ownerHooks = [];
+    function transferStates(list, toId) {
+      const to = nations[toId], moved = [];
+      for (const s of list) {
+        if (s.owner === toId) continue;
+        const from = nations[s.owner];
+        if (from) { from.states = from.states.filter(x => x !== s); for (const p of econ[from.id].construction.list()) if (p.stateId === s.index) econ[from.id].construction.remove(p.id); }
+        s.owner = toId; to.states.push(s); moved.push(s);
+      }
+      if (moved.length) for (const fn of ownerHooks) fn(moved, toId);
+      return moved;
+    }
+    function joinFaction(id, f) { const cur = factionOf(id); if (cur === f) return; if (cur) cur.members = cur.members.filter(m => m !== id); f.members.push(id); }
+    function declareWar(aId, dId) {
+      if (aId === dId || atWarWith(aId, dId) || !alive(nations[dId])) return null;
+      const attackers = allies(aId), defenders = allies(dId);
+      for (const [g, set] of guarantees) if (set.has(dId) && !attackers.has(g)) defenders.add(g); // guarantors honour their word
+      for (const d of [...defenders]) attackers.delete(d);
+      const w = { id: wars.length + 1, name: nations[aId].name + " - " + nations[dId].name + " war", attackers, defenders, start: clock.now() };
+      wars.push(w);
+      return w;
+    }
+    // resolve "FROM" / "ROOT" / "self" / a tag to a nation id (or -1)
+    function who(t, ctx) {
+      if (t === undefined || t === "self" || t === "ROOT") return ctx.root;
+      if (t === "FROM") return ctx.from ?? ctx.root;
+      const n = tagged(t); return n ? n.id : -1;
+    }
+    function doAction(a, ctx) {
+      const actor = a.by !== undefined ? who(a.by, ctx) : ctx.root, target = who(a.target, ctx);
+      const A = nations[actor], T = target >= 0 ? nations[target] : null;
+      if (!A || !alive(A)) return;
+      switch (a.type) {
+        case "annex": {
+          if (!T || T === A || !alive(T)) return;
+          transferStates([...T.states], actor);
+          for (const f of factions) f.members = f.members.filter(m => m !== target);
+          for (const w of wars) { w.attackers.delete(target); w.defenders.delete(target); }
+          T.overlord = undefined;
+          announce({ type: "annex", actor, target, text: A.name + " annexes " + T.name });
+          break;
+        }
+        case "puppet":
+          if (!T || T === A || !alive(T)) return;
+          T.overlord = actor; { const f = factionOf(actor); if (f) joinFaction(target, f); }
+          announce({ type: "puppet", actor, target, text: T.name + " becomes a subject of " + A.name });
+          break;
+        case "faction_create": {
+          if (factionOf(actor) && factionOf(actor).leader === actor) return;
+          const f = { id: factions.length + 1, name: a.name || A.name + " Pact", leader: actor, members: [] };
+          factions.push(f); joinFaction(actor, f);
+          announce({ type: "faction", actor, faction: f.name, text: A.name + " founds the " + f.name });
+          break;
+        }
+        case "faction_join": {
+          if (!T) return;
+          let f = factionOf(target);
+          if (!f) { f = { id: factions.length + 1, name: T.name + " Pact", leader: target, members: [] }; factions.push(f); joinFaction(target, f); }
+          joinFaction(actor, f);
+          announce({ type: "faction", actor, target, faction: f.name, text: A.name + " joins the " + f.name });
+          break;
+        }
+        case "faction_invite": {
+          if (!T || !alive(T)) return;
+          const f = factionOf(actor) || (() => { const nf = { id: factions.length + 1, name: A.name + " Pact", leader: actor, members: [] }; factions.push(nf); joinFaction(actor, nf); return nf; })();
+          fireEvent({ id: "_invite", title: "An invitation from " + A.name, text: A.name + " invites " + T.name + " to join the " + f.name + ".", picture: "f-handshake", receiver: T.tag,
+            options: [{ text: "Join the " + f.name, ai: T.ideology === A.ideology ? 70 : 25, actions: [{ type: "faction_join", target: "FROM" }] },
+              { text: "Decline politely", ai: T.ideology === A.ideology ? 30 : 75 }] }, target, actor);
+          break;
+        }
+        case "leave_faction": { const f = factionOf(actor); if (f) f.members = f.members.filter(m => m !== actor); break; }
+        case "guarantee":
+          if (!T) return;
+          if (!guarantees.has(actor)) guarantees.set(actor, new Set());
+          guarantees.get(actor).add(target);
+          announce({ type: "guarantee", actor, target, text: A.name + " guarantees " + T.name });
+          break;
+        case "claim": {
+          if (!T) return;
+          if (!claims.has(actor)) claims.set(actor, new Set());
+          const named = (a.states || []).map(nm => T.states.find(s => s.name === nm)).filter(Boolean);
+          for (const s of named.length ? named : T.states) claims.get(actor).add(s.index);
+          announce({ type: "claim", actor, target, text: A.name + " claims " + (named.length ? named.map(s => s.name).join(", ") : T.name) });
+          break;
+        }
+        case "war": {
+          if (!T) return;
+          const w = declareWar(actor, target);
+          if (w) announce({ type: "war", actor, target, war: w.name, text: A.name + " declares war on " + T.name });
+          break;
+        }
+        case "peace":
+          if (!T) return;
+          for (let i = wars.length - 1; i >= 0; i--) { const w = wars[i]; if ((w.attackers.has(actor) && w.defenders.has(target)) || (w.attackers.has(target) && w.defenders.has(actor))) wars.splice(i, 1); }
+          announce({ type: "peace", actor, target, text: A.name + " and " + T.name + " make peace" });
+          break;
+        case "event": {
+          const ev = events[a.event]; if (!ev) return;
+          const r = a.target === undefined || a.target === "self" ? actor : target;
+          if (r >= 0 && alive(nations[r])) fireEvent(ev, r, actor);
+          break;
+        }
+      }
+    }
+    // effects of an event option or a focus: reward, permanent modifiers, actions
+    function applyReward(whoId, r, ctx) {
+      const n = nations[whoId], e = econ[whoId];
+      if (!r) return;
       for (const type of ["civ", "mil", "infra"]) if (r[type]) placeBuildings(n, type, r[type]);
       if (r.researchSlot) { n.researchSlots += r.researchSlot; e.research.setSlots(n.researchSlots); }
       if (r.spirit && !n.spirits.some(s => s.id === r.spirit.id)) n.spirits.push(r.spirit);
       if (r.removeSpirit) n.spirits = n.spirits.filter(s => s.id !== r.removeSpirit);
       if (r.ideology) n.ideology = r.ideology;
       for (const t of r.tech || []) if (e.research.grant(t)) e.researched.add(t);
-      // diplomacy (war, annexation, factions...) arrives with the diplomacy phase: kept so it can act then
-      if (f.actions) (n.pendingActions = n.pendingActions || []).push(...f.actions.map(a => ({ ...a, focus: f.id })));
-      refreshEffects(who);
+    }
+    // an event arrives: the computer answers at once (weighted), the player gets it on screen
+    let eventRoll = seed >>> 0;
+    function fireEvent(ev, receiver, from) {
+      if (receiver === game.player.id && !aiPlayer) {
+        pendingEvents.push({ ev, from });
+        for (const fn of eventHooks) fn(ev, from);
+        return;
+      }
+      const opts = ev.options || [], total = opts.reduce((a, o) => a + Math.max(0, o.ai ?? 50), 0);
+      eventRoll = (Math.imul(eventRoll ^ (receiver + 1), 1664525) + 1013904223) >>> 0;
+      let r = (eventRoll / 0x100000000) * (total || 1), pick = 0;
+      for (let i = 0; i < opts.length; i++) { r -= Math.max(0, opts[i].ai ?? 50); if (r < 0) { pick = i; break; } }
+      chooseOption(ev, receiver, from, pick);
+    }
+    function chooseOption(ev, receiver, from, i) {
+      const o = (ev.options || [])[i];
+      if (!o) return;
+      const ctx = { root: receiver, from };
+      applyReward(receiver, o.reward, ctx);
+      if (o.modifiers && Object.keys(o.modifiers).length) nations[receiver].spirits.push({ id: ev.id + "_" + i, name: ev.title, modifiers: o.modifiers, text: o.text });
+      for (const a of o.actions || []) doAction(a, ctx);
+      refreshEffects(receiver);
+      announce({ type: "event", actor: receiver, from, text: nations[receiver].name + ": " + o.text, event: ev.id });
+    }
+    const eventHooks = [];
+
+    function applyFocus(whoId, f) {
+      const n = nations[whoId];
+      applyReward(whoId, f.reward, { root: whoId });
+      refreshEffects(whoId);
       for (const fn of focusHooks) fn(n, f);
+      for (const a of f.actions || []) doAction(a, { root: whoId });
+      refreshEffects(whoId);
     }
     function runFocus(who, year) {
       const f = econ[who].focus.dailyTick(year);
@@ -290,6 +444,7 @@
     // computer nations: one step toward their target law when they can pay for it (checked monthly)
     function aiLaws(who, year) {
       const n = nations[who], t = lawTargets(n, year);
+      if (atWar(who)) { t.economy = t.economy === "total" ? "total" : "war"; t.conscription = t.conscription === "service" ? "service" : "extensive"; }
       for (const cat of ["economy", "conscription", "research", "trade"]) {
         const ladder = LAWS[cat].laws.map(l => l.key), cur = ladder.indexOf(n.laws[cat]), want = ladder.indexOf(t[cat]);
         if (cur < 0 || want < 0 || cur === want) continue;
@@ -351,7 +506,13 @@
       // national focus: the player's (game.focus) and anyone's (focusOf(id)); the path the AI follows
       get focus() { return econ[game.player.id].focus; },
       focusOf: id => econ[id].focus, startFocus,
-      laws: LAWS, lawOf, canSetLaw, setLaw, onLaw(fn) { lawHooks.push(fn); }, pathOf: id => paths[id], historicalAI, seed,
+      laws: LAWS, lawOf, canSetLaw, setLaw, onLaw(fn) { lawHooks.push(fn); },
+      // diplomacy and events
+      factions, wars, guarantees, claims, factionOf, atWar, atWarWith, allies, doAction, transferStates,
+      get pendingEvents() { return pendingEvents; },
+      answerEvent(i = 0) { const p = pendingEvents.shift(); if (p) chooseOption(p.ev, game.player.id, p.from, i); return !!p; },
+      onDiplomacy(fn) { diploHooks.push(fn); }, onEvent(fn) { eventHooks.push(fn); }, onOwners(fn) { ownerHooks.push(fn); },
+      events, pathOf: id => paths[id], historicalAI, seed,
       cancelFocus: () => econ[game.player.id].focus.cancel(),
       onFocus(fn) { focusHooks.push(fn); },
       // the player's (game.construction / game.research / game.effects) and anyone's (...Of(id))
@@ -379,6 +540,14 @@
           researched: [...econ[game.player.id].researched],
           researching: econ[game.player.id].research.active(),
           // computer nations: queue, researched (as tech indexes) and laboratories
+          owners: stateList.map(s => s.owner),
+          diplo: {
+            factions: factions.map(f => ({ ...f, members: [...f.members] })),
+            wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start })),
+            guarantees: [...guarantees].map(([g, s]) => [g, [...s]]), claims: [...claims].map(([c, s]) => [c, [...s]]),
+            overlords: nations.map(n => n.overlord ?? -1),
+            pending: pendingEvents.map(p => ({ id: p.ev.id, ev: p.ev.id === "_invite" ? p.ev : 0, from: p.from })),
+          },
           ai: econ.map((e, i) => i === game.player.id ? 0 : {
             q: e.construction.list().map(p => [p.type, p.stateId, p.progress]),
             r: [...e.researched].map(id => techList.findIndex(t => t.id === id)).filter(x => x >= 0),
@@ -432,6 +601,19 @@
         restore(i, a.r.map(x => techList[x] && techList[x].id).filter(Boolean),
           a.a.map(([x, daysLeft]) => ({ id: techList[x] && techList[x].id, daysLeft })).filter(x => x.id));
       });
+      if (save.owners) {
+        for (const n of nations) n.states = [];
+        save.owners.forEach((o, i) => { const st = stateList[i]; if (!st) return; st.owner = o; if (nations[o]) nations[o].states.push(st); });
+      }
+      if (save.diplo) {
+        const d = save.diplo;
+        factions.push(...(d.factions || []));
+        wars.push(...(d.wars || []).map(w => ({ ...w, attackers: new Set(w.attackers), defenders: new Set(w.defenders) })));
+        for (const [g, s] of d.guarantees || []) guarantees.set(g, new Set(s));
+        for (const [c, s] of d.claims || []) claims.set(c, new Set(s));
+        (d.overlords || []).forEach((o, i) => { if (o >= 0 && nations[i]) nations[i].overlord = o; });
+        for (const p of d.pending || []) { const ev = p.ev || events[p.id]; if (ev) pendingEvents.push({ ev, from: p.from }); }
+      }
       if (save.speed) game.speed = save.speed;
     }
     ai = AI ? AI.createAI(game) : null;

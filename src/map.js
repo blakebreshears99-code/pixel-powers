@@ -263,6 +263,7 @@
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
     let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let stateCentres = null; // state index -> [lon, lat], filled on first use
+    let ownerOverlay = null; const stateOwnerMap = new Map(); // states that changed hands -> new owner
     let zoom = 0; // CSS pixels per map pixel (2 = HOI4-like close view); 0 = whole world from the overview image
     const ZOOM_STEPS = [1, 2, 3, 4, 6]; // mouse-wheel zoom on the play and campaign maps (whole pixels keep the art crisp)
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
@@ -356,6 +357,11 @@
         ctx.fillStyle = g; ctx.fillRect(0, -oys, screen.width, 10 * scale);
       }
       selectedNameShown = false;
+      if (ownerOverlay) {
+        const o = ownerOverlay, k = o.k * scale, hx = o.x * scale, hy = o.y * scale - oys, hw = o.canvas.width * k, hh = o.canvas.height * k;
+        for (let x = -ox - SW; x < screen.width; x += SW)
+          if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(o.canvas, x + hx, hy, hw, hh);
+      }
       if (stateOverlay) {
         const o = stateOverlay, k = o.k * scale, hx = o.x * scale, hy = o.y * scale - oys, hw = o.canvas.width * k, hh = o.canvas.height * k;
         for (let x = -ox - SW; x < screen.width; x += SW)
@@ -428,6 +434,26 @@
     };
     (document.fonts ? document.fonts.load('16px "Press Start 2P"').catch(() => {}) : Promise.resolve())
       .then(() => setTimeout(makeNames, 0));
+    // Map(stateIndex -> [r, g, b, a]) -> a canvas covering those states (state-grid resolution), or null
+    function makeOverlay(colours) {
+      const gw = W >> stateShift, gh = H >> stateShift;
+      const lut = new Uint32Array(65536);
+      for (const [i, [r, g, b, a]] of colours) lut[i] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+      let x0 = gw, x1 = -1, y0 = gh, y1 = -1;
+      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++)
+        if (lut[stateGrid[y * gw + x]]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+      if (x1 < 0) return null;
+      const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+      const c = document.createElement("canvas");
+      c.width = cw; c.height = ch;
+      const g = c.getContext("2d"), img = g.createImageData(cw, ch), px = new Uint32Array(img.data.buffer);
+      for (let y = 0; y < ch; y++) {
+        const row = (y + y0) * gw + x0;
+        for (let x = 0; x < cw; x++) px[y * cw + x] = lut[stateGrid[row + x]];
+      }
+      g.putImageData(img, 0, 0);
+      return { canvas: c, x: x0 << stateShift, y: y0 << stateShift, k: 1 << stateShift };
+    }
     function drawNames(ox, oys, SW) {
       ctx.globalAlpha = 0.6;
       selectedNameShown = false;
@@ -668,25 +694,36 @@
       setPins(pins) { mapPins = pins || []; force = true; draw(); },
       setMarks(marks) { mapMarks = marks || []; force = true; draw(); },
       // colours: Map(stateIndex -> [r, g, b, a]) or null. Drawn over the tiles, under the names.
-      setStateOverlay(colours) {
-        if (!colours || !stateGrid) { stateOverlay = null; force = true; draw(); return; }
-        const gw = W >> stateShift, gh = H >> stateShift;
-        const lut = new Uint32Array(65536);
-        for (const [i, [r, g, b, a]] of colours) lut[i] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
-        let x0 = gw, x1 = -1, y0 = gh, y1 = -1;
-        for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++)
-          if (lut[stateGrid[y * gw + x]]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
-        if (x1 < 0) { stateOverlay = null; force = true; draw(); return; }
-        const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
-        const c = document.createElement("canvas");
-        c.width = cw; c.height = ch;
-        const g = c.getContext("2d"), img = g.createImageData(cw, ch), px = new Uint32Array(img.data.buffer);
-        for (let y = 0; y < ch; y++) {
-          const row = (y + y0) * gw + x0;
-          for (let x = 0; x < cw; x++) px[y * cw + x] = lut[stateGrid[row + x]];
+      // land that changed hands: paint those states in the new owner's colour and move the names
+      setStateOwners(changes) {
+        if (!stateGrid) return;
+        if (!changes) { // a new campaign: the 1936 borders again
+          if (!stateOwnerMap.size) return;
+          stateOwnerMap.clear(); ownerOverlay = null; owner.set(decodeOwner());
+          centreCache.clear(); areas = null; names = buildNames(owner); force = true; draw(); return;
         }
-        g.putImageData(img, 0, 0);
-        stateOverlay = { canvas: c, x: x0 << stateShift, y: y0 << stateShift, k: 1 << stateShift };
+        const gw = W >> stateShift;
+        for (const [i, nid] of changes) stateOwnerMap.set(i, nid);
+        if (!stateOwnerMap.size) { ownerOverlay = null; force = true; draw(); return; }
+        const colours = new Map();
+        for (const [i, nid] of stateOwnerMap) {
+          const hex = (WM.nations[nid] || [])[1] || "#888888", n = parseInt(hex.slice(1), 16);
+          colours.set(i, [(n >> 16) & 255, (n >> 8) & 255, n & 255, 255]);
+        }
+        ownerOverlay = makeOverlay(colours);
+        // the nation grid follows (clicks pick the new owner; names re-flow over the new borders)
+        const lut = new Int16Array(65536).fill(-32768);
+        for (const [i, nid] of changes) lut[i] = nid;
+        for (let y = 0; y < H; y++) {
+          const row = (y >> stateShift) * gw;
+          for (let x = 0; x < W; x++) { const v = lut[stateGrid[row + (x >> stateShift)]]; if (v !== -32768 && owner[y * W + x] >= 0) owner[y * W + x] = v; }
+        }
+        centreCache.clear(); areas = null;
+        names = buildNames(owner);
+        force = true; draw();
+      },
+      setStateOverlay(colours) {
+        stateOverlay = colours && stateGrid ? makeOverlay(colours) : null;
         force = true; draw();
       },
       setStateHighlight(index) {

@@ -60,8 +60,11 @@
     $("np-go").focus();
   }
   $("np-go").addEventListener("click", () => { $("c-news").hidden = true; setInert(false); app.sfx.stamp?.(); $("c-name").focus(); });
+  // the 1936 owner of every state (to know which borders a loaded save has changed)
+  const ws0Owner = new Map();
   function setup(g) {
     game = g;
+    if (!ws0Owner.size) { const idx = new Map(g.nations.map(n => [n.tag, n.id])); g.nations.forEach(n => idx.set(n.name, n.id)); (window.WORLDSTATES?.states || []).forEach((s, i) => ws0Owner.set(i + 1, idx.get(s.owner) ?? -1)); }
     game.onDay(() => { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); });
     focusTreeFor = null; recentNews.length = 0;
     game.onFocus((n, f) => {
@@ -74,6 +77,13 @@
     game.onResearched(t => { telegram("Research complete - " + t.name); renderBar(); });
     game.onBuilt((d, s) => { telegram((NAMES[d.type] || "Building") + " complete in " + s.name); if (selectedState === s.index) renderPanel(); paintBuildMap(); paintMarks(); });
     game.clock.onMonth(() => saveNow(true));
+    game.onDiplomacy(onDiplomacy);
+    game.onEvent(() => showEvent());
+    // borders: the 1936 map, then anything this campaign has already changed (a loaded save)
+    map.setStateOwners(null);
+    const changed = game.states.filter(s => { const o = ws0Owner.get(s.index); return o !== undefined && o !== s.owner; }).map(s => [s.index, s.owner]);
+    if (changed.length) map.setStateOwners(changed);
+    game.onOwners((list, to) => { map.setStateOwners(list.map(s => [s.index, to])); paintBuildMap(); });
     const p = game.player;
     $("c-name").textContent = p.fullName;
     $("c-plate").title = p.fullName;
@@ -111,6 +121,9 @@
       const cal = document.querySelector(".calendar");
       cal.classList.remove("tear"); void cal.offsetWidth; cal.classList.add("tear");
     }
+    $("c-war").hidden = !game.atWar(game.player.id);
+    const ideo = $("c-ideo"), id = game.player.ideology;
+    if (!ideo.classList.contains(id)) { ideo.textContent = IDEO[id] || id; ideo.className = "ideo " + id; }
     $("cal-month").textContent = MONTHS[d.month - 1];
     $("cal-day").textContent = day;
   }
@@ -369,6 +382,10 @@
     if (!ul.children.length) { const li = document.createElement("li"); li.textContent = "No other effects"; ul.appendChild(li); }
     tip.appendChild(ul);
     add("p", "lt-cost" + (on ? " on" : why ? " no" : ""), on ? "In force" : why ? why : "Enact for " + l.cost + " political power - click");
+    placeTip(el);
+  }
+  function placeTip(el) {
+    const tip = $("lw-tip");
     tip.hidden = false;
     // beside the card, kept on screen
     const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
@@ -389,12 +406,71 @@
   $("c-laws-tab").addEventListener("click", () => setLawsTab(!lawsOpen()));
   $("lw-close").addEventListener("click", () => { setLawsTab(false); $("c-laws-tab").focus(); });
 
+
+  // ---------- events: a special edition with choices; world diplomacy on the wire ----------
+  const ACT_TEXT = { annex: "annexes", puppet: "takes as a subject", faction_create: "founds a faction", faction_join: "joins the faction of", faction_invite: "invites",
+    guarantee: "guarantees", claim: "claims", war: "declares war on", peace: "makes peace with", leave_faction: "leaves its faction", event: "sends word to" };
+  function optionSummary(o, ev) {
+    const parts = [];
+    const r = o.reward || {};
+    if (r.civ) parts.push("+" + r.civ + " civil works"); if (r.mil) parts.push("+" + r.mil + " armament works"); if (r.infra) parts.push("+" + r.infra + " infrastructure");
+    if (r.ideology) parts.push("government becomes " + (IDEO_NAME[r.ideology] || r.ideology));
+    if (r.spirit) parts.push("spirit: " + r.spirit.name);
+    if (o.modifiers && Object.keys(o.modifiers).length) parts.push(effectText(o));
+    for (const a of o.actions || []) {
+      const by = a.by === "FROM" ? "they" : a.by === "ROOT" || !a.by ? "we" : nationName(a.by);
+      const tg = a.target === "FROM" ? "them" : a.target === "ROOT" || a.target === "self" ? "us" : nationName(a.target);
+      parts.push(by + " " + (ACT_TEXT[a.type] || a.type) + (a.type === "faction_create" ? " (" + (a.name || "") + ")" : a.type === "leave_faction" ? "" : " " + tg));
+    }
+    return parts.join("; ") || "No other effects";
+  }
+  let eventWasPaused = true;
+  function showEvent() {
+    const p = game.pendingEvents[0];
+    if (!p) return;
+    const ev = p.ev, box = $("c-event");
+    if (box.hidden) { eventWasPaused = game.paused; setPaused(true); }
+    $("ev-kicker").textContent = (p.from !== undefined && p.from !== game.player.id ? "From " + game.nations[p.from].name + " — " : "") + game.clock.label().replace(/^\d\d:00, /, "");
+    $("ev-use").setAttribute("href", "#" + (ev.picture || "f-flag"));
+    $("ev-title").textContent = ev.title;
+    $("ev-text").textContent = ev.text;
+    const opts = $("ev-opts");
+    opts.textContent = "";
+    (ev.options || []).forEach((o, i) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ev-opt";
+      b.innerHTML = '<span class="ev-o-text"></span><span class="ev-o-eff"></span>';
+      b.querySelector(".ev-o-text").textContent = o.text;
+      b.querySelector(".ev-o-eff").textContent = optionSummary(o, ev);
+      b.addEventListener("click", () => {
+        game.answerEvent(i); app.sfx.stamp?.();
+        if (game.pendingEvents.length) { showEvent(); return; }
+        box.hidden = true; setInert(false); setPaused(eventWasPaused);
+        renderBar(); renderFocus(); paintBuildMap(); $("c-name").focus();
+      });
+      opts.appendChild(b);
+    });
+    box.hidden = false; setInert("c-event"); app.sfx.telegraph?.();
+    opts.querySelector("button")?.focus();
+  }
+  function onDiplomacy(e) {
+    const me = game.player.id, mine = e.actor === me || e.target === me || e.from === me;
+    const big = ["war", "annex", "puppet", "faction", "peace"].includes(e.type);
+    if (big || mine) {
+      recentNews.unshift(e.text.toUpperCase()); recentNews.length = Math.min(recentNews.length, 8);
+      app.setHeadlines(recentNews, "World wire");
+    }
+    if (mine && e.type !== "event") telegram(e.text);
+    else if (e.type === "war" && game.atWarWith(me, e.actor)) telegram(e.text);
+    renderBar();
+  }
+
   // ---------- national focus: HOI4-style tree, one focus at a time ----------
   const focusing = () => !$("c-focus").hidden;
   const BRANCH_ICON = { economy: "i-civ", industry: "i-civ", military: "i-man", army: "i-man", navy: "i-infra", air: "i-flask", political: "i-flag", diplomacy: "i-hand" };
   const BRANCH_NAME = { economy: "Economy", industry: "Industry", military: "Army", army: "Army", navy: "Navy", air: "Air", political: "Politics", diplomacy: "Diplomacy" };
   const PATH_NAME = p => (p || "").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-  const ACTION = { annex: "annex", claim: "claim", war: "declare war on", faction_create: "found a faction with", faction_join: "join the faction of", guarantee: "guarantee", puppet: "make a puppet of" };
+  const ACTION = { annex: "Annex", claim: "Claim", war: "Declare war on", faction_create: "Found the", faction_join: "Join the faction of", faction_invite: "Invite", guarantee: "Guarantee", puppet: "Make a subject of", peace: "Make peace with", leave_faction: "Leave our faction" };
   const nationName = tag => { const n = game.nations.find(x => x.tag === tag); return n ? n.name : tag; };
   function rewardLines(f) {
     const r = f.reward || {}, out = [];
@@ -405,12 +481,12 @@
     if (r.removeSpirit) { const sp = game.player.spirits.find(s => s.id === r.removeSpirit); out.push("Ends: " + (sp ? sp.name : PATH_NAME(r.removeSpirit))); }
     if (r.ideology) out.push("Government becomes " + (IDEO_NAME[r.ideology] || r.ideology));
     if (f.modifiers) out.push(effectText(f));
-    for (const a of f.actions || []) out.push("Later (diplomacy): " + (ACTION[a.type] || a.type) + " " + nationName(a.target));
+    for (const a of f.actions || []) if (a.type !== "event") out.push("!" + (ACTION[a.type] || a.type) + (a.type === "faction_create" ? " " + (a.name || "faction") : a.type === "leave_faction" ? "" : " " + nationName(a.target) + (a.states ? " (" + a.states.join(", ") + ")" : "")));
     return out;
   }
   const IDEO_NAME = { fascist: "Fascist", democratic: "Democratic", communist: "Communist", nonaligned: "Non-aligned" };
   let focusCards = null, focusTreeFor = null, focusBranchesFor = null;
-  const CW = 172, CH = 96, CARD_W = 152, CARD_H = 66, TOP = 34; // grid cell and card size (px)
+  const CW = 142, CH = 116, CARD_W = 124, CARD_H = 92, TOP = 34; // grid cell and card size (px)
   function buildFocusTree() {
     const fs = game.focus, tree = $("fo-tree"), wires = $("fo-wires");
     tree.querySelectorAll(":scope > :not(svg)").forEach(n => n.remove());
@@ -436,18 +512,14 @@
       const c = document.createElement("button");
       c.type = "button"; c.dataset.id = f.id;
       c.style.left = f.x * CW + "px"; c.style.top = TOP + f.y * CH + "px";
-      c.innerHTML = '<span class="rt-ic">' + icn(BRANCH_ICON[f.branch] || "i-flag") + '</span><span class="rt-name"></span><span class="rt-meta"></span>'
+      c.innerHTML = '<svg class="fo-ic" aria-hidden="true"><use href="#' + (f.icon || BRANCH_ICON[f.branch] || "i-flag") + '"/></svg><span class="rt-name"></span><span class="rt-meta"></span>'
         + (f.path ? '<span class="fo-ptag"></span>' : "") + '<i class="rt-bar"><b></b></i>';
       c.querySelector(".rt-name").textContent = f.name;
       if (f.path) c.querySelector(".fo-ptag").textContent = PATH_NAME(f.path);
-      const lines = [f.name + " — " + f.days + " days" + (f.year ? " (not before " + f.year + ")" : "")];
-      if (f.text) lines.push(f.text);
-      const rw = rewardLines(f); if (rw.length) lines.push("", ...rw);
-      if (f.requires) lines.push("", "Needs: " + f.requires.map(r => fs.byId.get(r)?.name || r).join(" + "));
-      if (f.requiresAny) lines.push("Needs one of: " + f.requiresAny.map(r => fs.byId.get(r)?.name || r).join(" / "));
-      const rivals = fs.focuses.filter(o => (f.excludes || []).includes(o.id) || (o.excludes || []).includes(f.id));
-      if (rivals.length) lines.push("Rules out: " + rivals.map(o => o.name).join(", "));
-      c.title = lines.join("\n");
+      c.setAttribute("aria-describedby", "lw-tip");
+      const tip = () => showFocusTip(c, f);
+      c.addEventListener("mouseenter", tip); c.addEventListener("focus", tip);
+      c.addEventListener("mouseleave", hideLawTip); c.addEventListener("blur", hideLawTip);
       c.addEventListener("click", () => {
         const st = game.focus.status(f.id);
         if (st === "current") return;
@@ -479,6 +551,39 @@
     wires.setAttribute("width", (maxX + 1) * CW); wires.setAttribute("height", TOP + (maxY + 1) * CH);
     wires.innerHTML = svg;
     focusTreeFor = game;
+  }
+  // HOI4-style focus tooltip: name, days, story, what it does, needs, rules out, what to do
+  function showFocusTip(el, f) {
+    const fs = game.focus, tip = $("lw-tip");
+    tip.textContent = "";
+    const add = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; tip.appendChild(e); return e; };
+    add("b", "lt-name", f.name);
+    add("span", "lt-days", f.days + " days" + (f.year ? " · not before " + f.year : "") + (f.path ? " · " + PATH_NAME(f.path) + " path" : ""));
+    if (f.text) add("i", "lt-text", f.text);
+    const ul = document.createElement("ul"); ul.className = "lt-eff";
+    for (const line of rewardLines(f)) {
+      const li = document.createElement("li");
+      li.className = line[0] === "!" ? (/^!Declare war/.test(line) ? "bad" : "stat") : "good";
+      li.textContent = line.replace(/^!/, "");
+      ul.appendChild(li);
+    }
+    for (const a of f.actions || []) if (a.type === "event") {
+      const li = document.createElement("li"), ev = game.events[a.event];
+      li.className = "stat";
+      li.textContent = (a.target && a.target !== "self" ? nationName(a.target) + " must answer: " : "Event: ") + (ev ? ev.title : a.event);
+      ul.appendChild(li);
+    }
+    if (ul.children.length) tip.appendChild(ul);
+    const st = fs.status(f.id), why = [];
+    if (f.requires) why.push("Needs " + f.requires.map(r => fs.byId.get(r)?.name || r).join(" + "));
+    if (f.requiresAny) why.push("Needs one of " + f.requiresAny.map(r => fs.byId.get(r)?.name || r).join(" / "));
+    const rivals = fs.focuses.filter(o => (f.excludes || []).includes(o.id) || (o.excludes || []).includes(f.id));
+    if (rivals.length) why.push("Rules out " + rivals.map(o => o.name).join(", "));
+    if (why.length) add("p", "lt-req", why.join(". ") + ".");
+    add("p", "lt-cost" + (st === "done" || st === "current" ? " on" : st === "open" ? "" : " no"),
+      st === "done" ? "Completed" : st === "current" ? "In progress" : st === "excluded" ? "Ruled out by " + fs.byId.get(fs.excludedBy(f.id)).name
+        : st === "locked" ? "Not yet available" : fs.current ? "Finish the current focus first" : "Click to start");
+    placeTip(el);
   }
   // daily refresh: classes, texts and bars only (cards stay mounted, so keyboard focus survives)
   function renderFocus() {
@@ -526,9 +631,7 @@
       c.className = "rt-card fo-card " + f.branch + " " + (st === "current" ? "on" : st) + (f.excludes ? " choice" : "") + (f.path ? " path" : "");
       c.disabled = st !== "open";
       c.setAttribute("aria-disabled", String(st !== "open"));
-      const meta = st === "done" ? "Completed" : st === "current" ? cur.daysLeft + " days left"
-        : st === "excluded" ? "Ruled out by " + fs.byId.get(fs.excludedBy(f.id)).name
-        : st === "locked" ? "Needs " + fs.byId.get(fs.missing(f.id)[0]).name : f.days + " days" + (f.year ? " · " + f.year : "");
+      const meta = st === "done" ? "✓ Done" : st === "current" ? cur.daysLeft + " days left" : st === "excluded" ? "Ruled out" : f.days + " days";
       c.querySelector(".rt-meta").textContent = meta;
       c.querySelector(".rt-bar b").style.width = st === "current" ? Math.max(3, 100 - Math.round(100 * cur.daysLeft / f.days)) + "%" : "0";
       if (cur && st === "open") c.disabled = true; // one at a time: the rest wait
@@ -536,6 +639,7 @@
     $("fo-wires").querySelectorAll("path").forEach(p => p.classList.toggle("lit", lit.has(p.dataset.from)));
   }
   function setFocusTab(open) {
+    hideLawTip();
     if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); closePanel(); }
     $("c-focus").hidden = !open;
     $("c-focus-tab").setAttribute("aria-pressed", String(open));
@@ -799,6 +903,7 @@
     if (e.target.closest && e.target.closest("input, textarea")) return;
     if (e.key === "Escape") {
       if (!$("c-news").hidden) { $("np-go").click(); return; }
+      if (!$("c-event").hidden) return; // an event needs an answer
       if (!$("c-leave").hidden) closeLeave();
       else if (lawsOpen()) setLawsTab(false);
       else if (focusing()) setFocusTab(false);
@@ -807,7 +912,7 @@
       else if (!$("state-panel").hidden) closePanel();
       return;
     }
-    if (!$("c-leave").hidden || !$("c-news").hidden) return; // the dialog owns the keyboard
+    if (!$("c-leave").hidden || !$("c-news").hidden || !$("c-event").hidden) return; // the dialog owns the keyboard
     if (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_") { map.zoomBy(e.key === "+" || e.key === "=" ? 1 : -1); paintMarks(); return; }
     if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
     else if (e.key === "1" || e.key === "2" || e.key === "3") { game.setSpeed(Number(e.key)); setPaused(false); }
@@ -847,6 +952,7 @@
     setLawsTab(false);
     $("c-leave").hidden = true;
     $("c-news").hidden = true;
+    $("c-event").hidden = true;
     setInert(false);
     map.setPins([]); map.setMarks([]);
     canvas.style.cursor = "";
