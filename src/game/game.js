@@ -107,7 +107,7 @@
    * estimate(id): fallback { civ, mil, manpower } for maps without state industry data
    */
   function createGame({ map, states, start, player, estimate, save, techs = TechData && TechData.TECHS, aiPlayer = false, difficulty = "regular", custom = null,
-    historicalAI = true, seed = Math.floor(Math.random() * 0x7fffffff), focusData = FocusData, world = null, graph = null }) {
+    historicalAI = true, seed = Math.floor(Math.random() * 0x7fffffff), focusData = FocusData, world = null, graph = null, pgraph = null }) {
     if (!DIFFICULTY[difficulty] && difficulty !== "custom") difficulty = "regular";
     const level = difficulty === "custom" ? cleanCustom(custom) : DIFFICULTY[difficulty];
     const clock = Clock.createClock(start.date);
@@ -609,7 +609,7 @@
     // ---- armies: divisions on the state map (army.js) ----
     if (!graph && world && Graph) graph = Graph.buildGraph(world, map.width);
     // the armies' map: HOI4's provinces when the map was imported from it, else one province per state
-    const pgraph = graph && Graph && Graph.provinceGraph ? Graph.provinceGraph(world, map.width, graph) : null;
+    if (!pgraph) pgraph = graph && Graph && Graph.provinceGraph ? Graph.provinceGraph(world, map.width, graph) : null;
     const capitalIdx = nations.map((n, i) => { const c = map.info && map.info[i] && map.info[i].capital; const k = c ? stateList.findIndex(s => s.id === c) : -1; return k >= 0 ? k + 1 : 0; });
     function capitalOf(id) {
       const n = nations[id], c = capitalIdx[id];
@@ -855,12 +855,12 @@
   }
 
   // a game from a save string: { game } or throws with a readable message
-  function loadGame(text, { map, states, starts, estimate, focusData, world = null, graph = null }) {
+  function loadGame(text, { map, states, starts, estimate, focusData, world = null, graph = null, pgraph = null }) {
     const { meta, state } = Save.deserialize(text);
     const start = starts[state.start];
     if (!start) throw new Error("This save needs start date " + state.start + ", which this version doesn't have.");
     const game = createGame({ map, states, start: { ...start, date: state.date }, player: state.player, estimate, save: state, difficulty: state.difficulty, custom: state.custom || null,
-      historicalAI: state.historicalAI !== false, seed: state.seed || 1, world, graph, ...(focusData ? { focusData } : {}) });
+      historicalAI: state.historicalAI !== false, seed: state.seed || 1, world, graph, pgraph, ...(focusData ? { focusData } : {}) });
     return { game, meta };
   }
 

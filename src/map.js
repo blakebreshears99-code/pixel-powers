@@ -271,7 +271,7 @@
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
     let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], mapUnits = [], unitHits = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let stateCentres = null; // state index -> [lon, lat], filled on first use
-    let provGrid = null, provShift = 1, provLand = 65535, provBox = null; // campaign: per-pixel provinces (the armies' map)
+    let provGrid = null, provShift = 1, provLand = 65535, provBox = null, namesTimer = 0; // campaign: per-pixel provinces (the armies' map)
     let ownerPatches = [], ownerDirty = false, patchGen = 0, owner0 = null; // annexed land: repainted tile patches
     // the map painter's land shading (tools/build_worldmap.py K_*): kept in step so repainted land matches
     const PAINT_K = { coast: 0.55, border: 0.6, state: 0.74, province: 0.9 };
@@ -970,7 +970,8 @@
           repaintRegion(px0, py0, pw, ph, -1);
         }
         centreCache.clear(); areas = null;
-        names = buildNames(owner, nameOverride);
+        // country names re-flow over the new borders a little later, once for many changes (it scans the world)
+        if (!namesTimer) namesTimer = setTimeout(() => { namesTimer = 0; if (destroyed) return; names = buildNames(owner, nameOverride); force = true; draw(); }, 1500);
         force = true; draw();
       },
     };

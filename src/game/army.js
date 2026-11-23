@@ -247,6 +247,18 @@
       }
       posDirty = false;
     }
+    // a division moves: shift it between buckets (no rebuild of the whole index)
+    function relocate(d, to) {
+      if (d.prov === to) return;
+      if (!posDirty) {
+        const out = (m, k) => { const a = m.get(k); if (!a) return; const i = a.indexOf(d); if (i >= 0) a.splice(i, 1); };
+        const into = (m, k) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(d); };
+        out(atProv, d.prov); into(atProv, to);
+        const s0 = stOf(d.prov), s1 = stOf(to);
+        if (s0 !== s1) { out(inState, s0); into(inState, s1); }
+      }
+      d.prov = to;
+    }
     const divsAt = p => { indexPositions(); return atProv.get(p) || []; };
     const divsInState = s => { indexPositions(); return inState.get(s) || []; };
     const divsOf = nId => { indexPositions(); return byOwner.get(nId) || []; };
@@ -360,7 +372,11 @@
     const neighbours = i => G ? G.adj[i].concat(G.sea[i]) : [];
     const isSea = (a, b) => G && G.sea[a].includes(b);
     // over water a division can only ship to friendly ports: landing on an enemy coast needs a navy (Phase 7)
-    const canEnter = (nId, from, to) => passable(nId, to) && !(isSea(from, to) && !G.adj[from].includes(to) && !friendly(nId, to));
+    const canEnter = (nId, from, to) => {
+      if (!passable(nId, to)) return false;
+      if (G.adj[from].includes(to)) return true;
+      return friendly(nId, to) && (isSea(from, to) || friendly(nId, from)); // strait or voyage: friendly shores only
+    };
     // terrain: how fast troops move through it, and how hard it is to attack into (HOI4-like)
     const TERRAIN = { plains: [1, 1], desert: [0.9, 1], forest: [0.8, 0.85], hills: [0.75, 0.75], mountain: [0.55, 0.6], jungle: [0.65, 0.7], marsh: [0.55, 0.6], urban: [1, 0.7] };
     const terrainOf = p => (G && G.terrain && TERRAIN[G.terrain[p]]) || TERRAIN.plains;
@@ -374,29 +390,33 @@
       const kmPerDay = Math.max(1, s.speed) * 8 * (0.75 + 0.08 * inf) * terrainOf(b)[0];
       return G.dist(a, b) / kmPerDay * (isSea(a, b) ? 2 : 1);
     }
-    // cheapest route by travel time through passable states (the destination may be hostile)
+    // cheapest route by travel time through passable provinces (the destination may be hostile)
+    let rBest = null, rPrev = null, rStamp = null, rGen = 0;
     function route(d, to) {
       if (!G || d.prov === to) return [];
-      const n = P, best = new Float64Array(n + 1).fill(Infinity), prev = new Int32Array(n + 1).fill(0);
-      best[d.prov] = 0;
+      if (!rBest) { rBest = new Float64Array(P + 1); rPrev = new Int32Array(P + 1); rStamp = new Uint32Array(P + 1); }
+      const gen = ++rGen, best = i => (rStamp[i] === gen ? rBest[i] : Infinity);
+      rStamp[d.prov] = gen; rBest[d.prov] = 0;
       const open = new Heap(); open.push(0, d.prov);
+      const step = (c, i, j) => {
+        if (!canEnter(d.owner, i, j)) return;
+        // through hostile land a route may go, but each enemy province costs a fight: weigh them heavier
+        const w = c + travelDays(d, i, j) * (friendly(d.owner, j) ? 1 : 2.5);
+        if (w < best(j)) { rStamp[j] = gen; rBest[j] = w; rPrev[j] = i; open.push(w, j); }
+      };
       while (open.size) {
         const [c, i] = open.pop();
-        if (c > best[i]) continue;
+        if (c > best(i)) continue;
         if (i === to) break;
-        // through hostile land a route may go, but each enemy province costs a fight: weigh them heavier
-        for (const j of neighbours(i)) {
-          if (!canEnter(d.owner, i, j)) continue;
-          const w = travelDays(d, i, j) * (friendly(d.owner, j) ? 1 : 2.5);
-          if (c + w < best[j]) { best[j] = c + w; prev[j] = i; open.push(c + w, j); }
-        }
+        for (const j of G.adj[i]) step(c, i, j);
+        for (const j of G.sea[i]) step(c, i, j);
       }
-      if (best[to] === Infinity) return seaRoute(d, to, best);
-      const path = []; for (let i = to; i !== d.prov; i = prev[i]) path.unshift(i);
-      return path;
+      if (best(to) === Infinity) return seaRoute(d, to);
+      const path = []; for (let i = to; i !== d.prov; i = rPrev[i]) path.push(i);
+      return path.reverse();
     }
     // no way by land to a friendly province: march to a port we can reach, sail to the port nearest the goal, march on
-    function seaRoute(d, to, reachFrom) {
+    function seaRoute(d, to) {
       if (!friendly(d.owner, to) || !G.coast) return null;
       const landFrom = new Set(), q = [d.prov]; landFrom.add(d.prov);
       while (q.length) { const i = q.pop(); for (const j of neighbours(i)) if (!landFrom.has(j) && friendly(d.owner, j)) { landFrom.add(j); q.push(j); } }
@@ -526,9 +546,8 @@
       if (!left.length) {
         // the attackers march in
         const strongest = att.reduce((m, d) => (stats(d).soft > stats(m).soft ? d : m), att[0]);
-        for (const d of att) { d.prov = i; d.attack = 0; if (d.path[0] === i) d.path.shift(); d.prog = 0; }
-        moved();
-        occupy(i, strongest.owner);
+        for (const d of att) { relocate(d, i); d.attack = 0; if (d.path[0] === i) d.path.shift(); d.prog = 0; }
+        occupyProv(i, strongest.owner);
         battles.delete(i);
       }
     }
@@ -538,7 +557,7 @@
       const opts = neighbours(i).filter(j => friendly(d.owner, j) && !from.has(j) && !enemyDivsIn(d.owner, j).length);
       if (!opts.length) { removeDivision(d, "destroyed"); fire("battle", { type: "destroyed", division: d, prov: i, state: stOf(i) }); return; }
       opts.sort((a, b) => G.dist(i, a) - G.dist(i, b));
-      d.prov = opts[0]; d.path = []; d.prog = 0; d.attack = 0; d.retreat = 4; moved(); // a few days to rally
+      relocate(d, opts[0]); d.path = []; d.prog = 0; d.attack = 0; d.retreat = 4; // a few days to rally
     }
 
     // ---- occupation, surrender, peace ----
@@ -613,7 +632,7 @@
       for (const s of touched) recount(s);
       if (touched.size) { supplyCache.clear(); ctrlVer++; }
       friendMemo = new Map();
-      for (const d of divisions) if (!passable(d.owner, d.prov)) { const c = capProv(d.owner); if (c) { d.prov = c; d.path = []; d.attack = 0; moved(); } }
+      for (const d of divisions) if (!passable(d.owner, d.prov)) { const c = capProv(d.owner); if (c) { relocate(d, c); d.path = []; d.attack = 0; } }
       for (const d of divisions) if (d.path.length && !d.path.every(j => passable(d.owner, j))) d.path = [];
     }
 
@@ -638,7 +657,7 @@
           const t = Math.max(0.25, travelDays(d, d.prov, next)), need = (1 - d.prog) * t;
           if (need > time) { d.prog += time / t; break; }
           time -= need;
-          d.prov = next; d.path.shift(); d.prog = 0; moved();
+          relocate(d, next); d.path.shift(); d.prog = 0;
           if (enemies(d.owner, ctrl[next])) { occupyProv(next, d.owner); break; } // taking it ends the day's march
         }
       }
@@ -785,8 +804,11 @@
       if (!s) return;
       divisions.length = 0; battles.clear(); idIndex.clear(); moved(); battleIdx = null;
       nextId = s.next || 1;
-      // saves from before provinces (or from a different map) hold states: put each division in its state's main province
-      const same = (s.prov || 0) === (G && G.provinces ? P : 0);
+      // saves from before provinces hold states: put each division in its state's main province.
+      // A save made on a different province map can't be placed: refuse it rather than scramble the world.
+      const here = G && G.provinces ? P : 0, legacy = !s.prov;
+      if (!legacy && s.prov !== here) throw new Error("This save was made on a different map (" + s.prov + " provinces, this map has " + (here || states.length) + ")");
+      const same = !legacy || !here;
       if (same) (s.ctrl || []).forEach((c, k) => { ctrl[k + 1] = c; });
       else (s.ctrl || []).forEach((c, k) => { for (const p of provsOf(k + 1)) ctrl[p] = c; });
       for (const st of states) recount(st.index);
@@ -795,6 +817,7 @@
       for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto] of s.divs || []) {
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
+        if (!(prov >= 1 && prov <= P)) continue; // a position this map doesn't have
         divisions.push({ id, owner, tpl, prov, men, org, train, retreat, path: same ? path || [] : [], prog: same ? prog || 0 : 0, attack: 0, name, auto: !!auto,
           eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 });
       }
@@ -808,6 +831,7 @@
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
       on(type, fn) { hooks[type].push(fn); },
       remove: (d, how) => removeDivision(d, how),
+      place: (d, p) => relocate(d, p), // put a division somewhere outright (scenarios, tests)
       bindDiplomacy(access, plans) { accessCheck = access; planCheck = plans; friendMemo = new Map(); },
       toSave, load,
       setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = o; supplyCache.clear(); ctrlVer++; },

@@ -1546,7 +1546,7 @@
     }
     if (!$("c-leave").hidden || !$("c-news").hidden || !$("c-event").hidden) return; // the dialog owns the keyboard
     const ARROW = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
-    if (ARROW && !(e.target.closest && e.target.closest("input, textarea, select"))) { e.preventDefault(); map.glide(ARROW[0] * 900, ARROW[1] * 900); return; }
+    if (ARROW && !(e.target.closest && e.target.closest("input, textarea, select"))) { e.preventDefault(); if (map.isPaused()) map.panBy(ARROW[0] * 120, ARROW[1] * 120); else map.glide(ARROW[0] * 900, ARROW[1] * 900); return; }
     if (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_") { map.zoomBy(e.key === "+" || e.key === "=" ? 1 : -1); paintMarks(); return; }
     if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
     else if (e.key >= "1" && e.key <= "5" && e.key.length === 1) { game.setSpeed(Number(e.key)); setPaused(false); }
