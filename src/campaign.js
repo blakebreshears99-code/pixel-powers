@@ -35,7 +35,7 @@
   async function begin(nationId, difficulty = "regular", custom = null, historicalAI = true) {
     let ws;
     try { ws = await loadStates(); } catch (e) { console.error(e); app.toast("State data failed to load - reload and try again."); return; }
-    map.loadStates(ws);
+    map.loadStates(ws); map.loadProvinces(ws.provinces);
     const start = (window.PP_STARTS || {})["1936"];
     setup(window.PPGame.createGame({ map: WM, states: ws.states, world: ws, start, player: nationId, estimate: app.estimate, difficulty, custom, historicalAI }));
     slot = -1;
@@ -110,9 +110,13 @@
     if (changed.length) map.setStateOwners(changed);
     selected.clear(); unitsSig = ""; occupied.clear(); dpWith = -1; dpProp = null; dpBusy = false;
     if (game.army) {
-      for (const s of game.states) { const c = game.army.ctrlOf(s.index); if (c !== s.owner && c >= 0) occupied.set(s.index, [c, s.owner]); }
-      game.army.on("occupy", (i, to, prev) => {
-        occupied.set(i, [to, occupied.has(i) ? occupied.get(i)[1] : prev]);
+      const A = game.army, byProv = map.hasProvinces() && A.graph && A.graph.provinces;
+      if (byProv) {
+        for (let p = 1; p <= A.provinces; p++) { const c = A.provCtrl(p), o = game.states[A.stateOf(p) - 1].owner; if (c !== o && c >= 0) occupiedProv.set(p, [c, o]); }
+        A.on("province", (p, to, prev) => { occupiedProv.set(p, [to, occupiedProv.has(p) ? occupiedProv.get(p)[1] : prev]); });
+      } else for (const s of game.states) { const c = A.ctrlOf(s.index); if (c !== s.owner && c >= 0) occupied.set(s.index, [c, s.owner]); }
+      A.on("occupy", (i, to, prev) => {
+        if (!byProv) occupied.set(i, [to, occupied.has(i) ? occupied.get(i)[1] : prev]);
         const me = game.player.id, s = game.states[i - 1];
         if (to === me && s.owner !== me) telegram("Our troops take " + s.name);
         else if (prev === me && to !== me && to >= 0 && game.army.enemies(me, to)) telegram(s.name + " falls to " + game.nations[to].name);
@@ -998,7 +1002,7 @@
     try { ws = await loadStates(); } catch (e) { app.toast("State data failed to load - reload and try again."); return; }
     try {
       const { game: g } = window.PPGame.loadGame(s.text, { map: WM, states: ws.states, world: ws, starts: window.PP_STARTS || {}, estimate: app.estimate });
-      map.loadStates(ws);
+      map.loadStates(ws); map.loadProvinces(ws.provinces);
       setup(g);
       slot = i;
       app.show("campaign");
@@ -1050,38 +1054,54 @@
     if (!game || !game.army) return;
     const A = game.army, me = game.player.id;
     for (const id of [...selected]) if (!A.byId(id)) selected.delete(id); // lost in battle
-    const byState = new Map();
+    const byState = new Map(); // by province
     for (const d of A.divisions) {
-      if (!byState.has(d.state)) byState.set(d.state, new Map());
-      const m = byState.get(d.state); if (!m.has(d.owner)) m.set(d.owner, []); m.get(d.owner).push(d);
+      if (!byState.has(d.prov)) byState.set(d.prov, new Map());
+      const m = byState.get(d.prov); if (!m.has(d.owner)) m.set(d.owner, []); m.get(d.owner).push(d);
     }
     const units = [];
     // routes first (drawn under the counters)
     for (const d of A.divisions) if (d.owner === me && d.path.length) {
-      const pts = [d.state, ...d.path].map(i => map.stateCentre(i)).filter(Boolean);
+      const pts = [d.prov, ...d.path].map(pCentre).filter(Boolean);
       if (pts.length > 1) units.push({ lon: pts[0][0], lat: pts[0][1], groups: [], path: pts, sel: selected.has(d.id) });
     }
     for (const [st, owners] of byState) {
-      const c = map.stateCentre(st); if (!c) continue;
+      const c = pCentre(st); if (!c) continue;
       const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me)).map(([o, ds]) => ({
         key: st + ":" + o, colour: colourOf(o), n: ds.length, mine: o === me, sel: ds.some(d => selected.has(d.id)), training: ds.every(d => d.train),
         org: Math.round(avg(ds, d => d.org / (A.stats(d).maxOrg || 1)) * 20) / 20, str: Math.round(avg(ds, d => d.men / A.TEMPLATES[d.tpl].men * A.fillOf(d)) * 20) / 20 }));
       units.push({ lon: c[0], lat: c[1], groups });
     }
     for (const [st, b] of A.battles) {
-      const c = map.stateCentre(st), a = A.byId(b.attackers[0]); if (!c || !a) continue;
-      units.push({ lon: c[0], lat: c[1], groups: [], battle: Math.round((b.share ?? 0.5) * 20) / 20, attColour: colourOf(a.owner), defColour: colourOf(A.ctrlOf(st)) });
+      const c = pCentre(st), a = A.byId(b.attackers[0]); if (!c || !a) continue;
+      units.push({ lon: c[0], lat: c[1], groups: [], battle: Math.round((b.share ?? 0.5) * 20) / 20, attColour: colourOf(a.owner), defColour: colourOf(A.provCtrl(st)) });
     }
     const sig = JSON.stringify(units);
     if (sig === unitsSig) return;
     unitsSig = sig; map.setUnits(units);
   }
   // land changing hands in a war: repaint the state in its occupier's colours (batched once a day)
-  const occupied = new Map();
+  const occupied = new Map(), occupiedProv = new Map();
   function flushOccupation() {
+    if (occupiedProv.size) { map.setProvinceOwners([...occupiedProv].map(([p, [to, prev]]) => [p, to, prev])); occupiedProv.clear(); paintBuildMap(); }
     if (!occupied.size) return;
     map.setStateOwners([...occupied].map(([i, [to, prev]]) => [i, to, prev, ws0Owner.get(i), false]));
     occupied.clear(); paintBuildMap();
+  }
+  // provinces on screen: their centre (lon, lat), and a name (their state's; a victory-point city later)
+  function pCentre(p) {
+    const A = game.army, G = A && A.graph;
+    if (G && G.provinces && G.centre[p]) return map.lonLatOf(G.centre[p][0] + 0.5, G.centre[p][1] + 0.5);
+    return map.stateCentre(A ? A.stateOf(p) : p);
+  }
+  const pName = p => stName(game.army ? game.army.stateOf(p) : p);
+  // what a click on the map points at, for orders: the province (or the state's main province)
+  function targetAt(x, y) {
+    const A = game.army; if (!A) return 0;
+    const p = map.hasProvinces() && A.graph && A.graph.provinces ? map.provinceAt(x, y) : 0;
+    if (p) return p;
+    const s = map.stateAt(x, y);
+    return s ? A.mainOf(s) : 0;
   }
   function divisionStatus(d) {
     const A = game.army;
@@ -1089,13 +1109,13 @@
     if (d.auto && !game.atWar(d.owner)) return "Under the generals - waiting for war";
     if (d.retreat) return "Falling back";
     const b = A.battleOf(d);
-    if (b) return (b === d.state ? "Defending " : "Attacking ") + stName(b);
+    if (b) return (b === d.prov ? "Defending " : "Attacking ") + pName(b);
     if (d.path.length) {
-      let days = 0, from = d.state;
+      let days = 0, from = d.prov;
       d.path.forEach((j, k) => { days += A.travelDays(d, from, j) * (k ? 1 : 1 - (d.prog || 0)); from = j; });
-      return "Moving to " + stName(d.path[d.path.length - 1]) + " (~" + Math.max(1, Math.round(days)) + " days)";
+      return "Moving to " + pName(d.path[d.path.length - 1]) + " (~" + Math.max(1, Math.round(days)) + " days)";
     }
-    return "Holding " + stName(d.state) + (A.supplyOf(d) < 0.7 ? " - short of supply" : "");
+    return "Holding " + pName(d.prov) + (A.supplyOf(d) < 0.7 ? " - short of supply" : "");
   }
   const FAM_SHORT = { infantry_equipment: "Rifles", artillery: "Guns", anti_tank: "AT guns", anti_air: "AA guns", truck: "Lorries", light_tank: "Light tanks", medium_tank: "Medium tanks", heavy_tank: "Heavy tanks" };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -1138,7 +1158,7 @@
     if (list.length > 12) { const li = document.createElement("li"); li.className = "pd-empty"; li.textContent = "+ " + (list.length - 12) + " more"; ul.appendChild(li); }
   }
   function selectAt(st, add) {
-    const mine = game.army.divisions.filter(d => d.owner === game.player.id && d.state === st);
+    const mine = game.army.divisions.filter(d => d.owner === game.player.id && d.prov === st);
     if (!add) selected.clear();
     const allIn = mine.every(d => selected.has(d.id));
     for (const d of mine) { if (add && allIn) selected.delete(d.id); else selected.add(d.id); }
@@ -1150,7 +1170,7 @@
     const list = [...selected].map(id => game.army.byId(id)).filter(Boolean);
     let ok = 0, days = 0, why = "";
     for (const d of list) { const r = game.army.order(d, index); if (r.ok) { ok++; days = Math.max(days, r.days); d.auto = false; } else why = r.why; }
-    if (ok) { app.sfx.stamp?.(); telegram((ok === 1 ? "1 division" : ok + " divisions") + " ordered to " + stName(index) + (days ? " - about " + days + " days" : "")); }
+    if (ok) { app.sfx.stamp?.(); telegram((ok === 1 ? "1 division" : ok + " divisions") + " ordered to " + pName(index) + (days ? " - about " + days + " days" : "")); }
     else if (why) telegram(why);
     renderUnitsPanel(); paintUnits();
   }
@@ -1188,18 +1208,18 @@
         li.querySelector("button").addEventListener("click", () => {
           const r = game.army.recruit(me, k, trainWhere());
           if (!r.ok) { telegram(r.why); return; }
-          app.sfx.stamp?.(); telegram(T.name + " training in " + stName(r.division.state) + " - ready in 60 days");
+          app.sfx.stamp?.(); telegram(T.name + " training in " + pName(r.division.prov) + " - ready in 60 days");
           delete $("ar-list").dataset.sig; renderArmy(); paintUnits();
         });
         tb.appendChild(li);
       }
     }
-    const ul = $("ar-list"), lsig = mine.map(d => d.id + ":" + d.state + ":" + d.path.length + ":" + d.train + ":" + Math.round(d.org) + ":" + Math.round(d.men / 100) + ":" + Math.round(A.fillOf(d) * 50) + ":" + A.battleOf(d)).join();
+    const ul = $("ar-list"), lsig = mine.map(d => d.id + ":" + d.prov + ":" + d.path.length + ":" + d.train + ":" + Math.round(d.org) + ":" + Math.round(d.men / 100) + ":" + Math.round(A.fillOf(d) * 50) + ":" + A.battleOf(d)).join();
     if (ul.dataset.sig === lsig) return;
     ul.dataset.sig = lsig; ul.textContent = "";
     for (const d of mine) {
       const li = divisionCard(d, false); li.tabIndex = 0; li.title = "Select on the map";
-      const pick = () => { selected.clear(); selected.add(d.id); renderUnitsPanel(); paintUnits(); const c = map.stateCentre(d.state); if (c) map.panTo(c[0], c[1]); };
+      const pick = () => { selected.clear(); selected.add(d.id); renderUnitsPanel(); paintUnits(); const c = pCentre(d.prov); if (c) map.panTo(c[0], c[1]); };
       li.addEventListener("click", pick); li.addEventListener("keydown", e => { if (e.key === "Enter") pick(); });
       ul.appendChild(li);
     }
@@ -1462,7 +1482,7 @@
       const index = map.stateAt(e.clientX, e.clientY);
       const unit = !building() && map.unitAt(e.clientX, e.clientY);
       if (unit && Number(unit.split(":")[1]) === game.player.id) { selectAt(Number(unit.split(":")[0]), e.shiftKey); return; }
-      if (selected.size && index && !building()) { orderTo(index); return; }
+      if (selected.size && index && !building()) { orderTo(targetAt(e.clientX, e.clientY)); return; }
       if (selected.size && !index) { clearSelection(); return; }
       if (building()) { if (index) buildAt(index); }
       else if (index) { app.sfx.click(); openPanel(index); } else closePanel();
@@ -1473,7 +1493,7 @@
   canvas.addEventListener("contextmenu", e => {
     if (app.current !== "campaign" || !game) return;
     e.preventDefault();
-    const index = map.stateAt(e.clientX, e.clientY);
+    const index = targetAt(e.clientX, e.clientY);
     if (selected.size && index) orderTo(index);
   });
   canvas.addEventListener("pointercancel", endDrag);

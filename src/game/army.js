@@ -1,4 +1,7 @@
-// Armies: divisions on the state map, their equipment, movement, battles, supply, occupation and surrender.
+// Armies: divisions on the province map, their equipment, movement, battles, supply, occupation and surrender.
+// Divisions stand on, march between and fight over PROVINCES (HOI4's own, when the map was imported from it);
+// the economy, diplomacy and peace deals work on STATES, which belong to whoever holds most of their provinces.
+// Without province data (test maps, the bundled map) every state is a single province.
 // Plain JS, no DOM. Created by createGame (game.js) as createArmy(ctx) and ticked once a day.
 //
 // Equipment works as in HOI4: a template asks for equipment by FAMILY (rifles, artillery, light tanks...),
@@ -75,12 +78,35 @@
     let rng = mulberry32((ctx.seed || 1) ^ 0x5eed1936);
     const divisions = [];              // every division in the world
     let nextId = 1;
-    const ctrl = new Int32Array(states.length + 1).fill(-1); // who controls each state (occupation); owner when at peace
-    for (const s of states) ctrl[s.index] = s.owner;
-    const battles = new Map();         // state index -> { attackers: [ids], defenders: [ids], days, lastAtt, lastDef }
-    const hooks = { battle: [], occupy: [], capitulate: [], division: [] };
+    // the map the armies move on: provinces (1..P) and which state each is part of
+    const G = ctx.pgraph || (graph ? singleProvinces(graph) : null);
+    function singleProvinces(g) {
+      const S = states.length, state = new Uint32Array(S + 1), main = new Uint32Array(S + 1), vp = new Float64Array(S + 1), provsOf = [[]];
+      for (let i = 1; i <= S; i++) { state[i] = i; main[i] = i; provsOf.push([i]); vp[i] = (states[i - 1].vp || []).reduce((a, [, x]) => a + x, 0); }
+      return { ...g, state, main, vp, provsOf, terrain: [], size: S };
+    }
+    const P = G ? G.size : states.length;
+    const stOf = p => (G ? G.state[p] : p);                     // province -> state index
+    const provsOf = s => (G ? G.provsOf[s] || [] : [s]);         // state -> its provinces
+    const mainOf = s => (G ? G.main[s] : s) || s;                // state -> the province that stands for it (its biggest city)
+    const ownerOfProv = p => { const s = states[stOf(p) - 1]; return s ? s.owner : -1; };
+    const ctrl = new Int32Array(P + 1).fill(-1);      // who holds each province (occupation); its owner when at peace
+    for (let p = 1; p <= P; p++) ctrl[p] = ownerOfProv(p);
+    const sctrl = new Int32Array(states.length + 1).fill(-1); // who holds each state: whoever holds most of its provinces
+    for (const s of states) sctrl[s.index] = s.owner;
+    const battles = new Map();         // province -> { attackers: [ids], defenders: [ids], days, lastAtt, lastDef }
+    const hooks = { battle: [], occupy: [], province: [], capitulate: [], division: [] };
     const fire = (k, ...a) => { for (const fn of hooks[k]) fn(...a); };
-    const ctrlOf = i => ctrl[i];
+    const ctrlOf = s => sctrl[s];      // a STATE's controller (economy, diplomacy, the map's colours)
+    const provCtrl = p => ctrl[p];     // a PROVINCE's controller
+    // recount a state after one of its provinces changed hands (ties stay with the owner)
+    function recount(s) {
+      const tally = new Map(), owner = states[s - 1].owner;
+      for (const p of provsOf(s)) tally.set(ctrl[p], (tally.get(ctrl[p]) || 0) + 1);
+      let best = owner, bn = tally.get(owner) || 0;
+      for (const [c, n] of tally) if (n > bn) { best = c; bn = n; }
+      if (best !== sctrl[s]) { const prev = sctrl[s]; sctrl[s] = best; fire("occupy", s, best, prev); }
+    }
     const nationName = id => (nations[id] && nations[id].name) || "?";
 
     // ---- equipment: per model stats, newest first ----
@@ -188,11 +214,11 @@
     const menIn = nId => divsOf(nId).reduce((a, d) => a + d.men, 0);
 
     // ---- divisions ----
-    function makeDivision(owner, tpl, state, opts = {}) {
+    function makeDivision(owner, tpl, prov, opts = {}) {
       const T = TPL[tpl]; if (!T) return null;
       const n = nations[owner];
       const count = 1 + divisions.filter(d => d.owner === owner && d.tpl === tpl).length + (n._divSeq || 0);
-      const d = { id: nextId++, owner, tpl, state, name: ordinal(count) + " " + T.short, men: opts.men ?? T.men, org: opts.org ?? T.maxOrg, eq: {},
+      const d = { id: nextId++, owner, tpl, prov, name: ordinal(count) + " " + T.short, men: opts.men ?? T.men, org: opts.org ?? T.maxOrg, eq: {},
         path: [], prog: 0, attack: 0, train: opts.train || 0, retreat: false, _ver: 0 };
       divisions.push(d); idIndex.set(d.id, d); moved();
       return d;
@@ -209,18 +235,20 @@
     const idIndex = new Map();
     const byId = id => { const d = idIndex.get(id); if (d && divisions.includes(d)) return d; const f = divisions.find(x => x.id === id) || null; if (f) idIndex.set(id, f); return f; };
     // where everyone stands: rebuilt only when a division appears, disappears or moves
-    let posDirty = true, atState = new Map(), byOwner = new Map();
+    let posDirty = true, atProv = new Map(), inState = new Map(), byOwner = new Map();
     const moved = () => { posDirty = true; };
     function indexPositions() {
       if (!posDirty) return;
-      atState = new Map(); byOwner = new Map();
+      atProv = new Map(); inState = new Map(); byOwner = new Map();
       for (const d of divisions) {
-        let a = atState.get(d.state); if (!a) atState.set(d.state, a = []); a.push(d);
+        let a = atProv.get(d.prov); if (!a) atProv.set(d.prov, a = []); a.push(d);
+        const st = stOf(d.prov); let b = inState.get(st); if (!b) inState.set(st, b = []); b.push(d);
         let o = byOwner.get(d.owner); if (!o) byOwner.set(d.owner, o = []); o.push(d);
       }
       posDirty = false;
     }
-    const divsAt = i => { indexPositions(); return atState.get(i) || []; };
+    const divsAt = p => { indexPositions(); return atProv.get(p) || []; };
+    const divsInState = s => { indexPositions(); return inState.get(s) || []; };
     const divsOf = nId => { indexPositions(); return byOwner.get(nId) || []; };
 
     // 1936: each nation's order of battle, spread over its states (capital and borders first), fully equipped
@@ -238,6 +266,13 @@
         if (!list.length) continue;
         const cap = capitalOf(n.id);
         const border = new Set(n.states.filter(s => (graph ? graph.adj[s.index] : []).some(j => states[j - 1] && states[j - 1].owner !== n.id && states[j - 1].owner >= 0)).map(s => s.index));
+        // in a border state, along the border provinces; elsewhere in the state's main city
+        const spot = new Map();
+        const placeIn = st => {
+          let k = spot.get(st) || 0; spot.set(st, k + 1);
+          const edge = G ? provsOf(st).filter(p => (G.adj[p] || []).some(q => ownerOfProv(q) !== n.id && ownerOfProv(q) >= 0)) : [];
+          return edge.length && border.has(st) ? edge[k % edge.length] : mainOf(st);
+        };
         const order = n.states.map(s => s.index).sort((a, b) => ((b === cap) * 4 + border.has(b) * 2) - ((a === cap) * 4 + border.has(a) * 2) || (states[b - 1].manpower || 0) - (states[a - 1].manpower || 0) || a - b);
         const capN = n.states.length <= 2 ? list.length : Math.max(1, Math.ceil(list.length / 3));
         const placed = new Map();
@@ -247,7 +282,7 @@
           while ((placed.get(at) || 0) >= capN && tries++ < order.length) { k++; at = order[k % order.length]; }
           placed.set(at, (placed.get(at) || 0) + 1); k++;
           if (k >= Math.min(order.length, Math.max(3, border.size + 1))) k = 0; // keep troops near the capital and the borders
-          const d = makeDivision(n.id, tpl, at);
+          const d = makeDivision(n.id, tpl, placeIn(at));
           equipFully(d, true);
         }
         // a reserve in the depots: 15% of the army's needs, of the same models
@@ -273,13 +308,13 @@
     function canRecruit(nId, tpl, stateIndex) {
       const T = TPL[tpl]; if (!T) return { ok: false, why: "No such division" };
       const s = states[stateIndex - 1];
-      if (!s || s.owner !== nId || ctrl[stateIndex] !== nId) return { ok: false, why: "Train divisions in your own, unoccupied states" };
+      if (!s || s.owner !== nId || sctrl[stateIndex] !== nId || ctrl[mainOf(stateIndex)] !== nId) return { ok: false, why: "Train divisions in your own, unoccupied states" };
       if (manpowerFree(nId) < T.men) return { ok: false, why: "Not enough manpower (" + Math.round(T.men / 1000) + "K men needed)" };
       return { ok: true };
     }
     function recruit(nId, tpl, stateIndex) {
       const r = canRecruit(nId, tpl, stateIndex); if (!r.ok) return r;
-      const d = makeDivision(nId, tpl, stateIndex, { train: TRAIN_DAYS, org: 0 });
+      const d = makeDivision(nId, tpl, mainOf(stateIndex), { train: TRAIN_DAYS, org: 0 });
       return { ok: true, division: d };
     }
     function disband(d) { if (d && !battleOf(d)) { removeDivision(d, "disband"); return true; } return false; }
@@ -322,31 +357,34 @@
     const friendly = (nId, i) => friendOf(nId, ctrl[i]);
     function sameSide(a, b) { return wars.some(w => (w.attackers.has(a) && w.attackers.has(b)) || (w.defenders.has(a) && w.defenders.has(b))); }
     const passable = (nId, i) => friendly(nId, i) || enemies(nId, ctrl[i]);
-    const neighbours = i => graph ? graph.adj[i].concat(graph.sea[i]) : [];
-    const isSea = (a, b) => graph && graph.sea[a].includes(b);
-    // over water a division can only ship to friendly ports: landing on an enemy coast needs a navy (Phase 6)
-    const canEnter = (nId, from, to) => passable(nId, to) && !(isSea(from, to) && !graph.adj[from].includes(to) && !friendly(nId, to));
+    const neighbours = i => G ? G.adj[i].concat(G.sea[i]) : [];
+    const isSea = (a, b) => G && G.sea[a].includes(b);
+    // over water a division can only ship to friendly ports: landing on an enemy coast needs a navy (Phase 7)
+    const canEnter = (nId, from, to) => passable(nId, to) && !(isSea(from, to) && !G.adj[from].includes(to) && !friendly(nId, to));
+    // terrain: how fast troops move through it, and how hard it is to attack into (HOI4-like)
+    const TERRAIN = { plains: [1, 1], desert: [0.9, 1], forest: [0.8, 0.85], hills: [0.75, 0.75], mountain: [0.55, 0.6], jungle: [0.65, 0.7], marsh: [0.55, 0.6], urban: [1, 0.7] };
+    const terrainOf = p => (G && G.terrain && TERRAIN[G.terrain[p]]) || TERRAIN.plains;
 
     // travel days between neighbouring states for a division (two coasts that don't touch: a sea voyage)
     const SEA_KM_DAY = 400, EMBARK_DAYS = 3;
-    const touching = (a, b) => graph.adj[a].includes(b) || graph.sea[a].includes(b);
+    const touching = (a, b) => G.adj[a].includes(b) || G.sea[a].includes(b);
     function travelDays(d, a, b) {
-      if (graph && !touching(a, b)) return EMBARK_DAYS + graph.dist(a, b) / SEA_KM_DAY;
-      const s = stats(d), inf = (states[b - 1] && states[b - 1].infra) || 2;
-      const kmPerDay = Math.max(1, s.speed) * 8 * (0.75 + 0.08 * inf);
-      return graph.dist(a, b) / kmPerDay * (isSea(a, b) ? 2 : 1);
+      if (G && !touching(a, b)) return EMBARK_DAYS + G.dist(a, b) / SEA_KM_DAY;
+      const s = stats(d), st = states[stOf(b) - 1], inf = (st && st.infra) || 2;
+      const kmPerDay = Math.max(1, s.speed) * 8 * (0.75 + 0.08 * inf) * terrainOf(b)[0];
+      return G.dist(a, b) / kmPerDay * (isSea(a, b) ? 2 : 1);
     }
     // cheapest route by travel time through passable states (the destination may be hostile)
     function route(d, to) {
-      if (!graph || d.state === to) return [];
-      const n = states.length, best = new Float64Array(n + 1).fill(Infinity), prev = new Int32Array(n + 1).fill(0);
-      best[d.state] = 0;
-      const open = new Heap(); open.push(0, d.state);
+      if (!G || d.prov === to) return [];
+      const n = P, best = new Float64Array(n + 1).fill(Infinity), prev = new Int32Array(n + 1).fill(0);
+      best[d.prov] = 0;
+      const open = new Heap(); open.push(0, d.prov);
       while (open.size) {
         const [c, i] = open.pop();
         if (c > best[i]) continue;
         if (i === to) break;
-        // through hostile land a route may go, but each enemy state costs a fight: weigh them heavier
+        // through hostile land a route may go, but each enemy province costs a fight: weigh them heavier
         for (const j of neighbours(i)) {
           if (!canEnter(d.owner, i, j)) continue;
           const w = travelDays(d, i, j) * (friendly(d.owner, j) ? 1 : 2.5);
@@ -354,24 +392,23 @@
         }
       }
       if (best[to] === Infinity) return seaRoute(d, to, best);
-      const path = []; for (let i = to; i !== d.state; i = prev[i]) path.unshift(i);
+      const path = []; for (let i = to; i !== d.prov; i = prev[i]) path.unshift(i);
       return path;
     }
-    // no way by land to a friendly state: march to a port we can reach, sail to the port nearest the goal, march on
+    // no way by land to a friendly province: march to a port we can reach, sail to the port nearest the goal, march on
     function seaRoute(d, to, reachFrom) {
-      if (!friendly(d.owner, to) || !graph.coast) return null;
-      const landFrom = new Set(), q = [d.state]; landFrom.add(d.state);
+      if (!friendly(d.owner, to) || !G.coast) return null;
+      const landFrom = new Set(), q = [d.prov]; landFrom.add(d.prov);
       while (q.length) { const i = q.pop(); for (const j of neighbours(i)) if (!landFrom.has(j) && friendly(d.owner, j)) { landFrom.add(j); q.push(j); } }
       const landTo = new Set([to]); q.push(to);
       while (q.length) { const i = q.pop(); for (const j of neighbours(i)) if (!landTo.has(j) && friendly(d.owner, j)) { landTo.add(j); q.push(j); } }
-      let best = null, bd = Infinity;
-      for (const a of landFrom) if (graph.coast[a]) for (const b of landTo) if (graph.coast[b]) {
-        const c = graph.dist(d.state, a) + graph.dist(a, b) * 0.5 + graph.dist(b, to);
-        if (c < bd) { bd = c; best = [a, b]; }
-      }
-      if (!best) return null;
-      const [a, b] = best;
-      const leg1 = a === d.state ? [] : route({ ...d, state: d.state }, a), leg2 = b === to ? [] : route({ ...d, state: b }, to);
+      // the landing port: the coast nearest the goal; the port of departure: our coast nearest that landing
+      let b = 0, bd = Infinity;
+      for (const x of landTo) if (G.coast[x] && !landFrom.has(x)) { const c = G.dist(x, to); if (c < bd) { bd = c; b = x; } }
+      let a = 0; bd = Infinity;
+      for (const x of landFrom) if (G.coast[x]) { const c = G.dist(d.prov, x) + G.dist(x, b) * 0.5; if (c < bd) { bd = c; a = x; } }
+      if (!a || !b) return null;
+      const leg1 = a === d.prov ? [] : route({ ...d, prov: d.prov }, a), leg2 = b === to ? [] : route({ ...d, prov: b }, to);
       if (leg1 === null || leg2 === null) return null;
       return [...leg1, b, ...leg2];
     }
@@ -381,43 +418,46 @@
       const p = route(d, to);
       if (p === null) return { ok: false, why: "No way there - you can only enter your own, allied or enemy land" };
       d.path = p; d.prog = 0; d.attack = 0;
-      return { ok: true, days: Math.round(p.reduce((a, j, k) => a + travelDays(d, k ? p[k - 1] : d.state, j), 0)) };
+      return { ok: true, days: Math.round(p.reduce((a, j, k) => a + travelDays(d, k ? p[k - 1] : d.prov, j), 0)) };
     }
     const enemyDivsIn = (nId, i) => divsAt(i).filter(x => !x.train && enemies(nId, x.owner));
 
     // ---- supply: how many divisions a state can feed, and whether the way home is open ----
     const supplyCache = new Map(); // nation -> { key, set }
     let ctrlVer = 0;
+    // the capital STATE while it holds out (else the biggest state still held); capProv: its main province
     function capitalNow(nId) {
       const c = capitalOf(nId);
-      if (c && ctrl[c] === nId) return c;
-      const own = nations[nId].states.filter(s => ctrl[s.index] === nId).sort((a, b) => (b.manpower || 0) - (a.manpower || 0));
+      if (c && ctrl[mainOf(c)] === nId) return c;
+      const own = nations[nId].states.filter(s => ctrl[mainOf(s.index)] === nId).sort((a, b) => (b.manpower || 0) - (a.manpower || 0));
       return own.length ? own[0].index : 0;
     }
+    const capProv = nId => { const c = capitalNow(nId); return c ? mainOf(c) : 0; };
     function connected(nId) {
       const day = clock.now();
       const key = ctrlVer + ":" + Math.floor((day.year * 400 + day.month * 32 + day.day) / 7);
       const c = supplyCache.get(nId); if (c && c.key === key) return c.set;
-      const set = new Set(), start = capitalNow(nId);
-      if (start && graph) {
+      const set = new Set(), start = capProv(nId);
+      if (start && G) {
         const q = [start]; set.add(start);
         while (q.length) { const i = q.pop(); for (const j of neighbours(i)) if (!set.has(j) && friendly(nId, j)) { set.add(j); q.push(j); } }
       }
       supplyCache.set(nId, { key, set });
       return set;
     }
+    // a state's roads and depots feed so many divisions; crowd more into it and all go hungry
     function supplyOf(d) {
-      const s = states[d.state - 1]; if (!s) return 1;
+      const st = stOf(d.prov), s = states[st - 1]; if (!s) return 1;
       const cap = (2 + (s.infra || 2) * 1.5) * (s.owner === d.owner ? 1 : 0.6);
-      const fr = friendly(d.owner, d.state);
-      let here = 0; for (const x of divsAt(d.state)) if (!x.train && (fr || x.owner === d.owner)) here++;
+      const fr = friendly(d.owner, d.prov);
+      let here = 0; for (const x of divsInState(st)) if (!x.train && (x.owner === d.owner || (fr && friendOf(d.owner, x.owner)))) here++;
       let f = Math.min(1, cap / Math.max(1, here));
       if (cutOff(d)) f *= 0.25;
       return f;
     }
     // at war and no friendly road home to the capital: no supply, no replacements
-    const vpOf = i => ((states[i - 1] && states[i - 1].vp) || []).reduce((a, [, x]) => a + x, 0);
-    const cutOff = d => !!graph && atWarAny(d.owner) && !connected(d.owner).has(d.state);
+    const vpOf = p => (G && G.vp ? G.vp[p] || 0 : 0);
+    const cutOff = d => !!G && atWarAny(d.owner) && !connected(d.owner).has(d.prov);
     const atWarAny = nId => wars.some(w => w.attackers.has(nId) || w.defenders.has(nId));
 
     // ---- battles ----
@@ -449,9 +489,9 @@
       att = frontline(att); def = frontline(def);
       b.defenders = def.map(d => d.id);
       const A = sideNumbers(att), D = sideNumbers(def);
-      const sea = att.every(d => isSea(d.state, i)) ? 0.5 : 1; // crossing water: a hard landing
+      const sea = att.every(d => isSea(d.prov, i)) ? 0.5 : 1; // crossing water: a hard landing
       const rollA = 0.85 + rng() * 0.3, rollD = 0.85 + rng() * 0.3;
-      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * rollA;
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * terrainOf(i)[1] * rollA;
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1) * rollD;
       const hitsOnD = 0.1 * Math.min(atkA, D.def) + 0.4 * Math.max(0, atkA - D.def);
       const hitsOnA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
@@ -474,19 +514,19 @@
         touch(d);
       }
     }
-    // after a day's fighting: broken defenders fall back, broken attackers stop, a cleared state is taken
+    // after a day's fighting: broken defenders fall back, broken attackers stop, a cleared province is taken
     function resolve(i, b) {
       for (const id of [...b.attackers]) { const d = byId(id); if (!d || d.org < stats(d).maxOrg * 0.1 || d.men < TPL[d.tpl].men * 0.1) { if (d) d.attack = 0; b.attackers = b.attackers.filter(x => x !== id); } }
       const att = b.attackers.map(byId).filter(Boolean);
-      for (const d of divisions.filter(x => x.state === i && !x.train && att.some(a => enemies(a.owner, x.owner)))) {
+      for (const d of divsAt(i).filter(x => !x.train && att.some(a => enemies(a.owner, x.owner)))) {
         if (d.org < stats(d).maxOrg * 0.1 || d.men < TPL[d.tpl].men * 0.1 || d.retreat) retreatFrom(d, i, att);
       }
-      const left = divisions.filter(x => x.state === i && !x.train && att.some(a => enemies(a.owner, x.owner)));
+      const left = divsAt(i).filter(x => !x.train && att.some(a => enemies(a.owner, x.owner)));
       if (!att.length) { battles.delete(i); return; }
       if (!left.length) {
         // the attackers march in
         const strongest = att.reduce((m, d) => (stats(d).soft > stats(m).soft ? d : m), att[0]);
-        for (const d of att) { d.state = i; d.attack = 0; if (d.path[0] === i) d.path.shift(); d.prog = 0; }
+        for (const d of att) { d.prov = i; d.attack = 0; if (d.path[0] === i) d.path.shift(); d.prog = 0; }
         moved();
         occupy(i, strongest.owner);
         battles.delete(i);
@@ -494,29 +534,36 @@
     }
     function retreatFrom(d, i, attackers) {
       // the nearest friendly neighbour no enemy is attacking from
-      const from = new Set(attackers.map(a => a.state));
+      const from = new Set(attackers.map(a => a.prov));
       const opts = neighbours(i).filter(j => friendly(d.owner, j) && !from.has(j) && !enemyDivsIn(d.owner, j).length);
-      if (!opts.length) { removeDivision(d, "destroyed"); fire("battle", { type: "destroyed", division: d, state: i }); return; }
-      opts.sort((a, b) => graph.dist(i, a) - graph.dist(i, b));
-      d.state = opts[0]; d.path = []; d.prog = 0; d.attack = 0; d.retreat = 4; moved(); // a few days to rally
+      if (!opts.length) { removeDivision(d, "destroyed"); fire("battle", { type: "destroyed", division: d, prov: i, state: stOf(i) }); return; }
+      opts.sort((a, b) => G.dist(i, a) - G.dist(i, b));
+      d.prov = opts[0]; d.path = []; d.prog = 0; d.attack = 0; d.retreat = 4; moved(); // a few days to rally
     }
 
     // ---- occupation, surrender, peace ----
-    function occupy(i, by) {
-      const prev = ctrl[i];
+    // a province changes hands (liberating your own, or an ally's, land gives it back to its owner)
+    function occupyProv(p, by) {
+      const prev = ctrl[p];
       if (prev === by) return;
-      // liberating your own (or an ally's) land gives it back to its owner
-      const owner = states[i - 1].owner;
-      ctrl[i] = owner >= 0 && (owner === by || friendly(by, i) || sameSide(by, owner)) && !enemies(by, owner) ? owner : by;
+      const owner = ownerOfProv(p);
+      ctrl[p] = owner >= 0 && (owner === by || friendly(by, p) || sameSide(by, owner) || allies(by).has(owner)) && !enemies(by, owner) ? owner : by;
+      if (ctrl[p] === prev) return;
       supplyCache.clear(); ctrlVer++;
-      fire("occupy", i, ctrl[i], prev);
+      fire("province", p, ctrl[p], prev);
+      recount(stOf(p));
     }
+    // a whole state (peace deals, scripted events)
+    function occupy(s, by) { for (const p of provsOf(s)) occupyProv(p, by); }
+    // set a province's controller outright (peace, capitulation, transfers); recount its state after
+    function setCtrl(p, c) { const prev = ctrl[p]; if (prev === c) return; ctrl[p] = c; fire("province", p, c, prev); }
     function coreShareLost(nId) {
       let total = 0, lostV = 0;
-      const n = nations[nId], cap = capitalOf(nId);
-      for (const s of n.states) {
-        const v = 1 + (s.vp || []).reduce((a, [, x]) => a + x, 0) + (s.index === cap ? 20 : 0);
-        total += v; if (ctrl[s.index] !== nId && ctrl[s.index] >= 0 && enemies(nId, ctrl[s.index])) lostV += v;
+      // victory points decide it (the capital most of all); every province counts for a little
+      const n = nations[nId], cap = capitalOf(nId), capP = cap ? mainOf(cap) : 0;
+      for (const s of n.states) for (const p of provsOf(s.index)) {
+        const v = (G && G.vp ? 0.1 : 1) + vpOf(p) + (p === capP ? 20 : 0);
+        total += v; if (ctrl[p] !== nId && ctrl[p] >= 0 && enemies(nId, ctrl[p])) lostV += v;
       }
       return total ? lostV / total : 0;
     }
@@ -539,29 +586,34 @@
       if (!foes.size) return;
       // each occupied state goes to its occupier; the rest to the foe who took the most
       const tally = new Map();
-      for (const s of n.states) { const c = ctrl[s.index]; if (foes.has(c)) tally.set(c, (tally.get(c) || 0) + 1); }
+      for (const s of n.states) for (const p of provsOf(s.index)) { const c = ctrl[p]; if (foes.has(c)) tally.set(c, (tally.get(c) || 0) + 1); }
       const leader = [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? [...foes][0];
       const byOcc = new Map();
-      for (const s of [...n.states]) { const c = foes.has(ctrl[s.index]) ? ctrl[s.index] : leader; if (!byOcc.has(c)) byOcc.set(c, []); byOcc.get(c).push(s); }
+      for (const s of [...n.states]) { const c = foes.has(sctrl[s.index]) ? sctrl[s.index] : leader; if (!byOcc.has(c)) byOcc.set(c, []); byOcc.get(c).push(s); }
       // its own troops lay down their arms
       for (const d of divisions.filter(x => x.owner === nId)) removeDivision(d, "surrender");
       // land it held of others goes back
-      for (let i = 1; i <= states.length; i++) if (ctrl[i] === nId && states[i - 1].owner !== nId) { ctrl[i] = states[i - 1].owner; fire("occupy", i, ctrl[i], nId); }
+      const back = new Set();
+      for (let p = 1; p <= P; p++) if (ctrl[p] === nId && ownerOfProv(p) !== nId) { setCtrl(p, ownerOfProv(p)); back.add(stOf(p)); }
+      for (const s of back) recount(s);
       fire("capitulate", nId, leader);
       // conquered land is not core: its factories and people work for the new owner only in part (see resources)
-      for (const [c, list] of byOcc) { for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) ctrl[s.index] = c; }
+      for (const [c, list] of byOcc) { for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) { for (const p of provsOf(s.index)) setCtrl(p, c); sctrl[s.index] = c; } }
       ctx.removeFromWars(nId);
       announce({ type: "capitulate", actor: leader, target: nId, text: n.name + " capitulates to " + nationName(leader) });
-      supplyCache.clear();
+      supplyCache.clear(); ctrlVer++;
     }
     // wars that ended (peace, or everyone on a side gone): occupied land goes back to its owner, troops go home
     function tidyPeace() {
-      for (let i = 1; i <= states.length; i++) {
-        const c = ctrl[i], o = states[i - 1].owner;
-        if (c !== o && !(c >= 0 && o >= 0 && enemies(c, o))) { const prev = c; ctrl[i] = o; fire("occupy", i, o, prev); }
+      const touched = new Set();
+      for (let p = 1; p <= P; p++) {
+        const c = ctrl[p], o = ownerOfProv(p);
+        if (c !== o && !(c >= 0 && o >= 0 && enemies(c, o))) { setCtrl(p, o); touched.add(stOf(p)); }
       }
+      for (const s of touched) recount(s);
+      if (touched.size) { supplyCache.clear(); ctrlVer++; }
       friendMemo = new Map();
-      for (const d of divisions) if (!passable(d.owner, d.state)) { const c = capitalNow(d.owner); if (c) { d.state = c; d.path = []; d.attack = 0; moved(); } }
+      for (const d of divisions) if (!passable(d.owner, d.prov)) { const c = capProv(d.owner); if (c) { d.prov = c; d.path = []; d.attack = 0; moved(); } }
       for (const d of divisions) if (d.path.length && !d.path.every(j => passable(d.owner, j))) d.path = [];
     }
 
@@ -573,17 +625,21 @@
         if (d.train) { d.train--; d.org = Math.min(stats(d).maxOrg, d.org + stats(d).maxOrg / TRAIN_DAYS); continue; }
         if (d.retreat) { d.retreat--; continue; }
         if (!d.path.length || battleOf(d)) continue;
-        const next = d.path[0];
-        if (!canEnter(d.owner, d.state, next)) { d.path = []; continue; }
-        const foes = enemyDivsIn(d.owner, next);
-        if (foes.length) { // contested: attack it from here
-          if (d.org > stats(d).maxOrg * 0.3) { const b = battles.get(next) || { attackers: [], defenders: [], days: 0, share: 0.5 }; if (!b.attackers.includes(d.id)) b.attackers.push(d.id); d.attack = next; battles.set(next, b); }
-          continue;
-        }
-        d.prog += 1 / Math.max(0.5, travelDays(d, d.state, next));
-        if (d.prog >= 1) {
-          d.state = next; d.path.shift(); d.prog = 0; moved();
-          if (enemies(d.owner, ctrl[next])) occupy(next, d.owner);
+        // a day's march may cover more than one small province (what is left of the day carries on)
+        let time = 1;
+        while (time > 0 && d.path.length) {
+          const next = d.path[0];
+          if (!canEnter(d.owner, d.prov, next)) { d.path = []; break; }
+          const foes = enemyDivsIn(d.owner, next);
+          if (foes.length) { // contested: attack it from here
+            if (d.org > stats(d).maxOrg * 0.3) { const b = battles.get(next) || { attackers: [], defenders: [], days: 0, share: 0.5 }; if (!b.attackers.includes(d.id)) b.attackers.push(d.id); d.attack = next; battles.set(next, b); }
+            break;
+          }
+          const t = Math.max(0.25, travelDays(d, d.prov, next)), need = (1 - d.prog) * t;
+          if (need > time) { d.prog += time / t; break; }
+          time -= need;
+          d.prov = next; d.path.shift(); d.prog = 0; moved();
+          if (enemies(d.owner, ctrl[next])) { occupyProv(next, d.owner); break; } // taking it ends the day's march
         }
       }
       battleIdx = null;
@@ -604,7 +660,7 @@
         d.men -= loss; lost[d.owner] += loss;
         for (const held of Object.values(d.eq)) for (const id of Object.keys(held)) held[id] *= 0.99;
         touch(d);
-        if (d.men < T.men * 0.1) { removeDivision(d, "destroyed"); fire("battle", { type: "destroyed", division: d, state: d.state }); }
+        if (d.men < T.men * 0.1) { removeDivision(d, "destroyed"); fire("battle", { type: "destroyed", division: d, prov: d.prov, state: stOf(d.prov) }); }
       }
       battleIdx = null;
       for (const n of nations) if (n.states.length || divsOf(n.id).length) reinforce(n.id);
@@ -617,8 +673,8 @@
     function estimate(att, def, j) {
       // expected hits each way for a day, as fightDay would count them
       const A = sideNumbers(att), D = sideNumbers(def);
-      const sea = att.every(d => isSea(d.state, j)) ? 0.5 : 1;
-      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea;
+      const sea = att.every(d => isSea(d.prov, j)) ? 0.5 : 1;
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * terrainOf(j)[1];
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1);
       const onD = 0.1 * Math.min(atkA, D.def) + 0.4 * Math.max(0, atkA - D.def), onA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
       // in organisation per division-width terms: how fast each side breaks
@@ -626,7 +682,7 @@
       return (onD / orgD) / ((onA / orgA) || 0.001);
     }
     function aiWar(nId, boldness = 1.3, only = null) {
-      if (!graph || !atWarAny(nId)) return;
+      if (!G || !atWarAny(nId)) return;
       const mine = divisions.filter(d => d.owner === nId && !d.train && !d.retreat && (!only || only(d)));
       if (!mine.length) return;
       const reach = connected(nId), targets = new Set(planCheck(nId));
@@ -639,11 +695,11 @@
         for (const j of foeNb) {
           threat += power(enemyDivsIn(nId, j)) * (isSea(i, j) ? 0.3 : 1);
           // our own land in enemy hands: drive them out, the capital and the cities that count first
-          if (states[j - 1] && states[j - 1].owner === nId) threat += 60 + vpOf(j) * 4 + (j === capitalOf(nId) ? 200 : 0);
+          if (ownerOfProv(j) === nId) threat += 60 + vpOf(j) * 4 + (stOf(j) === capitalOf(nId) ? 200 : 0);
         }
         const own = ctrl[i] === nId ? 1 : 0.4;
         const planned = foeNb.some(j => targets.has(ctrl[j])) ? 3 : 1; // a joint offensive agreed with an ally
-        const home = foeNb.some(j => states[j - 1] && states[j - 1].owner === nId);
+        const home = foeNb.some(j => ownerOfProv(j) === nId);
         fronts.push({ i, foeNb, threat: (threat + 20) * own * planned, quota: 0, has: 0, planned: planned > 1, home, mine: own === 1 });
       }
       if (!fronts.length) return;
@@ -660,35 +716,35 @@
       // keep divisions already on (or heading to) a front with room; send the rest to the nearest front that needs men
       const free = [];
       for (const d of mine) {
-        if (battleOf(d)) { const f = fAt.get(d.state); if (f) f.has++; continue; }
-        const goal = d.path.length ? d.path[d.path.length - 1] : d.state;
-        const f = fAt.get(goal) || (d.path.length && enemies(nId, ctrl[goal]) ? fAt.get(d.state) : null);
+        if (battleOf(d)) { const f = fAt.get(d.prov); if (f) f.has++; continue; }
+        const goal = d.path.length ? d.path[d.path.length - 1] : d.prov;
+        const f = fAt.get(goal) || (d.path.length && enemies(nId, ctrl[goal]) ? fAt.get(d.prov) : null);
         if (f && f.has < f.quota) { f.has++; continue; }
         if (d.path.length && enemies(nId, ctrl[goal])) continue; // already on its way into enemy land
         free.push(d);
       }
       for (const d of free) {
         let best = null, bd = Infinity;
-        for (const f of fronts) { if (f.has >= f.quota) continue; const dd = graph.dist(d.state, f.i); if (dd < bd) { bd = dd; best = f; } }
+        for (const f of fronts) { if (f.has >= f.quota) continue; const dd = G.dist(d.prov, f.i); if (dd < bd) { bd = dd; best = f; } }
         if (!best) break;
         best.has++;
-        if (d.state !== best.i) order(d, best.i);
+        if (d.prov !== best.i) order(d, best.i);
       }
       // attacks: from each front, into the enemy neighbour we beat by the widest margin (or an empty one)
       for (const f of fronts) {
-        const here = mine.filter(d => d.state === f.i && !d.path.length && !battleOf(d) && d.org >= stats(d).maxOrg * 0.7);
+        const here = divsAt(f.i).filter(d => d.owner === nId && !d.train && !d.retreat && (!only || only(d)) && !d.path.length && !battleOf(d) && d.org >= stats(d).maxOrg * 0.7);
         if (!here.length) continue;
         let best = null, bestR = 0;
         for (const j of f.foeNb) {
-          if (battles.has(j) && battles.get(j).attackers.some(id => { const x = byId(id); return x && (x.owner === nId || friendly(nId, x.state)); })) {
+          if (battles.has(j) && battles.get(j).attackers.some(id => { const x = byId(id); return x && (x.owner === nId || friendly(nId, x.prov)); })) {
             // join an attack already under way next door
             const def = enemyDivsIn(nId, j); const r = def.length ? estimate(here.concat(battles.get(j).attackers.map(byId).filter(Boolean)), def, j) : 9;
             if (r > bestR) { bestR = r; best = j; }
             continue;
           }
           const def = enemyDivsIn(nId, j);
-          const r = def.length ? estimate(here, def, j) * (states[j - 1] && states[j - 1].owner === nId ? 1.3 : 1) // fight harder for home
-            : 5 + (states[j - 1] && states[j - 1].owner !== ctrl[j] ? 0 : 1) + (states[j - 1] && states[j - 1].owner === nId ? 3 : 0);
+          const r = def.length ? estimate(here, def, j) * (ownerOfProv(j) === nId ? 1.3 : 1) // fight harder for home
+            : 5 + (ownerOfProv(j) !== ctrl[j] ? 0 : 1) + (ownerOfProv(j) === nId ? 3 : 0);
           if (r > bestR) { bestR = r; best = j; }
         }
         if (!best || bestR < (f.planned ? boldness * 0.85 : boldness)) continue;
@@ -720,8 +776,8 @@
     // ---- save ----
     function toSave() {
       return {
-        next: nextId, rng: 0, ctrl: [...ctrl.slice(1)], lost: [...lost].map(Math.round),
-        divs: divisions.map(d => [d.id, d.owner, d.tpl, d.state, Math.round(d.men), Math.round(d.org * 10) / 10, d.train, d.retreat || 0, d.path, Math.round(d.prog * 1000) / 1000, d.name,
+        next: nextId, rng: 0, ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost].map(Math.round),
+        divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, Math.round(d.men), Math.round(d.org * 10) / 10, d.train, d.retreat || 0, d.path, Math.round(d.prog * 1000) / 1000, d.name,
           Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h).map(([id, n]) => [id, Math.round(n * 10) / 10])]), d.auto ? 1 : 0]),
       };
     }
@@ -729,11 +785,17 @@
       if (!s) return;
       divisions.length = 0; battles.clear(); idIndex.clear(); moved(); battleIdx = null;
       nextId = s.next || 1;
-      (s.ctrl || []).forEach((c, k) => { ctrl[k + 1] = c; });
+      // saves from before provinces (or from a different map) hold states: put each division in its state's main province
+      const same = (s.prov || 0) === (G && G.provinces ? P : 0);
+      if (same) (s.ctrl || []).forEach((c, k) => { ctrl[k + 1] = c; });
+      else (s.ctrl || []).forEach((c, k) => { for (const p of provsOf(k + 1)) ctrl[p] = c; });
+      for (const st of states) recount(st.index);
+      supplyCache.clear(); ctrlVer++;
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
-      for (const [id, owner, tpl, state, men, org, train, retreat, path, prog, name, eq, auto] of s.divs || []) {
+      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto] of s.divs || []) {
         if (!TPL[tpl]) continue;
-        divisions.push({ id, owner, tpl, state, men, org, train, retreat, path: path || [], prog: prog || 0, attack: 0, name, auto: !!auto,
+        const prov = same ? at : mainOf(at);
+        divisions.push({ id, owner, tpl, prov, men, org, train, retreat, path: same ? path || [] : [], prog: same ? prog || 0 : 0, attack: 0, name, auto: !!auto,
           eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 });
       }
     }
@@ -742,12 +804,13 @@
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
       aiWar, aiRecruit, estimate,
-      ctrlOf, occupy, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
+      ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
+      graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
       on(type, fn) { hooks[type].push(fn); },
       remove: (d, how) => removeDivision(d, how),
       bindDiplomacy(access, plans) { accessCheck = access; planCheck = plans; friendMemo = new Map(); },
       toSave, load,
-      setOwner(i, o) { ctrl[i] = o; supplyCache.clear(); ctrlVer++; },
+      setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = o; supplyCache.clear(); ctrlVer++; },
     };
   }
 

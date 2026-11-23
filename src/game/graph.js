@@ -56,7 +56,60 @@
     return { adj: adj.map(s => [...s]), sea: sea.map(s => [...s]), coast: [...coast].map(Boolean), centre, dist, size: n };
   }
 
-  const api = { buildGraph, KM_PER_PX };
+  // The armies' map: provinces (HOI4's own, from local/hoi4 - see tools/import_hoi4.py) grouped into states.
+  // provinceGraph(world, mapWidth, stateGraph) -> the same shape as buildGraph's (adj, sea, coast, centre, dist, size)
+  // over land provinces 1..size, plus: state[p] (its state), provsOf[state] (its provinces), main[state] (the province
+  // that stands for the state: its biggest victory point), terrain[p], vp[p], seaOf[p] (touching sea provinces).
+  // Without province data each state is one province, so small test maps and the bundled map work unchanged.
+  function provinceGraph(world, mapWidth, stateGraph) {
+    const P = world && world.provinces;
+    if (!P) return stateGraph ? identity(world, stateGraph) : null;
+    const u16 = b64 => decode(b64);
+    const L = P.land, n = L + P.sea, W = mapWidth;
+    const st = u16(P.state), xy = u16(P.xy), pairs = u16(P.pairs), straits = u16(P.straits || ""), vpl = u16(P.vp || "");
+    const state = new Uint16Array(L + 1); for (let i = 0; i < L; i++) state[i + 1] = st[i];
+    const centre = new Array(n + 1).fill(null); for (let i = 0; i < n; i++) centre[i + 1] = [xy[2 * i], xy[2 * i + 1]];
+    const adj = Array.from({ length: L + 1 }, () => []), sea = Array.from({ length: L + 1 }, () => []);
+    const seaOf = Array.from({ length: L + 1 }, () => []), seaAdj = Array.from({ length: P.sea + 1 }, () => []);
+    for (let k = 0; k < pairs.length; k += 2) {
+      const a = pairs[k], b = pairs[k + 1];
+      if (b <= L) { adj[a].push(b); adj[b].push(a); }
+      else if (a <= L) seaOf[a].push(b);
+      else { seaAdj[a - L].push(b); seaAdj[b - L].push(a); }
+    }
+    for (let k = 0; k < straits.length; k += 2) { const a = straits[k], b = straits[k + 1]; if (!adj[a].includes(b)) { sea[a].push(b); sea[b].push(a); } }
+    const terrain = new Array(L + 1).fill("plains");
+    for (let i = 0; i < L; i++) terrain[i + 1] = P.terrainCodes[P.terrain.charCodeAt(i) - 97] || "plains";
+    const vp = new Uint16Array(L + 1); for (let k = 0; k < vpl.length; k += 2) vp[vpl[k]] += vpl[k + 1];
+    const S = world.states.length, provsOf = Array.from({ length: S + 1 }, () => []);
+    for (let p = 1; p <= L; p++) provsOf[state[p]].push(p);
+    const main = new Uint32Array(S + 1);
+    for (let s = 1; s <= S; s++) {
+      const list = provsOf[s]; if (!list.length) continue;
+      const c = stateGraph && stateGraph.centre[s];
+      main[s] = list.reduce((m, p) => (vp[p] > vp[m] || (vp[p] === vp[m] && c && near(p, c) < near(m, c)) ? p : m), list[0]);
+    }
+    function near(p, c) { const q = centre[p]; let dx = Math.abs(q[0] - c[0]); if (dx > W / 2) dx = W - dx; return dx * dx + (q[1] - c[1]) ** 2; }
+    function dist(a, b) {
+      const p = centre[a], q = centre[b]; if (!p || !q) return 100;
+      let dx = Math.abs(p[0] - q[0]); if (dx > W / 2) dx = W - dx;
+      return Math.max(15, Math.hypot(dx, p[1] - q[1]) * KM_PER_PX);
+    }
+    return { adj, sea, coast: seaOf.map(l => l.length > 0), centre, dist, size: L, state, provsOf, main, terrain, vp, seaOf, seaAdj, seaSize: P.sea,
+      rle: P.rle, scale: P.scale || 2, provinces: true };
+  }
+  // each state is its own single province (no province data)
+  function identity(world, g) {
+    const S = g.size, state = new Uint16Array(S + 1), provsOf = [[]], main = new Uint32Array(S + 1), vp = new Uint16Array(S + 1);
+    for (let s = 1; s <= S; s++) {
+      state[s] = s; provsOf.push([s]); main[s] = s;
+      const st = world && world.states ? world.states[s - 1] : null;
+      vp[s] = st && st.vp ? st.vp.reduce((a, [, v]) => a + v, 0) : 0;
+    }
+    return { ...g, state, provsOf, main, terrain: new Array(S + 1).fill("plains"), vp, seaOf: g.coast.map(() => []), seaAdj: [], seaSize: 0, provinces: false };
+  }
+
+  const api = { buildGraph, provinceGraph, identity, KM_PER_PX };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PPGraph = api;
 })(typeof window !== "undefined" ? window : globalThis);

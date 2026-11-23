@@ -608,6 +608,8 @@
 
     // ---- armies: divisions on the state map (army.js) ----
     if (!graph && world && Graph) graph = Graph.buildGraph(world, map.width);
+    // the armies' map: HOI4's provinces when the map was imported from it, else one province per state
+    const pgraph = graph && Graph && Graph.provinceGraph ? Graph.provinceGraph(world, map.width, graph) : null;
     const capitalIdx = nations.map((n, i) => { const c = map.info && map.info[i] && map.info[i].capital; const k = c ? stateList.findIndex(s => s.id === c) : -1; return k >= 0 ? k + 1 : 0; });
     function capitalOf(id) {
       const n = nations[id], c = capitalIdx[id];
@@ -621,7 +623,7 @@
       for (const f of factions) f.members = f.members.filter(m => m !== id);
       nations[id].overlord = undefined;
     }
-    const army = Army ? Army.createArmy({ nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, clock,
+    const army = Army ? Army.createArmy({ nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
       capitalOf, canMake, removeFromWars, seed }) : null;
     if (army) {
       // land changing hands by treaty: control follows; a nation that is gone takes its army with it

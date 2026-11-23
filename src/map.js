@@ -271,6 +271,7 @@
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
     let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], mapUnits = [], unitHits = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let stateCentres = null; // state index -> [lon, lat], filled on first use
+    let provGrid = null, provShift = 1, provLand = 65535, provBox = null; // campaign: per-pixel provinces (the armies' map)
     let ownerPatches = [], ownerDirty = false, patchGen = 0, owner0 = null; // annexed land: repainted tile patches
     // the map painter's land shading (tools/build_worldmap.py K_*): kept in step so repainted land matches
     const PAINT_K = { coast: 0.55, border: 0.6, state: 0.74, province: 0.9 };
@@ -803,7 +804,7 @@
     let userChoice = null;
     const onMotion = e => { if (userChoice === null) { setPaused(e.matches); onChange?.(); } };
     motionQuery.addEventListener?.("change", onMotion);
-    return {
+    const api = {
       setPaused(v) { userChoice = v; setPaused(v); },
       // Return control to the OS reduced-motion preference.
       setMotionAuto() { userChoice = null; setPaused(motionQuery.matches); },
@@ -914,8 +915,71 @@
           centreCache.clear(); areas = null; names = buildNames(owner, nameOverride); force = true; draw(); return;
         }
         if (!changes.length) return;
+        repaintOwners(stateGrid, stateShift, changes);
+      },
+      // ---- provinces (the armies' map): a grid like the states', loaded with them ----
+      loadProvinces(pr) {
+        if (!pr || !pr.rle || provGrid) return !!provGrid;
+        const shift = Math.log2(pr.scale || 2) | 0, gw = W >> shift, gh = H >> shift;
+        const bytes = Uint8Array.from(atob(pr.rle), ch => ch.charCodeAt(0));
+        const runs = new Uint16Array(bytes.buffer, 0, bytes.length >> 1);
+        const g = new Uint16Array(gw * gh);
+        for (let i = 0, k = 0; i < runs.length && k < g.length; i += 2) { g.fill(runs[i], k, k + runs[i + 1]); k += runs[i + 1]; }
+        provGrid = g; provShift = shift; provLand = pr.land || 65535;
+        // each province's box on the grid, so repainting one never scans the world
+        const n = pr.land + (pr.sea || 0) + 1;
+        provBox = { x0: new Uint16Array(n).fill(65535), y0: new Uint16Array(n).fill(65535), x1: new Uint16Array(n), y1: new Uint16Array(n) };
+        for (let y = 0, i = 0; y < gh; y++) for (let x = 0; x < gw; x++, i++) {
+          const v = g[i]; if (!v) continue;
+          if (x < provBox.x0[v]) provBox.x0[v] = x; if (x > provBox.x1[v]) provBox.x1[v] = x;
+          if (y < provBox.y0[v]) provBox.y0[v] = y; if (y > provBox.y1[v]) provBox.y1[v] = y;
+        }
+        return true;
+      },
+      hasProvinces() { return !!provGrid; },
+      // 1-based LAND province under a screen point, or 0 (sea provinces are for the navies, later)
+      provinceAt(clientX, clientY) {
+        if (!provGrid) return 0;
+        const mx = Math.floor(wrap((clientX * dpr + lastOx) / scale)), my = Math.floor((clientY * dpr + lastOys) / scale);
+        if (my < 0 || my >= H) return 0;
+        const v = provGrid[(my >> provShift) * (W >> provShift) + (mx >> provShift)] || 0;
+        return v <= provLand ? v : 0;
+      },
+      // map pixels -> [lon, lat] (province centres come in map pixels)
+      lonLatOf(x, y) { return [lonOf(x), latOf(y)]; },
+      // a province changed hands: [[province, newOwner, prevOwner], ...] (painted like a state's change)
+      setProvinceOwners(changes) {
+        if (!provGrid || !changes || !changes.length) return;
+        ownerDirty = true;
+        if (!owner0) owner0 = decodeOwner();
+        const gw = W >> provShift, sh = provShift, B = provBox;
+        for (const [v, n, prev] of changes) {
+          if (!(B.x1[v] >= B.x0[v])) continue;
+          const px0 = Math.max(0, (B.x0[v] << sh) - 2), py0 = Math.max(0, (B.y0[v] << sh) - 2);
+          const pw = Math.min(W, ((B.x1[v] + 1) << sh) + 2) - px0, ph = Math.min(H, ((B.y1[v] + 1) << sh) + 2) - py0;
+          for (let y = 0; y < ph; y++) {
+            const yy = y + py0, row = (yy >> sh) * gw;
+            for (let x = 0; x < pw; x++) {
+              const xx = x + px0;
+              if (provGrid[row + (xx >> sh)] !== v) continue;
+              const k = yy * W + xx;
+              if (owner[k] < 0) continue; // lakes stay
+              owner[k] = n;
+            }
+          }
+          repaintRegion(px0, py0, pw, ph, -1);
+        }
+        centreCache.clear(); areas = null;
+        names = buildNames(owner, nameOverride);
+        force = true; draw();
+      },
+    };
+    // the shared repaint: the cells of `grid` named in `changes` take their new owner, and the tiles around are repainted
+    function repaintOwners(grid, shift, changes) {
+      {
         ownerDirty = true;
         if (!owner0) owner0 = decodeOwner(); // 1936 owners, to read the original tiles correctly
+        const stateGrid = grid, stateShift = shift;
         const gw = W >> stateShift, gh = H >> stateShift;
         const info = new Map();
         const gone = new Map(); // a nation that lost everything hands over every last pixel (slivers on the state grid's edges)
@@ -945,7 +1009,9 @@
         names = buildNames(owner, nameOverride);
         repaintRegion(px0, py0, pw, ph, -1);
         force = true; draw();
-      },
+      }
+    }
+    Object.assign(api, {
       // A government change renames the country on the map (null = its own name again)
       setNationLabel(id, text) {
         if (text) nameOverride.set(id, text); else if (!nameOverride.delete(id)) return;
@@ -1025,7 +1091,8 @@
         window.removeEventListener("resize", onResize);
         motionQuery.removeEventListener?.("change", onMotion);
       },
-    };
+    });
+    return api;
   }
 
   window.PixelMap = { start };

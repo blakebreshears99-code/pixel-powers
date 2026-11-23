@@ -29,7 +29,7 @@ const make = () => createGame({ map, states, start: { ...START, oob }, player: 0
 const g = make(), A = g.army;
 const ger = A.divisions.filter(d => d.owner === 0), pol = A.divisions.filter(d => d.owner === 1);
 assert.strictEqual(ger.length, 6); assert.strictEqual(pol.length, 2);
-assert.ok(ger.every(d => d.state === 1 || d.state === 2), "German divisions stand in Germany");
+assert.ok(ger.every(d => d.prov === 1 || d.prov === 2), "German divisions stand in Germany");
 const d0 = ger[0];
 assert.deepStrictEqual(A.equipmentOf(d0).infantry_equipment.models, [["infantry_equipment_0", 900]], "1936: everyone fights with the M1918 rifle");
 assert.ok(A.fillOf(d0) === 1);
@@ -75,7 +75,7 @@ assert.ok(!A.recruit(0, "infantry", 3).ok, "not in someone else's state");
 assert.ok(!A.order(r.division, 2).ok, "a division in training can't move");
 
 // ---- movement: own land yes, neutral land no ----
-const mover = ger.find(d => d.state === 1);
+const mover = ger.find(d => d.prov === 1);
 assert.ok(A.order(mover, 2).ok);
 assert.ok(!A.order(ger[1], 3).ok, "Poland is neutral: no way in");
 assert.ok(!A.order(ger[1], 6).ok, "nor Sweden (no road, and not friendly)");
@@ -102,7 +102,7 @@ const text = w.serialize();
 const { game: back } = loadGame(text, { map, states, graph, starts: { "1936": { ...START, oob } } });
 assert.strictEqual(back.army.divisions.length, WA.divisions.length);
 const a1 = WA.divisions[0], b1 = back.army.byId(a1.id);
-assert.strictEqual(b1.state, a1.state); assert.strictEqual(b1.name, a1.name);
+assert.strictEqual(b1.prov, a1.prov); assert.strictEqual(b1.name, a1.name);
 assert.deepStrictEqual(Object.keys(b1.eq.infantry_equipment).sort(), Object.keys(a1.eq.infantry_equipment).filter(k => a1.eq.infantry_equipment[k] >= 0.05).sort());
 assert.strictEqual(back.states[2].core, 1);
 

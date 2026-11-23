@@ -118,13 +118,14 @@ def main(hoi4):
     # ---- provinces: colour -> id, land/sea/lake ----
     rgb = np.asarray(Image.open(D / "map/provinces.bmp").convert("RGB"))
     H, W = rgb.shape[:2]
-    keys, ids, kinds = [], [], {}
+    keys, ids, kinds, terrain = [], [], {}, {}
     for line in read_text(D / "map/definition.csv").splitlines():
         p = line.split(";")
         if len(p) < 5 or not p[0].strip().isdigit():
             continue
         pid = int(p[0])
         keys.append((int(p[1]) << 16) | (int(p[2]) << 8) | int(p[3])); ids.append(pid); kinds[pid] = p[4]
+        terrain[pid] = p[6] if len(p) > 6 else "plains"
     keys, ids = np.array(keys, np.int64), np.array(ids, np.int64)
     order = np.argsort(keys); keys, ids = keys[order], ids[order]
     pk = (rgb[..., 0].astype(np.int64) << 16) | (rgb[..., 1].astype(np.int64) << 8) | rgb[..., 2]
@@ -259,6 +260,8 @@ def main(hoi4):
     state_grid = np.where(owner >= 2, lut[state], 0)
     states_out = [state_info[sid] for sid in used]
 
+    prov_js = provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D)
+
     data = owner.astype(np.uint8).tobytes()
     out, i = bytearray(), 0
     while i < len(data):
@@ -289,10 +292,84 @@ def main(hoi4):
         "window.WORLDSTATES = {\n"
     f"  states: {json.dumps(states_out, separators=(',', ':'))},\n"
     f"  stateScale: 2, stateRle: \"{rle16(state_grid[1::2, 1::2])}\",\n"
+    f"  provinces: {prov_js},\n"
         "};\n"
     )
     (OUT / "worldstates.js").write_text(sjs, encoding="utf-8")
     print(f"{W}x{H}, {len(nations)} nations, {len(kinds)} provinces, {len(states_out)} states, {len(js)//1024} KB data, {tiles_bytes//1024} KB tiles -> {OUT}")
+
+
+TERRAIN = ["plains", "forest", "hills", "mountain", "desert", "jungle", "urban", "marsh", "ocean"]
+
+
+def b64u16(values):
+    return base64.b64encode(np.asarray(values, np.uint16).astype("<u2").tobytes()).decode()
+
+
+def provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D):
+    """The armies' (and later the navies') map: every owned land province and every sea province.
+
+    Compact indices: land 1..L, then sea L+1..L+S. Written as base64 uint16 lists:
+      state  - the state (1-based index into states) of each land province
+      xy     - centre in map pixels, x and y interleaved (land and sea)
+      pairs  - provinces that touch (at full resolution), a and b interleaved; land-sea pairs mark the coast
+      straits- land provinces joined across a narrow sea (HOI4's adjacencies.csv)
+      terrain- one letter code per land province (index into TERRAIN)
+      vp     - victory points as (province, value) pairs
+      rle    - half-resolution grid of province indices, for picking and painting on the map
+    """
+    H, W = prov.shape
+    land_ids = [int(pid) for pid in np.unique(prov[owner >= 2]) if pid and kinds.get(int(pid)) == "land" and sidx.get(int(prov_state[pid]))]
+    sea_ids = sorted(pid for pid, k in kinds.items() if k == "sea" and pid < prov_state.size)
+    pidx = np.zeros(prov_state.size, np.int32)
+    for i, pid in enumerate(land_ids + sea_ids):
+        pidx[pid] = i + 1
+    L, S = len(land_ids), len(sea_ids)
+    g = pidx[prov]
+    g[(owner < 2) & (g <= L)] = 0  # unowned land (and lakes) is not on the armies' map
+    # centres (mean pixel); provinces never straddle the world's seam in HOI4's map
+    n = L + S + 1
+    yy, xx = np.mgrid[0:H, 0:W]
+    cnt = np.bincount(g.ravel(), minlength=n)
+    cx = np.bincount(g.ravel(), weights=xx.ravel(), minlength=n) / np.maximum(cnt, 1)
+    cy = np.bincount(g.ravel(), weights=yy.ravel(), minlength=n) / np.maximum(cnt, 1)
+    del yy, xx
+    # touching pairs: right neighbour (wrapping round the world) and the one below
+    pr = []
+    for a, b in ((g, np.roll(g, -1, axis=1)), (g[:-1], g[1:])):
+        m = (a != b) & (a > 0) & (b > 0)
+        lo, hi = np.minimum(a[m], b[m]).astype(np.int64), np.maximum(a[m], b[m]).astype(np.int64)
+        pr.append(np.unique(lo * 65536 + hi))
+    keys = np.unique(np.concatenate(pr))
+    # HOI4's own adjacency rules: crossings over narrow water, and borders nobody can cross (the Himalayas)
+    straits, blocked = [], set()
+    for line in read_text(D / "map/adjacencies.csv").splitlines()[1:]:
+        q = line.split(";")
+        if len(q) < 3 or not q[0].strip().lstrip("-").isdigit():
+            continue
+        a, b = int(q[0]), int(q[1])
+        if a >= pidx.size or b >= pidx.size or not pidx[a] or not pidx[b]:
+            continue
+        a, b = sorted((int(pidx[a]), int(pidx[b])))
+        if q[2] == "sea" and b <= L:
+            straits += [a, b]
+        elif q[2] == "impassable":
+            blocked.add(a * 65536 + b)
+    keys = np.array([k for k in keys.tolist() if k not in blocked], np.int64)
+    pairs = np.empty(keys.size * 2, np.int64)
+    pairs[0::2], pairs[1::2] = keys // 65536, keys % 65536
+    state = [sidx[int(prov_state[pid])] for pid in land_ids]
+    terr = "".join("abcdefghi"[TERRAIN.index(terrain.get(pid, "plains")) if terrain.get(pid, "plains") in TERRAIN else 0] for pid in land_ids)
+    vp = []
+    for sid in used:
+        for pid, v in state_info[sid]["vp"]:
+            if pid < pidx.size and 0 < pidx[pid] <= L:
+                vp += [int(pidx[pid]), int(v)]
+    xy = np.empty((L + S) * 2, np.int64)
+    xy[0::2], xy[1::2] = np.round(cx[1:]), np.round(cy[1:])
+    print(f"provinces: {L} land, {S} sea, {keys.size} touching pairs, {len(straits) // 2} straits, {len(vp) // 2} with victory points")
+    return ("{ land: %d, sea: %d, terrainCodes: %s, scale: 2,\n    state: \"%s\",\n    xy: \"%s\",\n    pairs: \"%s\",\n    straits: \"%s\",\n    terrain: \"%s\",\n    vp: \"%s\",\n    rle: \"%s\" }"
+            % (L, S, json.dumps(TERRAIN), b64u16(state), b64u16(xy), b64u16(pairs), b64u16(straits), terr, b64u16(vp), rle16(g[1::2, 1::2])))
 
 
 def find_hoi4():
