@@ -367,6 +367,9 @@
           for (let i = wars.length - 1; i >= 0; i--) { const w = wars[i]; if ((w.attackers.has(actor) && w.defenders.has(target)) || (w.attackers.has(target) && w.defenders.has(actor))) wars.splice(i, 1); }
           announce({ type: "peace", actor, target, text: A.name + " and " + T.name + " make peace" });
           break;
+        case "government": // a change of government (revolution, coup, election)
+          if (["fascist", "democratic", "communist", "nonaligned"].includes(a.ideology)) { applyReward(actor, { ideology: a.ideology }); refreshEffects(actor); }
+          break;
         case "event": {
           const ev = events[a.event]; if (!ev) return;
           const r = a.target === undefined || a.target === "self" ? actor : target;
@@ -385,6 +388,9 @@
       if (r.removeSpirit) n.spirits = n.spirits.filter(s => s.id !== r.removeSpirit);
       if (r.ideology && r.ideology !== n.ideology) {
         n.ideology = r.ideology;
+        const names = (map.info && map.info[whoId] && map.info[whoId].names) || {};
+        if (names[r.ideology]) n.fullName = names[r.ideology]; // "German Reich" -> "German Democratic Republic"...
+        announce({ type: "government", actor: whoId, ideology: r.ideology, text: n.name + " has a new " + ({ fascist: "fascist", democratic: "democratic", communist: "communist", nonaligned: "non-aligned" }[r.ideology] || r.ideology) + " government" });
         // a new government leaves a faction led by a different ideology
         const f = factionOf(whoId);
         if (f && f.leader !== whoId && nations[f.leader].ideology !== n.ideology) {
@@ -472,13 +478,18 @@
     }
     // the political path each computer nation follows this game: history, or (when allowed) sometimes another
     const aiPlans = (focusData && focusData.ai) || {};
+    // Historical AI on: every nation follows its real path. Off: each nation's path is a fair random pick
+    // among ALL its political paths - history is just one of them.
     function pathOf(who) {
       const n = nations[who], tag = trees[n.tag] ? n.tag : "GENERIC", plan = aiPlans[tag] || {};
-      if (tag === "GENERIC") return { path: ["fascist", "democratic", "communist", "nonaligned"].includes(n.ideology) ? n.ideology : "nonaligned", plan, historical: true };
-      if (historicalAI || !plan.alternatives) return { path: plan.historical, plan, historical: true };
-      let r = (Math.imul(seed ^ (who * 2654435761), 1597334677) >>> 0) / 0x100000000;
-      for (const [p, w] of Object.entries(plan.alternatives)) { if (r < w * 0.5) return { path: p, plan, historical: false }; r -= w * 0.5; }
-      return { path: plan.historical, plan, historical: true };
+      const own = ["fascist", "democratic", "communist", "nonaligned"].includes(n.ideology) ? n.ideology : "nonaligned";
+      const hist = tag === "GENERIC" ? own : plan.historical;
+      if (historicalAI) return { path: hist, plan, historical: true };
+      const all = [...new Set((trees[tag] || []).filter(f => f.path).map(f => f.path))];
+      if (!all.length) return { path: hist, plan, historical: true };
+      const r = (Math.imul(seed ^ Math.imul(who + 1, 2654435761), 1597334677) >>> 0) / 0x100000000;
+      const path = all[Math.floor(r * all.length) % all.length];
+      return { path, plan, historical: path === hist };
     }
     const paths = nations.map(n => pathOf(n.id));
 
@@ -543,7 +554,7 @@
       toSave() {
         return {
           start: start.id, mapId, difficulty, historicalAI, seed, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
-          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws,
+          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
           states: stateList.map(s => s.extraSlots ? [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots] : [s.civ || 0, s.mil || 0, s.infra || 0]),
           construction: econ[game.player.id].construction.list(),
@@ -593,6 +604,7 @@
         const n = nations[i]; if (!n) return;
         n.politicalPower = v.pp; n.stability = v.stability; n.laws = v.laws;
         if (v.ideology) n.ideology = v.ideology;
+        if (v.name) n.fullName = v.name;
         if (v.slots) n.researchSlots = v.slots;
         if (v.spirits) n.spirits = v.spirits;
         if (v.focus) econ[i].focus.load(v.focus);

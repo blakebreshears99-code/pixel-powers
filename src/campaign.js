@@ -62,6 +62,19 @@
   $("np-go").addEventListener("click", () => { $("c-news").hidden = true; setInert(false); app.sfx.stamp?.(); $("c-name").focus(); });
   // the 1936 owner of every state (to know which borders a loaded save has changed)
   const ws0Owner = new Map();
+  // flags and government colours
+  const ideology1936 = new Map();
+  function paintPlayerFlag() {
+    const p = game.player, has = window.PPFlags && window.PPFlags.paint($("c-flag"), p.id, p.ideology, 3);
+    $("c-plate").classList.toggle("has-flag", !!has);
+  }
+  function onGovernment(e) {
+    const n = game.nations[e.actor];
+    // a new government, a new colour on the map (back to its own colour under its 1936 government)
+    map.setNationColour(n.id, n.ideology === ideology1936.get(n.id) ? null : window.PPFlags.tint(n.color, n.ideology));
+    if (n === game.player) { paintPlayerFlag(); $("c-name").textContent = n.fullName; $("c-plate").title = n.fullName; app.sfx.stamp?.(); }
+    if (selectedState) renderPanel();
+  }
   function setup(g) {
     game = g;
     if (!ws0Owner.size) { const idx = new Map(g.nations.map(n => [n.tag, n.id])); g.nations.forEach(n => idx.set(n.name, n.id)); (window.WORLDSTATES?.states || []).forEach((s, i) => ws0Owner.set(i + 1, idx.get(s.owner) ?? -1)); }
@@ -80,6 +93,7 @@
     game.onBuilt((d, s) => { telegram((NAMES[d.type] || "Building") + " complete in " + s.name); if (selectedState === s.index) renderPanel(); paintBuildMap(); paintMarks(); });
     game.clock.onMonth(() => saveNow(true));
     game.onDiplomacy(onDiplomacy);
+    game.onDiplomacy(e => { if (e.type === "government") onGovernment(e); });
     game.onEvent(() => showEvent());
     // borders: the 1936 map, then anything this campaign has already changed (a loaded save)
     map.setStateOwners(null);
@@ -87,6 +101,10 @@
     if (changed.length) map.setStateOwners(changed);
     game.onOwners((list, to, prev) => { map.setStateOwners(list.map((s, i) => [s.index, to, prev[i], ws0Owner.get(s.index), prev[i] >= 0 && !game.nations[prev[i]].states.length])); paintBuildMap(); });
     const p = game.player;
+    ideology1936.clear();
+    game.nations.forEach((n, i) => ideology1936.set(i, (window.PP_STARTS?.["1936"]?.nations?.[n.tag]?.ideology) || (WM.info && WM.info[i] && WM.info[i].ideology) || n.ideology));
+    game.nations.forEach(n => { if (n.ideology !== ideology1936.get(n.id) && n.states.length) map.setNationColour(n.id, window.PPFlags.tint(n.color, n.ideology)); });
+    paintPlayerFlag();
     $("c-name").textContent = p.fullName;
     $("c-plate").title = p.fullName;
     $("c-tag").textContent = p.tag;
@@ -178,6 +196,8 @@
     $("sp-no").textContent = String(s.id).padStart(3, "0");
     $("sp-printed").textContent = "Dispatched " + dispatchTime();
     $("sp-owner").textContent = owner ? owner.fullName : "Unowned";
+    const spFlag = owner && window.PPFlags && window.PPFlags.paint($("sp-flag"), owner.id, owner.ideology, 1);
+    $("sp-owner").parentElement.classList.toggle("has-flag", !!spFlag);
     $("sp-owner").style.setProperty("--c", owner ? owner.color : "#555");
     $("sp-cat").textContent = CATEGORY(s.category);
     $("sp-pop").textContent = s.manpower ? big(s.manpower) : "-";
@@ -461,6 +481,8 @@
     if (box.hidden) { eventWasPaused = game.paused; setPaused(true); }
     $("ev-kicker").textContent = (p.from !== undefined && p.from !== game.player.id ? "From " + game.nations[p.from].name + " — " : "") + game.clock.label().replace(/^\d\d:00, /, "");
     $("ev-use").setAttribute("href", "#" + (ev.picture || "f-flag"));
+    const sender = p.from !== undefined && p.from !== game.player.id ? game.nations[p.from] : null;
+    if (!(sender && window.PPFlags && window.PPFlags.paint($("ev-flag"), sender.id, sender.ideology, 1))) $("ev-flag").hidden = true;
     $("ev-title").textContent = ev.title;
     $("ev-text").textContent = ev.text;
     const opts = $("ev-opts");
@@ -1039,7 +1061,7 @@
       const q = new URLSearchParams(location.search);
       if (q.has("build") || q.has("state") || q.has("research") || q.has("focus")) { $("c-news").hidden = true; setInert(false); } // screenshots of the map, not the paper
       // ?act=GER,annex,AUS - make a diplomatic action happen (testing the map and the news)
-      for (const v of q.getAll("act")) { const [by, type, target] = v.split(","); const n = game.nations.find(x => x.tag === by); if (n) game.doAction({ type, target }, { root: n.id }); }
+      for (const v of q.getAll("act")) { const [by, type, target] = v.split(","); const n = game.nations.find(x => x.tag === by); if (n) game.doAction({ type, target, ideology: target }, { root: n.id }); }
       if (q.has("days")) for (let d = 0, n = Number(q.get("days")) || 0; d < n; d++) game.clock.advanceHours(24); // see a later date (AI focuses, built factories)
       if (q.has("laws")) { $("c-news").hidden = true; setInert(false); setLawsTab(true); const t = q.get("laws") && document.querySelector('[data-law="' + q.get("laws") + '"]'); if (t) t.dispatchEvent(new Event("mouseenter")); }
       if (q.has("focus")) { const id = q.get("focus"); if (id) game.startFocus(id); setFocusTab(true); }

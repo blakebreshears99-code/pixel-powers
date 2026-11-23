@@ -194,6 +194,8 @@ def main(hoi4):
         info.append({
             "tag": tag, "fullName": cloc.get(tag + "_" + (party.group(1) if party else "neutrality")) or cloc.get(tag) or name,
             "ideology": ideology, "capital": num(top, "capital", int),
+            # the country's name under each kind of government (HOI4 localisation), e.g. a communist "German Democratic Republic"
+            "names": {i: cloc.get(tag + "_" + suf) for i, suf in (("fascist", "fascism"), ("democratic", "democratic"), ("communist", "communism"), ("nonaligned", "neutrality")) if cloc.get(tag + "_" + suf)},
             "stability": num(top, "set_stability", float, 0.5), "warSupport": num(top, "set_war_support", float, 0.5),
             "researchSlots": num(top, "set_research_slots", int, 3),
             # 1936 totals from the nation's states, so nation select shows the same numbers as the campaign
@@ -201,6 +203,26 @@ def main(hoi4):
             "mil": sum(x["mil"] for x in state_info.values() if x["owner"] == tag),
             "population": sum(x["manpower"] for x in state_info.values() if x["owner"] == tag),
         })
+
+    # ---- flags: one sprite sheet, a row per nation, a column per ideology (from gfx/flags, your install) ----
+    # pixelated: shrunk to 22x14 (box filter keeps the colours honest) and reduced to 12 colours each,
+    # then shown scaled up with crisp pixels like the rest of the game
+    FLAG_W, FLAG_H, FLAG_IDEO = 22, 14, [("fascist", "fascism"), ("democratic", "democratic"), ("communist", "communism"), ("nonaligned", "neutrality")]
+    sheet = Image.new("RGBA", (FLAG_W * len(FLAG_IDEO), FLAG_H * len(nations)), (0, 0, 0, 0))
+    found = 0
+    for row, (name, col, tag) in enumerate(nations):
+        for c, (_, suffix) in enumerate(FLAG_IDEO):
+            f = D / "gfx/flags" / f"{tag}_{suffix}.tga"
+            if not f.exists(): f = D / "gfx/flags" / f"{tag}.tga"
+            if not f.exists(): continue
+            try:
+                im = Image.open(f).convert("RGB").resize((FLAG_W, FLAG_H), Image.BOX)
+                im = im.quantize(colors=12, method=Image.Quantize.MEDIANCUT).convert("RGBA")
+            except OSError:
+                continue
+            sheet.paste(im, (c * FLAG_W, row * FLAG_H)); found += 1
+    sheet.save(OUT / "flags.png", optimize=True)
+    print(f"flags: {found} of {len(nations) * len(FLAG_IDEO)}")
 
     # ---- grids ----
     kind_land = np.zeros(max_id, bool)
@@ -255,6 +277,8 @@ def main(hoi4):
         f"  // per nation (same order): 1936 politics from history/countries\n"
         f"  info: {json.dumps(info)},\n"
         f"  // states: index (1-based into states) on a half-resolution grid (stateScale 2), as uint16 runs [value, count]\n"
+        f"  // flags: sprite sheet, row = nation index, column = ideology\n"
+        f"  flags: {{ file: \"local/hoi4/flags.png\", w: {FLAG_W}, h: {FLAG_H}, cols: {json.dumps([i for i, _ in FLAG_IDEO])} }},\n"
         f"  tiles: {{ w: {bw.TILE_W}, h: {bw.TILE_H}, cols: {-(-W // bw.TILE_W)}, rows: {-(-H // bw.TILE_H)}, overview: {bw.OVERVIEW}, base: \"local/hoi4/map/\" }},\n"
         "};\n"
     )

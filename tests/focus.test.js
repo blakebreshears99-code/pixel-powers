@@ -41,6 +41,7 @@ const data = {
     GER: [
       { id: "g1", name: "Plan", days: 1, x: 0, y: 0, branch: "economy", reward: { mil: 3, civ: 1, researchSlot: 1, removeSpirit: "slump", spirit: { id: "boom", name: "Boom", modifiers: { civOutput: 0.1 } }, ideology: "democratic", tech: ["tools_1"] }, modifiers: { ppPerDay: 0.5 } },
       { id: "g2", name: "Coup", days: 1, x: 1, y: 0, branch: "political", path: "monarchist", actions: [{ type: "annex", target: "POL" }] },
+      { id: "g3", name: "Party rule", days: 1, x: 2, y: 0, branch: "political", path: "fascist" },
     ],
     GENERIC: [{ id: "gen", name: "Generic", days: 1, x: 0, y: 0, branch: "industry", reward: { infra: 1 } }],
   },
@@ -89,7 +90,7 @@ for (let seed = 1; seed <= 40; seed++) {
   const a = createGame({ map, states: states.map(s => ({ ...s })), start: START, player: 1, focusData: data, historicalAI: false, seed });
   if (a.pathOf(0).path === "monarchist") alt++;
 }
-assert.ok(alt > 5 && alt < 35, "with historical AI off, alternatives happen sometimes (" + alt + "/40)");
+assert.ok(alt > 10 && alt < 30, "with historical AI off, every path is a fair pick (" + alt + "/40 monarchist of 2 paths)");
 
 // ---- the real data: every tree loads and the AI can follow every nation's history ----
 const trees = Object.keys(DATA.trees);

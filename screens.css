@@ -1407,3 +1407,16 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 .lt-days { color: #b9ab88; font-size: 11px; }
 .lt-req { margin: 0; color: #cfc4a8; font-size: 11px; }
 #campaign [data-speed].turbo { background: #a1271d !important; color: #fff !important; box-shadow: 0 0 0 2px #e8c878; }
+
+/* ---- pixel flags (sprite sheet from your HOI4 import) ---- */
+.flag { display: inline-block; flex: none; background-repeat: no-repeat; image-rendering: pixelated; image-rendering: crisp-edges;
+  box-shadow: 0 0 0 2px #1a140c, 2px 2px 0 2px rgba(0,0,0,0.35); }
+.flag[hidden] { display: none; }
+.cflag.has-flag { background: #1a140c; }
+.cflag.has-flag #c-tag { display: none; }
+.cflag.has-flag .flag { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); }
+.plate.has-flag { background: transparent; border-color: transparent; box-shadow: none; }
+.plate.has-flag #card-tag { display: none; }
+.cstate .owner.has-flag::before, .sheet .owner.has-flag::before { display: none; }
+.owner .flag { margin-right: 6px; vertical-align: -3px; box-shadow: 0 0 0 1px #1a140c; }
+.ev-kicker .flag { margin-right: 6px; vertical-align: -3px; box-shadow: 0 0 0 1px #1a140c; }

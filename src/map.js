@@ -277,6 +277,64 @@
       }
       return c;
     }
+    // Repaint the land in a region from the current owners (and colour overrides) with the painter's formula.
+    // Pixels whose owner, neighbours and colour are unchanged stay transparent (the tile shows through).
+    // alsoNation: a nation whose every pixel is repainted (its colour changed).
+    function repaintRegion(px0, py0, pw, ph, alsoNation) {
+      const gen = patchGen, need = [];
+      for (let r = Math.floor(py0 / T.h); r <= Math.floor((py0 + ph - 1) / T.h); r++)
+        for (let c = Math.floor(px0 / T.w); c <= Math.floor((px0 + pw - 1) / T.w); c++) need.push([c, r]);
+      Promise.all(need.map(([c, r]) => new Promise(res => {
+        tile(c, r); const im = tiles[r * T.cols + c];
+        if (!im) return res(null);
+        if (im.complete && im.naturalWidth) return res(im);
+        im.addEventListener("load", () => res(im), { once: true }); im.addEventListener("error", () => res(null), { once: true });
+      }))).then(imgs => {
+        if (destroyed || gen !== patchGen) return;
+        const cv = document.createElement("canvas"); cv.width = pw; cv.height = ph;
+        const g = cv.getContext("2d", { willReadFrequently: true });
+        need.forEach(([c, r], i) => { if (imgs[i]) g.drawImage(imgs[i], c * T.w - px0, r * T.h - py0); });
+        const img = g.getImageData(0, 0, pw, ph), d = img.data;
+        const at = (x, y) => owner[Math.min(H - 1, Math.max(0, y)) * W + ((x % W) + W) % W];
+        const at0 = (x, y) => owner0[Math.min(H - 1, Math.max(0, y)) * W + ((x % W) + W) % W];
+        for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
+          const xx = x + px0, yy = y + py0, k = yy * W + xx, i = (y * pw + x) * 4, o = owner[k], o0 = owner0[k];
+          if (o < 0 || o0 < 0) { d[i + 3] = 0; continue; }
+          const ns = [at(xx + 1, yy), at(xx - 1, yy), at(xx, yy + 1), at(xx, yy - 1)];
+          const ns0 = [at0(xx + 1, yy), at0(xx - 1, yy), at0(xx, yy + 1), at0(xx, yy - 1)];
+          if (o !== alsoNation && o === o0 && !colourOverride.has(o) && ns.every((v, j) => v === ns0[j])) { d[i + 3] = 0; continue; }
+          const g0 = grainAt(xx, yy) * 3, base0 = toned(o0);
+          // the original painter's line class here, from the tile's brightness
+          const lum = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+          const lum0 = ((base0[0] + g0) * 299 + (base0[1] + g0) * 587 + (base0[2] + g0) * 114) / 1000;
+          const k0 = lum / Math.max(1, lum0);
+          const wasBorder = ns0.some(v => v >= 0 && v !== o0);
+          let kk;
+          if (ns.some(v => v === -1)) kk = PAINT_K.coast;
+          else if (ns.some(v => v >= 0 && v !== o)) kk = PAINT_K.border;
+          else if (wasBorder) kk = PAINT_K.state;          // an old frontier inside one owner: a state line
+          else if (k0 < (PAINT_K.state + PAINT_K.province) / 2) kk = PAINT_K.state;
+          else if (k0 < (PAINT_K.province + 1) / 2) kk = PAINT_K.province;
+          else kk = 1;
+          const c = tonedNow(o);
+          d[i] = Math.max(0, Math.min(255, (c[0] + g0) * kk)); d[i + 1] = Math.max(0, Math.min(255, (c[1] + g0) * kk)); d[i + 2] = Math.max(0, Math.min(255, (c[2] + g0) * kk)); d[i + 3] = 255;
+        }
+        g.putImageData(img, 0, 0);
+        ownerPatches.push({ canvas: cv, x: px0, y: py0 });
+        force = true; draw();
+      });
+    }
+    const colourOverride = new Map(); // nation id -> "#rrggbb" (a new government's colour)
+    function tonedNow(id) {
+      if (!colourOverride.has(id)) return toned(id);
+      let c = tonedCache.get("now" + id);
+      if (!c) {
+        const n = parseInt(colourOverride.get(id).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, grey = (r + g + b) / 3;
+        c = [r * 0.88 + grey * 0.12, g * 0.88 + grey * 0.12, b * 0.88 + grey * 0.12];
+        tonedCache.set("now" + id, c);
+      }
+      return c;
+    }
     // the painter's grain: -1, 0 or 1 per 2x2 block (same integer hash)
     function grainAt(x, y) {
       const bx = x >> 1, by = y >> 1;
@@ -728,7 +786,7 @@
         if (!stateGrid) return;
         if (!changes) { // a new campaign: the 1936 borders again
           if (!ownerPatches.length && !ownerDirty) return;
-          ownerPatches = []; ownerDirty = false; patchGen++; owner.set(decodeOwner());
+          ownerPatches = []; ownerDirty = false; patchGen++; owner.set(decodeOwner()); colourOverride.clear(); tonedCache.clear();
           centreCache.clear(); areas = null; names = buildNames(owner); force = true; draw(); return;
         }
         if (!changes.length) return;
@@ -761,51 +819,20 @@
         }
         centreCache.clear(); areas = null;
         names = buildNames(owner);
-        const gen = patchGen;
-        const need = [];
-        for (let r = Math.floor(py0 / T.h); r <= Math.floor((py0 + ph - 1) / T.h); r++)
-          for (let c = Math.floor(px0 / T.w); c <= Math.floor((px0 + pw - 1) / T.w); c++) need.push([c, r]);
-        Promise.all(need.map(([c, r]) => new Promise(res => {
-          tile(c, r); const im = tiles[r * T.cols + c];
-          if (!im) return res(null);
-          if (im.complete && im.naturalWidth) return res(im);
-          im.addEventListener("load", () => res(im), { once: true }); im.addEventListener("error", () => res(null), { once: true });
-        }))).then(imgs => {
-          if (destroyed || gen !== patchGen) return;
-          const cv = document.createElement("canvas"); cv.width = pw; cv.height = ph;
-          const g = cv.getContext("2d", { willReadFrequently: true });
-          need.forEach(([c, r], i) => { if (imgs[i]) g.drawImage(imgs[i], c * T.w - px0, r * T.h - py0); });
-          const img = g.getImageData(0, 0, pw, ph), d = img.data;
-          const at = (x, y) => owner[Math.min(H - 1, Math.max(0, y)) * W + ((x % W) + W) % W];
-          for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
-            const xx = x + px0, yy = y + py0, k = yy * W + xx, i = (y * pw + x) * 4, o = owner[k];
-            const o0 = owner0[k];
-            // only land whose surroundings changed: a pixel that is, or touches, a changed one
-            if (o < 0 || o0 < 0) { d[i + 3] = 0; continue; }
-            const ns = [at(xx + 1, yy), at(xx - 1, yy), at(xx, yy + 1), at(xx, yy - 1)];
-            const ns0 = [owner0[k + 1], owner0[k - 1], owner0[Math.min(H - 1, yy + 1) * W + xx], owner0[Math.max(0, yy - 1) * W + xx]];
-            if (o === o0 && ns.every((v, j) => v === ns0[j])) { d[i + 3] = 0; continue; } // untouched: keep the tile
-            const g0 = grainAt(xx, yy) * 3, base0 = toned(o0);
-            // what the original painter did here (the line class), from the tile's brightness
-            const lum = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
-            const lum0 = ((base0[0] + g0) * 299 + (base0[1] + g0) * 587 + (base0[2] + g0) * 114) / 1000;
-            const k0 = lum / Math.max(1, lum0);
-            let kk;
-            const wasBorder = ns0.some(v => v >= 0 && v !== o0);
-            if (ns.some(v => v === -1)) kk = PAINT_K.coast;                   // coast
-            else if (ns.some(v => v >= 0 && v !== o)) kk = PAINT_K.border;      // a country border now
-            else if (wasBorder) kk = PAINT_K.state;                             // an old frontier inside one owner: a state line (2 px, like the others)
-            else if (k0 < (PAINT_K.state + PAINT_K.province) / 2) kk = PAINT_K.state;
-            else if (k0 < (PAINT_K.province + 1) / 2) kk = PAINT_K.province;
-            else kk = 1;
-            const c = toned(o);
-            d[i] = Math.max(0, Math.min(255, (c[0] + g0) * kk)); d[i + 1] = Math.max(0, Math.min(255, (c[1] + g0) * kk)); d[i + 2] = Math.max(0, Math.min(255, (c[2] + g0) * kk)); d[i + 3] = 255;
-          }
-          g.putImageData(img, 0, 0);
-          ownerPatches.push({ canvas: cv, x: px0, y: py0 });
-          force = true; draw();
-        });
+        repaintRegion(px0, py0, pw, ph, -1);
         force = true; draw();
+      },
+      // A government change: the nation's land in a new colour (null = its own again), repainted like annexed land
+      setNationColour(id, hex) {
+        if (!stateGrid || id < 0) return;
+        if (hex) colourOverride.set(id, hex); else if (colourOverride.has(id)) colourOverride.delete(id); else return;
+        tonedCache.delete("now" + id);
+        if (!owner0) owner0 = decodeOwner();
+        ownerDirty = true;
+        let x0 = W, x1 = -1, y0 = H, y1 = -1;
+        for (let y = 0; y < H; y++) { const row = y * W; for (let x = 0; x < W; x++) if (owner[row + x] === id) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } }
+        if (x1 < 0) return;
+        repaintRegion(x0, y0, x1 - x0 + 1, y1 - y0 + 1, id);
       },
       setStateOverlay(colours) {
         stateOverlay = colours && stateGrid ? makeOverlay(colours) : null;

@@ -1,0 +1,27 @@
+// Pixel flags: one sprite sheet from your own HOI4 install (tools/import_hoi4.py), a row per nation and a
+// column per ideology. paint(el, nationIndex, ideology, scale) sizes el to the flag and draws it with crisp
+// pixels; it returns false (and leaves el empty) on maps without flags, so callers keep their colour plate.
+(function () {
+  const IDEO_COLOUR = { fascist: "#5a4632", democratic: "#3a6fc0", communist: "#b02a24", nonaligned: "#8a8070" };
+  function paint(el, id, ideology, scale = 3) {
+    const WM = window.WORLDMAP, F = WM && WM.flags;
+    if (!el) return false;
+    if (!F || id == null || id < 0) { el.hidden = true; el.style.backgroundImage = ""; return false; }
+    const col = Math.max(0, F.cols.indexOf(ideology));
+    el.hidden = false;
+    el.style.width = F.w * scale + "px"; el.style.height = F.h * scale + "px";
+    el.style.backgroundImage = "url(" + F.file + ")";
+    el.style.backgroundSize = F.cols.length * F.w * scale + "px " + WM.nations.length * F.h * scale + "px";
+    el.style.backgroundPosition = -col * F.w * scale + "px " + -id * F.h * scale + "px";
+    el.title = (WM.nations[id] || [])[0] || "";
+    return true;
+  }
+  // a nation's map colour under a new government: its own colour pulled 40% toward the ideology's
+  function tint(hex, ideology) {
+    const t = IDEO_COLOUR[ideology]; if (!t) return hex;
+    const a = parseInt(hex.slice(1), 16), b = parseInt(t.slice(1), 16), mix = (x, y) => Math.round(x * 0.6 + y * 0.4);
+    const r = mix((a >> 16) & 255, (b >> 16) & 255), g = mix((a >> 8) & 255, (b >> 8) & 255), bl = mix(a & 255, b & 255);
+    return "#" + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
+  }
+  window.PPFlags = { paint, tint, has: () => !!(window.WORLDMAP && window.WORLDMAP.flags) };
+})();
