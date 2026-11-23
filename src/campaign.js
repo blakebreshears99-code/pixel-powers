@@ -37,7 +37,7 @@
     try { ws = await loadStates(); } catch (e) { console.error(e); app.toast("State data failed to load - reload and try again."); return; }
     map.loadStates(ws);
     const start = (window.PP_STARTS || {})["1936"];
-    setup(window.PPGame.createGame({ map: WM, states: ws.states, start, player: nationId, estimate: app.estimate, difficulty, custom, historicalAI }));
+    setup(window.PPGame.createGame({ map: WM, states: ws.states, world: ws, start, player: nationId, estimate: app.estimate, difficulty, custom, historicalAI }));
     slot = -1;
     app.show("campaign");
     showNewspaper();
@@ -108,6 +108,18 @@
     map.setStateOwners(null);
     const changed = game.states.filter(s => { const o = ws0Owner.get(s.index); return o !== undefined && o !== s.owner; }).map(s => { const o = ws0Owner.get(s.index); return [s.index, s.owner, o, o, o >= 0 && !game.nations[o].states.length]; });
     if (changed.length) map.setStateOwners(changed);
+    selected.clear(); unitsSig = ""; occupied.clear();
+    if (game.army) {
+      for (const s of game.states) { const c = game.army.ctrlOf(s.index); if (c !== s.owner && c >= 0) occupied.set(s.index, [c, s.owner]); }
+      game.army.on("occupy", (i, to, prev) => {
+        occupied.set(i, [to, occupied.has(i) ? occupied.get(i)[1] : prev]);
+        const me = game.player.id, s = game.states[i - 1];
+        if (to === me && s.owner !== me) telegram("Our troops take " + s.name);
+        else if (prev === me && to !== me && to >= 0 && game.army.enemies(me, to)) telegram(s.name + " falls to " + game.nations[to].name);
+      });
+      game.army.on("battle", ev => { if (ev.type === "destroyed" && ev.division.owner === game.player.id) telegram(ev.division.name + " encircled and destroyed in " + stName(ev.state)); });
+      flushOccupation(); paintUnits();
+    }
     game.onOwners((list, to, prev) => { map.setStateOwners(list.map((s, i) => [s.index, to, prev[i], ws0Owner.get(s.index), prev[i] >= 0 && !game.nations[prev[i]].states.length])); paintBuildMap(); });
     const p = game.player;
     ideology1936.clear();
@@ -190,7 +202,7 @@
     rafId = requestAnimationFrame(frame);
   }
   let uiDirty = false;
-  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); }
+  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); if (selected.size) renderUnitsPanel(); }
   function run() { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && game && !game.paused) run(); });
 
@@ -447,7 +459,7 @@
     app.sfx.stamp?.(); renderProduction();
   });
   function setProdTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); closePanel(); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (armyOpen()) setArmyTab(false); closePanel(); }
     $("c-prod").hidden = !open;
     $("c-prod-tab").setAttribute("aria-pressed", String(open));
     if (open) { delete $("pd-lines").dataset.sig; renderProduction(); app.sfx.page?.(); }
@@ -534,7 +546,7 @@
   function setLawsTab(open) {
     hideLawTip();
     if (open && prodOpen()) setProdTab(false);
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); closePanel(); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); closePanel(); }
     $("c-laws").hidden = !open;
     $("c-laws-tab").setAttribute("aria-pressed", String(open));
     if (open) { renderLaws(); app.sfx.page?.(); }
@@ -598,7 +610,7 @@
   }
   function onDiplomacy(e) {
     const me = game.player.id, mine = e.actor === me || e.target === me || e.from === me;
-    const big = ["war", "annex", "puppet", "faction", "peace"].includes(e.type);
+    const big = ["war", "annex", "puppet", "faction", "peace", "capitulate"].includes(e.type);
     if (big || mine) {
       recentNews.unshift(e.text.toUpperCase()); recentNews.length = Math.min(recentNews.length, 8);
       app.setHeadlines(recentNews, "World wire");
@@ -809,7 +821,7 @@
   function setFocusTab(open) {
     hideLawTip();
     if (open && prodOpen()) setProdTab(false);
-    if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); closePanel(); }
+    if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); closePanel(); }
     $("c-focus").hidden = !open;
     $("c-focus-tab").setAttribute("aria-pressed", String(open));
     if (open) {
@@ -973,7 +985,7 @@
     let ws;
     try { ws = await loadStates(); } catch (e) { app.toast("State data failed to load - reload and try again."); return; }
     try {
-      const { game: g } = window.PPGame.loadGame(s.text, { map: WM, states: ws.states, starts: window.PP_STARTS || {}, estimate: app.estimate });
+      const { game: g } = window.PPGame.loadGame(s.text, { map: WM, states: ws.states, world: ws, starts: window.PP_STARTS || {}, estimate: app.estimate });
       map.loadStates(ws);
       setup(g);
       slot = i;
@@ -1015,6 +1027,189 @@
     map?.setStateHighlight(0);
   }
 
+  // ---------- army: counters on the map, selected divisions, orders, the War Office ----------
+  const selected = new Set(); // the player's selected division ids
+  const armyOpen = () => !$("c-army").hidden;
+  const colourOf = id => { const n = game.nations[id]; if (!n) return "#888"; return n.ideology !== ideology1936.get(n.id) ? window.PPFlags.tint(n.color, n.ideology) : n.color; };
+  const avg = (list, f) => list.length ? list.reduce((a, x) => a + f(x), 0) / list.length : 0;
+  const stName = i => (game.states[i - 1] || {}).name || "?";
+  let unitsSig = "";
+  function paintUnits() {
+    if (!game || !game.army) return;
+    const A = game.army, me = game.player.id;
+    for (const id of [...selected]) if (!A.byId(id)) selected.delete(id); // lost in battle
+    const byState = new Map();
+    for (const d of A.divisions) {
+      if (!byState.has(d.state)) byState.set(d.state, new Map());
+      const m = byState.get(d.state); if (!m.has(d.owner)) m.set(d.owner, []); m.get(d.owner).push(d);
+    }
+    const units = [];
+    // routes first (drawn under the counters)
+    for (const d of A.divisions) if (d.owner === me && d.path.length) {
+      const pts = [d.state, ...d.path].map(i => map.stateCentre(i)).filter(Boolean);
+      if (pts.length > 1) units.push({ lon: pts[0][0], lat: pts[0][1], groups: [], path: pts, sel: selected.has(d.id) });
+    }
+    for (const [st, owners] of byState) {
+      const c = map.stateCentre(st); if (!c) continue;
+      const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me)).map(([o, ds]) => ({
+        key: st + ":" + o, colour: colourOf(o), n: ds.length, mine: o === me, sel: ds.some(d => selected.has(d.id)), training: ds.every(d => d.train),
+        org: Math.round(avg(ds, d => d.org / (A.stats(d).maxOrg || 1)) * 20) / 20, str: Math.round(avg(ds, d => d.men / A.TEMPLATES[d.tpl].men * A.fillOf(d)) * 20) / 20 }));
+      units.push({ lon: c[0], lat: c[1], groups });
+    }
+    for (const [st, b] of A.battles) {
+      const c = map.stateCentre(st), a = A.byId(b.attackers[0]); if (!c || !a) continue;
+      units.push({ lon: c[0], lat: c[1], groups: [], battle: Math.round((b.share ?? 0.5) * 20) / 20, attColour: colourOf(a.owner), defColour: colourOf(A.ctrlOf(st)) });
+    }
+    const sig = JSON.stringify(units);
+    if (sig === unitsSig) return;
+    unitsSig = sig; map.setUnits(units);
+  }
+  // land changing hands in a war: repaint the state in its occupier's colours (batched once a day)
+  const occupied = new Map();
+  function flushOccupation() {
+    if (!occupied.size) return;
+    map.setStateOwners([...occupied].map(([i, [to, prev]]) => [i, to, prev, ws0Owner.get(i), false]));
+    occupied.clear(); paintBuildMap();
+  }
+  function divisionStatus(d) {
+    const A = game.army;
+    if (d.train) return "Training - " + d.train + " days left";
+    if (d.auto && !game.atWar(d.owner)) return "Under the generals - waiting for war";
+    if (d.retreat) return "Falling back";
+    const b = A.battleOf(d);
+    if (b) return (b === d.state ? "Defending " : "Attacking ") + stName(b);
+    if (d.path.length) {
+      let days = 0, from = d.state;
+      d.path.forEach((j, k) => { days += A.travelDays(d, from, j) * (k ? 1 : 1 - (d.prog || 0)); from = j; });
+      return "Moving to " + stName(d.path[d.path.length - 1]) + " (~" + Math.max(1, Math.round(days)) + " days)";
+    }
+    return "Holding " + stName(d.state) + (A.supplyOf(d) < 0.7 ? " - short of supply" : "");
+  }
+  const FAM_SHORT = { infantry_equipment: "Rifles", artillery: "Guns", anti_tank: "AT guns", anti_air: "AA guns", truck: "Lorries", light_tank: "Light tanks", medium_tank: "Medium tanks", heavy_tank: "Heavy tanks" };
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // one division as a card: bars, and (in detail) the equipment it holds model by model - old and new side by side
+  function divisionCard(d, detail) {
+    const A = game.army, T = A.TEMPLATES[d.tpl], s = A.stats(d);
+    const li = document.createElement("li");
+    li.className = "ar-div"; li.dataset.id = d.id;
+    const org = Math.round(d.org / (s.maxOrg || 1) * 100), men = Math.round(d.men / T.men * 100), fill = Math.round(A.fillOf(d) * 100);
+    let eq = "";
+    if (detail) {
+      const e = A.equipmentOf(d);
+      eq = '<ul class="ar-eq">' + Object.entries(e).map(([f, v]) => {
+        const last = v.models.length > 1 ? v.models[v.models.length - 1][0] : null;
+        const parts = v.models.map(([id, n]) => '<span class="ar-m' + (id === last ? " old" : "") + '">' + esc((game.equipById.get(id) || {}).name || id) + " <b>" + Math.round(n) + "</b></span>").join("");
+        return '<li><svg class="ic" aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg><b class="ar-f">' + (FAM_SHORT[f] || f) + " " + Math.round(v.have) + "/" + v.need + "</b>" + (parts || '<span class="ar-m none">none</span>') + "</li>";
+      }).join("") + "</ul>";
+    }
+    li.innerHTML = '<div class="ar-top"><b class="ar-name"></b><span class="ar-tpl"></span></div><p class="ar-st"></p>'
+      + '<div class="ar-bars"><span title="Organisation ' + org + '%"><i class="ar-bar org"><b style="width:' + org + '%"></b></i>Org</span>'
+      + '<span title="Men ' + men + '%"><i class="ar-bar men"><b style="width:' + men + '%"></b></i>Men</span>'
+      + '<span title="Equipment ' + fill + '%"><i class="ar-bar eqp"><b style="width:' + fill + '%"></b></i>Kit</span></div>'
+      + (detail ? '<p class="ar-stats">Soft ' + s.soft.toFixed(0) + " · Hard " + s.hard.toFixed(1) + " · Defence " + s.defense.toFixed(0) + " · Breakthrough " + s.breakthrough.toFixed(0) + (s.armour ? " · Armour " + s.armour.toFixed(0) : "") + " · " + s.speed.toFixed(0) + " km/h</p>" : "") + eq;
+    li.querySelector(".ar-name").textContent = d.name;
+    li.querySelector(".ar-tpl").textContent = T.name;
+    li.querySelector(".ar-st").textContent = divisionStatus(d);
+    return li;
+  }
+  function renderUnitsPanel() {
+    const box = $("c-units");
+    if (!game || !selected.size) { box.hidden = true; return; }
+    const list = [...selected].map(id => game.army.byId(id)).filter(Boolean);
+    if (!list.length) { selected.clear(); box.hidden = true; return; }
+    box.hidden = false;
+    $("un-h").textContent = list.length === 1 ? list[0].name : list.length + " divisions";
+    const auto = list.every(d => d.auto);
+    $("un-auto").setAttribute("aria-pressed", String(auto)); $("un-auto").classList.toggle("on", auto);
+    const ul = $("un-list"); ul.textContent = "";
+    for (const d of list.slice(0, 12)) ul.appendChild(divisionCard(d, list.length <= 3));
+    if (list.length > 12) { const li = document.createElement("li"); li.className = "pd-empty"; li.textContent = "+ " + (list.length - 12) + " more"; ul.appendChild(li); }
+  }
+  function selectAt(st, add) {
+    const mine = game.army.divisions.filter(d => d.owner === game.player.id && d.state === st);
+    if (!add) selected.clear();
+    const allIn = mine.every(d => selected.has(d.id));
+    for (const d of mine) { if (add && allIn) selected.delete(d.id); else selected.add(d.id); }
+    closePanel(); app.sfx.click?.();
+    renderUnitsPanel(); paintUnits();
+  }
+  function clearSelection() { selected.clear(); renderUnitsPanel(); paintUnits(); }
+  function orderTo(index) {
+    const list = [...selected].map(id => game.army.byId(id)).filter(Boolean);
+    let ok = 0, days = 0, why = "";
+    for (const d of list) { const r = game.army.order(d, index); if (r.ok) { ok++; days = Math.max(days, r.days); d.auto = false; } else why = r.why; }
+    if (ok) { app.sfx.stamp?.(); telegram((ok === 1 ? "1 division" : ok + " divisions") + " ordered to " + stName(index) + (days ? " - about " + days + " days" : "")); }
+    else if (why) telegram(why);
+    renderUnitsPanel(); paintUnits();
+  }
+  $("un-close").addEventListener("click", clearSelection);
+  $("un-auto").addEventListener("click", () => {
+    const list = [...selected].map(id => game.army.byId(id)).filter(Boolean), on = !list.every(d => d.auto);
+    for (const d of list) d.auto = on;
+    telegram(on ? list.length + " divisions under the generals - they hold and attack the fronts in war" : "You command them again");
+    renderUnitsPanel();
+  });
+  $("un-stop").addEventListener("click", () => { for (const id of selected) { const d = game.army.byId(id); if (d && !d.retreat) { d.path = []; d.prog = 0; } } renderUnitsPanel(); paintUnits(); });
+
+  // the War Office: train divisions, see the whole army
+  function trainWhere() {
+    const s = selectedState && game.states[selectedState - 1];
+    if (s && s.owner === game.player.id && game.army.ctrlOf(s.index) === game.player.id) return s.index;
+    return game.army.capitalNow(game.player.id);
+  }
+  function renderArmy() {
+    if (!game || !armyOpen()) return;
+    const A = game.army, me = game.player.id, mine = A.divisions.filter(d => d.owner === me);
+    $("ar-sum").innerHTML = icn("i-man") + " <b>" + mine.length + "</b> divisions · <b>" + big(A.menIn(me)) + "</b> men · <b>" + big(A.manpowerFree(me)) + "</b> free manpower";
+    const where = trainWhere();
+    $("ar-where").textContent = where ? "New divisions train in " + stName(where) + (selectedState && where === selectedState ? "" : " (open one of your states on the map to train there)") : "You have no state to train in";
+    const st = game.player.stockpile, stockOf = f => (A.modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
+    const tb = $("ar-tpls"), sig = Object.keys(A.TEMPLATES).map(k => k + Object.entries(A.TEMPLATES[k].need).map(([f, n]) => Math.floor(stockOf(f) / Math.max(1, n / 4))).join(".")).join() + "|" + Math.floor(A.manpowerFree(me) / 5000);
+    if (tb.dataset.sig !== sig) {
+      tb.dataset.sig = sig; tb.textContent = "";
+      for (const [k, T] of Object.entries(A.TEMPLATES)) {
+        const li = document.createElement("li"); li.className = "ar-tpl-card";
+        const bats = Object.entries(T.battalions).map(([b, c]) => c + " " + A.BATTALIONS[b].name.toLowerCase()).join(", ");
+        const needs = Object.entries(T.need).map(([f, n]) => '<span class="' + (stockOf(f) >= n ? "ok" : "short") + '">' + (FAM_SHORT[f] || f) + " " + n + " <i>(" + Math.floor(stockOf(f)).toLocaleString("en-GB") + " in stock)</i></span>").join("");
+        li.innerHTML = '<div><b class="ar-name"></b><p class="ar-bats"></p><p class="ar-needs">' + needs + '</p></div><div class="ar-train"><span>' + Math.round(T.men / 100) / 10 + 'K men</span><button type="button" class="ds-btn">Train</button></div>';
+        li.querySelector(".ar-name").textContent = T.name; li.querySelector(".ar-bats").textContent = bats + " · width " + T.width;
+        li.querySelector("button").addEventListener("click", () => {
+          const r = game.army.recruit(me, k, trainWhere());
+          if (!r.ok) { telegram(r.why); return; }
+          app.sfx.stamp?.(); telegram(T.name + " training in " + stName(r.division.state) + " - ready in 60 days");
+          delete $("ar-list").dataset.sig; renderArmy(); paintUnits();
+        });
+        tb.appendChild(li);
+      }
+    }
+    const ul = $("ar-list"), lsig = mine.map(d => d.id + ":" + d.state + ":" + d.path.length + ":" + d.train + ":" + Math.round(d.org) + ":" + Math.round(d.men / 100) + ":" + Math.round(A.fillOf(d) * 50) + ":" + A.battleOf(d)).join();
+    if (ul.dataset.sig === lsig) return;
+    ul.dataset.sig = lsig; ul.textContent = "";
+    for (const d of mine) {
+      const li = divisionCard(d, false); li.tabIndex = 0; li.title = "Select on the map";
+      const pick = () => { selected.clear(); selected.add(d.id); renderUnitsPanel(); paintUnits(); const c = map.stateCentre(d.state); if (c) map.panTo(c[0], c[1]); };
+      li.addEventListener("click", pick); li.addEventListener("keydown", e => { if (e.key === "Enter") pick(); });
+      ul.appendChild(li);
+    }
+    if (!mine.length) ul.innerHTML = '<li class="pd-empty">No divisions. Train one above.</li>';
+  }
+  function setArmyTab(open) {
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); }
+    $("c-army").hidden = !open;
+    $("c-army-tab").setAttribute("aria-pressed", String(open));
+    if (open) { delete $("ar-tpls").dataset.sig; delete $("ar-list").dataset.sig; $("ar-all").textContent = game.army.divisions.some(d => d.owner === game.player.id) && game.army.divisions.filter(d => d.owner === game.player.id).every(d => d.auto) ? "Take back command" : "All to the generals"; renderArmy(); app.sfx.page?.(); }
+  }
+  $("c-army-tab").addEventListener("click", () => setArmyTab(!armyOpen()));
+  $("ar-all").addEventListener("click", () => {
+    const mine = game.army.divisions.filter(d => d.owner === game.player.id), on = !mine.every(d => d.auto);
+    for (const d of mine) d.auto = on;
+    telegram(on ? "The generals take command of all " + mine.length + " divisions" : "You command the army again");
+    $("ar-all").textContent = on ? "Take back command" : "All to the generals";
+    delete $("ar-list").dataset.sig; renderArmy();
+  });
+  $("ar-sel").addEventListener("click", () => { selected.clear(); for (const d of game.army.divisions) if (d.owner === game.player.id) selected.add(d.id); setArmyTab(false); renderUnitsPanel(); paintUnits(); });
+  $("ar-close").addEventListener("click", () => { setArmyTab(false); $("c-army-tab").focus(); });
+
   // ---------- map: tap a state, drag to pan ----------
   let drag = null;
   // mouse wheel / trackpad: zoom one step per notch, towards the cursor
@@ -1050,11 +1245,22 @@
     canvas.classList.remove("dragging");
     if (tap && e.type === "pointerup" && app.current === "campaign") {
       const index = map.stateAt(e.clientX, e.clientY);
+      const unit = !building() && map.unitAt(e.clientX, e.clientY);
+      if (unit && Number(unit.split(":")[1]) === game.player.id) { selectAt(Number(unit.split(":")[0]), e.shiftKey); return; }
+      if (selected.size && index && !building()) { orderTo(index); return; }
+      if (selected.size && !index) { clearSelection(); return; }
       if (building()) { if (index) buildAt(index); }
       else if (index) { app.sfx.click(); openPanel(index); } else closePanel();
     }
   };
   canvas.addEventListener("pointerup", endDrag);
+  // right-click (a two-finger tap on a touchpad) also gives the move order
+  canvas.addEventListener("contextmenu", e => {
+    if (app.current !== "campaign" || !game) return;
+    e.preventDefault();
+    const index = map.stateAt(e.clientX, e.clientY);
+    if (selected.size && index) orderTo(index);
+  });
   canvas.addEventListener("pointercancel", endDrag);
 
   // ---------- controls ----------
@@ -1092,6 +1298,8 @@
       if (!$("c-news").hidden) { $("np-go").click(); return; }
       if (!$("c-event").hidden) return; // an event needs an answer
       if (!$("c-leave").hidden) closeLeave();
+      else if (selected.size) clearSelection();
+      else if (armyOpen()) setArmyTab(false);
       else if (prodOpen()) setProdTab(false);
       else if (lawsOpen()) setLawsTab(false);
       else if (focusing()) setFocusTab(false);
@@ -1109,6 +1317,7 @@
     else if (e.key === "f" || e.key === "F") setFocusTab(!focusing());
     else if (e.key === "p" || e.key === "P") setLawsTab(!lawsOpen());
     else if (e.key === "e" || e.key === "E") setProdTab(!prodOpen());
+    else if (e.key === "a" || e.key === "A") setArmyTab(!armyOpen());
   });
 
   // ---------- screen enter / leave ----------

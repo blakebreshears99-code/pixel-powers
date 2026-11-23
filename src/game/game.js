@@ -13,6 +13,9 @@
   const Focus = node ? require("./focus.js") : root.PPFocus;
   const Production = node ? require("./production.js") : root.PPProduction;
   const FocusData = node ? require("./focusData.js") : root.PP_FOCUS;
+  const Army = node ? require("./army.js") : root.PPArmy;
+  const Graph = node ? require("./graph.js") : root.PPGraph;
+  const OOB = node ? { "1936": require("./oob1936.js") } : root.PP_OOB;
 
   // building slots per state type (civ + mil factories share them), as in HOI4's state categories
   const SLOTS = { wasteland: 0, enclave: 0, tiny_island: 0, small_island: 1, pastoral: 1, rural: 2, town: 4,
@@ -103,7 +106,7 @@
    * estimate(id): fallback { civ, mil, manpower } for maps without state industry data
    */
   function createGame({ map, states, start, player, estimate, save, techs = TechData && TechData.TECHS, aiPlayer = false, difficulty = "regular", custom = null,
-    historicalAI = true, seed = Math.floor(Math.random() * 0x7fffffff), focusData = FocusData }) {
+    historicalAI = true, seed = Math.floor(Math.random() * 0x7fffffff), focusData = FocusData, world = null, graph = null }) {
     if (!DIFFICULTY[difficulty] && difficulty !== "custom") difficulty = "regular";
     const level = difficulty === "custom" ? cleanCustom(custom) : DIFFICULTY[difficulty];
     const clock = Clock.createClock(start.date);
@@ -260,7 +263,8 @@
     function resources(id) {
       const n = nations[id];
       let civ = 0, mil = 0, population = 0;
-      if (hasIndustry) for (const s of n.states) { civ += s.civ; mil += s.mil; population += s.manpower; }
+      // conquered (non-core) states give 40% of their factories and 20% of their people
+      if (hasIndustry) { for (const s of n.states) { const k = s.core >= 0 && s.core !== id ? 1 : 0; civ += s.civ * (k ? 0.4 : 1); mil += s.mil * (k ? 0.4 : 1); population += s.manpower * (k ? 0.2 : 1); } civ = Math.round(civ); mil = Math.round(mil); }
       else if (estimate) {
         ({ civ, mil, population } = estimate(id));
         population = Math.round(population * (n.popFactor || 1)); // grown since 1936
@@ -592,6 +596,50 @@
       for (const s of n.states) if (s.manpower) s.manpower = Math.round(s.manpower * f);
     }
 
+    // ---- armies: divisions on the state map (army.js) ----
+    if (!graph && world && Graph) graph = Graph.buildGraph(world, map.width);
+    const capitalIdx = nations.map((n, i) => { const c = map.info && map.info[i] && map.info[i].capital; const k = c ? stateList.findIndex(s => s.id === c) : -1; return k >= 0 ? k + 1 : 0; });
+    function capitalOf(id) {
+      const n = nations[id], c = capitalIdx[id];
+      if (c && stateList[c - 1].owner === id) return c;
+      const best = n.states.slice().sort((a, b) => (b.manpower || 0) - (a.manpower || 0))[0];
+      return best ? best.index : 0;
+    }
+    function removeFromWars(id) {
+      for (const w of wars) { w.attackers.delete(id); w.defenders.delete(id); }
+      for (const f of factions) f.members = f.members.filter(m => m !== id);
+      nations[id].overlord = undefined;
+    }
+    const army = Army ? Army.createArmy({ nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, clock,
+      capitalOf, canMake, removeFromWars, seed }) : null;
+    if (army) {
+      // land changing hands by treaty: control follows; a nation that is gone takes its army with it
+      ownerHooks.unshift((moved, toId, prev) => {
+        for (const s of moved) army.setOwner(s.index, toId);
+        for (const p of new Set(prev)) if (p >= 0 && !nations[p].states.length)
+          for (const d of army.divisions.filter(x => x.owner === p)) { for (const h of Object.values(d.eq)) for (const [id, n] of Object.entries(h)) nations[toId].stockpile[id] = (nations[toId].stockpile[id] || 0) + n; army.remove(d, "annexed"); }
+        army.tidyPeace();
+      });
+    }
+    const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
+    let warSig = "";
+    const warSignature = () => wars.map(w => w.id + ":" + [...w.attackers].join(".") + "/" + [...w.defenders].join(".")).join("|");
+    function runArmies(date) {
+      if (!army) return;
+      // wars where one side has no one left are over
+      for (let i = wars.length - 1; i >= 0; i--) { const w = wars[i]; const live = s => [...s].some(x => nations[x].states.length); if (!live(w.attackers) || !live(w.defenders)) wars.splice(i, 1); }
+      const sig = warSignature();
+      if (sig !== warSig) { warSig = sig; army.tidyPeace(); }
+      army.day();
+      const dayNo = date.year * 372 + date.month * 31 + date.day;
+      for (const n of nations) {
+        if (n === game.player && !aiPlayer) { if ((dayNo + n.id) % 2 === 0) army.aiWar(n.id, 1.3, d => d.auto); continue; } // the player's generals: divisions handed to them
+        if (!n.states.length || !ai) continue;
+        if ((dayNo + n.id) % 3 === 0) army.aiWar(n.id, 1.3);
+        if (date.day === 1) army.aiRecruit(n.id, MAJOR_TAGS.has(n.tag));
+      }
+    }
+
     const dayHooks = [];
     let ai = null;
     clock.onDay(date => {
@@ -606,6 +654,7 @@
         if (date.day === 1) growPopulation(n);
         n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
       }
+      runArmies(date);
       for (const fn of dayHooks) fn(date);
     });
 
@@ -631,6 +680,8 @@
       focusOf: id => econ[id].focus, startFocus,
       // production
       equipmentList: equipList, equipById, canMake, addLine, setLineFactories, switchLine, freeMil,
+      // armies
+      army, graph, capitalOf,
       get production() { return econ[game.player.id].production; },
       productionOf: id => econ[id].production,
       removeLine: lineId => { try { return econ[game.player.id].production.remove(lineId); } catch (e) { return false; } },
@@ -662,14 +713,15 @@
         return {
           start: start.id, mapId, difficulty, historicalAI, seed, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
-            prod: econ[i].production.toSave(), stock: n.stockpile,
+            prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
-          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0]),
+          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1]),
           construction: econ[game.player.id].construction.list(),
           researched: [...econ[game.player.id].researched],
           researching: econ[game.player.id].research.active(),
           // computer nations: queue, researched (as tech indexes) and laboratories
           owners: stateList.map(s => s.owner),
+          army: army ? army.toSave() : 0,
           diplo: {
             factions: factions.map(f => ({ ...f, members: [...f.members] })),
             wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start })),
@@ -724,7 +776,7 @@
         econ[i].research.setSlots(n.researchSlots);
         refreshEffects(i);
       });
-      save.states.forEach(([c, m, inf, extra, pop], i) => { const st = stateList[i]; if (!st) return; st.civ = c; st.mil = m; st.infra = inf; if (extra) st.extraSlots = extra; if (pop) st.manpower = pop; });
+      save.states.forEach(([c, m, inf, extra, pop, core], i) => { const st = stateList[i]; if (!st) return; st.civ = c; st.mil = m; st.infra = inf; if (extra) st.extraSlots = extra; if (pop) st.manpower = pop; if (core >= 0) st.core = core; });
       const restore = (who, researched, active) => {
         const e = econ[who];
         e.researched = new Set(researched);
@@ -754,21 +806,23 @@
         for (const p of d.pending || []) { const ev = p.ev || events[p.id]; if (ev) pendingEvents.push({ ev, from: p.from }); }
       }
       if (save.speed) game.speed = save.speed;
+      if (army && save.army) { army.load(save.army); warSig = warSignature(); }
     }
     ai = AI ? AI.createAI(game) : null;
     // 1936: every nation's armament works are already producing (as in HOI4); the player can change it all
     if (!save) for (const n of nations) if (n.states.length) aiProduction(n.id);
+    if (army && !save) { army.deploy1936((start.oob && { nations: start.oob }) || (OOB && OOB[start.id] && { nations: OOB[start.id] })); warSig = warSignature(); }
     if (ai && save && save.ai) save.ai.forEach((a, i) => { if (a && a.g) ai.setRngState(i, a.g); });
     return game;
   }
 
   // a game from a save string: { game } or throws with a readable message
-  function loadGame(text, { map, states, starts, estimate, focusData }) {
+  function loadGame(text, { map, states, starts, estimate, focusData, world = null, graph = null }) {
     const { meta, state } = Save.deserialize(text);
     const start = starts[state.start];
     if (!start) throw new Error("This save needs start date " + state.start + ", which this version doesn't have.");
     const game = createGame({ map, states, start: { ...start, date: state.date }, player: state.player, estimate, save: state, difficulty: state.difficulty, custom: state.custom || null,
-      historicalAI: state.historicalAI !== false, seed: state.seed || 1, ...(focusData ? { focusData } : {}) });
+      historicalAI: state.historicalAI !== false, seed: state.seed || 1, world, graph, ...(focusData ? { focusData } : {}) });
     return { game, meta };
   }
 

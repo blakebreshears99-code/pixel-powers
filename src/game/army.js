@@ -1,0 +1,688 @@
+// Armies: divisions on the state map, their equipment, movement, battles, supply, occupation and surrender.
+// Plain JS, no DOM. Created by createGame (game.js) as createArmy(ctx) and ticked once a day.
+//
+// Equipment works as in HOI4: a template asks for equipment by FAMILY (rifles, artillery, light tanks...),
+// and a division holds whatever MODELS of that family it was given - old and new side by side, e.g.
+// 600 Rifles M1936 + 400 Rifles M1918. Its stats are the average of what it holds, so missing equipment
+// weakens it. Each day it reinforces from the national stockpile, newest model first and the old ones
+// when the new run out; a full division swaps its oldest models for newer ones from the stockpile,
+// handing the old ones back (they can still equip someone else).
+(function (root) {
+  // battalions: equipment needed per family, men, hit points, organisation, speed (km/h), combat width
+  const BATTALIONS = {
+    infantry:     { name: "Infantry", eq: { infantry_equipment: 100 }, men: 1000, hp: 25, org: 60, speed: 4, width: 2 },
+    cavalry:      { name: "Cavalry", eq: { infantry_equipment: 120 }, men: 1200, hp: 20, org: 70, speed: 5, width: 2 },
+    motorized:    { name: "Motorised infantry", eq: { infantry_equipment: 100, truck: 35 }, men: 1200, hp: 25, org: 60, speed: 12, width: 2 },
+    artillery:    { name: "Artillery", eq: { artillery: 12 }, men: 500, hp: 6, org: 0, speed: 4, width: 3 },
+    anti_tank:    { name: "Anti-tank", eq: { anti_tank: 12 }, men: 500, hp: 6, org: 0, speed: 4, width: 1 },
+    anti_air:     { name: "Anti-air", eq: { anti_air: 12 }, men: 500, hp: 6, org: 0, speed: 4, width: 1 },
+    light_armor:  { name: "Light tanks", eq: { light_tank: 60 }, men: 500, hp: 2, org: 10, speed: 8, width: 2, hard: 0.8 },
+    medium_armor: { name: "Medium tanks", eq: { medium_tank: 50 }, men: 500, hp: 2, org: 10, speed: 6, width: 2, hard: 0.9 },
+    heavy_armor:  { name: "Heavy tanks", eq: { heavy_tank: 40 }, men: 500, hp: 2, org: 10, speed: 4, width: 2, hard: 0.95 },
+  };
+  // division templates (the 1936 archetypes)
+  const TEMPLATES = {
+    infantry:     { name: "Infantry Division", short: "Infantry", battalions: { infantry: 9 } },
+    infantry_art: { name: "Infantry Division", short: "Infantry", battalions: { infantry: 9, artillery: 2 } },
+    mountain:     { name: "Mountain Division", short: "Mountain", battalions: { infantry: 8, artillery: 2, anti_air: 1 } },
+    cavalry:      { name: "Cavalry Division", short: "Cavalry", battalions: { cavalry: 5, infantry: 3, artillery: 1 } },
+    motorised:    { name: "Motorised Division", short: "Motorised", battalions: { motorized: 7, artillery: 1, anti_air: 1 } },
+    light_armor:  { name: "Light Armour Division", short: "Light Armour", battalions: { light_armor: 3, infantry: 6 } },
+    medium_armor: { name: "Panzer Division", short: "Armour", battalions: { medium_armor: 2, infantry: 6, anti_tank: 1 } },
+    garrison:     { name: "Garrison Division", short: "Garrison", battalions: { infantry: 3, anti_air: 1 } },
+    air_defense:  { name: "Air Defence Division", short: "Air Defence", battalions: { anti_air: 2, anti_tank: 1, infantry: 2 } },
+  };
+  const COMBAT_WIDTH = 80;       // frontage of one battle, per side
+  const TRAIN_DAYS = 60;         // a new division trains this long
+  const REINFORCE = 0.12;        // share of a division's needs it can refill a day
+  const UPGRADE = 0.06;          // share of a full division's equipment swapped for newer models a day
+  const K_ORG = 0.6, K_HP = 0.35; // damage per hit
+  const family = id => String(id).replace(/_\d+$/, "");
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  function mulberry32(a) {
+    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+
+  // what a template needs and is: equipment by family, men, hp, organisation, width
+  function templateInfo(key) {
+    const t = TEMPLATES[key]; if (!t) return null;
+    const need = {}; let men = 0, hp = 0, width = 0, orgSum = 0, orgN = 0;
+    for (const [b, c] of Object.entries(t.battalions)) {
+      const B = BATTALIONS[b];
+      for (const [f, n] of Object.entries(B.eq)) need[f] = (need[f] || 0) + n * c;
+      men += B.men * c; hp += B.hp * c; width += B.width * c;
+      if (B.org) { orgSum += B.org * c; orgN += c; }
+    }
+    return { key, ...t, need, men, hp, width, maxOrg: orgN ? orgSum / orgN : 20 };
+  }
+  const TPL = Object.fromEntries(Object.keys(TEMPLATES).map(k => [k, templateInfo(k)]));
+
+  // ---------------------------------------------------------------------------------------------
+  function createArmy(ctx) {
+    const { nations, states, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, clock, capitalOf, refresh } = ctx;
+    let rng = mulberry32((ctx.seed || 1) ^ 0x5eed1936);
+    const divisions = [];              // every division in the world
+    let nextId = 1;
+    const ctrl = new Int32Array(states.length + 1).fill(-1); // who controls each state (occupation); owner when at peace
+    for (const s of states) ctrl[s.index] = s.owner;
+    const battles = new Map();         // state index -> { attackers: [ids], defenders: [ids], days, lastAtt, lastDef }
+    const hooks = { battle: [], occupy: [], capitulate: [], division: [] };
+    const fire = (k, ...a) => { for (const fn of hooks[k]) fn(...a); };
+    const ctrlOf = i => ctrl[i];
+    const nationName = id => (nations[id] && nations[id].name) || "?";
+
+    // ---- equipment: per model stats, newest first ----
+    const modelsOf = new Map(); // family -> [equipment models], newest (then dearest) first
+    for (const e of equipList) { const f = family(e.id); if (!modelsOf.has(f)) modelsOf.set(f, []); modelsOf.get(f).push(e); }
+    for (const list of modelsOf.values()) list.sort((a, b) => b.year - a.year || (b.stats.cost || 0) - (a.stats.cost || 0));
+    const rank = id => { const e = equipById.get(id); return e ? e.year * 100 + (e.stats.cost || 0) : 0; };
+
+    // battalion stats from the models it holds: averages over the NEED (missing equipment counts as zero)
+    function famStats(held, need) {
+      const out = { soft: 0, hard: 0, defense: 0, armour: 0, piercing: 0, air: 0, speed: 0, fill: 0 };
+      let have = 0, spd = 0;
+      for (const [id, n] of Object.entries(held || {})) {
+        const e = equipById.get(id); if (!e || n <= 0) continue;
+        const s = e.stats; have += n;
+        out.soft += (s.soft || 0) * n; out.hard += (s.hard || 0) * n; out.defense += (s.defense || 0) * n;
+        out.armour += (s.armour || 0) * n; out.piercing += (s.piercing || 0) * n; out.air += (s.air || 0) * n;
+        spd += (s.speed || 0) * n;
+      }
+      const k = need ? 1 / need : 0;
+      for (const key of ["soft", "hard", "defense", "armour", "piercing", "air"]) out[key] *= k;
+      out.speed = have ? spd / have : 0;
+      out.fill = need ? Math.min(1, have / need) : 1;
+      // armour and speed don't shrink with shortages: a half-equipped tank battalion is fewer tanks, not thinner ones
+      if (have) out.armour = out.armour * need / have;
+      return out;
+    }
+
+    // a division's combat numbers, from its template, its equipment and its men
+    function stats(d) {
+      if (d._stats && d._statsDay === d._ver) return d._stats;
+      const T = TPL[d.tpl];
+      let soft = 0, hard = 0, defense = 0, breakthrough = 0, armourSum = 0, armourMax = 0, piercing = 0, hardness = 0, speed = 99, nb = 0, air = 0;
+      for (const [b, c] of Object.entries(T.battalions)) {
+        const B = BATTALIONS[b];
+        for (let i = 0; i < c; i++) nb++;
+        let bSoft = 0, bHard = 0, bDef = 0, bBt = 0, bArm = 0, bPierce = 0, bSpeed = B.speed;
+        for (const [f, per] of Object.entries(B.eq)) {
+          const need = per * c, s = famStats(d.eq[f], need);
+          if (f === "infantry_equipment") { bSoft += s.soft; bHard += s.hard; bDef += s.defense; bBt += s.soft * 0.6; bPierce = Math.max(bPierce, s.hard * 5); }
+          else if (f === "artillery") { bSoft += s.soft; bHard += s.hard; bDef += 10 * s.fill; bBt += s.soft * 0.2; bPierce = Math.max(bPierce, 5); }
+          else if (f === "anti_tank") { bHard += s.hard; bSoft += s.hard * 0.15; bDef += 4 * s.fill; bBt += s.hard * 0.2; bPierce = Math.max(bPierce, s.piercing); }
+          else if (f === "anti_air") { bSoft += s.air * 0.25; bHard += s.air * 0.25; bDef += 4 * s.fill; bBt += 1 * s.fill; air += s.air; }
+          else if (f === "truck") { if (s.fill > 0.5 && s.speed) bSpeed = s.speed; }
+          else { // tanks
+            bSoft += s.soft; bHard += s.hard; bDef += 4 * s.fill; bBt += s.soft * 2.5 + s.hard; bArm = s.armour; bPierce = Math.max(bPierce, s.hard * 3);
+            if (s.speed) bSpeed = s.speed;
+          }
+        }
+        // per battalion, times count (the needs above were for all c battalions)
+        soft += bSoft * c; hard += bHard * c; defense += bDef * c; breakthrough += bBt * c;
+        armourSum += bArm * c; armourMax = Math.max(armourMax, bArm); piercing = Math.max(piercing, bPierce);
+        hardness += (B.hard || 0) * c; speed = Math.min(speed, bSpeed);
+      }
+      const men = T.men ? d.men / T.men : 0; // fewer men, weaker attacks
+      const out = {
+        soft: soft * men, hard: hard * men, defense: defense * men, breakthrough: breakthrough * men,
+        armour: 0.6 * (armourSum / nb) + 0.4 * armourMax, piercing, hardness: hardness / nb, speed, air,
+        maxOrg: T.maxOrg, width: T.width, strength: men,
+      };
+      d._stats = out; d._statsDay = d._ver;
+      return out;
+    }
+    const touch = d => { d._ver = (d._ver || 0) + 1; };
+
+    // equipment held vs needed: { family: { need, have, models: [[id, n]...] newest first } }
+    function equipmentOf(d) {
+      const T = TPL[d.tpl], out = {};
+      for (const [f, need] of Object.entries(T.need)) {
+        const held = d.eq[f] || {};
+        const models = Object.entries(held).filter(([, n]) => n >= 0.5).sort((a, b) => rank(b[0]) - rank(a[0]));
+        out[f] = { need, have: models.reduce((a, [, n]) => a + n, 0), models };
+      }
+      return out;
+    }
+    function fillOf(d) {
+      const T = TPL[d.tpl]; let need = 0, have = 0;
+      for (const [f, n] of Object.entries(T.need)) { need += n; for (const v of Object.values(d.eq[f] || {})) have += v; }
+      return need ? Math.min(1, have / need) : 1;
+    }
+
+    // ---- the stockpile: take newest first, give back ----
+    function takeFromStock(nId, fam, want, newerThan = -1) {
+      const st = nations[nId].stockpile, got = [];
+      for (const e of modelsOf.get(fam) || []) {
+        if (want <= 0) break;
+        if (newerThan >= 0 && rank(e.id) <= newerThan) break;
+        const have = st[e.id] || 0; if (have < 0.5) continue;
+        const n = Math.min(have, want);
+        st[e.id] = have - n; want -= n; got.push([e.id, n]);
+      }
+      return got;
+    }
+    const giveToStock = (nId, id, n) => { if (n > 0 && nations[nId]) nations[nId].stockpile[id] = (nations[nId].stockpile[id] || 0) + n; };
+
+    // ---- manpower: the conscription pool minus everyone in uniform and every man lost ----
+    const lost = new Float64Array(nations.length);
+    function manpowerFree(nId) {
+      let used = lost[nId];
+      for (const d of divisions) if (d.owner === nId) used += d.men;
+      return Math.max(0, resources(nId).manpower - used);
+    }
+    const menIn = nId => divisions.reduce((a, d) => a + (d.owner === nId ? d.men : 0), 0);
+
+    // ---- divisions ----
+    function makeDivision(owner, tpl, state, opts = {}) {
+      const T = TPL[tpl]; if (!T) return null;
+      const n = nations[owner];
+      const count = 1 + divisions.filter(d => d.owner === owner && d.tpl === tpl).length + (n._divSeq || 0);
+      const d = { id: nextId++, owner, tpl, state, name: ordinal(count) + " " + T.short, men: opts.men ?? T.men, org: opts.org ?? T.maxOrg, eq: {},
+        path: [], prog: 0, attack: 0, train: opts.train || 0, retreat: false, _ver: 0 };
+      divisions.push(d);
+      return d;
+    }
+    function ordinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+    function removeDivision(d, how) {
+      const i = divisions.indexOf(d); if (i < 0) return;
+      divisions.splice(i, 1);
+      for (const b of battles.values()) { b.attackers = b.attackers.filter(x => x !== d.id); b.defenders = b.defenders.filter(x => x !== d.id); }
+      if (how === "disband") { for (const [f, held] of Object.entries(d.eq)) for (const [id, n] of Object.entries(held)) giveToStock(d.owner, id, n); }
+      else if (how !== "annexed") lost[d.owner] += d.men; // destroyed: the men are casualties and prisoners
+      fire("division", d, how);
+    }
+    const byId = id => divisions.find(d => d.id === id) || null;
+
+    // 1936: each nation's order of battle, spread over its states (capital and borders first), fully equipped
+    function deploy1936(oob) {
+      if (!oob || !oob.nations) return;
+      for (const n of nations) {
+        const entry = oob.nations[n.tag]; if (!entry || !n.states.length) continue;
+        const list = [];
+        // entries are [template, count] pairs (or { template, count } objects); armour without tank research starts as light armour
+        for (const g of Array.isArray(entry) ? entry : entry.divisions || []) {
+          let [tpl, count] = Array.isArray(g) ? g : [g.template, g.count];
+          if (tpl === "medium_armor" && !(modelsOf.get("medium_tank") || []).some(e => ctx.canMake(n.id, e.id))) tpl = "light_armor";
+          for (let i = 0; i < (count || 0); i++) if (TPL[tpl]) list.push(tpl);
+        }
+        if (!list.length) continue;
+        const cap = capitalOf(n.id);
+        const border = new Set(n.states.filter(s => (graph ? graph.adj[s.index] : []).some(j => states[j - 1] && states[j - 1].owner !== n.id && states[j - 1].owner >= 0)).map(s => s.index));
+        const order = n.states.map(s => s.index).sort((a, b) => ((b === cap) * 4 + border.has(b) * 2) - ((a === cap) * 4 + border.has(a) * 2) || (states[b - 1].manpower || 0) - (states[a - 1].manpower || 0) || a - b);
+        const capN = n.states.length <= 2 ? list.length : Math.max(1, Math.ceil(list.length / 3));
+        const placed = new Map();
+        let k = 0;
+        for (const tpl of list) {
+          let tries = 0, at = order[k % order.length];
+          while ((placed.get(at) || 0) >= capN && tries++ < order.length) { k++; at = order[k % order.length]; }
+          placed.set(at, (placed.get(at) || 0) + 1); k++;
+          if (k >= Math.min(order.length, Math.max(3, border.size + 1))) k = 0; // keep troops near the capital and the borders
+          const d = makeDivision(n.id, tpl, at);
+          equipFully(d, true);
+        }
+        // a reserve in the depots: 15% of the army's needs, of the same models
+        const need = {};
+        for (const d of divisions) if (d.owner === n.id) for (const [f, x] of Object.entries(TPL[d.tpl].need)) need[f] = (need[f] || 0) + x;
+        for (const [f, x] of Object.entries(need)) { const m = bestModel(n.id, f); if (m) giveToStock(n.id, m.id, Math.round(x * 0.15)); }
+      }
+    }
+    // the best model of a family this nation has researched, or the oldest one (bought abroad) if none
+    function bestModel(nId, fam) {
+      const list = modelsOf.get(fam) || [];
+      return list.find(e => ctx.canMake(nId, e.id)) || list[list.length - 1] || null;
+    }
+    function equipFully(d, fromNothing) {
+      for (const [f, need] of Object.entries(TPL[d.tpl].need)) {
+        const m = bestModel(d.owner, f); if (!m) continue;
+        d.eq[f] = fromNothing ? { [m.id]: need } : d.eq[f];
+      }
+      touch(d);
+    }
+
+    // ---- recruiting ----
+    function canRecruit(nId, tpl, stateIndex) {
+      const T = TPL[tpl]; if (!T) return { ok: false, why: "No such division" };
+      const s = states[stateIndex - 1];
+      if (!s || s.owner !== nId || ctrl[stateIndex] !== nId) return { ok: false, why: "Train divisions in your own, unoccupied states" };
+      if (manpowerFree(nId) < T.men) return { ok: false, why: "Not enough manpower (" + Math.round(T.men / 1000) + "K men needed)" };
+      return { ok: true };
+    }
+    function recruit(nId, tpl, stateIndex) {
+      const r = canRecruit(nId, tpl, stateIndex); if (!r.ok) return r;
+      const d = makeDivision(nId, tpl, stateIndex, { train: TRAIN_DAYS, org: 0 });
+      return { ok: true, division: d };
+    }
+    function disband(d) { if (d && !battleOf(d)) { removeDivision(d, "disband"); return true; } return false; }
+
+    // ---- reinforcement and upgrades (daily, per nation) ----
+    function reinforce(nId) {
+      const mine = divisions.filter(d => d.owner === nId);
+      if (!mine.length) return;
+      let free = manpowerFree(nId);
+      mine.sort((a, b) => (a.train ? 1 : 0) - (b.train ? 1 : 0) || fillOf(a) - fillOf(b)); // the front before the depots
+      for (const d of mine) {
+        const T = TPL[d.tpl];
+        let changed = false;
+        if (d.men < T.men && free > 0) { const add = Math.min(T.men - d.men, T.men * REINFORCE, free); d.men += add; free -= add; changed = true; }
+        for (const [f, need] of Object.entries(T.need)) {
+          const held = d.eq[f] || (d.eq[f] = {});
+          const have = Object.values(held).reduce((a, b) => a + b, 0);
+          if (have < need - 0.01) {
+            for (const [id, n] of takeFromStock(nId, f, Math.min(need - have, need * REINFORCE))) { held[id] = (held[id] || 0) + n; changed = true; }
+          } else {
+            // full: swap the oldest models held for newer ones in the stockpile
+            const oldest = Object.keys(held).filter(id => held[id] >= 0.5).sort((a, b) => rank(a) - rank(b))[0];
+            if (!oldest) continue;
+            const got = takeFromStock(nId, f, Math.min(held[oldest], need * UPGRADE), rank(oldest));
+            for (const [id, n] of got) { held[id] = (held[id] || 0) + n; held[oldest] -= n; giveToStock(nId, oldest, n); changed = true; }
+            if (held[oldest] < 0.5) { giveToStock(nId, oldest, held[oldest]); delete held[oldest]; }
+          }
+        }
+        if (changed) touch(d);
+      }
+    }
+
+    // ---- who may stand where ----
+    const enemies = (a, b) => a >= 0 && b >= 0 && a !== b && atWarWith(a, b);
+    const friendly = (nId, i) => { const c = ctrl[i]; return c === nId || (c >= 0 && allies(nId).has(c)) || (c >= 0 && sameSide(nId, c)); };
+    function sameSide(a, b) { return wars.some(w => (w.attackers.has(a) && w.attackers.has(b)) || (w.defenders.has(a) && w.defenders.has(b))); }
+    const passable = (nId, i) => friendly(nId, i) || enemies(nId, ctrl[i]);
+    const neighbours = i => graph ? graph.adj[i].concat(graph.sea[i]) : [];
+    const isSea = (a, b) => graph && graph.sea[a].includes(b);
+
+    // travel days between neighbouring states for a division (two coasts that don't touch: a sea voyage)
+    const SEA_KM_DAY = 400, EMBARK_DAYS = 3;
+    const touching = (a, b) => graph.adj[a].includes(b) || graph.sea[a].includes(b);
+    function travelDays(d, a, b) {
+      if (graph && !touching(a, b)) return EMBARK_DAYS + graph.dist(a, b) / SEA_KM_DAY;
+      const s = stats(d), inf = (states[b - 1] && states[b - 1].infra) || 2;
+      const kmPerDay = Math.max(1, s.speed) * 8 * (0.75 + 0.08 * inf);
+      return graph.dist(a, b) / kmPerDay * (isSea(a, b) ? 2 : 1);
+    }
+    // cheapest route by travel time through passable states (the destination may be hostile)
+    function route(d, to) {
+      if (!graph || d.state === to) return [];
+      const n = states.length, best = new Float64Array(n + 1).fill(Infinity), prev = new Int32Array(n + 1).fill(0);
+      best[d.state] = 0;
+      const open = [[0, d.state]];
+      while (open.length) {
+        let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i;
+        const [c, i] = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+        if (c > best[i]) continue;
+        if (i === to) break;
+        // through hostile land a route may go, but each enemy state costs a fight: weigh them heavier
+        for (const j of neighbours(i)) {
+          if (!passable(d.owner, j)) continue;
+          const w = travelDays(d, i, j) * (friendly(d.owner, j) ? 1 : 2.5);
+          if (c + w < best[j]) { best[j] = c + w; prev[j] = i; open.push([c + w, j]); }
+        }
+      }
+      if (best[to] === Infinity) return seaRoute(d, to, best);
+      const path = []; for (let i = to; i !== d.state; i = prev[i]) path.unshift(i);
+      return path;
+    }
+    // no way by land to a friendly state: march to a port we can reach, sail to the port nearest the goal, march on
+    function seaRoute(d, to, reachFrom) {
+      if (!friendly(d.owner, to) || !graph.coast) return null;
+      const landFrom = new Set(), q = [d.state]; landFrom.add(d.state);
+      while (q.length) { const i = q.pop(); for (const j of neighbours(i)) if (!landFrom.has(j) && friendly(d.owner, j)) { landFrom.add(j); q.push(j); } }
+      const landTo = new Set([to]); q.push(to);
+      while (q.length) { const i = q.pop(); for (const j of neighbours(i)) if (!landTo.has(j) && friendly(d.owner, j)) { landTo.add(j); q.push(j); } }
+      let best = null, bd = Infinity;
+      for (const a of landFrom) if (graph.coast[a]) for (const b of landTo) if (graph.coast[b]) {
+        const c = graph.dist(d.state, a) + graph.dist(a, b) * 0.5 + graph.dist(b, to);
+        if (c < bd) { bd = c; best = [a, b]; }
+      }
+      if (!best) return null;
+      const [a, b] = best;
+      const leg1 = a === d.state ? [] : route({ ...d, state: d.state }, a), leg2 = b === to ? [] : route({ ...d, state: b }, to);
+      if (leg1 === null || leg2 === null) return null;
+      return [...leg1, b, ...leg2];
+    }
+    function order(d, to) {
+      if (!d || d.train) return { ok: false, why: d && d.train ? "Still training" : "No division" };
+      if (d.retreat) return { ok: false, why: "Retreating" };
+      const p = route(d, to);
+      if (p === null) return { ok: false, why: "No way there - you can only enter your own, allied or enemy land" };
+      d.path = p; d.prog = 0; d.attack = 0;
+      return { ok: true, days: Math.round(p.reduce((a, j, k) => a + travelDays(d, k ? p[k - 1] : d.state, j), 0)) };
+    }
+    const enemyDivsIn = (nId, i) => divisions.filter(x => x.state === i && !x.train && enemies(nId, x.owner));
+
+    // ---- supply: how many divisions a state can feed, and whether the way home is open ----
+    const supplyCache = new Map(); // nation -> { day, connected: Set }
+    function capitalNow(nId) {
+      const c = capitalOf(nId);
+      if (c && ctrl[c] === nId) return c;
+      const own = nations[nId].states.filter(s => ctrl[s.index] === nId).sort((a, b) => (b.manpower || 0) - (a.manpower || 0));
+      return own.length ? own[0].index : 0;
+    }
+    function connected(nId) {
+      const day = clock.now();
+      const key = day.year * 400 + day.month * 32 + day.day;
+      const c = supplyCache.get(nId); if (c && c.key === key) return c.set;
+      const set = new Set(), start = capitalNow(nId);
+      if (start && graph) {
+        const q = [start]; set.add(start);
+        while (q.length) { const i = q.pop(); for (const j of neighbours(i)) if (!set.has(j) && friendly(nId, j)) { set.add(j); q.push(j); } }
+      }
+      supplyCache.set(nId, { key, set });
+      return set;
+    }
+    function supplyOf(d) {
+      const s = states[d.state - 1]; if (!s) return 1;
+      const cap = (2 + (s.infra || 2) * 1.5) * (s.owner === d.owner ? 1 : 0.6);
+      const here = divisions.filter(x => x.state === d.state && !x.train && (x.owner === d.owner || friendly(d.owner, d.state))).length;
+      let f = Math.min(1, cap / Math.max(1, here));
+      if (graph && (atWarAny(d.owner)) && !connected(d.owner).has(d.state)) f *= 0.25; // cut off
+      return f;
+    }
+    const atWarAny = nId => wars.some(w => w.attackers.has(nId) || w.defenders.has(nId));
+
+    // ---- battles ----
+    function battleOf(d) { for (const [i, b] of battles) if (b.attackers.includes(d.id) || b.defenders.includes(d.id)) return i; return 0; }
+    function sideNumbers(list, foe) {
+      let soft = 0, hard = 0, def = 0, bt = 0, armour = 0, pierce = 0, w = 0, hardness = 0;
+      for (const d of list) {
+        const s = stats(d), sup = supplyOf(d), o = s.maxOrg ? Math.max(0.25, d.org / s.maxOrg) : 1;
+        soft += s.soft * sup * o; hard += s.hard * sup * o; def += s.defense * sup; bt += s.breakthrough * sup;
+        armour += s.armour * s.width; hardness += s.hardness * s.width; w += s.width; pierce = Math.max(pierce, s.piercing);
+      }
+      return { soft, hard, def, bt, armour: w ? armour / w : 0, hardness: w ? hardness / w : 0, pierce };
+    }
+    function frontline(list) {
+      const out = []; let w = 0;
+      for (const d of [...list].sort((a, b) => (b.org / (stats(b).maxOrg || 1)) - (a.org / (stats(a).maxOrg || 1)))) {
+        const dw = stats(d).width; if (out.length && w + dw > COMBAT_WIDTH) continue; out.push(d); w += dw;
+      }
+      return out;
+    }
+    function fightDay(i, b) {
+      let att = b.attackers.map(byId).filter(d => d && d.org > 0.5);
+      let def = divisions.filter(x => x.state === i && !x.train && !x.retreat && att.some(a => enemies(a.owner, x.owner)));
+      if (!att.length || !def.length) return false;
+      att = frontline(att); def = frontline(def);
+      b.defenders = def.map(d => d.id);
+      const A = sideNumbers(att), D = sideNumbers(def);
+      const sea = att.every(d => isSea(d.state, i)) ? 0.5 : 1; // crossing water: a hard landing
+      const rollA = 0.85 + rng() * 0.3, rollD = 0.85 + rng() * 0.3;
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * rollA;
+      const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1) * rollD;
+      const hitsOnD = 0.1 * Math.min(atkA, D.def) + 0.4 * Math.max(0, atkA - D.def);
+      const hitsOnA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
+      hurt(def, hitsOnD, A.pierce >= D.armour ? 1 : 0.5);
+      hurt(att, hitsOnA, D.pierce >= A.armour ? 1 : 0.5);
+      b.days++; b.lastAtt = hitsOnD; b.lastDef = hitsOnA;
+      b.share = (sumOrg(att) + 1) / (sumOrg(att) + sumOrg(def) + 2); // who's winning, for the map
+      return true;
+    }
+    const sumOrg = list => list.reduce((a, d) => a + d.org / (stats(d).maxOrg || 1), 0);
+    function hurt(list, hits, armourK) {
+      const w = list.reduce((a, d) => a + stats(d).width, 0) || 1;
+      for (const d of list) {
+        const share = stats(d).width / w, T = TPL[d.tpl];
+        d.org = Math.max(0, d.org - hits * K_ORG * armourK * share);
+        const hp = hits * K_HP * armourK * share, frac = Math.min(1, hp / T.hp);
+        const deadMen = Math.min(d.men, frac * T.men);
+        d.men -= deadMen; lost[d.owner] += deadMen;
+        for (const held of Object.values(d.eq)) for (const id of Object.keys(held)) held[id] = Math.max(0, held[id] * (1 - frac * 0.6)); // some equipment is lost with them
+        touch(d);
+      }
+    }
+    // after a day's fighting: broken defenders fall back, broken attackers stop, a cleared state is taken
+    function resolve(i, b) {
+      for (const id of [...b.attackers]) { const d = byId(id); if (!d || d.org < stats(d).maxOrg * 0.1 || d.men < TPL[d.tpl].men * 0.1) { if (d) d.attack = 0; b.attackers = b.attackers.filter(x => x !== id); } }
+      const att = b.attackers.map(byId).filter(Boolean);
+      for (const d of divisions.filter(x => x.state === i && !x.train && att.some(a => enemies(a.owner, x.owner)))) {
+        if (d.org < stats(d).maxOrg * 0.1 || d.men < TPL[d.tpl].men * 0.1 || d.retreat) retreatFrom(d, i, att);
+      }
+      const left = divisions.filter(x => x.state === i && !x.train && att.some(a => enemies(a.owner, x.owner)));
+      if (!att.length) { battles.delete(i); return; }
+      if (!left.length) {
+        // the attackers march in
+        const strongest = att.reduce((m, d) => (stats(d).soft > stats(m).soft ? d : m), att[0]);
+        for (const d of att) { d.state = i; d.attack = 0; if (d.path[0] === i) d.path.shift(); d.prog = 0; }
+        occupy(i, strongest.owner);
+        battles.delete(i);
+      }
+    }
+    function retreatFrom(d, i, attackers) {
+      // the nearest friendly neighbour no enemy is attacking from
+      const from = new Set(attackers.map(a => a.state));
+      const opts = neighbours(i).filter(j => friendly(d.owner, j) && !from.has(j) && !enemyDivsIn(d.owner, j).length);
+      if (!opts.length) { removeDivision(d, "destroyed"); fire("battle", { type: "destroyed", division: d, state: i }); return; }
+      opts.sort((a, b) => graph.dist(i, a) - graph.dist(i, b));
+      d.state = opts[0]; d.path = []; d.prog = 0; d.attack = 0; d.retreat = 4; // a few days to rally
+    }
+
+    // ---- occupation, surrender, peace ----
+    function occupy(i, by) {
+      const prev = ctrl[i];
+      if (prev === by) return;
+      // liberating your own (or an ally's) land gives it back to its owner
+      const owner = states[i - 1].owner;
+      ctrl[i] = owner >= 0 && (owner === by || friendly(by, i) || sameSide(by, owner)) && !enemies(by, owner) ? owner : by;
+      supplyCache.clear();
+      fire("occupy", i, ctrl[i], prev);
+    }
+    function coreShareLost(nId) {
+      let total = 0, lostV = 0;
+      const n = nations[nId], cap = capitalOf(nId);
+      for (const s of n.states) {
+        const v = 1 + (s.vp || []).reduce((a, [, x]) => a + x, 0) + (s.index === cap ? 20 : 0);
+        total += v; if (ctrl[s.index] !== nId && ctrl[s.index] >= 0 && enemies(nId, ctrl[s.index])) lostV += v;
+      }
+      return total ? lostV / total : 0;
+    }
+    function surrenderLimit(nId) {
+      const n = nations[nId];
+      return 0.5 + 0.3 * Math.max(0, Math.min(1, n.stability)); // steadier nations hold out longer
+    }
+    function checkSurrender() {
+      for (const w of [...wars]) {
+        for (const side of [w.attackers, w.defenders]) for (const nId of [...side]) {
+          if (!nations[nId].states.length) continue;
+          if (coreShareLost(nId) >= surrenderLimit(nId)) capitulate(nId, w);
+        }
+      }
+    }
+    function capitulate(nId, w) {
+      const n = nations[nId];
+      // everyone at war with it (it may be in several wars at once)
+      const foes = new Set(nations.filter(x => x.states.length && enemies(nId, x.id)).map(x => x.id));
+      if (!foes.size) return;
+      // each occupied state goes to its occupier; the rest to the foe who took the most
+      const tally = new Map();
+      for (const s of n.states) { const c = ctrl[s.index]; if (foes.has(c)) tally.set(c, (tally.get(c) || 0) + 1); }
+      const leader = [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? [...foes][0];
+      const byOcc = new Map();
+      for (const s of [...n.states]) { const c = foes.has(ctrl[s.index]) ? ctrl[s.index] : leader; if (!byOcc.has(c)) byOcc.set(c, []); byOcc.get(c).push(s); }
+      // its own troops lay down their arms
+      for (const d of divisions.filter(x => x.owner === nId)) removeDivision(d, "surrender");
+      // land it held of others goes back
+      for (let i = 1; i <= states.length; i++) if (ctrl[i] === nId && states[i - 1].owner !== nId) { ctrl[i] = states[i - 1].owner; fire("occupy", i, ctrl[i], nId); }
+      fire("capitulate", nId, leader);
+      // conquered land is not core: its factories and people work for the new owner only in part (see resources)
+      for (const [c, list] of byOcc) { for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) ctrl[s.index] = c; }
+      ctx.removeFromWars(nId);
+      announce({ type: "capitulate", actor: leader, target: nId, text: n.name + " capitulates to " + nationName(leader) });
+      supplyCache.clear();
+    }
+    // wars that ended (peace, or everyone on a side gone): occupied land goes back to its owner, troops go home
+    function tidyPeace() {
+      for (let i = 1; i <= states.length; i++) {
+        const c = ctrl[i], o = states[i - 1].owner;
+        if (c !== o && !(c >= 0 && o >= 0 && enemies(c, o))) { const prev = c; ctrl[i] = o; fire("occupy", i, o, prev); }
+      }
+      for (const d of divisions) if (!passable(d.owner, d.state)) { const c = capitalNow(d.owner); if (c) { d.state = c; d.path = []; d.attack = 0; } }
+      for (const d of divisions) if (d.path.length && !d.path.every(j => passable(d.owner, j))) d.path = [];
+    }
+
+    // ---- the day ----
+    function day() {
+      // movement and attacks
+      for (const d of divisions) {
+        if (d.train) { d.train--; d.org = Math.min(stats(d).maxOrg, d.org + stats(d).maxOrg / TRAIN_DAYS); continue; }
+        if (d.retreat) { d.retreat--; continue; }
+        if (!d.path.length || battleOf(d)) continue;
+        const next = d.path[0];
+        if (!passable(d.owner, next)) { d.path = []; continue; }
+        const foes = enemyDivsIn(d.owner, next);
+        if (foes.length) { // contested: attack it from here
+          if (d.org > stats(d).maxOrg * 0.3) { const b = battles.get(next) || { attackers: [], defenders: [], days: 0, share: 0.5 }; if (!b.attackers.includes(d.id)) b.attackers.push(d.id); d.attack = next; battles.set(next, b); }
+          continue;
+        }
+        d.prog += 1 / Math.max(0.5, travelDays(d, d.state, next));
+        if (d.prog >= 1) {
+          d.state = next; d.path.shift(); d.prog = 0;
+          if (enemies(d.owner, ctrl[next])) occupy(next, d.owner);
+        }
+      }
+      for (const [i, b] of [...battles]) { if (!fightDay(i, b)) { for (const id of b.attackers) { const d = byId(id); if (d) d.attack = 0; } battles.delete(i); continue; } resolve(i, b); }
+      // organisation comes back out of battle (less on the move, little when cut off)
+      for (const d of divisions) {
+        if (d.train || battleOf(d)) continue;
+        const s = stats(d), sup = supplyOf(d);
+        const rate = s.maxOrg * 0.07 * (d.path.length ? 0.4 : 1) * (sup < 0.5 ? sup : 1);
+        d.org = Math.min(s.maxOrg, d.org + rate);
+        if (sup < 0.3) d.org = Math.max(0, d.org - s.maxOrg * 0.02);
+      }
+      for (const n of nations) if (n.states.length || divisions.some(d => d.owner === n.id)) reinforce(n.id);
+      checkSurrender();
+    }
+
+    // ---- the computer at war: man the fronts by threat, attack where it is stronger, take empty land ----
+    let aiTick = 0;
+    function power(list) { return list.reduce((a, d) => { const s = stats(d); return a + (s.soft + s.hard + s.defense * 0.5 + s.breakthrough * 0.5) * (s.maxOrg ? d.org / s.maxOrg : 1); }, 0); }
+    function estimate(att, def, j) {
+      // expected hits each way for a day, as fightDay would count them
+      const A = sideNumbers(att), D = sideNumbers(def);
+      const sea = att.every(d => isSea(d.state, j)) ? 0.5 : 1;
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea;
+      const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1);
+      const onD = 0.1 * Math.min(atkA, D.def) + 0.4 * Math.max(0, atkA - D.def), onA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
+      // in organisation per division-width terms: how fast each side breaks
+      const orgD = def.reduce((a, d) => a + d.org, 0) || 1, orgA = att.reduce((a, d) => a + d.org, 0) || 1;
+      return (onD / orgD) / ((onA / orgA) || 0.001);
+    }
+    function aiWar(nId, boldness = 1.3, only = null) {
+      if (!graph || !atWarAny(nId)) return;
+      const mine = divisions.filter(d => d.owner === nId && !d.train && !d.retreat && (!only || only(d)));
+      if (!mine.length) return;
+      const reach = connected(nId);
+      // fronts: our (or allied) land next to enemy-held land
+      const fronts = [];
+      for (const i of reach) {
+        const foeNb = neighbours(i).filter(j => enemies(nId, ctrl[j]));
+        if (!foeNb.length) continue;
+        let threat = 0;
+        for (const j of foeNb) threat += power(enemyDivsIn(nId, j)) * (isSea(i, j) ? 0.3 : 1);
+        const own = ctrl[i] === nId ? 1 : 0.4;
+        fronts.push({ i, foeNb, threat: (threat + 20) * own, quota: 0, has: 0 });
+      }
+      if (!fronts.length) return;
+      // quotas by threat (the weakest fronts may get none when there are more fronts than divisions)
+      fronts.sort((a, b) => b.threat - a.threat);
+      const totalT = fronts.reduce((a, f) => a + f.threat, 0);
+      let left = mine.length;
+      for (const f of fronts) { f.quota = Math.min(left, Math.max(left > 0 ? 1 : 0, Math.round(mine.length * f.threat / totalT))); left -= f.quota; }
+      for (let k = 0; left > 0; k = (k + 1) % fronts.length) { fronts[k].quota++; left--; }
+      const fAt = new Map(fronts.map(f => [f.i, f]));
+      // keep divisions already on (or heading to) a front with room; send the rest to the nearest front that needs men
+      const free = [];
+      for (const d of mine) {
+        if (battleOf(d)) { const f = fAt.get(d.state); if (f) f.has++; continue; }
+        const goal = d.path.length ? d.path[d.path.length - 1] : d.state;
+        const f = fAt.get(goal) || (d.path.length && enemies(nId, ctrl[goal]) ? fAt.get(d.state) : null);
+        if (f && f.has < f.quota) { f.has++; continue; }
+        if (d.path.length && enemies(nId, ctrl[goal])) continue; // already on its way into enemy land
+        free.push(d);
+      }
+      for (const d of free) {
+        let best = null, bd = Infinity;
+        for (const f of fronts) { if (f.has >= f.quota) continue; const dd = graph.dist(d.state, f.i); if (dd < bd) { bd = dd; best = f; } }
+        if (!best) break;
+        best.has++;
+        if (d.state !== best.i) order(d, best.i);
+      }
+      // attacks: from each front, into the enemy neighbour we beat by the widest margin (or an empty one)
+      for (const f of fronts) {
+        const here = mine.filter(d => d.state === f.i && !d.path.length && !battleOf(d) && d.org >= stats(d).maxOrg * 0.7);
+        if (!here.length) continue;
+        let best = null, bestR = 0;
+        for (const j of f.foeNb) {
+          if (battles.has(j) && battles.get(j).attackers.some(id => { const x = byId(id); return x && (x.owner === nId || friendly(nId, x.state)); })) {
+            // join an attack already under way next door
+            const def = enemyDivsIn(nId, j); const r = def.length ? estimate(here.concat(battles.get(j).attackers.map(byId).filter(Boolean)), def, j) : 9;
+            if (r > bestR) { bestR = r; best = j; }
+            continue;
+          }
+          const def = enemyDivsIn(nId, j);
+          const r = def.length ? estimate(here, def, j) : 5 + (states[j - 1] && states[j - 1].owner !== ctrl[j] ? 0 : 1);
+          if (r > bestR) { bestR = r; best = j; }
+        }
+        if (!best || bestR < boldness) continue;
+        const empty = !enemyDivsIn(nId, best).length;
+        const go = empty ? [here.sort((a, b) => stats(b).speed - stats(a).speed)[0]] : here;
+        for (const d of go) { d.path = [best]; d.prog = 0; }
+      }
+    }
+    // the computer's recruiting, once a month: keep the army in step with industry and the manpower pool
+    function aiRecruit(nId, major) {
+      const n = nations[nId]; if (!n.states.length) return;
+      const mine = divisions.filter(d => d.owner === nId);
+      const war = atWarAny(nId), mil = resources(nId).mil;
+      const target = Math.round((major ? 8 : 2) + mil * (war ? 1.5 : 0.9));
+      if (mine.length >= target) return;
+      const avgFill = mine.length ? mine.reduce((a, d) => a + fillOf(d), 0) / mine.length : 1;
+      if (avgFill < 0.8) return; // equip what we have first
+      const st = n.stockpile, stock = f => (modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
+      const cap = capitalNow(nId); if (!cap) return;
+      const k = Math.min(war ? 3 : 2, target - mine.length);
+      for (let i = 0; i < k; i++) {
+        let tpl = stock("artillery") >= 24 ? "infantry_art" : "infantry";
+        if (stock("medium_tank") >= 100 || stock("light_tank") >= 180) tpl = stock("medium_tank") >= 100 ? "medium_armor" : "light_armor";
+        if (stock("infantry_equipment") < TPL[tpl].need.infantry_equipment * 0.5) break;
+        if (!recruit(nId, tpl, cap).ok) break;
+      }
+    }
+
+    // ---- save ----
+    function toSave() {
+      return {
+        next: nextId, rng: 0, ctrl: [...ctrl.slice(1)], lost: [...lost].map(Math.round),
+        divs: divisions.map(d => [d.id, d.owner, d.tpl, d.state, Math.round(d.men), Math.round(d.org * 10) / 10, d.train, d.retreat || 0, d.path, Math.round(d.prog * 1000) / 1000, d.name,
+          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h).map(([id, n]) => [id, Math.round(n * 10) / 10])]), d.auto ? 1 : 0]),
+      };
+    }
+    function load(s) {
+      if (!s) return;
+      divisions.length = 0; battles.clear();
+      nextId = s.next || 1;
+      (s.ctrl || []).forEach((c, k) => { ctrl[k + 1] = c; });
+      (s.lost || []).forEach((v, k) => { lost[k] = v; });
+      for (const [id, owner, tpl, state, men, org, train, retreat, path, prog, name, eq, auto] of s.divs || []) {
+        if (!TPL[tpl]) continue;
+        divisions.push({ id, owner, tpl, state, men, org, train, retreat, path: path || [], prog: prog || 0, attack: 0, name, auto: !!auto,
+          eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 });
+      }
+    }
+
+    return {
+      TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
+      deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
+      aiWar, aiRecruit, estimate,
+      ctrlOf, occupy, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
+      on(type, fn) { hooks[type].push(fn); },
+      remove: (d, how) => removeDivision(d, how),
+      toSave, load,
+      setOwner(i, o) { ctrl[i] = o; supplyCache.clear(); },
+    };
+  }
+
+  const api = { createArmy, BATTALIONS, TEMPLATES, templateInfo };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.PPArmy = api;
+})(typeof window !== "undefined" ? window : globalThis);

@@ -1,0 +1,109 @@
+// Armies: equipment (old and new models side by side), reinforcement, upgrades, recruiting, movement,
+// battles, occupation, surrender, saves. Run: node tests/army.test.js
+const assert = require("assert");
+const { createGame, loadGame } = require("../src/game/game.js");
+const START = require("../src/game/start1936.js");
+
+const map = {
+  nations: [["Germany", "#555", "GER"], ["Poland", "#c77", "POL"], ["Sweden", "#36c", "SWE"]],
+  info: [{ tag: "GER", ideology: "fascist", stability: 0.7, capital: 1 }, { tag: "POL", stability: 0.5, capital: 4 }, { tag: "SWE", capital: 6 }],
+};
+// a line of states: Brandenburg - Silesia - Poznan - Warsaw - Lublin, and Sweden off to the side
+const states = [
+  { id: 1, name: "Brandenburg", owner: "GER", manpower: 9e6, civ: 6, mil: 8, infra: 4, vp: [[1, 30]] },
+  { id: 2, name: "Silesia", owner: "GER", manpower: 5e6, civ: 4, mil: 4, infra: 4 },
+  { id: 3, name: "Poznan", owner: "POL", manpower: 2e6, civ: 1, mil: 0, infra: 2 },
+  { id: 4, name: "Warsaw", owner: "POL", manpower: 3e6, civ: 2, mil: 1, infra: 3, vp: [[2, 20]] },
+  { id: 5, name: "Lublin", owner: "POL", manpower: 2e6, civ: 1, mil: 0, infra: 2 },
+  { id: 6, name: "Svealand", owner: "SWE", manpower: 3e6, civ: 3, mil: 1, infra: 4 },
+];
+const links = [[1, 2], [2, 3], [3, 4], [4, 5]];
+const adj = Array.from({ length: 7 }, () => []);
+for (const [a, b] of links) { adj[a].push(b); adj[b].push(a); }
+const graph = { adj, sea: Array.from({ length: 7 }, () => []), coast: [false, true, false, false, false, false, true], centre: [null, [0, 0], [40, 0], [80, 0], [120, 0], [160, 0], [0, -80]],
+  dist: (a, b) => Math.max(40, Math.abs(a - b) * 200), size: 6 };
+const oob = { GER: [["infantry_art", 6]], POL: [["infantry", 2]], SWE: [["infantry", 1]] };
+const make = () => createGame({ map, states, start: { ...START, oob }, player: 0, graph, seed: 5 });
+
+// ---- 1936 deployment: every division placed, fully equipped with the best model researched before 1936 ----
+const g = make(), A = g.army;
+const ger = A.divisions.filter(d => d.owner === 0), pol = A.divisions.filter(d => d.owner === 1);
+assert.strictEqual(ger.length, 6); assert.strictEqual(pol.length, 2);
+assert.ok(ger.every(d => d.state === 1 || d.state === 2), "German divisions stand in Germany");
+const d0 = ger[0];
+assert.deepStrictEqual(A.equipmentOf(d0).infantry_equipment.models, [["infantry_equipment_0", 900]], "1936: everyone fights with the M1918 rifle");
+assert.ok(A.fillOf(d0) === 1);
+assert.ok(g.player.stockpile.infantry_equipment_0 > 0, "a reserve in the depots");
+
+// ---- old and new side by side: stats are the average of what the division holds ----
+const s0 = A.stats(d0).soft;
+d0.eq.infantry_equipment = { infantry_equipment_0: 450, infantry_equipment_1: 450 }; d0._ver++;
+const sMix = A.stats(d0).soft;
+d0.eq.infantry_equipment = { infantry_equipment_1: 900 }; d0._ver++;
+const sNew = A.stats(d0).soft;
+assert.ok(s0 < sMix && sMix < sNew, "half new rifles: between all-old and all-new (" + s0 + " < " + sMix + " < " + sNew + ")");
+assert.deepStrictEqual(A.equipmentOf({ ...d0, eq: { infantry_equipment: { infantry_equipment_0: 300, infantry_equipment_1: 600 }, artillery: d0.eq.artillery } }).infantry_equipment.models.map(m => m[0]),
+  ["infantry_equipment_1", "infantry_equipment_0"], "models listed newest first");
+// missing equipment weakens it
+d0.eq.infantry_equipment = { infantry_equipment_0: 450 }; d0._ver++;
+assert.ok(A.stats(d0).soft < s0, "half the rifles, less firepower");
+
+// ---- reinforcement: newest first, the old ones when the new run out ----
+const st = g.player.stockpile;
+for (const k of Object.keys(st)) st[k] = 0;
+st.infantry_equipment_1 = 100; st.infantry_equipment_0 = 1000;
+for (let i = 0; i < 10; i++) g.clock.advanceHours(24);
+const held = d0.eq.infantry_equipment;
+assert.ok(Math.round(held.infantry_equipment_1) === 100, "took every new rifle first");
+assert.ok(Math.round(held.infantry_equipment_0 + held.infantry_equipment_1) === 900, "then filled up with old ones");
+
+// ---- upgrades: a full division swaps its oldest models for newer ones in the stockpile, handing the old back ----
+st.infantry_equipment_2 = 5000;
+const old0 = held.infantry_equipment_0, stockOld = st.infantry_equipment_0;
+for (let i = 0; i < 5; i++) g.clock.advanceHours(24);
+assert.ok((held.infantry_equipment_2 || 0) > 0, "new M1939 rifles arrive");
+assert.ok((held.infantry_equipment_0 || 0) < old0, "the oldest go first");
+assert.ok(st.infantry_equipment_0 > stockOld - 1, "old rifles go back to the depot");
+assert.ok(Math.abs(Object.values(held).reduce((a, b) => a + b, 0) - 900) < 0.01, "still 900 rifles in all");
+
+// ---- recruiting: manpower and 60 days of training ----
+const free0 = A.manpowerFree(0);
+const r = A.recruit(0, "infantry", 1);
+assert.ok(r.ok);
+assert.strictEqual(Math.round(free0 - A.manpowerFree(0)), 9000, "9 battalions of 1000 men");
+assert.ok(!A.recruit(0, "infantry", 3).ok, "not in someone else's state");
+assert.ok(!A.order(r.division, 2).ok, "a division in training can't move");
+
+// ---- movement: own land yes, neutral land no ----
+const mover = ger.find(d => d.state === 1);
+assert.ok(A.order(mover, 2).ok);
+assert.ok(!A.order(ger[1], 3).ok, "Poland is neutral: no way in");
+assert.ok(!A.order(ger[1], 6).ok, "nor Sweden (no road, and not friendly)");
+
+// ---- war: the attack, the battle, occupation, surrender ----
+const w = make(), WA = w.army;
+// a strong Germany: more divisions on the border
+for (let i = 0; i < 10; i++) { const d = WA.recruit(0, "infantry_art", 2).division; d.train = 0; d.org = WA.stats(d).maxOrg; for (const [f, n] of Object.entries(WA.TEMPLATES.infantry_art.need)) d.eq[f] = { [f === "infantry_equipment" ? "infantry_equipment_1" : "artillery_1"]: n }; d._ver++; }
+w.doAction({ type: "war", target: "POL" }, { root: 0 });
+assert.ok(w.atWarWith(0, 1));
+for (const d of WA.divisions.filter(x => x.owner === 0)) d.auto = true; // the generals run Germany's army
+let battleSeen = false, capitulated = null;
+w.onDiplomacy(e => { if (e.type === "capitulate") capitulated = e; });
+for (let day = 0; day < 240 && !capitulated; day++) { w.clock.advanceHours(24); if (WA.battles.size) battleSeen = true; }
+assert.ok(battleSeen, "a battle was fought");
+assert.ok(capitulated, "Poland capitulated");
+assert.strictEqual(w.nations[1].states.length, 0, "Poland is gone");
+assert.ok(w.states.slice(2, 5).every(s => s.owner === 0 && s.core === 1), "its land is German, but not core");
+assert.ok(!w.atWarWith(0, 1), "the war is over");
+assert.ok(w.resources(0).civ < 6 + 4 + 4, "conquered factories only count in part");
+
+// ---- saves keep the army ----
+const text = w.serialize();
+const { game: back } = loadGame(text, { map, states, graph, starts: { "1936": { ...START, oob } } });
+assert.strictEqual(back.army.divisions.length, WA.divisions.length);
+const a1 = WA.divisions[0], b1 = back.army.byId(a1.id);
+assert.strictEqual(b1.state, a1.state); assert.strictEqual(b1.name, a1.name);
+assert.deepStrictEqual(Object.keys(b1.eq.infantry_equipment).sort(), Object.keys(a1.eq.infantry_equipment).filter(k => a1.eq.infantry_equipment[k] >= 0.05).sort());
+assert.strictEqual(back.states[2].core, 1);
+
+console.log("army tests passed");
