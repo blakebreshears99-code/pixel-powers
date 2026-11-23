@@ -19,7 +19,7 @@
   const MAX_INFRA = 5;
 
   // game hours per real second at speeds 0 (paused) .. 3
-  const SPEEDS = [0, 6, 24, 96];
+  const SPEEDS = [0, 6, 24, 48, 96, 192]; // game hours per real second: 1x, 4x, 8x, 16x, 32x
   // share of the population that can be recruited, by conscription law
   const CONSCRIPTION = { volunteer: 0.015, limited: 0.025, extensive: 0.05, service: 0.08 };
   const PP_PER_DAY = 2, PP_CAP = 999;
@@ -561,7 +561,7 @@
         return Save.serialize(game.toSave(), { nation: game.player.fullName, tag: game.player.tag, date: d, savedAt: Date.now() });
       },
       onDay(fn) { dayHooks.push(fn); },
-      setSpeed(s) { game.speed = Math.max(1, Math.min(3, s | 0)); },
+      setSpeed(s) { game.speed = Math.max(1, Math.min(SPEEDS.length - 1, s | 0)); },
       setPaused(p) { game.paused = !!p; },
       // advance by real elapsed seconds; returns the whole game hours applied
       step(seconds) {

@@ -920,7 +920,7 @@
     if (!$("c-leave").hidden || !$("c-news").hidden || !$("c-event").hidden) return; // the dialog owns the keyboard
     if (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_") { map.zoomBy(e.key === "+" || e.key === "=" ? 1 : -1); paintMarks(); return; }
     if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
-    else if (e.key === "1" || e.key === "2" || e.key === "3") { game.setSpeed(Number(e.key)); setPaused(false); }
+    else if (e.key >= "1" && e.key <= "5" && e.key.length === 1) { game.setSpeed(Number(e.key)); setPaused(false); }
     else if (e.key === "b" || e.key === "B") setBuildTab(!building());
     else if (e.key === "r" || e.key === "R") setResearchTab(!researching());
     else if (e.key === "f" || e.key === "F") setFocusTab(!focusing());
@@ -939,7 +939,7 @@
     const major = (window.NATIONS?.majors || []).find(n => n.name === game.player.name);
     const c = (cap && map.stateCentre(cap)) || major?.capital || map.centreOf(game.player.id);
     if (c) map.panTo(c[0], c[1]);
-    app.setHeadlines(["1 JANUARY 1936 - YOUR GOVERNMENT AWAITS ORDERS", "PRESS SPACE TO START THE CLOCK, 1-3 TO SET THE SPEED",
+    app.setHeadlines(["1 JANUARY 1936 - YOUR GOVERNMENT AWAITS ORDERS", "PRESS SPACE TO START THE CLOCK, 1-5 TO SET THE SPEED",
       "CLICK ANY STATE ON THE MAP FOR ITS DOSSIER"], game.player.tag + " wire");
     renderBar();
     renderSpeed();

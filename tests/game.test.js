@@ -37,7 +37,8 @@ g.clock.advanceHours(24);
 assert.ok(Math.abs(g.player.politicalPower - (pp0 + 2 + g.effects.totals.ppPerDay)) < 1e-9, "a day adds 2 political power plus bonuses (laws, spirits)");
 // long frames are capped so a background tab never skips weeks
 g.setSpeed(3);
-assert.ok(g.step(10) <= SPEEDS[3] * 0.25);
+g.setSpeed(5); assert.strictEqual(g.speed, 5, "32x is the top speed"); g.setSpeed(9); assert.strictEqual(g.speed, 5);
+assert.ok(g.step(10) <= SPEEDS[5] * 0.25);
 
 // maps without industry data fall back to an estimate
 const g2 = createGame({ map, states: states.map(s => ({ ...s, civ: 0, mil: 0 })), start: START, player: 1,
