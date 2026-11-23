@@ -1406,3 +1406,4 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 .fo-card.path { padding-bottom: 12px; }
 .lt-days { color: #b9ab88; font-size: 11px; }
 .lt-req { margin: 0; color: #cfc4a8; font-size: 11px; }
+#campaign [data-speed].turbo { background: #a1271d !important; color: #fff !important; box-shadow: 0 0 0 2px #e8c878; }

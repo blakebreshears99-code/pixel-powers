@@ -65,7 +65,8 @@
   function setup(g) {
     game = g;
     if (!ws0Owner.size) { const idx = new Map(g.nations.map(n => [n.tag, n.id])); g.nations.forEach(n => idx.set(n.name, n.id)); (window.WORLDSTATES?.states || []).forEach((s, i) => ws0Owner.set(i + 1, idx.get(s.owner) ?? -1)); }
-    game.onDay(() => { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); });
+    // the panels redraw once a day - or once a frame at the uncapped testing speed
+    game.onDay(() => { if (game.speed === window.PPGame.TURBO) { uiDirty = true; return; } renderDaily(); });
     focusTreeFor = null; recentNews.length = 0;
     game.onFocus((n, f) => {
       focusNews(n, f);
@@ -81,9 +82,9 @@
     game.onEvent(() => showEvent());
     // borders: the 1936 map, then anything this campaign has already changed (a loaded save)
     map.setStateOwners(null);
-    const changed = game.states.filter(s => { const o = ws0Owner.get(s.index); return o !== undefined && o !== s.owner; }).map(s => [s.index, s.owner]);
+    const changed = game.states.filter(s => { const o = ws0Owner.get(s.index); return o !== undefined && o !== s.owner; }).map(s => [s.index, s.owner, ws0Owner.get(s.index), ws0Owner.get(s.index)]);
     if (changed.length) map.setStateOwners(changed);
-    game.onOwners((list, to) => { map.setStateOwners(list.map(s => [s.index, to])); paintBuildMap(); });
+    game.onOwners((list, to, prev) => { map.setStateOwners(list.map((s, i) => [s.index, to, prev[i], ws0Owner.get(s.index)])); paintBuildMap(); });
     const p = game.player;
     $("c-name").textContent = p.fullName;
     $("c-plate").title = p.fullName;
@@ -133,9 +134,9 @@
     b.classList.toggle("play", game.paused);
     b.querySelector("use").setAttribute("href", game.paused ? "#i-play" : "#i-pause");
     document.querySelectorAll("#campaign [data-speed]").forEach(b =>
-      b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === game.speed)));
+      { const turbo = game.speed === window.PPGame.TURBO; b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === game.speed || (turbo && b.dataset.speed === "5"))); b.classList.toggle("turbo", turbo && b.dataset.speed === "5"); });
     screen.classList.toggle("is-paused", game.paused);
-    $("dial-needle").style.setProperty("--a", game.paused ? "-75deg" : ["-75deg", "-30deg", "15deg", "60deg"][game.speed] || "0deg");
+    $("dial-needle").style.setProperty("--a", game.paused ? "-75deg" : game.speed === window.PPGame.TURBO ? "85deg" : ["-75deg", "-45deg", "-15deg", "15deg", "45deg", "70deg"][game.speed] || "0deg");
   }
   function setPaused(p) {
     game.setPaused(p);
@@ -149,9 +150,11 @@
     if (!game || app.current !== "campaign" || game.paused || document.hidden) return;
     const dt = last ? (t - last) / 1000 : 0;
     last = t;
-    if (game.step(dt)) { $("c-date").textContent = dispatchTime(); if (selectedState) renderPanel(); }
+    if (game.step(dt)) { if (uiDirty) { uiDirty = false; renderDaily(); } $("c-date").textContent = dispatchTime(); if (selectedState) renderPanel(); }
     rafId = requestAnimationFrame(frame);
   }
+  let uiDirty = false;
+  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); }
   function run() { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && game && !game.paused) run(); });
 
@@ -881,8 +884,12 @@
 
   // ---------- controls ----------
   $("c-pause").addEventListener("click", () => setPaused(!game.paused));
-  document.querySelectorAll("#campaign [data-speed]").forEach(b => b.addEventListener("click", () => {
-    game.setSpeed(Number(b.dataset.speed));
+  document.querySelectorAll("#campaign [data-speed]").forEach(b => b.addEventListener("click", e => {
+    // secret testing speed: shift-click the fastest button = uncapped (as many days as each frame allows)
+    const turbo = e.shiftKey && b.dataset.speed === "5";
+    game.setSpeed(turbo ? window.PPGame.TURBO : Number(b.dataset.speed));
+    b.classList.toggle("turbo", turbo);
+    if (turbo) telegram("Uncapped speed - testing only");
     setPaused(false);
   }));
   $("sp-close").addEventListener("click", () => { app.sfx.page?.(); closePanel(); }); // tear-off rustle

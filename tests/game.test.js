@@ -152,3 +152,12 @@ console.log("custom difficulty ok");
   assert.deepStrictEqual(b.constructionOf(1).list().map(p => [p.type, p.stateId]), a.constructionOf(1).list().map(p => [p.type, p.stateId]), "AI decides the same after a reload");
 }
 console.log("map identity, bundled tags, stability, AI reload ok");
+// secret uncapped speed: only via setSpeed(TURBO); runs whole days for ~30 ms per step
+{
+  const { TURBO } = require("../src/game/game.js");
+  const t = createGame({ map, states, start: START, player: 0 });
+  t.setSpeed(TURBO); t.setPaused(false);
+  const h = t.step(0.016);
+  assert.ok(h >= 24 * 5 && h % 24 === 0, "turbo advances many whole days per step (" + h / 24 + ")");
+  console.log("turbo ok (" + h / 24 + " days in one step)");
+}

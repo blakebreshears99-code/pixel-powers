@@ -20,6 +20,7 @@
 
   // game hours per real second at speeds 0 (paused) .. 3
   const SPEEDS = [0, 6, 24, 48, 96, 192]; // game hours per real second: 1x, 4x, 8x, 16x, 32x
+  const TURBO = 99; // secret testing speed (shift-click 32x): uncapped
   // share of the population that can be recruited, by conscription law
   const CONSCRIPTION = { volunteer: 0.015, limited: 0.025, extensive: 0.05, service: 0.08 };
   const PP_PER_DAY = 2, PP_CAP = 999;
@@ -271,14 +272,15 @@
     // move states to a new owner (annexation, ceding); refreshes both nations
     const ownerHooks = [];
     function transferStates(list, toId) {
-      const to = nations[toId], moved = [];
+      const to = nations[toId], moved = [], prev = [];
       for (const s of list) {
         if (s.owner === toId) continue;
+        prev.push(s.owner);
         const from = nations[s.owner];
         if (from) { from.states = from.states.filter(x => x !== s); for (const p of econ[from.id].construction.list()) if (p.stateId === s.index) econ[from.id].construction.remove(p.id); }
         s.owner = toId; to.states.push(s); moved.push(s);
       }
-      if (moved.length) for (const fn of ownerHooks) fn(moved, toId);
+      if (moved.length) for (const fn of ownerHooks) fn(moved, toId, prev);
       return moved;
     }
     function joinFaction(id, f) { const cur = factionOf(id); if (cur === f) return; if (cur) cur.members = cur.members.filter(m => m !== id); f.members.push(id); }
@@ -561,11 +563,16 @@
         return Save.serialize(game.toSave(), { nation: game.player.fullName, tag: game.player.tag, date: d, savedAt: Date.now() });
       },
       onDay(fn) { dayHooks.push(fn); },
-      setSpeed(s) { game.speed = Math.max(1, Math.min(SPEEDS.length - 1, s | 0)); },
+      setSpeed(s) { game.speed = s === TURBO ? TURBO : Math.max(1, Math.min(SPEEDS.length - 1, s | 0)); },
       setPaused(p) { game.paused = !!p; },
       // advance by real elapsed seconds; returns the whole game hours applied
       step(seconds) {
         if (game.paused) return 0;
+        if (game.speed === TURBO) { // testing: as many whole days as fit in ~30 ms of this frame
+          const t0 = Date.now(); let h = 0;
+          do { clock.advanceHours(24); h += 24; } while (Date.now() - t0 < 30);
+          return h;
+        }
         carry += Math.min(seconds, 0.25) * SPEEDS[game.speed]; // a long frame (tab switch) never jumps months
         const hours = Math.floor(carry);
         carry -= hours;
@@ -631,7 +638,7 @@
     return { game, meta };
   }
 
-  const api = { createGame, loadGame, SPEEDS, CONSCRIPTION, CONSUMER, LAWS, DIFFICULTY, CUSTOM_LIMITS, cleanCustom, SLOTS };
+  const api = { createGame, loadGame, SPEEDS, TURBO, CONSCRIPTION, CONSUMER, LAWS, DIFFICULTY, CUSTOM_LIMITS, cleanCustom, SLOTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PPGame = api;
 })(typeof window !== "undefined" ? window : globalThis);
