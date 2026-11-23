@@ -106,7 +106,8 @@
       // politics and diplomacy are the story: taken as soon as their year has come (HOI4's AI does the same)
       const story = (f.branch === "political" || f.branch === "diplomacy") && (!f.year || f.year <= year + 1);
       const b = story ? -2 : order.indexOf(f.branch);
-      const score = f.y * 6 + (story ? -4 : (b < 0 ? order.length : b)) * 2 + f.x / 100 - (story && f.actions ? 15 : 0);
+      // story first: an available political/diplomatic focus beats any economy or army focus
+      const score = (story ? -1000 - (f.actions ? 50 : 0) : 0) + f.y * 10 + (story ? 0 : (b < 0 ? order.length : b)) * 2 + f.x / 100;
       if (score < bestScore) { bestScore = score; best = f; }
     }
     return best;

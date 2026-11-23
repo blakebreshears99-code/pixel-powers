@@ -61,6 +61,29 @@ for (const f of fs.readdirSync(dir).filter(f => /^[A-Z]{3}\.js$/.test(f) || f ==
     return o;
   });
 }
+// The generic tree is finished by small nations in every branch, so its factory rewards are rescaled to a
+// whole-tree budget per branch (spread by cumulative rounding, earliest focuses first). Without this a minor
+// gained ~140 factories from it.
+const GENERIC_BUDGET = { industry: [5, 2], army: [0, 2], air: [0, 1], navy: [0, 1], political: [2, 1] };
+if (trees.GENERIC) {
+  for (const [branch, [civB, milB]] of Object.entries(GENERIC_BUDGET)) {
+    const fs = trees.GENERIC.filter(f => f.branch === branch).sort((a, b) => a.y - b.y || a.x - b.x);
+    for (const [key, budget] of [["civ", civB], ["mil", milB]]) {
+      const total = fs.reduce((n, f) => n + ((f.reward && f.reward[key]) || 0), 0);
+      if (!total) continue;
+      let acc = 0, given = 0;
+      for (const f of fs) {
+        const v = (f.reward && f.reward[key]) || 0;
+        if (!v) continue;
+        acc += v * budget / total;
+        const now = Math.round(acc) - given;
+        given += now;
+        if (now) f.reward[key] = now; else delete f.reward[key];
+      }
+    }
+  }
+  for (const f of trees.GENERIC) if (f.reward && !Object.keys(f.reward).length) delete f.reward;
+}
 const ai = load("focusAI.js");
 const spirits = require(path.join(root, "local/drafts/spirits1936.js"));
 const newsFile = path.join(root, "local/drafts/focusNews.js");
