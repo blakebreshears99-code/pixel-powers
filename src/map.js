@@ -264,6 +264,8 @@
     let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let stateCentres = null; // state index -> [lon, lat], filled on first use
     let ownerPatches = [], ownerDirty = false, patchGen = 0, owner0 = null; // annexed land: repainted tile patches
+    // the map painter's land shading (tools/build_worldmap.py K_*): kept in step so repainted land matches
+    const PAINT_K = { coast: 0.55, border: 0.6, state: 0.74, province: 0.9 };
     // the map painter's colours: nation colour toned 12% toward its grey (tools/build_worldmap.py paint)
     const tonedCache = new Map();
     function toned(id) {
@@ -789,10 +791,12 @@
             const lum0 = ((base0[0] + g0) * 299 + (base0[1] + g0) * 587 + (base0[2] + g0) * 114) / 1000;
             const k0 = lum / Math.max(1, lum0);
             let kk;
-            if (ns.some(v => v === -1)) kk = 0.55;                        // coast
-            else if (ns.some(v => v >= 0 && v !== o)) kk = 0.68;            // a country border now
-            else if (k0 < 0.715) kk = 0.72;                                 // was a country border or a state line -> state line
-            else if (k0 < 0.92) kk = 0.84;                                  // province line
+            const wasBorder = ns0.some(v => v >= 0 && v !== o0);
+            if (ns.some(v => v === -1)) kk = PAINT_K.coast;                   // coast
+            else if (ns.some(v => v >= 0 && v !== o)) kk = PAINT_K.border;      // a country border now
+            else if (wasBorder) kk = PAINT_K.state;                             // an old frontier inside one owner: a state line (2 px, like the others)
+            else if (k0 < (PAINT_K.state + PAINT_K.province) / 2) kk = PAINT_K.state;
+            else if (k0 < (PAINT_K.province + 1) / 2) kk = PAINT_K.province;
             else kk = 1;
             const c = toned(o);
             d[i] = Math.max(0, Math.min(255, (c[0] + g0) * kk)); d[i + 1] = Math.max(0, Math.min(255, (c[1] + g0) * kk)); d[i + 2] = Math.max(0, Math.min(255, (c[2] + g0) * kk)); d[i + 3] = 255;

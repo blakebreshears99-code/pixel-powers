@@ -1038,6 +1038,8 @@
     if (id >= 0) begin(id).then(() => {
       const q = new URLSearchParams(location.search);
       if (q.has("build") || q.has("state") || q.has("research") || q.has("focus")) { $("c-news").hidden = true; setInert(false); } // screenshots of the map, not the paper
+      // ?act=GER,annex,AUS - make a diplomatic action happen (testing the map and the news)
+      for (const v of q.getAll("act")) { const [by, type, target] = v.split(","); const n = game.nations.find(x => x.tag === by); if (n) game.doAction({ type, target }, { root: n.id }); }
       if (q.has("days")) for (let d = 0, n = Number(q.get("days")) || 0; d < n; d++) game.clock.advanceHours(24); // see a later date (AI focuses, built factories)
       if (q.has("laws")) { $("c-news").hidden = true; setInert(false); setLawsTab(true); const t = q.get("laws") && document.querySelector('[data-law="' + q.get("laws") + '"]'); if (t) t.dispatchEvent(new Event("mouseenter")); }
       if (q.has("focus")) { const id = q.get("focus"); if (id) game.startFocus(id); setFocusTab(true); }

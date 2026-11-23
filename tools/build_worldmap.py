@@ -197,7 +197,12 @@ def line_mask(owner, prov, state):
         if dy: o2[-1] = 0
         same = (owner >= 2) & (o2 == owner)
         m[same & (p2 != prov) & (m == 0)] = 1
-        m[same & (s2 != state)] = 2
+        # state edges on BOTH sides (2 px, like a country border) so states read clearly; provinces stay 1 px
+        edge = same & (s2 != state)
+        m[edge] = 2
+        back = np.roll(edge, (dy, dx), (0, 1))
+        if dy: back[0] = False
+        m[back & (np.roll(o2, (dy, dx), (0, 1)) == owner)] = 2
     return m
 
 # whole modern states that had a different owner in 1936: (country, state) -> 1936 owner
@@ -212,6 +217,9 @@ STATE_1936 = {
     ("Ukraine", "Chernivtsi"): "Romania", ("Ukraine", "Transcarpathia"): "Czechoslovakia",
     ("China", "Heilongjiang"): "Manchukuo", ("China", "Jilin"): "Manchukuo", ("China", "Liaoning"): "Manchukuo",
 }
+
+# land shading factors (kept in step with PAINT_K in src/map.js)
+K_COAST, K_BORDER, K_STATE, K_PROVINCE = 0.55, 0.6, 0.74, 0.9
 
 TILE_W, TILE_H = 480, 448  # 12 x 5 tiles
 OVERVIEW = 4  # the overview image is 1/OVERVIEW of the map in each direction
@@ -247,13 +255,14 @@ def paint(owner, mask, nations, grid=None):
     # land
     c = cols[np.clip(o, 0, None)] + (grain * 3)[..., None]
     k = np.ones((H, W), np.float32)
-    lines_k = np.where(mask == 2, 0.72, np.where(mask == 1, 0.84, 1.0))
+    # shading (src/map.js repaints annexed land with the same numbers): state lines clearly darker than provinces
+    lines_k = np.where(mask == 2, K_STATE, np.where(mask == 1, K_PROVINCE, 1.0))
     border = np.zeros((H, W), bool)
     coast = np.zeros((H, W), bool)
     for a in (E, Wn, S, N):
         coast |= a == -2
         border |= (a >= 0) & (a != o)
-    k = np.where(coast, 0.55, np.where(border, 0.68, lines_k))
+    k = np.where(coast, K_COAST, np.where(border, K_BORDER, lines_k))
     img[land] = (c * k[..., None])[land]
     # ice
     ic = np.array(ICE, np.float32) - (grain[..., None] + 1) * 6 - np.where(N == -2, 60, 0)[..., None]
