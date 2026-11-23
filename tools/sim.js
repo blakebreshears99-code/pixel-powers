@@ -19,7 +19,7 @@ const difficulty = arg("difficulty") || "regular";
 const HOI4_1939 = { GER: [55, 60], SOV: [70, 55], ENG: [45, 30], FRA: [40, 30], ITA: [25, 25], JAP: [40, 30], USA: [120, 20] };
 
 const WM = window.WORLDMAP, WS = window.WORLDSTATES;
-const idx = tag => WM.nations.findIndex((n, i) => (n[2] || (WM.info && WM.info[i] && WM.info[i].tag)) === tag);
+const idx = tag => WM.nations.findIndex((n, i) => (n[2] || (WM.info && WM.info[i] && WM.info[i].tag) || n[0]) === tag || n[0] === (START.nations[tag] || {}).name);
 const g = createGame({ map: WM, states: WS.states, start: START, player: Math.max(0, idx("GER")), aiPlayer: true, difficulty,
   estimate: () => ({ civ: 0, mil: 0, population: 0 }) });
 const snap = () => Object.fromEntries(Object.keys(HOI4_1939).map(t => { const i = idx(t); return [t, i < 0 ? null : g.resources(i)]; }));

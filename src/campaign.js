@@ -43,6 +43,10 @@
     showNewspaper();
   }
   // a new campaign opens on the morning paper
+  // while a campaign dialog is open, everything else (bar, panels, map) ignores clicks and focus
+  function setInert(keepId) {
+    for (const el of [...$("campaign").children, $("world")]) el.inert = !!keepId && el.id !== keepId;
+  }
   function showNewspaper() {
     const p = game.player, major = (window.NATIONS?.majors || []).find(n => n.name === p.name);
     const NAME = p.fullName.toUpperCase();
@@ -52,9 +56,10 @@
     $("np-body2").textContent = game.resources(p.id).civ + " civil works and " + game.resources(p.id).mil + " armament works are in operation.";
     $("c-news").hidden = false;
     app.sfx.page?.();
+    setInert("c-news");
     $("np-go").focus();
   }
-  $("np-go").addEventListener("click", () => { $("c-news").hidden = true; app.sfx.stamp?.(); $("c-name").focus(); });
+  $("np-go").addEventListener("click", () => { $("c-news").hidden = true; setInert(false); app.sfx.stamp?.(); $("c-name").focus(); });
   function setup(g) {
     game = g;
     game.onDay(() => { renderBar(); renderQueue(); renderResearch(); });
@@ -208,6 +213,7 @@
       b.type = "button"; b.setAttribute("role", "tab"); b.className = "rt-tab"; b.dataset.tab = k;
       b.innerHTML = icn(TAB_ICON[k]) + "<span></span><b class=\"rt-dot\"></b>";
       b.querySelector("span").textContent = label;
+      b.setAttribute("aria-label", label);
       b.addEventListener("click", () => { tab = k; renderResearch(); });
       tabs.appendChild(b);
     }
@@ -360,8 +366,7 @@
     $("cq-empty").hidden = !!list.length;
     $("cq-count").textContent = list.length ? "(" + list.length + ")" : "";
     box.textContent = "";
-    const civ = game.resources(game.player.id).civ;
-    let left = civ;
+    let left = game.constructionFactories(game.player.id);
     for (const p of list) {
       const s = game.states[p.stateId - 1], cost = window.PPConstruction.COST[p.type];
       const share = Math.min(15, Math.max(0, left)); left -= share;
@@ -513,12 +518,16 @@
     wasPaused = game.paused;
     setPaused(true);
     $("c-leave").hidden = false;
+    setInert("c-leave");
     $("c-stay").focus();
   }
-  function closeLeave() { $("c-leave").hidden = true; setPaused(wasPaused); $("c-menu").focus(); }
+  function closeLeave() { $("c-leave").hidden = true; setInert(false); setPaused(wasPaused); $("c-menu").focus(); }
   $("c-menu").addEventListener("click", askLeave);
   $("c-stay").addEventListener("click", closeLeave);
-  $("c-leave-go").addEventListener("click", () => { saveNow(true); $("c-leave").hidden = true; app.back(); });
+  $("c-leave-go").addEventListener("click", () => {
+    if (!saveNow(true)) return; // saving failed (the toast says why): stay, nothing is lost
+    $("c-leave").hidden = true; setInert(false); app.back();
+  });
   $("c-save").addEventListener("click", () => saveNow(false));
   document.addEventListener("keydown", e => {
     if (app.current !== "campaign" || !game) return;
@@ -567,6 +576,7 @@
     setResearchTab(false);
     $("c-leave").hidden = true;
     $("c-news").hidden = true;
+    setInert(false);
     map.setPins([]); map.setMarks([]);
     canvas.style.cursor = "";
   };

@@ -63,7 +63,9 @@
       nextId = projects.reduce((m, p) => Math.max(m, p.id), 0) + 1;
     }
 
-    return { add, remove, moveUp, list, dailyTick, load };
+    const size = () => projects.length;
+    const count = (stateId, type) => { let n = 0; for (const p of projects) if (p.stateId === stateId && p.type === type) n++; return n; };
+    return { add, remove, moveUp, list, dailyTick, load, size, count };
   }
 
   const api = { createQueue, COST };

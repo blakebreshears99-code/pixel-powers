@@ -77,32 +77,29 @@
   }
 
   function createAI(game) {
-    const rngs = new Map();
-    const rngOf = id => {
-      if (!rngs.has(id)) {
-        let s = Math.floor(hash(game.nations[id].tag + "build") * 0x7fffffff) || 1;
-        rngs.set(id, () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 0x100000000);
-      }
-      return rngs.get(id);
-    };
+    // one seeded generator per nation; its state is saved so a reloaded game decides the same way
+    const seeds = new Map();
+    const seedOf = id => seeds.has(id) ? seeds.get(id) : (Math.floor(hash(game.nations[id].tag + "build") * 0x7fffffff) || 1);
+    const rngOf = id => () => { const s = (Math.imul(seedOf(id), 1664525) + 1013904223) >>> 0; seeds.set(id, s); return s / 0x100000000; };
     function day(id, date) {
       const n = game.nations[id];
       if (!n.states.length) return;
       // laboratories: fill every free one
       const r = game.researchOf(id);
-      for (let guard = 0; r.active().length < n.researchSlots && guard < 6; guard++) {
+      for (let guard = 0; r.activeCount() < n.researchSlots && guard < 6; guard++) {
         const t = pickResearch(game, id);
         if (!t || !game.startResearch(t.id, id).ok) break;
       }
       // construction: once a week, enough orders to use every civil factory (15 per order)
       if ((date.day + id) % 7) return;
       const q = game.constructionOf(id), want = Math.min(12, Math.max(1, Math.ceil(game.constructionFactories(id) / 15)));
-      for (let guard = 0; q.list().length < want && guard < 12; guard++) {
+      for (let guard = 0; q.size() < want && guard < 12; guard++) {
         const b = pickBuild(game, id, rngOf(id));
         if (!b || !game.build(b.type, b.index, id).ok) break;
       }
     }
-    return { day, pickResearch: id => pickResearch(game, id), pickBuild: id => pickBuild(game, id, rngOf(id)) };
+    return { day, pickResearch: id => pickResearch(game, id), pickBuild: id => pickBuild(game, id, rngOf(id)),
+      rngState: id => seeds.get(id) || 0, setRngState: (id, s) => { if (s) seeds.set(id, s >>> 0); } };
   }
 
   const api = { createAI, hash };

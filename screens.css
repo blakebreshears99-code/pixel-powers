@@ -1255,3 +1255,12 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 .ds-btn.ds-ok:hover { background: #4a3d2c; }
 .ds-btn:focus-visible { outline: 3px dashed #8b2b22; outline-offset: 2px; }
 .diff-pips b.dial { width: 8px; height: 6px; }
+
+/* map zoom buttons: two brass keys at the bottom-left of the map */
+.zoombox { position: absolute; left: 26px; bottom: 44px; z-index: 3; display: grid; gap: 4px; pointer-events: auto; }
+.zb { width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; font: 700 20px/1 var(--mono);
+  color: #2a1d0c; background: linear-gradient(180deg, #e8c878, #b98f42); border: 2px solid #3a2810; box-shadow: 0 3px 0 #3a2810; }
+.zb:hover { background: linear-gradient(180deg, #f2d690, #c9a45a); }
+.zb:active { transform: translateY(2px); box-shadow: 0 1px 0 #3a2810; }
+.zb:focus-visible { outline: 3px dashed var(--steel); outline-offset: 2px; }
+#play .zoombox { bottom: 56px; left: 18px; }

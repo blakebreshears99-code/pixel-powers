@@ -48,13 +48,12 @@
               m = 1;
               y++;
             }
-            for (const cb of monthCallbacks) {
-              if (m !== prevMonth) cb({ year: y, month: m, day: d });
-            }
           }
           for (const cb of dayCallbacks) {
             cb({ year: y, month: m, day: d });
           }
+          // a new month runs after that day's updates, so a monthly autosave includes them
+          if (m !== prevMonth) for (const cb of monthCallbacks) cb({ year: y, month: m, day: d });
         }
       }
     }

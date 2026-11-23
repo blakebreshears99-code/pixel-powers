@@ -85,7 +85,8 @@
       for (const a of list || []) if (techById.has(a.id) && !done.has(a.id) && activeSlots.size < slots) activeSlots.set(a.id, Math.max(1, a.daysLeft | 0));
     }
 
-    return { canResearch, start, cancel, dailyTick, active, isResearched, loadActive, excludedBy };
+    const activeCount = () => activeSlots.size;
+    return { canResearch, start, cancel, dailyTick, active, activeCount, isResearched, loadActive, excludedBy };
   }
 
   const api = { createResearch };

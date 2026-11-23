@@ -58,9 +58,11 @@
     if (!DIFFICULTY[difficulty] && difficulty !== "custom") difficulty = "regular";
     const level = difficulty === "custom" ? cleanCustom(custom) : DIFFICULTY[difficulty];
     const clock = Clock.createClock(start.date);
+    const tagByName = {};
+    for (const [t, v] of Object.entries(start.nations || {})) if (v.name) tagByName[v.name] = t;
     const nations = map.nations.map(([name, color, tag], i) => {
       const info = (map.info && map.info[i]) || {};
-      const key = tag || info.tag || name;
+      const key = tag || info.tag || tagByName[name] || name;
       const s = (start.nations && (start.nations[key] || start.nations[name])) || {};
       return {
         id: i, name, color, tag: key.length === 3 ? key : name.slice(0, 3).toUpperCase(),
@@ -112,7 +114,7 @@
     function startResearch(id, who = game.player.id) {
       const e = econ[who];
       if (!e.research.canResearch(id)) return { ok: false, why: "Not available" };
-      if (e.research.active().length >= nations[who].researchSlots) return { ok: false, why: "Every laboratory is busy" };
+      if (e.research.activeCount() >= nations[who].researchSlots) return { ok: false, why: "Every laboratory is busy" };
       e.research.start(id, clock.now().year, Math.round(e.effects.totals.researchSpeed * 100));
       return { ok: true };
     }
@@ -133,12 +135,13 @@
         for (const s of n.states) { civ += s.civ; mil += s.mil; } // factories built during the game
       }
       const rate = (CONSCRIPTION[n.laws.conscription] || CONSCRIPTION.volunteer) + econ[id].effects.totals.manpowerRate;
-      return { civ, mil, population, manpower: Math.round(population * rate), politicalPower: n.politicalPower, stability: n.stability };
+      const stability = Math.min(1, Math.max(0, n.stability + econ[id].effects.totals.stability));
+      return { civ, mil, population, manpower: Math.round(population * rate), politicalPower: n.politicalPower, stability };
     }
 
     // ---- construction: one queue per nation ----
     const slotsOf = s => (s.category in SLOTS ? SLOTS[s.category] : 4);
-    const queued = (s, type) => s.owner < 0 ? 0 : econ[s.owner].construction.list().filter(p => p.stateId === s.index && p.type === type).length;
+    const queued = (s, type) => s.owner < 0 ? 0 : econ[s.owner].construction.count(s.index, type);
     // civil factories free for construction: minus consumer goods (economy law), plus research bonuses
     function constructionFactories(id) {
       const civ = resources(id).civ, n = nations[id];
@@ -162,7 +165,7 @@
     const builtHooks = [];
     function runConstruction(who) {
       const q = econ[who].construction;
-      if (!q.list().length) return;
+      if (!q.size()) return;
       const done = q.dailyTick(constructionFactories(who));
       for (const d of done) {
         const s = stateList[d.stateId - 1];
@@ -183,6 +186,17 @@
       }
       for (const fn of dayHooks) fn(date);
     });
+
+    // which map a save belongs to: saves refer to nations and states by position
+    const mapId = (() => {
+      let h = 2166136261;
+      const add = str => { for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); };
+      for (const n of nations) add(n.name + "|" + n.tag + ";");
+      for (const s of stateList) add(s.id + ":" + s.name + ";");
+      return (h >>> 0).toString(36) + "-" + nations.length + "-" + stateList.length;
+    })();
+    if (save && save.mapId && save.mapId !== mapId)
+      throw new Error("This save was made on a different map (" + (save.mapId.includes("-") ? save.mapId.split("-").slice(1).join(" nations, ") + " states" : "?") + "), so it can't be loaded on this one.");
 
     let carry = 0; // fractional game hours between frames
     const game = {
@@ -207,7 +221,7 @@
       // everything that changes during play, as plain data for PPSave
       toSave() {
         return {
-          start: start.id, difficulty, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
+          start: start.id, mapId, difficulty, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
           nations: nations.map(n => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws })),
           states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0]),
           construction: econ[game.player.id].construction.list(),
@@ -218,6 +232,7 @@
             q: e.construction.list().map(p => [p.type, p.stateId, p.progress]),
             r: [...e.researched].map(id => techList.findIndex(t => t.id === id)).filter(x => x >= 0),
             a: e.research.active().map(a => [techList.findIndex(t => t.id === a.id), a.daysLeft]),
+            g: ai ? ai.rngState(i) : 0,
           }),
         };
       },
@@ -259,6 +274,7 @@
       if (save.speed) game.speed = save.speed;
     }
     ai = AI ? AI.createAI(game) : null;
+    if (ai && save && save.ai) save.ai.forEach((a, i) => { if (a && a.g) ai.setRngState(i, a.g); });
     return game;
   }
 

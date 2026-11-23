@@ -262,6 +262,7 @@
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
     let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
+    let stateCentres = null; // state index -> [lon, lat], filled on first use
     let zoom = 0; // CSS pixels per map pixel (2 = HOI4-like close view); 0 = whole world from the overview image
     const ZOOM_STEPS = [1, 2, 3, 4, 6]; // mouse-wheel zoom on the play and campaign maps (whole pixels keep the art crisp)
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
@@ -653,10 +654,14 @@
       // lon/lat at the middle of a state (for opening the camera on a capital)
       stateCentre(index) {
         if (!stateGrid || !index) return null;
-        const gw = W >> stateShift, gh = H >> stateShift;
-        let sx = 0, sy = 0, n = 0;
-        for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (stateGrid[y * gw + x] === index) { sx += x; sy += y; n++; }
-        return n ? [lonOf(((sx / n) + 0.5) * (1 << stateShift)), latOf(((sy / n) + 0.5) * (1 << stateShift))] : null;
+        if (!stateCentres) { // one pass over the grid for every state, then cached
+          const gw = W >> stateShift, gh = H >> stateShift;
+          const sx = new Float64Array(65536), sy = new Float64Array(65536), n = new Uint32Array(65536);
+          for (let y = 0, i = 0; y < gh; y++) for (let x = 0; x < gw; x++, i++) { const v = stateGrid[i]; if (v) { sx[v] += x; sy[v] += y; n[v]++; } }
+          stateCentres = new Map();
+          for (let v = 1; v < 65536; v++) if (n[v]) stateCentres.set(v, [lonOf(((sx[v] / n[v]) + 0.5) * (1 << stateShift)), latOf(((sy[v] / n[v]) + 0.5) * (1 << stateShift))]);
+        }
+        return stateCentres.get(index) || null;
       },
       // push-pins [{ lon, lat, colour }] and grease-pencil circles [{ lon, lat, r (map px) }], campaign only
       setBaseFilter(f) { baseFilter = f || "none"; force = true; draw(); },

@@ -197,7 +197,7 @@
     const name = own ? e.state.screen : isScreen(hash) ? hash : "menu";
     // an entry we didn't create (address-bar edit) is adopted at depth 0: nothing app-owned is assumed below it
     if (!own) hist("replaceState", entry(name, 0), "");
-    show(name, { push: false });
+    show(name === "campaign" && !(window.PPCampaign && window.PPCampaign.game) ? "play" : name, { push: false });
   });
 
   document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
@@ -783,3 +783,11 @@
     if (initial !== "menu" && isScreen(initial)) show(initial === "campaign" ? "play" : initial);
   }
 })();
+
+// on-screen zoom buttons (play and campaign maps): same steps as the mouse wheel, centred on the screen
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest(".zb");
+  if (!b || !window.PPApp || !window.PPApp.map) return;
+  window.PPApp.map.zoomBy(Number(b.dataset.zoom));
+  window.PPApp.sfx && window.PPApp.sfx.click && window.PPApp.sfx.click();
+});

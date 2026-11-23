@@ -125,3 +125,29 @@ const cBack = loadGame(cg.serialize(), { map, states, starts: { 1936: START } })
 assert.strictEqual(cBack.difficulty, "custom");
 assert.deepStrictEqual(cBack.level.ai, { researchSpeed: -0.25 });
 console.log("custom difficulty ok");
+// a save refuses a different map (saves refer to nations and states by position)
+{
+  const g1 = createGame({ map, states, start: START, player: 0 });
+  const swapped = { nations: [map.nations[1], map.nations[0]], info: [map.info[1], map.info[0]] };
+  assert.throws(() => loadGame(g1.serialize(), { map: swapped, states, starts: { 1936: START } }), /different map/);
+}
+// bundled-map rows have names but no tags: the start file still applies (matched by name)
+{
+  const bundled = { nations: [["Germany", "#555"], ["Poland", "#c77"]] };
+  const g = createGame({ map: bundled, states: states.map(s => ({ ...s, owner: s.owner === "GER" ? "Germany" : "Poland" })), start: START, player: 0 });
+  assert.strictEqual(g.player.tag, "GER");
+  assert.strictEqual(g.player.laws.conscription, "limited");
+}
+// stability modifiers reach resources(); the AI decides the same after a reload
+{
+  const c = createGame({ map, states, start: START, player: 0, difficulty: "civilian" });
+  assert.ok(Math.abs(c.resources(0).stability - Math.min(1, c.player.stability + c.effects.totals.stability)) < 1e-9);
+  const big = states.map(s => ({ ...s, category: "megalopolis", infra: 3, civ: 20 }));
+  const a = createGame({ map, states: big, start: START, player: 0, aiPlayer: true });
+  for (let d = 0; d < 120; d++) a.clock.advanceHours(24);
+  const b = loadGame(a.serialize(), { map, states: big.map(s => ({ ...s })), starts: { 1936: START } }).game;
+  // b continues a; compare b with a running on (a is the uninterrupted original)
+  for (let d = 0; d < 200; d++) { a.clock.advanceHours(24); b.clock.advanceHours(24); }
+  assert.deepStrictEqual(b.constructionOf(1).list().map(p => [p.type, p.stateId]), a.constructionOf(1).list().map(p => [p.type, p.stateId]), "AI decides the same after a reload");
+}
+console.log("map identity, bundled tags, stability, AI reload ok");
