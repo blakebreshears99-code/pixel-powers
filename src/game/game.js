@@ -389,7 +389,7 @@
       if (r.ideology && r.ideology !== n.ideology) {
         n.ideology = r.ideology;
         const names = (map.info && map.info[whoId] && map.info[whoId].names) || {};
-        if (names[r.ideology]) n.fullName = names[r.ideology]; // "German Reich" -> "German Democratic Republic"...
+        if (names[r.ideology]) { n.fullName = names[r.ideology]; n.mapName = undefined; } // "German Reich" -> "German Democratic Republic"...
         announce({ type: "government", actor: whoId, ideology: r.ideology, text: n.name + " has a new " + ({ fascist: "fascist", democratic: "democratic", communist: "communist", nonaligned: "non-aligned" }[r.ideology] || r.ideology) + " government" });
         // a new government leaves a faction led by a different ideology
         const f = factionOf(whoId);
@@ -399,6 +399,12 @@
         }
       }
       for (const t of r.tech || []) if (e.research.grant(t)) e.researched.add(t);
+      // a new name for the country ("Greater German Reich", "Danube Confederation"): full name + map label
+      if (r.rename && r.rename.name) {
+        const fill = t => String(t).replace(/\{name\}/g, n.name); // generic names: "People's Republic of {name}"
+        n.fullName = fill(r.rename.name); n.mapName = fill(r.rename.short || r.rename.name);
+        announce({ type: "rename", actor: whoId, text: "The " + n.name + " government proclaims the " + n.fullName });
+      }
     }
     // an event arrives: the computer answers at once (weighted), the player gets it on screen
     let eventRoll = seed >>> 0;
@@ -554,7 +560,7 @@
       toSave() {
         return {
           start: start.id, mapId, difficulty, historicalAI, seed, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
-          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName,
+          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
           states: stateList.map(s => s.extraSlots ? [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots] : [s.civ || 0, s.mil || 0, s.infra || 0]),
           construction: econ[game.player.id].construction.list(),
@@ -605,6 +611,7 @@
         n.politicalPower = v.pp; n.stability = v.stability; n.laws = v.laws;
         if (v.ideology) n.ideology = v.ideology;
         if (v.name) n.fullName = v.name;
+        if (v.mapName) n.mapName = v.mapName;
         if (v.slots) n.researchSlots = v.slots;
         if (v.spirits) n.spirits = v.spirits;
         if (v.focus) econ[i].focus.load(v.focus);

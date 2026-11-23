@@ -91,3 +91,15 @@ console.log("all tests passed (diplomacy, events)");
   assert.strictEqual(h2.factionOf(T(h2, "ITA")), null, "communist Italy leaves the fascist pact");
   console.log("ideology change leaves faction ok");
 }
+// a proclaimed new name (focus/event reward) - kept by saves
+{
+  const evs = { ...events, ger_ev_reich: { id: "ger_ev_reich", title: "A new Reich", text: "...", receiver: "GER", options: [{ text: "Proclaim it", ai: 100, reward: { rename: { name: "Greater German Reich", short: "Greater Germany" } } }] } };
+  const r = createGame({ map, states: states.map(s => ({ ...s })), start: START, player: 3, focusData: { ...data, events: evs } });
+  const seen = []; r.onDiplomacy(e => seen.push(e.type));
+  r.doAction({ type: "event", event: "ger_ev_reich", target: "self" }, { root: T(r, "GER") });
+  assert.strictEqual(r.nations[T(r, "GER")].fullName, "Greater German Reich");
+  assert.ok(seen.includes("rename"));
+  const rb = loadGame(r.serialize(), { map, states: states.map(s => ({ ...s })), starts: { 1936: START }, focusData: { ...data, events: evs } }).game;
+  assert.strictEqual(rb.nations[T(rb, "GER")].mapName, "Greater Germany");
+  console.log("rename ok");
+}

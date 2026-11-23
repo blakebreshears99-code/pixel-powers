@@ -73,8 +73,15 @@
     // a new government, a new colour on the map (back to its own colour under its 1936 government)
     const back = n.ideology === ideology1936.get(n.id);
     map.setNationColour(n.id, back ? null : window.PPFlags.tint(n.color, n.ideology));
-    map.setNationLabel(n.id, back ? null : n.fullName); // "SOCIALIST REPUBLIC OF GERMANY" on the map
+    map.setNationLabel(n.id, n.mapName || (back ? null : n.fullName)); // "SOCIALIST REPUBLIC OF GERMANY" on the map
     if (n === game.player) { paintPlayerFlag(); $("c-name").textContent = n.fullName; $("c-plate").title = n.fullName; app.sfx.stamp?.(); }
+    if (selectedState) renderPanel();
+  }
+  // a proclaimed new name: the map label and (for the player) the top bar
+  function onRename(e) {
+    const n = game.nations[e.actor];
+    map.setNationLabel(n.id, n.mapName || n.fullName);
+    if (n === game.player) { $("c-name").textContent = n.fullName; $("c-plate").title = n.fullName; app.sfx.horn?.(); }
     if (selectedState) renderPanel();
   }
   function setup(g) {
@@ -95,7 +102,7 @@
     game.onBuilt((d, s) => { telegram((NAMES[d.type] || "Building") + " complete in " + s.name); if (selectedState === s.index) renderPanel(); paintBuildMap(); paintMarks(); });
     game.clock.onMonth(() => saveNow(true));
     game.onDiplomacy(onDiplomacy);
-    game.onDiplomacy(e => { if (e.type === "government") onGovernment(e); });
+    game.onDiplomacy(e => { if (e.type === "government") onGovernment(e); else if (e.type === "rename") onRename(e); });
     game.onEvent(() => showEvent());
     // borders: the 1936 map, then anything this campaign has already changed (a loaded save)
     map.setStateOwners(null);
@@ -105,7 +112,8 @@
     const p = game.player;
     ideology1936.clear();
     game.nations.forEach((n, i) => ideology1936.set(i, (window.PP_STARTS?.["1936"]?.nations?.[n.tag]?.ideology) || (WM.info && WM.info[i] && WM.info[i].ideology) || n.ideology));
-    game.nations.forEach(n => { if (n.ideology !== ideology1936.get(n.id) && n.states.length) { map.setNationColour(n.id, window.PPFlags.tint(n.color, n.ideology)); map.setNationLabel(n.id, n.fullName); } });
+    game.nations.forEach(n => { if (n.ideology !== ideology1936.get(n.id) && n.states.length) { map.setNationColour(n.id, window.PPFlags.tint(n.color, n.ideology)); map.setNationLabel(n.id, n.mapName || n.fullName); } });
+    game.nations.forEach(n => { if (n.mapName && n.ideology === ideology1936.get(n.id)) map.setNationLabel(n.id, n.mapName); });
     paintPlayerFlag();
     $("c-name").textContent = p.fullName;
     $("c-plate").title = p.fullName;
@@ -533,6 +541,7 @@
     if (r.spirit) out.push("Spirit: " + r.spirit.name + " (" + effectText(r.spirit) + ")");
     if (r.removeSpirit) { const sp = game.player.spirits.find(s => s.id === r.removeSpirit); out.push("Ends: " + (sp ? sp.name : PATH_NAME(r.removeSpirit))); }
     if (r.ideology) out.push("Government becomes " + (IDEO_NAME[r.ideology] || r.ideology));
+    if (r.rename) out.push("The country becomes the " + r.rename.name);
     if (f.modifiers) out.push(effectText(f));
     for (const a of f.actions || []) if (a.type !== "event") out.push("!" + (ACTION[a.type] || a.type) + (a.type === "faction_create" ? " " + (a.name || "faction") : a.type === "leave_faction" ? "" : " " + nationName(a.target) + (a.states ? " (" + a.states.join(", ") + ")" : "")));
     return out;
