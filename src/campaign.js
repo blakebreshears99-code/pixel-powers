@@ -1441,7 +1441,12 @@
     if (app.current !== "campaign") return;
     if (drag && drag.id === e.pointerId) {
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; canvas.classList.add("dragging"); }
-      if (drag.moved) { map.panBy(e.clientX - drag.last, e.clientY - drag.lastY); drag.last = e.clientX; drag.lastY = e.clientY; }
+      if (drag.moved) {
+        const now = performance.now(), dt = Math.max(1, now - (drag.t || now - 16)), dx = e.clientX - drag.last, dy = e.clientY - drag.lastY;
+        // a smoothed hand speed, so letting go mid-drag flicks the map on
+        drag.vx = (drag.vx || 0) * 0.6 + (dx / dt * 1000) * 0.4; drag.vy = (drag.vy || 0) * 0.6 + (dy / dt * 1000) * 0.4; drag.t = now;
+        map.panBy(dx, dy); drag.last = e.clientX; drag.lastY = e.clientY;
+      }
       return;
     }
     const at = map.stateAt(e.clientX, e.clientY);
@@ -1450,6 +1455,7 @@
   const endDrag = e => {
     if (!drag || drag.id !== e.pointerId) return;
     const tap = !drag.moved;
+    if (drag.moved && performance.now() - drag.t < 80 && Math.hypot(drag.vx, drag.vy) > 150) map.glide(drag.vx, drag.vy);
     drag = null;
     canvas.classList.remove("dragging");
     if (tap && e.type === "pointerup" && app.current === "campaign") {
@@ -1519,6 +1525,8 @@
       return;
     }
     if (!$("c-leave").hidden || !$("c-news").hidden || !$("c-event").hidden) return; // the dialog owns the keyboard
+    const ARROW = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (ARROW && !(e.target.closest && e.target.closest("input, textarea, select"))) { e.preventDefault(); map.glide(ARROW[0] * 900, ARROW[1] * 900); return; }
     if (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_") { map.zoomBy(e.key === "+" || e.key === "=" ? 1 : -1); paintMarks(); return; }
     if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
     else if (e.key >= "1" && e.key <= "5" && e.key.length === 1) { game.setSpeed(Number(e.key)); setPaused(false); }

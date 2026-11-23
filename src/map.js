@@ -352,7 +352,12 @@
       return ((n ^ (n >>> 16)) >>> 0) % 3 - 1;
     }
     let zoom = 0; // CSS pixels per map pixel (2 = HOI4-like close view); 0 = whole world from the overview image
-    const ZOOM_STEPS = [1, 2, 3, 4, 6]; // mouse-wheel zoom on the play and campaign maps (whole pixels keep the art crisp)
+    // mouse-wheel zoom on the play and campaign maps: whole pixels from 1 up keep the art crisp; below 1 the whole
+    // world comes into view (down to the map just filling the screen's height)
+    const ZOOM_STEPS = [0.35, 0.5, 0.75, 1, 2, 3, 4, 6, 8, 12];
+    // the camera glides: zoom eases toward its target scale around a fixed point, drags and arrow keys carry on a little
+    let zoomAnim = null; // { to, mx, my, cx, cy }: target device scale, the map point (mx, my) held under device pixel (cx, cy)
+    const glide = { vx: 0, vy: 0 }; // CSS px per second, decaying
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, ready = false, rafId = 0;
 
@@ -368,12 +373,27 @@
       if (zoom === 0 && T.overview) { // whole world: overview pixels on whole device pixels, map fills the height
         const oh = Math.floor(H / T.overview);
         scale = Math.ceil(screen.height / oh) / T.overview;
-      } else scale = Math.max(Math.ceil(screen.height / H), Math.round(zoom * dpr));
+      } else scale = scaleFor(zoom);
+      zoomAnim = null;
       viewW = screen.width / scale; viewH = screen.height / scale;
       ctx.imageSmoothingEnabled = false;
       if (centre !== null) offset = (((centre - viewW / 2) % W) + W) % W;
       force = true;
       if (ready && redraw) draw();
+    }
+    // device pixels per map pixel for a zoom step: whole numbers from 1 up, never so small the map leaves gaps above/below
+    function scaleFor(z) {
+      const fit = screen.height / H;
+      return z * dpr >= 1 ? Math.max(Math.ceil(fit), Math.round(z * dpr)) : Math.max(fit, z * dpr);
+    }
+    // move the view so map point (mx, my) sits under device pixel (cx, cy) at the current scale
+    function holdPoint(mx, my, cx, cy) {
+      viewW = screen.width / scale; viewH = screen.height / scale;
+      offset = wrap(mx - cx / scale);
+      const [lo, hi] = viewBounds();
+      const top = Math.max(lo, Math.min(hi, my - cy / scale));
+      focusLat = latOf(top + viewH * focusFy);
+      force = true;
     }
     // While animating, a resize is applied at the start of the next animation frame (then drawn once).
     // While paused, it is applied and drawn in its own frame.
@@ -418,7 +438,7 @@
       ctx.fillStyle = "#183452"; // open ocean under tiles still loading
       if (oys >= 0 && oys + screen.height <= H * scale) ctx.fillRect(0, 0, screen.width, screen.height);
       ctx.filter = baseFilter; // e.g. the Atlas look: only the base geography, never the marks drawn on it
-      if (scale < 1) { // zoomed all the way out: one overview image, no tiles
+      if (zoom === 0 && scale < 1) { // the title screen's whole world: one overview image, no tiles
         const ov = overviewImage();
         if (ov) for (let x = -ox - SW; x < screen.width; x += SW)
           if (x + SW > 0) ctx.drawImage(ov, x, -oys, SW, H * scale);
@@ -492,6 +512,16 @@
     }
     // top of the view in map pixels for a focus row; Play on phones (off-centre focus) may show
     // some open ocean past the map edges. draw() and drag share these bounds.
+    // shift the view by CSS pixels (positive = content moves right/down), inside the same vertical bounds as draw()
+    function moveBy(dxCss, dyCss) {
+      offset = wrap(offset - (dxCss * dpr) / scale);
+      // vertical: start from where the view actually is (focusLat may be outside the reachable range,
+      // e.g. after selecting New Zealand), move by the drag, and keep it inside the bounds
+      const [lo, hi] = viewBounds();
+      const top = viewTop(toY(focusLat)) - (dyCss * dpr) / scale;
+      focusLat = latOf(Math.max(lo, Math.min(hi, top)) + viewH * focusFy);
+      force = true;
+    }
     function viewBounds() {
       const slack = focusFy === 0.5 ? 0 : viewH * 0.35;
       return [-slack, H - viewH + slack];
@@ -710,6 +740,21 @@
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       animMs += dt * 1000;
+      if (zoomAnim) {
+        // ease the scale toward the target (fast at first, settling gently), keeping the cursor's point still
+        const k = 1 - Math.exp(-dt * 12);
+        scale += (zoomAnim.to - scale) * k;
+        if (Math.abs(zoomAnim.to - scale) < zoomAnim.to * 0.004) scale = zoomAnim.to;
+        holdPoint(zoomAnim.mx, zoomAnim.my, zoomAnim.cx, zoomAnim.cy);
+        if (scale === zoomAnim.to) zoomAnim = null;
+      }
+      if (glide.vx || glide.vy) {
+        // a drag let go (or an arrow key) keeps the map sliding, slowing to a stop
+        moveBy(glide.vx * dt, glide.vy * dt);
+        const f = Math.exp(-dt * 5);
+        glide.vx *= f; glide.vy *= f;
+        if (Math.hypot(glide.vx, glide.vy) < 8) glide.vx = glide.vy = 0;
+      }
       if (panTarget !== null) {
         // ease toward the target along the shortest way round the globe
         let d = panTarget - offset; if (d > W / 2) d -= W; if (d < -W / 2) d += W;
@@ -722,7 +767,7 @@
       if (ambient) stepPlane(dt);
       draw();
       // nothing left that can move: stop scheduling frames until something wakes the loop
-      if (!autoScroll && panTarget === null && !plane.on && (!ambient || !showPlanes)) return;
+      if (!autoScroll && panTarget === null && !zoomAnim && !glide.vx && !glide.vy && !plane.on && (!ambient || !showPlanes)) return;
       rafId = requestAnimationFrame(frame);
     }
     // restart the frame loop if it went idle (no-op while paused or already running)
@@ -738,6 +783,8 @@
         if (rafId) cancelAnimationFrame(rafId);
         rafId = 0;
         if (panTarget !== null) { offset = wrap(panTarget); panTarget = null; force = true; draw(); }
+        if (zoomAnim) { scale = zoomAnim.to; holdPoint(zoomAnim.mx, zoomAnim.my, zoomAnim.cx, zoomAnim.cy); zoomAnim = null; draw(); }
+        glide.vx = glide.vy = 0;
         if (resizePending) { resizePending = false; resize(); } // don't lose a resize that was waiting on the loop
       } else if (!rafId) {
         // fold a queued paused-mode resize into the loop so it applies before the single draw
@@ -776,19 +823,20 @@
       // Zoom in (+1) or out (-1) one step, keeping the map point under (clientX, clientY) where it is.
       zoomBy(step, clientX = window.innerWidth / 2, clientY = window.innerHeight / 2) {
         if (destroyed || zoom === 0) return false; // the title screen's whole-world view doesn't zoom
-        const i = ZOOM_STEPS.indexOf(zoom), at = i < 0 ? ZOOM_STEPS.indexOf(2) : i;
-        const next = ZOOM_STEPS[Math.max(0, Math.min(ZOOM_STEPS.length - 1, at + step))];
-        if (next === zoom) return false;
-        const mx = (clientX * dpr + lastOx) / scale, my = (clientY * dpr + lastOys) / scale;
-        const before = scale;
-        zoom = next; resize(false);
-        if (scale === before) { force = true; draw(); return false; } // the screen is taller than the map at this step
-        panTarget = null;
-        offset = wrap(mx - (clientX * dpr) / scale);
-        const [lo, hi] = viewBounds();
-        const top = Math.max(lo, Math.min(hi, my - (clientY * dpr) / scale));
-        focusLat = latOf(top + viewH * focusFy);
-        force = true; draw();
+        // steps that give the same scale on this screen (e.g. below the fit-to-height floor) are skipped
+        const target = zoomAnim ? zoomAnim.to : scale;
+        let i = ZOOM_STEPS.indexOf(zoom); if (i < 0) i = ZOOM_STEPS.indexOf(2);
+        let next = zoom;
+        for (let j = i + step; j >= 0 && j < ZOOM_STEPS.length; j += step) { next = ZOOM_STEPS[j]; if (Math.abs(scaleFor(next) - target) > 1e-6) break; }
+        const to = scaleFor(next);
+        if (Math.abs(to - target) < 1e-6) return false;
+        // the map point under the cursor stays under it (measured where the view is right now, mid-glide or not)
+        const cx = clientX * dpr, cy = clientY * dpr;
+        const mx = wrap((cx + offset * scale) / scale), my = (cy + viewTop(toY(focusLat)) * scale) / scale;
+        zoom = next; panTarget = null;
+        zoomAnim = { to, mx, my, cx, cy };
+        if (paused) { scale = to; holdPoint(mx, my, cx, cy); zoomAnim = null; draw(); }
+        else wake();
         return true;
       },
       setAmbient(v) { if (ambient !== v) { ambient = v; force = true; draw(); wake(); } },
@@ -955,18 +1003,17 @@
       // Drag the map by a number of CSS pixels (positive = content moves right).
       panBy(dxCss, dyCss = 0) {
         if (destroyed) return;
-        panTarget = null;
-        offset = wrap(offset - (dxCss * dpr) / scale);
-        // vertical: start from where the view actually is (focusLat may be outside the reachable range,
-        // e.g. after selecting New Zealand), move by the drag, and keep it inside the same bounds as draw()
-        const [lo, hi] = viewBounds();
-        const top = viewTop(toY(focusLat)) - (dyCss * dpr) / scale;
-        const clamped = Math.max(lo, Math.min(hi, top));
-        focusLat = latOf(clamped + viewH * focusFy);
-        force = true;
+        panTarget = null; glide.vx = glide.vy = 0;
+        moveBy(dxCss, dyCss);
         // the running loop redraws next frame; while paused, schedule one coalesced draw
         if (!rafId && !panDrawQueued) panDrawQueued = requestAnimationFrame(() => { panDrawQueued = 0; draw(); });
       },
+      // Let the map slide on at a speed (CSS px/s), slowing to a stop: a flick after a drag, or an arrow key held down.
+      glide(vxCss, vyCss) {
+        if (destroyed || paused) return;
+        panTarget = null; glide.vx = vxCss; glide.vy = vyCss; wake();
+      },
+      zoomLimits() { return { min: ZOOM_STEPS[0], max: ZOOM_STEPS[ZOOM_STEPS.length - 1], now: zoom }; },
       areaOf(id) { if (!areas) { areas = new Uint32Array(WM.nations.length); for (const o of owner) if (o >= 0) areas[o]++; } return Math.round((areas[id] || 0) * (3 / PX_PER_DEG) ** 2); }, // in 3 px/deg units (stats were calibrated there)
       nationIndex(name) { return WM.nations.findIndex(n => n[0] === name); },
       destroy() {
