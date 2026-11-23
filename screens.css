@@ -388,6 +388,7 @@ body.screen-menu:not(.no-ticker) #toast { bottom: max(48px, env(safe-area-inset-
 /* ---------- Campaign: top bar (nation, resources, clock), state dossier ---------- */
 #campaign { position: fixed; inset: 0; pointer-events: none; }
 #campaign > * { pointer-events: auto; }
+#campaign > .mapframe { pointer-events: none; } /* decoration only: the map underneath gets every click, drag and wheel */
 body.screen-campaign #pause { display: none; } /* the campaign has its own pause */
 .cbar {
   position: absolute; top: 0; left: 0; right: 0;

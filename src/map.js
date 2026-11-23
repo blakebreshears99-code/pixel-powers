@@ -263,6 +263,7 @@
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
     let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let zoom = 0; // CSS pixels per map pixel (2 = HOI4-like close view); 0 = whole world from the overview image
+    const ZOOM_STEPS = [1, 2, 3, 4, 6]; // mouse-wheel zoom on the play and campaign maps (whole pixels keep the art crisp)
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
     let animMs = 0, force = true, lastOx = 0, lastOys = 0, lastW = 0, ready = false, rafId = 0;
 
@@ -594,6 +595,25 @@
       setAutoScroll(v) { autoScroll = v; wake(); },
       // Title-screen ambience: aircraft. Off elsewhere so the loop can idle.
       setZoom(z) { if (z !== zoom) { zoom = z; resize(); } },
+      getZoom() { return zoom; },
+      // Zoom in (+1) or out (-1) one step, keeping the map point under (clientX, clientY) where it is.
+      zoomBy(step, clientX = window.innerWidth / 2, clientY = window.innerHeight / 2) {
+        if (destroyed || zoom === 0) return false; // the title screen's whole-world view doesn't zoom
+        const i = ZOOM_STEPS.indexOf(zoom), at = i < 0 ? ZOOM_STEPS.indexOf(2) : i;
+        const next = ZOOM_STEPS[Math.max(0, Math.min(ZOOM_STEPS.length - 1, at + step))];
+        if (next === zoom) return false;
+        const mx = (clientX * dpr + lastOx) / scale, my = (clientY * dpr + lastOys) / scale;
+        const before = scale;
+        zoom = next; resize(false);
+        if (scale === before) { force = true; draw(); return false; } // the screen is taller than the map at this step
+        panTarget = null;
+        offset = wrap(mx - (clientX * dpr) / scale);
+        const [lo, hi] = viewBounds();
+        const top = Math.max(lo, Math.min(hi, my - (clientY * dpr) / scale));
+        focusLat = latOf(top + viewH * focusFy);
+        force = true; draw();
+        return true;
+      },
       setAmbient(v) { if (ambient !== v) { ambient = v; force = true; draw(); wake(); } },
       // Nation id under a viewport point (CSS px), or -1 for sea/ice.
       pick(clientX, clientY) {

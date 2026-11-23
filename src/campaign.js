@@ -460,6 +460,17 @@
 
   // ---------- map: tap a state, drag to pan ----------
   let drag = null;
+  // mouse wheel / trackpad: zoom one step per notch, towards the cursor
+  let wheelAcc = 0;
+  canvas.addEventListener("wheel", e => {
+    if (app.current !== "campaign") return;
+    e.preventDefault();
+    wheelAcc += e.deltaY * (e.deltaMode === 1 ? 40 : 1);
+    if (Math.abs(wheelAcc) < 60) return;
+    map.zoomBy(wheelAcc < 0 ? 1 : -1, e.clientX, e.clientY);
+    wheelAcc = 0;
+    paintMarks();
+  }, { passive: false });
   canvas.addEventListener("pointerdown", e => {
     if (app.current !== "campaign" || !e.isPrimary || e.button !== 0 || drag) return;
     drag = { x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY, moved: false, id: e.pointerId };
@@ -521,6 +532,7 @@
       return;
     }
     if (!$("c-leave").hidden || !$("c-news").hidden) return; // the dialog owns the keyboard
+    if (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_") { map.zoomBy(e.key === "+" || e.key === "=" ? 1 : -1); paintMarks(); return; }
     if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
     else if (e.key === "1" || e.key === "2" || e.key === "3") { game.setSpeed(Number(e.key)); setPaused(false); }
     else if (e.key === "b" || e.key === "B") setBuildTab(!building());

@@ -544,6 +544,16 @@
     // map: tap to select, drag to pan (Play screen only)
     const canvas = $("world");
     let drag = null;
+    let wheelAcc = 0;
+    canvas.addEventListener("wheel", e => {
+      if (current !== "play" || !map) return;
+      e.preventDefault();
+      wheelAcc += e.deltaY * (e.deltaMode === 1 ? 40 : 1);
+      if (Math.abs(wheelAcc) < 60) return;
+      selectionGeo = null;
+      map.zoomBy(wheelAcc < 0 ? 1 : -1, e.clientX, e.clientY);
+      wheelAcc = 0;
+    }, { passive: false });
     canvas.addEventListener("pointerdown", e => {
       if (current !== "play" || !map || !e.isPrimary || e.button !== 0 || drag) return;
       drag = { x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY, moved: false, id: e.pointerId };
