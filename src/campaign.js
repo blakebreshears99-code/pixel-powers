@@ -523,14 +523,26 @@
     const maxX = Math.max(...fs.focuses.map(f => f.x)), maxY = Math.max(...fs.focuses.map(f => f.y));
     tree.style.width = (maxX + 1) * CW + "px"; tree.style.height = TOP + (maxY + 1) * CH + "px";
     // branch names over their columns
+    // headers: each column belongs to the branch with most focuses in it; runs of columns share one header
+    // (branches whose columns interleave get a header per run instead of overlapping ones)
+    const colCount = new Map();
+    for (const f of fs.focuses) { const m = colCount.get(f.x) || new Map(); m.set(f.branch, (m.get(f.branch) || 0) + 1); colCount.set(f.x, m); }
+    const colBranch = new Map([...colCount].map(([x, m]) => [x, [...m].sort((a, b) => b[1] - a[1])[0][0]]));
+    const runs = [];
+    for (const x of [...colBranch.keys()].sort((a, b) => a - b)) {
+      const b = colBranch.get(x), last = runs[runs.length - 1];
+      if (last && last.b === b && last.x1 === x - 1) last.x1 = x; else runs.push({ b, x0: x, x1: x });
+    }
+    for (const r of runs) {
+      const h = document.createElement("div");
+      h.className = "fo-bhead " + r.b; h.textContent = BRANCH_NAME[r.b] || r.b;
+      h.style.left = r.x0 * CW + "px"; h.style.width = (r.x1 - r.x0) * CW + CARD_W + "px";
+      tree.appendChild(h);
+    }
     const span = {};
     for (const f of fs.focuses) { const s = span[f.branch] ||= [f.x, f.x]; s[0] = Math.min(s[0], f.x); s[1] = Math.max(s[1], f.x); }
     const jump = $("fo-branches"); jump.textContent = "";
     for (const [b, [x0, x1]] of Object.entries(span).sort((a, c) => a[1][0] - c[1][0])) {
-      const h = document.createElement("div");
-      h.className = "fo-bhead " + b; h.textContent = BRANCH_NAME[b] || b;
-      h.style.left = x0 * CW + "px"; h.style.width = (x1 - x0) * CW + CARD_W + "px";
-      tree.appendChild(h);
       const j = document.createElement("button");
       j.type = "button"; j.className = "rt-tab"; j.innerHTML = icn(BRANCH_ICON[b] || "i-flag") + "<span></span>";
       j.querySelector("span").textContent = BRANCH_NAME[b] || b; j.setAttribute("aria-label", "Jump to " + (BRANCH_NAME[b] || b));
