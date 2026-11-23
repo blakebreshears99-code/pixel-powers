@@ -342,8 +342,9 @@
         $("card-civ").textContent = area === null ? "-" : Math.max(1, Math.round(Math.sqrt(area) / 4));
         $("card-mil").textContent = area === null ? "-" : Math.max(1, Math.round(Math.sqrt(area) / 9));
         $("card-man").textContent = area === null ? "-" : Math.max(0.1, area / 9000).toFixed(1) + "M";
-        setPips(4);
-        typeBlurb("A smaller power. Survive, pick a side, or carve out your own path.");
+        const ch = (window.PP_CHALLENGE || {})[(WM.info && WM.info[id] && WM.info[id].tag) || ""];
+        setPips(ch ? ch.level : 3);
+        typeBlurb(ch ? ch.note : "A minor nation. Survive, pick a side, or carve out your own path.");
         showReal();
       }
       if (map) {
