@@ -68,6 +68,7 @@
     // the panels redraw once a day - or once a frame at the uncapped testing speed
     game.onDay(() => { if (game.speed === window.PPGame.TURBO) { uiDirty = true; return; } renderDaily(); });
     focusTreeFor = null; recentNews.length = 0;
+    for (const id of ["fo-current", "fo-spirits", "lw-body", "rt-tree", "cq-list"]) delete $(id).dataset.sig; // a new game redraws everything once
     game.onFocus((n, f) => {
       focusNews(n, f);
       if (n !== game.player) return;
@@ -100,10 +101,15 @@
 
   // ---------- top bar ----------
   // split-flap counter: the card flips whenever its value changes
+  const calm = () => !game || game.paused || game.speed <= 1; // animations only at normal speed
+  const lastFlip = new Map();
   function flip(id, value) {
     const el = $(id), v = String(value);
     if (el.textContent === v) return;
     el.textContent = v;
+    const now = performance.now();
+    if (!calm() || now - (lastFlip.get(id) || 0) < 1200) return;
+    lastFlip.set(id, now);
     el.classList.remove("flipping"); void el.offsetWidth; el.classList.add("flipping");
   }
   const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -118,7 +124,7 @@
     flip("r-stab", pct(r.stability));
     $("c-date").textContent = dispatchTime();
     const d = game.clock.now(), day = String(d.day);
-    if ($("cal-day").textContent !== day) { // tear off yesterday's page
+    if ($("cal-day").textContent !== day && calm()) { // tear off yesterday's page (only at normal speed)
       const cal = document.querySelector(".calendar");
       cal.classList.remove("tear"); void cal.offsetWidth; cal.classList.add("tear");
     }
@@ -213,6 +219,18 @@
     const year = game.clock.now().year, bonus = Math.round(game.effects.totals.researchSpeed * 100);
     $("rt-bonus").textContent = bonus ? "Research speed +" + bonus + "%" : "";
     const active = game.research.active();
+    const sig = [tab, year, bonus, game.player.researchSlots, active.map(x => x.id).join(), game.techs.filter(t => game.isResearched(t.id)).length].join("|");
+    if ($("rt-tree").dataset.sig === sig) { // same tree: update days and bars in place (no flashing)
+      active.forEach((a, i) => {
+        const t = game.techById.get(a.id), total = Math.max(a.daysLeft, window.PPResearch.researchDays(t, year, 0)), w = Math.max(3, 100 - Math.round(100 * a.daysLeft / total)) + "%";
+        const slotEl = $("rn-labs").children[i];
+        if (slotEl) { const d = slotEl.querySelector(".rt-sdays"), b = slotEl.querySelector(".rt-bar b"); if (d) d.textContent = a.daysLeft + "d"; if (b) b.style.width = w; }
+        const card = $("rt-tree").querySelector('.rt-card[data-id="' + a.id + '"]');
+        if (card) { card.querySelector(".rt-meta").textContent = a.daysLeft + " days left"; const b = card.querySelector(".rt-bar b"); if (b) b.style.width = w; }
+      });
+      return;
+    }
+    $("rt-tree").dataset.sig = sig;
     // ---- slots across the top ----
     const labs = $("rn-labs");
     labs.textContent = "";
@@ -269,7 +287,7 @@
       const rival = !done && !on ? game.excludedBy(t.id) : null;
       const ahead = !done && t.year > year;
       const card = document.createElement("button");
-      card.type = "button";
+      card.type = "button"; card.dataset.id = t.id;
       card.className = "rt-card" + (done ? " done" : on ? " on" : rival ? " excluded" : missing.length ? " locked" : " open") + (ahead ? " ahead" : "") + (t.excludes ? " choice" : "");
       card.style.gridColumn = t.col + 2; card.style.gridRow = t.year - y0 + 1;
       const days = window.PPResearch.researchDays(t, year, bonus);
@@ -334,6 +352,9 @@
     if (!game || !lawsOpen()) return;
     const p = game.player, body = $("lw-body");
     $("lw-pp").innerHTML = icn("i-pp") + " <b>" + Math.floor(p.politicalPower) + "</b> political power";
+    const sig = JSON.stringify(p.laws) + Object.entries(game.laws).map(([c, g]) => g.laws.map(l => game.canSetLaw(c, l.key) ? 0 : 1).join("")).join();
+    if (body.dataset.sig === sig) return; // nothing to redraw (no flashing)
+    body.dataset.sig = sig;
     const held = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.law;
     body.textContent = "";
     for (const [cat, group] of Object.entries(game.laws)) {
@@ -608,6 +629,13 @@
     $("fo-path").textContent = "Government: " + (IDEO_NAME[path] || path);
     // current focus
     const box = $("fo-current");
+    const curSig = curF ? curF.id : "-";
+    if (box.dataset.sig === curSig) { // same focus: days and bar only (no rebuild, no flashing)
+      const d = box.querySelector(".rt-sdays"), b = box.querySelector(".rt-bar b");
+      if (curF && d) d.textContent = cur.daysLeft > 1 || !curF.year || game.clock.now().year >= curF.year ? cur.daysLeft + "d" : "waits for " + curF.year;
+      if (curF && b) b.style.width = Math.max(3, 100 - Math.round(100 * cur.daysLeft / curF.days)) + "%";
+    } else {
+    box.dataset.sig = curSig;
     box.textContent = "";
     if (curF) {
       const b = document.createElement("button");
@@ -620,8 +648,11 @@
       b.addEventListener("click", () => { game.cancelFocus(); telegram("Focus abandoned - " + curF.name); renderFocus(); });
       box.appendChild(b);
     } else box.innerHTML = '<span class="rt-empty">No focus<small>Pick one from the tree - it runs while you play</small></span>';
-    // spirits
-    const ul = $("fo-spirits");
+    }
+    // spirits (rebuilt only when they change)
+    const ul = $("fo-spirits"), spSig = game.player.spirits.map(s => s.id).join();
+    if (ul.dataset.sig !== spSig) {
+    ul.dataset.sig = spSig;
     ul.textContent = "";
     for (const sp of game.player.spirits) {
       const li = document.createElement("li");
@@ -632,15 +663,17 @@
       ul.appendChild(li);
     }
     if (!game.player.spirits.length) ul.innerHTML = "<li class=\"none\">None</li>";
+    }
     // cards
     const lit = new Set(fs.doneList());
     for (const f of fs.focuses) {
       const c = focusCards.get(f.id), st = fs.status(f.id);
-      c.className = "rt-card fo-card " + f.branch + " " + (st === "current" ? "on" : st) + (f.excludes ? " choice" : "") + (f.path ? " path" : "");
+      const cls = "rt-card fo-card " + f.branch + " " + (st === "current" ? "on" : st) + (f.excludes ? " choice" : "") + (f.path ? " path" : "");
+      if (c.className !== cls) c.className = cls;
       c.disabled = st !== "open";
       c.setAttribute("aria-disabled", String(st !== "open"));
       const meta = st === "done" ? "✓ Done" : st === "current" ? cur.daysLeft + " days left" : st === "excluded" ? "Ruled out" : f.days + " days";
-      c.querySelector(".rt-meta").textContent = meta;
+      const metaEl = c.querySelector(".rt-meta"); if (metaEl.textContent !== meta) metaEl.textContent = meta;
       c.querySelector(".rt-bar b").style.width = st === "current" ? Math.max(3, 100 - Math.round(100 * cur.daysLeft / f.days)) + "%" : "0";
       if (cur && st === "open") c.disabled = true; // one at a time: the rest wait
     }
@@ -742,13 +775,27 @@
     $("cb-mark").hidden = !list.length;
     $("cq-empty").hidden = !!list.length;
     $("cq-count").textContent = list.length ? "(" + list.length + ")" : "";
+    const sig = list.map(p => p.id).join();
+    if (focusId === undefined && box.dataset.sig === sig) { // same orders: numbers only, no rebuild (no flashing)
+      let left = game.constructionFactories(game.player.id);
+      for (const p of list) {
+        const li = box.querySelector('li[data-id="' + p.id + '"]'), cost = window.PPConstruction.COST[p.type];
+        const share = Math.min(15, Math.max(0, left)); left -= share;
+        if (!li) continue;
+        const days = share ? Math.ceil((cost - p.progress) / (share * 5 * (game.buildSpeed(game.player.id)[p.type] || 1))) : null;
+        li.querySelector(".cq-bar b").style.width = Math.floor(100 * p.progress / cost) + "%";
+        li.querySelector(".cq-days").textContent = share ? share + " civ \u00b7 " + days + "d" : "waiting";
+      }
+      return;
+    }
+    box.dataset.sig = sig;
     box.textContent = "";
     let left = game.constructionFactories(game.player.id);
     for (const p of list) {
       const s = game.states[p.stateId - 1], cost = window.PPConstruction.COST[p.type];
       const share = Math.min(15, Math.max(0, left)); left -= share;
       const li = document.createElement("li");
-      li.className = "cq-item " + p.type;
+      li.className = "cq-item " + p.type; li.dataset.id = p.id;
       const days = share ? Math.ceil((cost - p.progress) / (share * 5 * (game.buildSpeed(game.player.id)[p.type] || 1))) : null;
       li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-' + p.type + '"/></svg>'
         + '<span class="cq-what"></span><span class="cq-days"></span><i class="cq-bar"><b style="width:' + Math.floor(100 * p.progress / cost) + '%"></b></i>';
