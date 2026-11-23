@@ -83,9 +83,9 @@
     game.onEvent(() => showEvent());
     // borders: the 1936 map, then anything this campaign has already changed (a loaded save)
     map.setStateOwners(null);
-    const changed = game.states.filter(s => { const o = ws0Owner.get(s.index); return o !== undefined && o !== s.owner; }).map(s => [s.index, s.owner, ws0Owner.get(s.index), ws0Owner.get(s.index)]);
+    const changed = game.states.filter(s => { const o = ws0Owner.get(s.index); return o !== undefined && o !== s.owner; }).map(s => { const o = ws0Owner.get(s.index); return [s.index, s.owner, o, o, o >= 0 && !game.nations[o].states.length]; });
     if (changed.length) map.setStateOwners(changed);
-    game.onOwners((list, to, prev) => { map.setStateOwners(list.map((s, i) => [s.index, to, prev[i], ws0Owner.get(s.index)])); paintBuildMap(); });
+    game.onOwners((list, to, prev) => { map.setStateOwners(list.map((s, i) => [s.index, to, prev[i], ws0Owner.get(s.index), prev[i] >= 0 && !game.nations[prev[i]].states.length])); paintBuildMap(); });
     const p = game.player;
     $("c-name").textContent = p.fullName;
     $("c-plate").title = p.fullName;

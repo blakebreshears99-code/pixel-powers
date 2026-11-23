@@ -263,7 +263,25 @@
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
     let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let stateCentres = null; // state index -> [lon, lat], filled on first use
-    let ownerPatches = [], ownerDirty = false, patchGen = 0; // annexed land: recoloured tile patches
+    let ownerPatches = [], ownerDirty = false, patchGen = 0, owner0 = null; // annexed land: repainted tile patches
+    // the map painter's colours: nation colour toned 12% toward its grey (tools/build_worldmap.py paint)
+    const tonedCache = new Map();
+    function toned(id) {
+      let c = tonedCache.get(id);
+      if (!c) {
+        const n = parseInt(((WM.nations[id] || [])[1] || "#888888").slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, grey = (r + g + b) / 3;
+        c = [r * 0.88 + grey * 0.12, g * 0.88 + grey * 0.12, b * 0.88 + grey * 0.12];
+        tonedCache.set(id, c);
+      }
+      return c;
+    }
+    // the painter's grain: -1, 0 or 1 per 2x2 block (same integer hash)
+    function grainAt(x, y) {
+      const bx = x >> 1, by = y >> 1;
+      let n = (Math.imul(bx, 374761393) + Math.imul(by, 668265263)) >>> 0;
+      n = Math.imul(n ^ (n >>> 13), 1274126177) >>> 0;
+      return ((n ^ (n >>> 16)) >>> 0) % 3 - 1;
+    }
     let zoom = 0; // CSS pixels per map pixel (2 = HOI4-like close view); 0 = whole world from the overview image
     const ZOOM_STEPS = [1, 2, 3, 4, 6]; // mouse-wheel zoom on the play and campaign maps (whole pixels keep the art crisp)
     const plane = { on: false, dir: 1, x: 0, y: 0, vx: 0, vy: 0, trail: [], nextAt: 9000, lastTrail: 0, endAt: 0 };
@@ -699,8 +717,11 @@
       // colours: Map(stateIndex -> [r, g, b, a]) or null. Drawn over the tiles, under the names.
       // land that changed hands: paint those states in the new owner's colour and move the names
       // Land that changed hands. changes: [[stateIndex, newOwner, prevOwner, origOwner], ...]
-      // The 1936 tiles are recoloured pixel by pixel (brightness kept, so province lines, texture and
-      // shading survive) - only pixels that really belonged to the previous owner change.
+      // The nation grid takes the new owner, then the tiles around the change are REPAINTED with the
+      // map painter's own formula (tools/build_worldmap.py paint): nation colour toned toward grey, the
+      // same 2x2 grain, darkened for coast (0.55), country border (0.68), state line (0.72) and province
+      // line (0.84). Borders follow the new owners; an old country border inside one owner becomes a
+      // state line; province lines are read from the original tiles.
       setStateOwners(changes) {
         if (!stateGrid) return;
         if (!changes) { // a new campaign: the 1936 borders again
@@ -710,33 +731,35 @@
         }
         if (!changes.length) return;
         ownerDirty = true;
+        if (!owner0) owner0 = decodeOwner(); // 1936 owners, to read the original tiles correctly
         const gw = W >> stateShift, gh = H >> stateShift;
         const info = new Map();
-        for (const [i, n, p, o] of changes) info.set(i, { n, p: p ?? -1, o: o ?? p ?? -1 });
-        // bounds of the changed states (state-grid cells -> map pixels)
+        const gone = new Map(); // a nation that lost everything hands over every last pixel (slivers on the state grid's edges)
+        for (const [i, n, p, , all] of changes) { info.set(i, { n, p: p ?? -1 }); if (all && p >= 0) gone.set(p, n); }
         let x0 = gw, x1 = -1, y0 = gh, y1 = -1;
         for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++)
           if (info.has(stateGrid[y * gw + x])) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
         if (x1 < 0) return;
-        const px0 = x0 << stateShift, py0 = y0 << stateShift;
-        const pw = Math.min(W, (x1 + 1) << stateShift) - px0, ph = Math.min(H, (y1 + 1) << stateShift) - py0;
-        // which pixels move (decided now, before the nation grid below is updated): new owner per pixel, -1 = no
-        const moveTo = new Int16Array(pw * ph).fill(-1), baseOf = new Int16Array(pw * ph).fill(-1);
+        // the region: the changed states plus a 2-pixel ring (the neighbours' border pixels change too)
+        const px0 = Math.max(0, (x0 << stateShift) - 2), py0 = Math.max(0, (y0 << stateShift) - 2);
+        const pw = Math.min(W, ((x1 + 1) << stateShift) + 2) - px0, ph = Math.min(H, ((y1 + 1) << stateShift) + 2) - py0;
         for (let y = 0; y < ph; y++) {
-          const gy = (y + py0) >> stateShift;
+          const yy = y + py0, gy = yy >> stateShift;
           for (let x = 0; x < pw; x++) {
-            const st = info.get(stateGrid[gy * gw + ((x + px0) >> stateShift)]);
+            const xx = x + px0, st = info.get(stateGrid[gy * gw + (xx >> stateShift)]);
             if (!st) continue;
-            const k = (y + py0) * W + x + px0;
+            const k = yy * W + xx;
             if (owner[k] < 0 || (st.p >= 0 && owner[k] !== st.p)) continue; // sea, lakes and the neighbours' pixels stay
-            moveTo[y * pw + x] = st.n; baseOf[y * pw + x] = st.o;
-            owner[k] = st.n; // the nation grid follows: clicks pick the new owner, names re-flow
+            owner[k] = st.n; // clicks pick the new owner, names re-flow
           }
+        }
+        if (gone.size) for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
+          const k = (y + py0) * W + x + px0, to = gone.get(owner[k]);
+          if (to !== undefined) owner[k] = to;
         }
         centreCache.clear(); areas = null;
         names = buildNames(owner);
-        // paint the patch once the tiles under it are loaded
-        const gen = patchGen, rgb = id => { const n = parseInt(((WM.nations[id] || [])[1] || "#888888").slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+        const gen = patchGen;
         const need = [];
         for (let r = Math.floor(py0 / T.h); r <= Math.floor((py0 + ph - 1) / T.h); r++)
           for (let c = Math.floor(px0 / T.w); c <= Math.floor((px0 + pw - 1) / T.w); c++) need.push([c, r]);
@@ -748,16 +771,31 @@
         }))).then(imgs => {
           if (destroyed || gen !== patchGen) return;
           const cv = document.createElement("canvas"); cv.width = pw; cv.height = ph;
-          const g = cv.getContext("2d");
+          const g = cv.getContext("2d", { willReadFrequently: true });
           need.forEach(([c, r], i) => { if (imgs[i]) g.drawImage(imgs[i], c * T.w - px0, r * T.h - py0); });
-          const img = g.getImageData(0, 0, pw, ph), d = img.data, cache = new Map();
-          for (let i = 0; i < pw * ph; i++) {
-            const to = moveTo[i];
-            if (to < 0) { d[i * 4 + 3] = 0; continue; }
-            let pair = cache.get(to * 4096 + baseOf[i]);
-            if (!pair) { const a = rgb(baseOf[i]), b = rgb(to); pair = [Math.max(24, (a[0] * 299 + a[1] * 587 + a[2] * 114) / 1000), b]; cache.set(to * 4096 + baseOf[i], pair); }
-            const lum = (d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114) / 1000, f = lum / pair[0], b = pair[1];
-            d[i * 4] = Math.min(255, b[0] * f); d[i * 4 + 1] = Math.min(255, b[1] * f); d[i * 4 + 2] = Math.min(255, b[2] * f); d[i * 4 + 3] = 255;
+          const img = g.getImageData(0, 0, pw, ph), d = img.data;
+          const at = (x, y) => owner[Math.min(H - 1, Math.max(0, y)) * W + ((x % W) + W) % W];
+          for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
+            const xx = x + px0, yy = y + py0, k = yy * W + xx, i = (y * pw + x) * 4, o = owner[k];
+            const o0 = owner0[k];
+            // only land whose surroundings changed: a pixel that is, or touches, a changed one
+            if (o < 0 || o0 < 0) { d[i + 3] = 0; continue; }
+            const ns = [at(xx + 1, yy), at(xx - 1, yy), at(xx, yy + 1), at(xx, yy - 1)];
+            const ns0 = [owner0[k + 1], owner0[k - 1], owner0[Math.min(H - 1, yy + 1) * W + xx], owner0[Math.max(0, yy - 1) * W + xx]];
+            if (o === o0 && ns.every((v, j) => v === ns0[j])) { d[i + 3] = 0; continue; } // untouched: keep the tile
+            const g0 = grainAt(xx, yy) * 3, base0 = toned(o0);
+            // what the original painter did here (the line class), from the tile's brightness
+            const lum = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+            const lum0 = ((base0[0] + g0) * 299 + (base0[1] + g0) * 587 + (base0[2] + g0) * 114) / 1000;
+            const k0 = lum / Math.max(1, lum0);
+            let kk;
+            if (ns.some(v => v === -1)) kk = 0.55;                        // coast
+            else if (ns.some(v => v >= 0 && v !== o)) kk = 0.68;            // a country border now
+            else if (k0 < 0.715) kk = 0.72;                                 // was a country border or a state line -> state line
+            else if (k0 < 0.92) kk = 0.84;                                  // province line
+            else kk = 1;
+            const c = toned(o);
+            d[i] = Math.max(0, Math.min(255, (c[0] + g0) * kk)); d[i + 1] = Math.max(0, Math.min(255, (c[1] + g0) * kk)); d[i + 2] = Math.max(0, Math.min(255, (c[2] + g0) * kk)); d[i + 3] = 255;
           }
           g.putImageData(img, 0, 0);
           ownerPatches.push({ canvas: cv, x: px0, y: py0 });
