@@ -58,7 +58,8 @@
   // Works on a 4x downsampled owner grid: every connected piece of a nation that is big enough
   // gets its name bent along the piece's long axis, sized to fit its length and thickness.
   // Each name is rendered once into a small sprite (pixel font, hard alpha) in map pixels.
-  function buildNames(owner) {
+  // labels: optional Map(nation id -> text) - a new government's name; falls back to the short name when it won't fit
+  function buildNames(owner, labels) {
     const S = 4, w = Math.floor(W / S), h = Math.floor(H / S);
     const g = new Int16Array(w * h);
     for (let y = 0; y < h; y++)
@@ -86,12 +87,19 @@
         }
       }
       if (n < 90) continue; // too small for a readable name
-      const spec = layoutName(list, n, w, WM.nations[id][0].toUpperCase());
+      const own = labels && labels.get(id);
+      // a long government name may use smaller letters; if it still won't fit, the short name
+      const short = WM.nations[id][0];
+      // too long: "Socialist Republic of Germany" -> "Socialist Germany" (its leading adjective + the short name)
+      const first = own && own.split(" ")[0];
+      const compact = first && /(ist|ian|ic|al|ese|ish|ary|ive)$/i.test(first) && !own.toLowerCase().startsWith(short.toLowerCase()) ? first + " " + short : null;
+      const spec = (own && layoutName(list, n, w, own.toUpperCase(), 6)) || (compact && layoutName(list, n, w, compact.toUpperCase(), 6))
+        || layoutName(list, n, w, short.toUpperCase());
       if (spec) { spec.id = id; out.push(spec); }
     }
     return out;
 
-    function layoutName(list, n, w, text) {
+    function layoutName(list, n, w, text, minSize = 8) {
       // principal axis of the piece
       let mx = 0, my = 0;
       for (let k = 0; k < n; k++) { mx += list[k] % w; my += (list[k] / w) | 0; }
@@ -154,7 +162,7 @@
       const ADV = 1.25; // letter advance in ems (Press Start 2P is 1em wide, plus spacing)
       let size = Math.min((span * 0.8 * S) / (text.length * ADV), tMed * S * 0.5, 32);
       size = Math.floor(size / 2) * 2;
-      if (size < 8) return null;
+      if (size < minSize) return null;
       // glyph centres along the curve, in full-res map pixels
       const uc = (b0 + b1) / 2 + umin, total = (text.length * ADV * size) / S;
       const glyphs = [], step = (ADV * size) / S;
@@ -325,6 +333,7 @@
       });
     }
     const colourOverride = new Map(); // nation id -> "#rrggbb" (a new government's colour)
+    const nameOverride = new Map();   // nation id -> its name under a new government (map labels)
     function tonedNow(id) {
       if (!colourOverride.has(id)) return toned(id);
       let c = tonedCache.get("now" + id);
@@ -510,7 +519,7 @@
     // curved country names: built once the pixel font is loaded, off the first paint's critical path
     const makeNames = () => {
       if (destroyed) return;
-      names = buildNames(owner);
+      names = buildNames(owner, nameOverride);
       force = true; draw();
     };
     (document.fonts ? document.fonts.load('16px "Press Start 2P"').catch(() => {}) : Promise.resolve())
@@ -786,8 +795,8 @@
         if (!stateGrid) return;
         if (!changes) { // a new campaign: the 1936 borders again
           if (!ownerPatches.length && !ownerDirty) return;
-          ownerPatches = []; ownerDirty = false; patchGen++; owner.set(decodeOwner()); colourOverride.clear(); tonedCache.clear();
-          centreCache.clear(); areas = null; names = buildNames(owner); force = true; draw(); return;
+          ownerPatches = []; ownerDirty = false; patchGen++; owner.set(decodeOwner()); colourOverride.clear(); nameOverride.clear(); tonedCache.clear();
+          centreCache.clear(); areas = null; names = buildNames(owner, nameOverride); force = true; draw(); return;
         }
         if (!changes.length) return;
         ownerDirty = true;
@@ -818,8 +827,14 @@
           if (to !== undefined) owner[k] = to;
         }
         centreCache.clear(); areas = null;
-        names = buildNames(owner);
+        names = buildNames(owner, nameOverride);
         repaintRegion(px0, py0, pw, ph, -1);
+        force = true; draw();
+      },
+      // A government change renames the country on the map (null = its own name again)
+      setNationLabel(id, text) {
+        if (text) nameOverride.set(id, text); else if (!nameOverride.delete(id)) return;
+        names = buildNames(owner, nameOverride);
         force = true; draw();
       },
       // A government change: the nation's land in a new colour (null = its own again), repainted like annexed land

@@ -71,7 +71,9 @@
   function onGovernment(e) {
     const n = game.nations[e.actor];
     // a new government, a new colour on the map (back to its own colour under its 1936 government)
-    map.setNationColour(n.id, n.ideology === ideology1936.get(n.id) ? null : window.PPFlags.tint(n.color, n.ideology));
+    const back = n.ideology === ideology1936.get(n.id);
+    map.setNationColour(n.id, back ? null : window.PPFlags.tint(n.color, n.ideology));
+    map.setNationLabel(n.id, back ? null : n.fullName); // "SOCIALIST REPUBLIC OF GERMANY" on the map
     if (n === game.player) { paintPlayerFlag(); $("c-name").textContent = n.fullName; $("c-plate").title = n.fullName; app.sfx.stamp?.(); }
     if (selectedState) renderPanel();
   }
@@ -103,7 +105,7 @@
     const p = game.player;
     ideology1936.clear();
     game.nations.forEach((n, i) => ideology1936.set(i, (window.PP_STARTS?.["1936"]?.nations?.[n.tag]?.ideology) || (WM.info && WM.info[i] && WM.info[i].ideology) || n.ideology));
-    game.nations.forEach(n => { if (n.ideology !== ideology1936.get(n.id) && n.states.length) map.setNationColour(n.id, window.PPFlags.tint(n.color, n.ideology)); });
+    game.nations.forEach(n => { if (n.ideology !== ideology1936.get(n.id) && n.states.length) { map.setNationColour(n.id, window.PPFlags.tint(n.color, n.ideology)); map.setNationLabel(n.id, n.fullName); } });
     paintPlayerFlag();
     $("c-name").textContent = p.fullName;
     $("c-plate").title = p.fullName;
