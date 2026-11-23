@@ -129,6 +129,7 @@
           <button type="button" class="dept ctab" id="c-build-tab" aria-pressed="false" aria-controls="c-build" title="Construction (B)"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span>Construction</span></button>
         <button type="button" class="dept ctab" id="c-prod-tab" aria-pressed="false" aria-controls="c-prod" title="Production (E)"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Production</span></button>
         <button type="button" class="dept ctab" id="c-army-tab" aria-pressed="false" aria-controls="c-army" title="Army (A)"><svg class="ic" aria-hidden="true"><use href="#f-rifle"/></svg><span>Army</span></button>
+        <button type="button" class="dept ctab" id="c-navy-tab" aria-pressed="false" aria-controls="c-navy" title="Navy (N)" hidden><span class="ic nv-anchor" aria-hidden="true">&#9875;</span><span>Navy</span></button>
         </nav>
       </div>
       <div class="cright">
@@ -237,6 +238,18 @@
       <h4 class="pd-h4">Your divisions <button type="button" class="ds-btn ar-all" id="ar-all" title="The generals man every front, fall back and attack where they are stronger">All to the generals</button><button type="button" class="ds-btn ar-all" id="ar-sel" title="Select the whole army on the map">Select all</button></h4>
       <ol class="ar-list" id="ar-list"></ol>
       <p class="lw-foot">Click your counters on the map to select divisions (shift adds), then click a state to send them - into enemy land is an attack. Divisions take equipment from the stockpile, newest models first, and swap old models for new ones as they arrive.</p>
+    </aside>
+    <aside class="claws carmy cnavy" id="c-navy" aria-labelledby="nv-h" hidden>
+      <header class="lw-head">
+        <p class="lw-kicker">Admiralty</p>
+        <h3 class="lw-h" id="nv-h">Navy</h3>
+        <p class="lw-pp" id="nv-sum"></p>
+        <button type="button" class="rn-close lw-close" id="nv-close" aria-label="Close the navy" title="Close (N or Esc)">&times;</button>
+      </header>
+      <ol class="nv-list" id="nv-list"></ol>
+      <h4 class="pd-h4">Your seas</h4>
+      <p class="nv-seas" id="nv-seas"></p>
+      <p class="lw-foot">Pick a fleet, then click a sea on the map to send it there. <b>Patrol</b> holds the sea and fights what comes; <b>Raid</b> hunts enemy convoys (submarines are hard to find); <b>Port</b> rests and repairs at home. A landing on an enemy coast needs your fleets to hold the sea off it, 1.5 to 1; armies beyond the sea are supplied while the sea lanes are safe. New ships come from the Production screen (E) and join the fleet at the start of each month.</p>
     </aside>
     <aside class="cunits" id="c-units" aria-labelledby="un-h" hidden>
       <header><b id="un-h">Division</b><button type="button" class="ds-btn un-stop" id="un-auto" aria-pressed="false" title="Generals: at war they man the fronts, fall back and attack where they are stronger">Generals</button><button type="button" class="ds-btn un-stop" id="un-stop" title="Cancel their orders">Halt</button><button type="button" class="rn-close" id="un-close" aria-label="Deselect" title="Deselect (Esc)">&times;</button></header>
@@ -458,6 +471,7 @@
   <script src="src/game/production.js?v=p8" defer></script>
   <script src="src/game/graph.js?v=p8" defer></script>
   <script src="src/game/army.js?v=p8" defer></script>
+  <script src="src/game/navy.js?v=p8" defer></script>
   <script src="src/game/oob1936.js?v=p8" defer></script>
   <script src="src/game/treaty.js?v=p8" defer></script>
   <script src="src/game/diplomacy.js?v=p8" defer></script>

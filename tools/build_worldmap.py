@@ -1,6 +1,6 @@
 """Build src/worldmap.js from Natural Earth data (public domain).
 
-Usage: python tools/build_worldmap.py countries-10m.json admin1.geojson lakes.geojson [places.geojson NE1_50M_SR_W.tif SR_50M.tif]
+Usage: python tools/build_worldmap.py countries-10m.json admin1.geojson lakes.geojson [places.geojson NE1_50M_SR_W.tif SR_50M.tif marine.geojson]
 Sources (all public domain):
   https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-10m.json
   https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson
@@ -8,6 +8,7 @@ Sources (all public domain):
   https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_populated_places_simple.geojson
   https://naciscdn.org/naturalearth/50m/raster/NE1_50M_SR_W.zip (land cover, for terrain)
   https://naciscdn.org/naturalearth/50m/raster/SR_50M.zip (shaded relief, for hills and mountains)
+  https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_geography_marine_polys.geojson (named seas)
 With the last three, the armies' province map is written too (src/worldstates.js: provinces), our own
 equivalent of the one tools/import_hoi4.py reads from a HOI4 install.
 
@@ -228,7 +229,7 @@ def sea_cells(water, spacing_px=56, seed=1937):
     return g
 
 
-def province_data(prov, owner, state_grid, places_src, lc_src, sr_src):
+def province_data(prov, owner, state_grid, places_src, lc_src, sr_src, marine_src=None, states_out=None):
     """The armies' (and later the navies') map in the same format as tools/import_hoi4.py writes:
     land provinces 1..L (each inside one state), then sea provinces; which touch; straits; terrain;
     victory points and names from real cities."""
@@ -365,10 +366,22 @@ def province_data(prov, owner, state_grid, places_src, lc_src, sr_src):
              "provinces": np.bincount(st[1:], minlength=nst + 1),
              "vp": {}}
     for k in np.flatnonzero(vp): facts["vp"].setdefault(int(st[k]), []).append([int(k), int(vp[k])])
+    # named sea regions for the navies (tools/sea_regions.py)
+    sea_js = ""
+    if marine_src:
+        import sea_regions
+        lonlat = [(-180 + cx[L + 1 + i] / PX_PER_DEG, LAT_TOP - cy[L + 1 + i] / PX_PER_DEG) for i in range(S)]
+        sp = [(int(a) - L - 1, int(b) - L - 1) for a, b in zip(pairs[0::2], pairs[1::2]) if a > L and b > L]
+        coast = {}
+        for a, b in zip(pairs[0::2], pairs[1::2]):
+            if a <= L < b and states_out: coast.setdefault(int(b) - L - 1, states_out[int(st[a]) - 1]["owner"])
+        reg, rnames = sea_regions.regions(lonlat, sp, coast, marine_src)
+        sea_js = ",\n    seaRegion: \"%s\",\n    seaNames: %s" % (b64u16(reg), json.dumps(rnames, ensure_ascii=False))
+        print(f"sea regions: {len(rnames)}, e.g. {rnames[:12]}")
     print(f"provinces: {L} land, {S} sea, {keys.size} touching pairs, {len(straits)} straits, {len(vpl) // 2} with victory points; terrain {counts}")
-    return facts, ("{ land: %d, sea: %d, terrainCodes: %s, scale: 2,\n    state: \"%s\",\n    xy: \"%s\",\n    pairs: \"%s\",\n    straits: \"%s\",\n    terrain: \"%s\",\n    vp: \"%s\",\n    names: %s,\n    rle: \"%s\" }"
+    return facts, ("{ land: %d, sea: %d, terrainCodes: %s, scale: 2,\n    state: \"%s\",\n    xy: \"%s\",\n    pairs: \"%s\",\n    straits: \"%s\",\n    terrain: \"%s\",\n    vp: \"%s\",\n    names: %s,\n    rle: \"%s\"%s }"
             % (L, S, json.dumps(TERRAIN), b64u16(st[1:]), b64u16(xy), b64u16(pairs), b64u16(strait_list), tcode, b64u16(vpl),
-               json.dumps({str(k): v for k, v in sorted(names.items()) if v}, ensure_ascii=False, separators=(",", ":")), rle16(g[1::2, 1::2])))
+               json.dumps({str(k): v for k, v in sorted(names.items()) if v}, ensure_ascii=False, separators=(",", ":")), rle16(g[1::2, 1::2]), sea_js))
 
 
 def line_mask(owner, prov, state):
@@ -496,7 +509,7 @@ def rle16(values):
     arr[0::2], arr[1::2] = vals, counts
     return base64.b64encode(arr.astype("<u2").tobytes()).decode()
 
-def main(src, admin_src, lakes_src, places_src=None, lc_src=None, sr_src=None):
+def main(src, admin_src, lakes_src, places_src=None, lc_src=None, sr_src=None, marine_src=None):
     topo = json.loads(Path(src).read_text(encoding="utf-8"))
     owner_of = {n: o for o, names in OWNERS.items() for n in names}
     nations = []  # index 0 = ocean, 1 = ice
@@ -618,7 +631,7 @@ def main(src, admin_src, lakes_src, places_src=None, lc_src=None, sr_src=None):
                    "civ": 0, "mil": 0, "dock": 0, "infra": 0, "provinces": 0, "vp": []} for sid in used]
     prov_js = ""
     if sr_src:
-        facts, prov_js = province_data(prov, owner_np, state_grid, places_src, lc_src, sr_src)
+        facts, prov_js = province_data(prov, owner_np, state_grid, places_src, lc_src, sr_src, marine_src, states_out)
         # no factories here: the game shares each nation's 1936 totals out over its states by `weight`
         dens = facts["weight"][1:] / np.maximum(facts["area"][1:], 1)
         q = np.quantile(dens[facts["area"][1:] > 0], [0.2, 0.45, 0.7, 0.9])
@@ -667,4 +680,4 @@ def main(src, admin_src, lakes_src, places_src=None, lc_src=None, sr_src=None):
     print(f"{W}x{H}, {len(nations)} nations, {len(np.unique(prov)) - 1} provinces, {len(js)//1024} KB data, {tiles_bytes//1024} KB tiles")
 
 if __name__ == "__main__":
-    main(*sys.argv[1:7])
+    main(*sys.argv[1:8])

@@ -96,7 +96,30 @@
       return Math.max(15, Math.hypot(dx, p[1] - q[1]) * KM_PER_PX);
     }
     return { adj, sea, coast: seaOf.map(l => l.length > 0), centre, dist, size: L, state, provsOf, main, terrain, vp, seaOf, seaAdj, seaSize: P.sea,
-      rle: P.rle, scale: P.scale || 2, provinces: true, names: P.names || {} };
+      rle: P.rle, scale: P.scale || 2, provinces: true, names: P.names || {}, ...seaRegions(P, L, centre, seaOf, seaAdj, W) };
+  }
+  // the navies' map: named sea regions (each a group of sea provinces), which touch, and which a coast faces
+  // regionOf[seaProvince 1..S], regions: [{ name, centre: [x, y], adj: [regions], provs }], coastRegions[landProvince]
+  const PASSAGES = [["Black Sea", "Aegean Sea"], ["Black Sea", "Sea of Marmara"], ["Sea of Marmara", "Aegean Sea"], ["Red Sea", "Mediterranean Sea"],
+    ["Caribbean Sea", "Golfo de Panamá"], ["James Bay", "Hudson Bay"], ["Baltic Sea", "North Sea"]];
+  function seaRegions(P, L, centre, seaOf, seaAdj, W) {
+    if (!P.seaRegion || !P.seaNames) return { regions: [], regionOf: null, coastRegions: [] };
+    const rr = decode(P.seaRegion), R = P.seaNames.length;
+    const regionOf = new Uint16Array(P.sea + 1); for (let i = 0; i < P.sea; i++) regionOf[i + 1] = rr[i];
+    const regions = P.seaNames.map(name => ({ name, centre: [0, 0], adj: new Set(), provs: [] }));
+    const sx = new Float64Array(R + 1), sxs = new Float64Array(R + 1), sy = new Float64Array(R + 1), n = new Uint32Array(R + 1);
+    for (let i = 1; i <= P.sea; i++) {
+      const r = regionOf[i], c = centre[L + i]; if (!r || !c) continue;
+      regions[r - 1].provs.push(L + i);
+      const a = c[0] / W * 2 * Math.PI; sx[r] += Math.cos(a); sxs[r] += Math.sin(a); sy[r] += c[1]; n[r]++;
+      for (const j of seaAdj[i]) { const q = regionOf[j - L]; if (q && q !== r) regions[r - 1].adj.add(q); }
+    }
+    // passages too narrow for the map's pixels, and the canals (the Bosporus, Suez, Panama)
+    const byName = new Map(regions.map((g, k) => [g.name, k + 1]));
+    for (const [a, b] of PASSAGES) { const x = byName.get(a), y = byName.get(b); if (x && y) { regions[x - 1].adj.add(y); regions[y - 1].adj.add(x); } }
+    regions.forEach((g, k) => { const r = k + 1; if (n[r]) g.centre = [((Math.atan2(sxs[r], sx[r]) / (2 * Math.PI)) * W + W) % W, sy[r] / n[r]]; g.adj = [...g.adj]; });
+    const coastRegions = seaOf.map(list => [...new Set(list.map(s => regionOf[s - L]).filter(Boolean))]);
+    return { regions, regionOf, coastRegions };
   }
   // each state is its own single province (no province data)
   function identity(world, g) {
@@ -106,7 +129,7 @@
       const st = world && world.states ? world.states[s - 1] : null;
       vp[s] = st && st.vp ? st.vp.reduce((a, [, v]) => a + v, 0) : 0;
     }
-    return { ...g, state, provsOf, main, terrain: new Array(S + 1).fill("plains"), vp, seaOf: g.coast.map(() => []), seaAdj: [], seaSize: 0, provinces: false };
+    return { ...g, state, provsOf, main, terrain: new Array(S + 1).fill("plains"), vp, seaOf: g.coast.map(() => []), seaAdj: [], seaSize: 0, provinces: false, regions: [], regionOf: null, coastRegions: [] };
   }
 
   const api = { buildGraph, provinceGraph, identity, KM_PER_PX };

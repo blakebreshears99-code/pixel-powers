@@ -1,6 +1,6 @@
 """Import the map from your own Hearts of Iron IV install, for local play.
 
-Usage: python tools/import_hoi4.py "C:/Program Files (x86)/Steam/steamapps/common/Hearts of Iron IV"
+Usage: python tools/import_hoi4.py "C:/Program Files (x86)/Steam/steamapps/common/Hearts of Iron IV" [--seas ne_10m_geography_marine_polys.geojson]
 
 Reads map/provinces.bmp, map/definition.csv, history/states, common/country_tags and
 common/countries/colors.txt, and writes local/hoi4/ (worldmap.js + painted tiles).
@@ -260,7 +260,7 @@ def main(hoi4):
     state_grid = np.where(owner >= 2, lut[state], 0)
     states_out = [state_info[sid] for sid in used]
 
-    prov_js = provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D)
+    prov_js = provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D, {t: n for n, _, t in nations}, MARINE)
 
     data = owner.astype(np.uint8).tobytes()
     out, i = bytearray(), 0
@@ -306,7 +306,7 @@ def b64u16(values):
     return base64.b64encode(np.asarray(values, np.uint16).astype("<u2").tobytes()).decode()
 
 
-def provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D):
+def provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D, nation_name=None, marine=None):
     """The armies' (and later the navies') map: every owned land province and every sea province.
 
     Compact indices: land 1..L, then sea L+1..L+S. Written as base64 uint16 lists:
@@ -367,9 +367,25 @@ def provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D
                 vp += [int(pidx[pid]), int(v)]
     xy = np.empty((L + S) * 2, np.int64)
     xy[0::2], xy[1::2] = np.round(cx[1:]), np.round(cy[1:])
+    # named sea regions for the navies, from Natural Earth (tools/sea_regions.py) - optional
+    sea_js = ""
+    if marine:
+        import sea_regions
+        def lonlat(x, y):
+            lat = (2.5 * np.arctan(np.exp((PROJ["y0"] - y) / PROJ["k"] / 1.25)) - 0.625 * np.pi) * 180 / np.pi
+            return ((PROJ["lon0"] + x * PROJ["sx"] / W + 180) % 360 - 180, lat)
+        ll = [lonlat(cx[L + 1 + i], cy[L + 1 + i]) for i in range(S)]
+        sp = [(int(k // 65536) - L - 1, int(k % 65536) - L - 1) for k in keys.tolist() if k // 65536 > L]
+        coast = {}
+        for k in keys.tolist():
+            a, b = k // 65536, k % 65536
+            if a <= L < b: coast.setdefault(int(b) - L - 1, (nation_name or {}).get(state_info[int(prov_state[land_ids[a - 1]])]["owner"], ""))
+        reg, rnames = sea_regions.regions(ll, sp, coast, marine)
+        sea_js = ",\n    seaRegion: \"%s\",\n    seaNames: %s" % (b64u16(reg), json.dumps(rnames, ensure_ascii=False))
+        print(f"sea regions: {len(rnames)}")
     print(f"provinces: {L} land, {S} sea, {keys.size} touching pairs, {len(straits) // 2} straits, {len(vp) // 2} with victory points")
-    return ("{ land: %d, sea: %d, terrainCodes: %s, scale: 2,\n    state: \"%s\",\n    xy: \"%s\",\n    pairs: \"%s\",\n    straits: \"%s\",\n    terrain: \"%s\",\n    vp: \"%s\",\n    rle: \"%s\" }"
-            % (L, S, json.dumps(TERRAIN), b64u16(state), b64u16(xy), b64u16(pairs), b64u16(straits), terr, b64u16(vp), rle16(g[1::2, 1::2])))
+    return ("{ land: %d, sea: %d, terrainCodes: %s, scale: 2,\n    state: \"%s\",\n    xy: \"%s\",\n    pairs: \"%s\",\n    straits: \"%s\",\n    terrain: \"%s\",\n    vp: \"%s\",\n    rle: \"%s\"%s }"
+            % (L, S, json.dumps(TERRAIN), b64u16(state), b64u16(xy), b64u16(pairs), b64u16(straits), terr, b64u16(vp), rle16(g[1::2, 1::2]), sea_js))
 
 
 def find_hoi4():
@@ -403,7 +419,11 @@ def find_hoi4():
     return None
 
 
+MARINE = None  # Natural Earth's named seas (ne_10m_geography_marine_polys.geojson): --seas <file>
+
 if __name__ == "__main__":
+    if "--seas" in sys.argv:
+        i = sys.argv.index("--seas"); MARINE = sys.argv[i + 1]; del sys.argv[i:i + 2]
     where = Path(sys.argv[1]) if len(sys.argv) > 1 else find_hoi4()
     if not where or not (where / "map/provinces.bmp").exists():
         sys.exit("Couldn't find Hearts of Iron IV. Run it again with your HOI4 folder, e.g.\n"

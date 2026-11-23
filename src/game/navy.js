@@ -1,0 +1,311 @@
+// Navies: fleets in named sea regions, their battles, who controls each sea, and what that allows ashore
+// (supply by sea, landings). Plain JS, no DOM. Created by createGame (game.js) as createNavy(ctx), ticked daily.
+//
+// A fleet is ships by model: { id, owner, name, region, ships: { destroyer_1: 6, battleship_0: 2 }, org, mission,
+// path: [regions], prog }. Missions: "patrol" (hold the sea, fight what comes), "raid" (hunt convoys: submarines),
+// "port" (rest and repair at home, out of the fight). Ships come from the national stockpile: production lines
+// build them (game.js aiProduction / the Production screen) and finished ones are launched into the home fleet.
+(function (root) {
+  const CLASSES = ["destroyer", "cruiser", "battleship", "carrier", "submarine"];
+  const HULL = { destroyer: 10, cruiser: 30, battleship: 100, carrier: 60, submarine: 8 };   // hit points per ship
+  const SCREEN = new Set(["destroyer", "cruiser"]);                                          // protect the capital ships
+  const KM_PER_KNOT_DAY = 44;            // a knot, sailed all day
+  const RETREAT_AT = 0.4;                // a side that has lost this share of its hull in a battle withdraws
+  const SUPERIOR = 0.6;                  // control of a sea: 60% of the strength there (1.5 to 1)
+  const cls = id => String(id).replace(/_\d+$/, "");
+
+  // 1936 navies, roughly as they stood (destroyers, cruisers, battleships, carriers, submarines)
+  const FLEETS_1936 = {
+    ENG: [140, 55, 15, 5, 50], USA: [170, 30, 15, 4, 80], JAP: [100, 35, 9, 4, 60], FRA: [60, 19, 7, 1, 75], ITA: [60, 22, 4, 0, 70],
+    GER: [12, 9, 2, 0, 24], SOV: [20, 5, 3, 0, 60], SPR: [16, 8, 2, 0, 12], HOL: [8, 5, 0, 0, 20], TUR: [8, 2, 1, 0, 5], GRE: [10, 1, 0, 0, 6],
+    ARG: [12, 3, 2, 0, 3], BRA: [10, 2, 2, 0, 4], CHL: [8, 3, 1, 0, 9], SWE: [12, 2, 3, 0, 16], NOR: [4, 0, 2, 0, 9], DEN: [3, 0, 1, 0, 6],
+    POL: [4, 0, 0, 0, 5], YUG: [4, 1, 0, 0, 4], ROM: [4, 0, 0, 0, 1], AST: [5, 4, 0, 0, 0], CAN: [6, 0, 0, 0, 0], CHI: [2, 3, 0, 0, 0],
+    FIN: [0, 0, 2, 0, 5], PRU: [2, 2, 0, 0, 4], POR: [5, 0, 0, 0, 3], SIA: [4, 0, 2, 0, 4], MEX: [3, 0, 0, 0, 0], RAJ: [4, 1, 0, 0, 0],
+    EST: [2, 0, 0, 0, 2], LAT: [0, 0, 0, 0, 2], BUL: [2, 0, 0, 0, 0], IRE: [0, 0, 0, 0, 0], NZL: [0, 2, 0, 0, 0], SAF: [1, 0, 0, 0, 0],
+  };
+
+  function mulberry32(a) {
+    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+
+  function createNavy(ctx) {
+    const { nations, G, equipById, equipList, canMake, atWarWith, allies, announce, clock } = ctx;
+    const R = (G && G.regions) || [];
+    const fleets = [];
+    let nextId = 1, rng = mulberry32((ctx.seed || 1) ^ 0x0ce4);
+    const hooks = { battle: [], sunk: [] };
+    const fire = (k, ...a) => { for (const fn of hooks[k]) fn(...a); };
+    const enemies = (a, b) => a !== b && a >= 0 && b >= 0 && atWarWith(a, b);
+    const friends = (a, b) => a === b || (allies(a) && allies(a).has(b));
+
+    // ---- ships: stats per model; the best (or oldest) model of a class a nation can field ----
+    const models = new Map(); // class -> [equipment], newest first
+    for (const e of equipList) { const c = cls(e.id); if (HULL[c]) { if (!models.has(c)) models.set(c, []); models.get(c).push(e); } }
+    for (const l of models.values()) l.sort((a, b) => b.year - a.year);
+    const statsOf = id => (equipById.get(id) || {}).stats || {};
+    function shipStats(fleet) {
+      const s = { attack: 0, torpedo: 0, armour: 0, air: 0, hp: 0, screens: 0, capitals: 0, subs: 0, speed: 99, ships: 0 };
+      for (const [id, n] of Object.entries(fleet.ships)) {
+        if (n <= 0.01) continue;
+        const st = statsOf(id), c = cls(id);
+        s.attack += (st.attack || 0) * n; s.torpedo += (st.torpedo || 0) * n; s.armour += (st.armour || 0) * n; s.air += (st.air || 0) * n;
+        s.hp += HULL[c] * n; s.ships += n; s.speed = Math.min(s.speed, st.speed || 20);
+        if (SCREEN.has(c)) s.screens += n; else if (c === "submarine") s.subs += n; else s.capitals += n;
+      }
+      if (s.speed === 99) s.speed = 0;
+      return s;
+    }
+    // one number for how much a fleet matters in a fight (org scales it: a battered fleet counts for less)
+    function strength(f) { const s = shipStats(f); return (s.attack + s.torpedo * 0.6 + s.air * 0.9 + s.armour * 0.5 + s.hp * 0.05) * (0.4 + 0.6 * f.org / 100); }
+
+    // ---- fleets ----
+    function homeRegion(nId) {
+      const n = nations[nId], cap = ctx.capitalProv ? ctx.capitalProv(nId) : 0;
+      if (cap && G.coastRegions[cap] && G.coastRegions[cap].length) return G.coastRegions[cap][0];
+      // the sea off the nation's biggest coastal province
+      let best = 0, bw = -1;
+      for (const s of n.states) for (const p of (G.provsOf[s.index] || [])) { const r = G.coastRegions[p]; if (r && r.length && (G.vp[p] || 0) + 1 > bw) { bw = (G.vp[p] || 0) + 1; best = r[0]; } }
+      return best;
+    }
+    function makeFleet(owner, region, ships, name) {
+      const n = nations[owner], k = fleets.filter(f => f.owner === owner).length + 1;
+      const f = { id: nextId++, owner, name: name || (k === 1 ? "Home Fleet" : ordinal(k) + " Fleet"), region, ships: { ...ships }, org: 100, mission: "patrol", path: [], prog: 0, home: region };
+      fleets.push(f);
+      return f;
+    }
+    function ordinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+    // 1936: each nation's navy in its home waters, of the best models it had researched (else the oldest)
+    function deploy1936() {
+      if (!R.length) return;
+      for (const n of nations) {
+        const counts = FLEETS_1936[n.tag]; if (!counts || !n.states.length) continue;
+        const home = homeRegion(n.id); if (!home) continue;
+        const ships = {};
+        CLASSES.forEach((c, i) => {
+          if (!counts[i]) return;
+          const list = models.get(c) || [], m = list.find(e => canMake(n.id, e.id)) || list[list.length - 1];
+          if (m) ships[m.id] = counts[i];
+        });
+        if (!Object.keys(ships).length) continue;
+        // a big navy keeps its submarines apart, raiding
+        const subs = Object.keys(ships).filter(id => cls(id) === "submarine");
+        const main = { ...ships }; for (const id of subs) delete main[id];
+        if (Object.keys(main).length) makeFleet(n.id, home, main, "Home Fleet");
+        if (subs.length) { const f = makeFleet(n.id, home, Object.fromEntries(subs.map(id => [id, ships[id]])), "Submarine Flotilla"); f.mission = "raid"; }
+      }
+    }
+    // finished ships in the stockpile go to sea (the nation's first fleet, or a new one at home)
+    function launch(nId) {
+      const st = nations[nId].stockpile || {};
+      const ready = Object.entries(st).filter(([id, v]) => HULL[cls(id)] && v >= 1);
+      if (!ready.length) return;
+      let f = fleets.find(x => x.owner === nId && x.mission !== "raid");
+      const home = homeRegion(nId); if (!home && !f) return;
+      if (!f) f = makeFleet(nId, home, {});
+      for (const [id, v] of ready) {
+        const n = Math.floor(v); st[id] = v - n;
+        const target = cls(id) === "submarine" ? (fleets.find(x => x.owner === nId && x.mission === "raid") || f) : f;
+        target.ships[id] = (target.ships[id] || 0) + n;
+      }
+    }
+
+    // ---- moving between regions ----
+    function regionDist(a, b) {
+      const p = R[a - 1].centre, q = R[b - 1].centre; let dx = Math.abs(p[0] - q[0]); const W = ctx.mapWidth || 5632; if (dx > W / 2) dx = W - dx;
+      return Math.max(150, Math.hypot(dx, p[1] - q[1]) * 5);
+    }
+    // shortest way by sea (regions), optionally avoiding seas the enemy controls
+    function seaPath(from, to, avoid) {
+      if (from === to) return [];
+      const prev = new Map([[from, 0]]), q = [from];
+      for (let i = 0; i < q.length; i++) {
+        const a = q[i]; if (a === to) break;
+        for (const b of R[a - 1].adj) if (!prev.has(b) && !(avoid && avoid(b) && b !== to)) { prev.set(b, a); q.push(b); }
+      }
+      if (!prev.has(to)) return null;
+      const out = []; for (let x = to; x !== from; x = prev.get(x)) out.unshift(x);
+      return out;
+    }
+    function order(f, to, mission) {
+      if (!f || !R[to - 1]) return { ok: false, why: "No such sea" };
+      if (mission) f.mission = mission;
+      if (to === f.region) { f.path = []; return { ok: true, days: 0 }; }
+      const p = seaPath(f.region, to); if (!p) return { ok: false, why: "No way there by sea" };
+      f.path = p; f.prog = 0;
+      const sp = Math.max(8, shipStats(f).speed);
+      return { ok: true, days: Math.round(p.reduce((a, r, i) => a + regionDist(i ? p[i - 1] : f.region, r), 0) / (sp * KM_PER_KNOT_DAY)) };
+    }
+
+    // ---- who holds a sea: strength of a nation's side present there against its enemies' ----
+    const at = r => fleets.filter(f => f.region === r && f.mission !== "port" && !f.path.length);
+    function presence(r, nId) {
+      let mine = 0, theirs = 0;
+      for (const f of at(r)) { const s = strength(f); if (friends(nId, f.owner)) mine += s; else if (enemies(nId, f.owner)) theirs += s; }
+      return { mine, theirs };
+    }
+    // share of the sea `nId`'s side commands (1 when only it is there, 0.5 when nobody is)
+    function control(r, nId) { const { mine, theirs } = presence(r, nId); return mine + theirs > 0 ? mine / (mine + theirs) : 0.5; }
+    const enemyHolds = (r, nId) => { const { mine, theirs } = presence(r, nId); return theirs > 0 && theirs >= mine * 1.5; };
+    // can `nId` put troops ashore from province `from` onto enemy coast `to`? Its fleets must hold the sea there
+    function canLand(nId, from, to) {
+      const a = G.coastRegions[from] || [], b = G.coastRegions[to] || [];
+      for (const rb of b) {
+        const { mine, theirs } = presence(rb, nId);
+        if (mine <= 0 || mine < theirs * 1.5) continue;              // superiority at the landing
+        for (const ra of a) if (ra === rb || seaPath(ra, rb, r => enemyHolds(r, nId))) return true;
+      }
+      return false;
+    }
+    // can supplies cross from coast `from` to coast `to` (own ports), without passing a sea the enemy holds?
+    function seaLane(nId, from, to) {
+      const a = G.coastRegions[from] || [], b = G.coastRegions[to] || [];
+      for (const ra of a) for (const rb of b) { if (enemyHolds(ra, nId) || enemyHolds(rb, nId)) continue; if (ra === rb || seaPath(ra, rb, r => enemyHolds(r, nId))) return true; }
+      return false;
+    }
+    // how badly raiders hurt a nation's convoys in a sea (0..0.8): enemy submarines and raiders there
+    function raidLoss(r, nId) {
+      let raid = 0, escort = 0;
+      for (const f of fleets) if (f.region === r && !f.path.length) {
+        const s = shipStats(f);
+        if (enemies(nId, f.owner) && f.mission === "raid") raid += s.subs * 2 + s.torpedo * 0.05;
+        if (friends(nId, f.owner) && f.mission !== "port") escort += s.screens * 2;
+      }
+      return Math.min(0.8, raid / (raid + escort + 10));
+    }
+
+    // ---- battles: a day's fighting in every sea where enemies meet ----
+    function fight(r) {
+      // raiders are hard to find: a submarine flotilla is only brought to battle when the enemy's escorts spot it
+      const escorts = nId => at(r).filter(f => enemies(nId, f.owner)).reduce((a, f) => a + shipStats(f).screens, 0);
+      const here = at(r).filter(f => shipStats(f).ships > 0.5 && (f.mission !== "raid" || battleOf(r) || rng() < Math.min(0.85, escorts(f.owner) / (escorts(f.owner) + 25))));
+      if (here.length < 2) return;
+      // sides: the first fleet's friends against everyone at war with them
+      const a0 = here[0].owner, A = here.filter(f => friends(a0, f.owner)), B = here.filter(f => !friends(a0, f.owner) && A.some(x => enemies(x.owner, f.owner)));
+      if (!B.length) return;
+      const b = battleOf(r) || { region: r, days: 0, start: { a: A.map(f => shipStats(f).hp), b: B.map(f => shipStats(f).hp) }, sunk: {} };
+      battles.set(r, b); b.days++;
+      const sa = A.map(shipStats).reduce(sum), sb = B.map(shipStats).reduce(sum);
+      hit(B, volley(sa, sb), b); hit(A, volley(sb, sa), b);
+      // withdraw after heavy losses (or when there is nothing left)
+      for (const [side, start] of [[A, b.start.a], [B, b.start.b]]) {
+        const hp0 = start.reduce((x, y) => x + y, 0), hp = side.map(shipStats).reduce((x, s) => x + s.hp, 0);
+        if (hp < hp0 * (1 - RETREAT_AT) || hp < 1) for (const f of side) retreat(f);
+      }
+      if (!at(r).some(f => A.includes(f)) || !at(r).some(f => B.includes(f))) { battles.delete(r); fire("battle", { region: r, name: R[r - 1].name, days: b.days, sunk: b.sunk, sides: [A.map(f => f.owner), B.map(f => f.owner)] }); }
+    }
+    const sum = (x, y) => ({ attack: x.attack + y.attack, torpedo: x.torpedo + y.torpedo, air: x.air + y.air, armour: x.armour + y.armour, hp: x.hp + y.hp, screens: x.screens + y.screens, capitals: x.capitals + y.capitals, subs: x.subs + y.subs, ships: x.ships + y.ships });
+    // damage one side deals: guns and torpedoes, aircraft from carriers, submarines strike hard where destroyers are few
+    function volley(s, foe) {
+      const roll = 0.8 + rng() * 0.4;
+      const subBonus = foe.screens < Math.max(1, foe.capitals) * 2 ? 1.6 : 0.4;     // few escorts: the submarines get through
+      const subTorp = s.subs ? s.torpedo * (s.subs / Math.max(1, s.ships)) : 0;
+      return { gun: (s.attack + (s.torpedo - subTorp) * 0.5) * 0.02 * roll, sub: subTorp * 0.03 * subBonus * roll, air: s.air * 0.03 * roll,
+        antiSub: s.screens * 0.5 * roll }; // escorts hunt submarines
+    }
+    function hit(side, v, battle) {
+      // screens soak gunfire first (in proportion to how many there are); aircraft go for the capital ships
+      const s = side.map(shipStats).reduce(sum);
+      const screenShare = s.screens + s.capitals > 0 ? Math.min(0.8, s.screens / (s.screens + s.capitals)) : 0;
+      const dmg = { destroyer: 0, cruiser: 0, battleship: 0, carrier: 0, submarine: 0 };
+      const toScreens = (v.gun + v.sub) * screenShare, toCapitals = (v.gun + v.sub) * (1 - screenShare) + v.air;
+      const spread = (amount, classes) => { const n = classes.reduce((a, c) => a + countOf(side, c), 0); if (!n) return 0; for (const c of classes) dmg[c] += amount * countOf(side, c) / n; return amount; };
+      if (!spread(toScreens, ["destroyer", "cruiser"])) spread(toScreens, ["battleship", "carrier"]);
+      if (!spread(toCapitals, ["battleship", "carrier"])) spread(toCapitals, ["destroyer", "cruiser"]);
+      spread(v.antiSub, ["submarine"]);
+      // armour turns some of it away
+      const arm = s.ships ? s.armour / s.ships : 0;
+      for (const c of CLASSES) {
+        if (!dmg[c]) continue;
+        const lost = dmg[c] * (1 - Math.min(0.6, arm / 100)) / HULL[c];           // ships lost today (fractions add up)
+        for (const f of side) {
+          const n = countOf([f], c); if (!n) continue;
+          const share = lost * n / countOf(side, c);
+          // the cheapest ships of the class go first
+          for (const id of Object.keys(f.ships).filter(id => cls(id) === c).sort((a, b) => (statsOf(a).cost || 0) - (statsOf(b).cost || 0))) {
+            const take = Math.min(f.ships[id], share); f.ships[id] -= take; battle.sunk[f.owner] = battle.sunk[f.owner] || {}; battle.sunk[f.owner][id] = (battle.sunk[f.owner][id] || 0) + take;
+            if (f.ships[id] < 0.05) delete f.ships[id];
+            break;
+          }
+          f.org = Math.max(0, f.org - 8);
+        }
+      }
+    }
+    const countOf = (side, c) => side.reduce((a, f) => a + Object.entries(f.ships).reduce((x, [id, n]) => x + (cls(id) === c ? n : 0), 0), 0);
+    const battles = new Map();
+    const battleOf = r => battles.get(r);
+    function retreat(f) { f.path = seaPath(f.region, f.home) || []; f.prog = 0; f.mission = "port"; }
+
+    // ---- the day ----
+    function day() {
+      if (!R.length) return;
+      for (const f of fleets) {
+        if (f.path.length) {
+          const next = f.path[0], sp = Math.max(8, shipStats(f).speed);
+          f.prog += sp * KM_PER_KNOT_DAY / regionDist(f.region, next);
+          if (f.prog >= 1) { f.region = next; f.path.shift(); f.prog = 0; }
+          if (!f.path.length && f.mission === "port" && f.region !== f.home) f.path = seaPath(f.region, f.home) || [];
+        } else {
+          // at sea, a fleet slowly wears down; in port it recovers
+          f.org = f.mission === "port" && f.region === f.home ? Math.min(100, f.org + 5) : Math.max(30, f.org - 0.2);
+          if (f.mission === "port" && f.region === f.home && f.org >= 95 && f.back) { f.mission = f.back; f.back = null; }
+        }
+      }
+      for (const r of new Set(fleets.map(f => f.region))) fight(r);
+      // sunk to nothing: the fleet is gone
+      for (let i = fleets.length - 1; i >= 0; i--) if (shipStats(fleets[i]).ships < 0.5) { fire("sunk", fleets[i]); fleets.splice(i, 1); }
+    }
+    // once a month: launch new ships; the computer's admirals choose their seas
+    function monthly(isPlayer) {
+      if (!R.length) return;
+      for (const n of nations) if (n.states.length) launch(n.id);
+      for (const n of nations) if (n.states.length && !isPlayer(n.id)) admiral(n.id);
+    }
+    // the computer: hold home waters; at war, seek out a weaker enemy fleet nearby; submarines raid the enemy's seas
+    function admiral(nId) {
+      const mine = fleets.filter(f => f.owner === nId && !f.path.length);
+      const foes = fleets.filter(f => enemies(nId, f.owner));
+      for (const f of mine) {
+        if (f.mission === "port") { if (f.org >= 90) f.mission = shipStats(f).subs > shipStats(f).ships / 2 ? "raid" : "patrol"; else continue; }
+        if (!foes.length) { if (f.region !== f.home && f.mission === "patrol") order(f, f.home); continue; }
+        if (f.mission === "raid") {
+          // the busiest enemy sea lane we can reach: an enemy's home waters
+          const t = foes.map(x => x.home).find(r => seaPath(f.region, r)); if (t && t !== f.region) order(f, t);
+          continue;
+        }
+        const s = strength(f);
+        let best = null, bd = Infinity;
+        for (const e of foes) {
+          if (strength(e) * 1.3 > s) continue;
+          const p = seaPath(f.region, e.region); if (!p || p.length > 6) continue;
+          if (p.length < bd) { bd = p.length; best = e; }
+        }
+        if (best) order(f, best.region); else if (f.region !== f.home) order(f, f.home);
+      }
+    }
+
+    // ---- save ----
+    function toSave() { return { next: nextId, fleets: fleets.map(f => [f.id, f.owner, f.name, f.region, f.ships, Math.round(f.org), f.mission, f.path, Math.round(f.prog * 100) / 100, f.home]) }; }
+    function load(s) {
+      fleets.length = 0; battles.clear();
+      if (!s) return;
+      nextId = s.next || 1;
+      for (const [id, owner, name, region, ships, org, mission, path, prog, home] of s.fleets || []) if (R[region - 1]) fleets.push({ id, owner, name, region, ships, org, mission, path: path || [], prog: prog || 0, home: home || region });
+    }
+    // a nation gone: its fleets surrender to the victor (or sink); land changing hands doesn't move fleets
+    function surrender(nId, to) {
+      for (const f of fleets.filter(x => x.owner === nId)) { if (to >= 0 && nations[to] && nations[to].states.length) { f.owner = to; f.mission = "port"; f.home = homeRegion(to) || f.home; f.path = seaPath(f.region, f.home) || []; } else fleets.splice(fleets.indexOf(f), 1); }
+    }
+
+    return {
+      CLASSES, HULL, FLEETS_1936, fleets, battles, regions: R, deploy1936, launch, order, day, monthly, strength, shipStats, control, presence,
+      canLand, seaLane, raidLoss, seaPath, homeRegion, makeFleet, surrender, toSave, load,
+      on(type, fn) { hooks[type].push(fn); },
+      fleetsOf: nId => fleets.filter(f => f.owner === nId),
+      setMission(f, m) { if (f && ["patrol", "raid", "port"].includes(m)) { f.mission = m; if (m === "port") { f.path = seaPath(f.region, f.home) || []; f.prog = 0; } } },
+    };
+  }
+
+  const api = { createNavy, CLASSES, HULL };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.PPNavy = api;
+})(typeof window !== "undefined" ? window : globalThis);

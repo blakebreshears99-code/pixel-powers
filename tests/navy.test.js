@@ -1,0 +1,109 @@
+// Navies: fleets in named seas, battles, control of the sea, landings and supply by sea.
+// Run: node tests/navy.test.js
+const assert = require("assert");
+const { createGame, loadGame } = require("../src/game/game.js");
+const START = require("../src/game/start1936.js");
+
+// Germany (1) and France (3) share a land border; Britain (2) is an island; Germany also holds an island colony (4).
+// Seas: the North Sea (1) washes 1, 2 and 3; the Atlantic (2) washes 4; they meet.
+const map = {
+  nations: [["Germany", "#555", "GER"], ["United Kingdom", "#c33", "ENG"], ["France", "#36c", "FRA"]],
+  info: [{ tag: "GER", ideology: "fascist", capital: 1 }, { tag: "ENG", ideology: "democratic", capital: 2 }, { tag: "FRA", ideology: "democratic", capital: 3 }],
+};
+const states = [
+  { id: 1, name: "Hamburg", owner: "GER", manpower: 9e6, civ: 9, mil: 9, infra: 4, vp: [[1, 30]] },
+  { id: 2, name: "Kent", owner: "ENG", manpower: 9e6, civ: 9, mil: 5, infra: 4, vp: [[2, 30]] },
+  { id: 3, name: "Picardy", owner: "FRA", manpower: 8e6, civ: 8, mil: 4, infra: 4, vp: [[3, 30]] },
+  { id: 4, name: "Heligoland", owner: "GER", manpower: 1e5, civ: 0, mil: 0, infra: 2 },
+];
+const adj = [[], [3], [], [1], []];
+const graph = { adj, sea: adj.map(() => []), coast: [false, true, true, true, true], centre: [null, [0, 0], [0, -200], [100, 0], [0, 200]], dist: () => 300, size: 4 };
+const pgraph = {
+  ...graph, provinces: true, state: [0, 1, 2, 3, 4], provsOf: [[], [1], [2], [3], [4]], main: [0, 1, 2, 3, 4], terrain: ["", "plains", "plains", "plains", "plains"],
+  vp: [0, 30, 30, 30, 0], centre: [null, [0, 0], [0, -200], [100, 0], [0, 200]],
+  regions: [{ name: "North Sea", centre: [0, -100], adj: [2], provs: [] }, { name: "Atlantic", centre: [0, 300], adj: [1], provs: [] }],
+  coastRegions: [[], [1], [1], [1], [2]], regionOf: null,
+};
+const oob = { GER: [["infantry", 4]], ENG: [["infantry", 2]], FRA: [["infantry", 3]] };
+const make = (seed = 3) => createGame({ map, states, start: { ...START, oob }, player: 0, graph, pgraph, seed });
+const [GER, ENG, FRA] = [0, 1, 2];
+const day = (g, n = 1) => { for (let i = 0; i < n; i++) g.clock.advanceHours(24); };
+
+// ---- 1936: real navies in home waters ----
+const g = make(), N = g.navy;
+assert.ok(N, "a map with seas has navies");
+const home = N.fleetsOf(ENG).find(f => f.name === "Home Fleet");
+assert.ok(home && home.region === 1, "the Royal Navy sits in the North Sea");
+assert.ok(N.shipStats(home).capitals >= 20, "15 battleships and 5 carriers");
+assert.ok(N.fleetsOf(ENG).some(f => f.mission === "raid"), "submarines are kept apart, raiding");
+assert.ok(N.strength(home) > N.strength(N.fleetsOf(GER)[0]) * 5, "the Royal Navy dwarfs the Kriegsmarine");
+
+// ---- battle: the big fleet wins, the small one withdraws or sinks; the same seed gives the same battle ----
+const battle = seed => {
+  const b = make(seed), n = b.navy, sunk = [];
+  n.on("battle", e => sunk.push(e));
+  b.diplomacy.declare(GER, ENG);
+  for (const f of n.fleets.filter(f => f.owner !== GER && f.owner !== ENG)) f.mission = "port";
+  day(b, 20);
+  return { b, n, sunk };
+};
+const one = battle(5), two = battle(5);
+assert.ok(one.sunk.length, "a battle in the North Sea");
+assert.deepStrictEqual(JSON.stringify(one.sunk), JSON.stringify(two.sunk), "deterministic per seed");
+const gerLeft = one.n.fleetsOf(GER).filter(f => f.region === 1 && f.mission !== "port").length;
+assert.strictEqual(gerLeft, 0, "the German fleet no longer holds the North Sea");
+assert.ok(one.n.control(1, ENG) > 0.9, "Britain controls the North Sea");
+
+// ---- destroyers counter submarines ----
+{
+  const b = make(), n = b.navy;
+  n.fleets.length = 0;
+  b.diplomacy.declare(GER, ENG);
+  const subs = n.makeFleet(GER, 1, { submarine_0: 20 }, "U-boats"); subs.mission = "patrol";
+  const dds = n.makeFleet(ENG, 1, { destroyer_0: 20 }, "Escorts");
+  day(b, 5);
+  const left = (f, k) => (n.fleets.includes(f) ? Object.entries(f.ships).reduce((a, [id, x]) => a + (id.startsWith(k) ? x : 0), 0) : 0);
+  assert.ok(20 - left(subs, "submarine") > 20 - left(dds, "destroyer"), "the U-boats lose more to destroyers than they sink");
+}
+
+// ---- landings need the sea; supply crosses safe seas ----
+{
+  const b = make(), n = b.navy, A = b.army;
+  n.fleets.length = 0;
+  b.diplomacy.declare(GER, ENG);
+  const d = A.divisions.find(x => x.owner === GER && !x.train); d.train = 0;
+  assert.ok(!A.order(d, 2).ok, "no landing in Britain without a fleet");
+  n.makeFleet(ENG, 1, { battleship_0: 5, destroyer_0: 10 });
+  const kms = n.makeFleet(GER, 1, { destroyer_0: 4 });
+  assert.ok(!A.order(d, 2).ok, "nor while the Royal Navy holds the North Sea");
+  n.fleets.splice(n.fleets.findIndex(f => f.owner === ENG), 1);
+  const r = A.order(d, 2);
+  assert.ok(r.ok && r.days >= 7, "with the sea held, a landing - planned for a week: " + JSON.stringify(r));
+  // supply by sea: a division on the island colony is fed across a safe sea, and cut off when the enemy holds it
+  const c = A.divisions.find(x => x.owner === GER && x !== d); A.place(c, 4);
+  day(b, 8);
+  assert.ok(A.supplyOf(c) > 0.3, "Heligoland is supplied across the sea: " + A.supplyOf(c));
+  n.fleets.splice(n.fleets.indexOf(kms), 1);
+  n.makeFleet(ENG, 2, { battleship_0: 5, destroyer_0: 10 });
+  day(b, 8);
+  assert.ok(A.supplyOf(c) < 0.3, "with the Royal Navy in the Atlantic, the colony is cut off: " + A.supplyOf(c));
+}
+
+// ---- new ships: built into the stockpile, launched into the fleet ----
+{
+  const b = make(), n = b.navy, before = n.shipStats(n.fleetsOf(GER).find(f => f.mission !== "raid")).ships;
+  b.player.stockpile.destroyer_1 = 3;
+  day(b, 32);
+  assert.ok(n.shipStats(n.fleetsOf(GER).find(f => f.mission !== "raid")).ships >= before + 3, "three new destroyers join the fleet");
+}
+
+// ---- saves ----
+{
+  const b = make(), n = b.navy;
+  n.order(n.fleetsOf(GER)[0], 2, "patrol");
+  day(b, 3);
+  const back = loadGame(b.serialize(), { map, states, graph, pgraph, starts: { 1936: { ...START, oob } } }).game;
+  assert.strictEqual(back.navy.fleets.length, n.fleets.length);
+  assert.deepStrictEqual(back.navy.fleetsOf(GER)[0].ships, n.fleetsOf(GER)[0].ships);
+}
+console.log("navy tests passed");

@@ -206,7 +206,7 @@
     rafId = requestAnimationFrame(frame);
   }
   let uiDirty = false;
-  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); if (selected.size) renderUnitsPanel(); if (game.clock.now().day === 1 || diploOpen()) renderDiplo(); }
+  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); if (selected.size) renderUnitsPanel(); if (game.clock.now().day === 1 || diploOpen()) renderDiplo(); }
   function run() { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && game && !game.paused) run(); });
 
@@ -258,7 +258,7 @@
     if (open && lawsOpen()) setLawsTab(false);
     $("c-research").hidden = !open;
     $("c-research-tab").setAttribute("aria-pressed", String(open));
-    if (open) { closePanel(); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (diploOpen()) setDiploTab(false); renderResearch(); app.sfx.page?.(); }
+    if (open) { closePanel(); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (diploOpen()) setDiploTab(false); renderResearch(); app.sfx.page?.(); }
   }
   const TAB_ICON = { infantry: "i-man", artillery: "i-mil", armor: "i-mil", doctrine: "i-flag", naval: "i-infra", air: "i-flask", industry: "i-civ", electronics: "i-hand" };
   const icn = id => '<svg class="ic" aria-hidden="true"><use href="#' + id + '"/></svg>';
@@ -468,7 +468,7 @@
     app.sfx.stamp?.(); renderProduction();
   });
   function setProdTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (armyOpen()) setArmyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
     $("c-prod").hidden = !open;
     $("c-prod-tab").setAttribute("aria-pressed", String(open));
     if (open) { delete $("pd-lines").dataset.sig; renderProduction(); app.sfx.page?.(); }
@@ -555,7 +555,7 @@
   function setLawsTab(open) {
     hideLawTip();
     if (open && prodOpen()) setProdTab(false);
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
     $("c-laws").hidden = !open;
     $("c-laws-tab").setAttribute("aria-pressed", String(open));
     if (open) { renderLaws(); app.sfx.page?.(); }
@@ -847,7 +847,7 @@
   function setFocusTab(open) {
     hideLawTip();
     if (open && prodOpen()) setProdTab(false);
-    if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
+    if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
     $("c-focus").hidden = !open;
     $("c-focus-tab").setAttribute("aria-pressed", String(open));
     if (open) {
@@ -1086,6 +1086,21 @@
       const c = pCentre(st), a = A.byId(b.attackers[0]); if (!c || !a) continue;
       units.push({ lon: c[0], lat: c[1], groups: [], battle: Math.round((b.share ?? 0.5) * 20) / 20, attColour: colourOf(a.owner), defColour: colourOf(A.provCtrl(st)) });
     }
+    // fleets: one counter per nation in each sea, at the sea's middle; your moving fleets show their course
+    const N = game.navy;
+    if (N) {
+      const at = r => { const c = N.regions[r - 1] && N.regions[r - 1].centre; return c ? map.lonLatOf(c[0], c[1]) : null; };
+      const bySea = new Map();
+      for (const f of N.fleets) { const k = f.region; if (!bySea.has(k)) bySea.set(k, new Map()); const m = bySea.get(k); if (!m.has(f.owner)) m.set(f.owner, []); m.get(f.owner).push(f); }
+      for (const f of N.fleets) if (f.owner === me && f.path.length) { const pts = [f.region, ...f.path].map(at).filter(Boolean); if (pts.length > 1) units.push({ lon: pts[0][0], lat: pts[0][1], groups: [], path: pts, sel: selFleets.has(f.id) }); }
+      for (const [r, owners] of bySea) {
+        const c = at(r); if (!c) continue;
+        const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me)).slice(0, 4).map(([o, fs]) => ({
+          key: "f:" + r + ":" + o, colour: colourOf(o), naval: true, mine: o === me, sel: fs.some(f => selFleets.has(f.id)),
+          n: Math.round(fs.reduce((a, f) => a + N.shipStats(f).ships, 0)), org: avg(fs, f => f.org / 100), str: fs.some(f => f.mission === "port") ? 0.3 : 1 }));
+        units.push({ lon: c[0], lat: c[1] - 1.2, groups });
+      }
+    }
     const sig = JSON.stringify(units);
     if (sig === unitsSig) return;
     unitsSig = sig; map.setUnits(units);
@@ -1237,7 +1252,7 @@
     if (!mine.length) ul.innerHTML = '<li class="pd-empty">No divisions. Train one above.</li>';
   }
   function setArmyTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (navyOpen()) setNavyTab(false); }
     $("c-army").hidden = !open;
     $("c-army-tab").setAttribute("aria-pressed", String(open));
     if (open) { delete $("ar-tpls").dataset.sig; delete $("ar-list").dataset.sig; $("ar-all").textContent = game.army.divisions.some(d => d.owner === game.player.id) && game.army.divisions.filter(d => d.owner === game.player.id).every(d => d.auto) ? "Take back command" : "All to the generals"; renderArmy(); app.sfx.page?.(); }
@@ -1252,6 +1267,74 @@
   });
   $("ar-sel").addEventListener("click", () => { selected.clear(); for (const d of game.army.divisions) if (d.owner === game.player.id) selected.add(d.id); setArmyTab(false); renderUnitsPanel(); paintUnits(); });
   $("ar-close").addEventListener("click", () => { setArmyTab(false); $("c-army-tab").focus(); });
+
+  // ---------- the navy: fleets in named seas ----------
+  const navyOpen = () => !$("c-navy").hidden;
+  const selFleets = new Set();
+  const SHORT = { destroyer: "DD", cruiser: "CL", battleship: "BB", carrier: "CV", submarine: "SS" };
+  const MISSION = { patrol: "Patrol", raid: "Raid", port: "Port" };
+  const seaName = r => (game.navy && game.navy.regions[r - 1] ? game.navy.regions[r - 1].name : "?");
+  function fleetLine(f) {
+    const by = {}; for (const [id, n] of Object.entries(f.ships)) { const c = id.replace(/_\d+$/, ""); by[c] = (by[c] || 0) + n; }
+    return Object.keys(SHORT).filter(c => by[c] >= 0.5).map(c => Math.round(by[c]) + " " + SHORT[c]).join(" · ") || "no ships";
+  }
+  function renderNavy() {
+    const N = game && game.navy;
+    $("c-navy-tab").hidden = !N;
+    if (!N || !navyOpen()) return;
+    const me = game.player.id, mine = N.fleetsOf(me);
+    $("nv-sum").textContent = mine.length ? mine.length + " fleet" + (mine.length > 1 ? "s" : "") + " · " + Math.round(mine.reduce((a, f) => a + N.shipStats(f).ships, 0)) + " ships" : "No fleets";
+    const ul = $("nv-list"), sig = mine.map(f => f.id + ":" + f.region + ":" + f.path.length + ":" + f.mission + ":" + Math.round(f.org) + ":" + fleetLine(f) + ":" + selFleets.has(f.id)).join("|");
+    if (ul.dataset.sig !== sig) {
+      ul.dataset.sig = sig; ul.textContent = "";
+      if (!mine.length) { const li = document.createElement("li"); li.className = "pd-empty"; li.textContent = "You have no ships. Build destroyers, cruisers and more on the Production screen (E)."; ul.appendChild(li); }
+      for (const f of mine) {
+        const li = document.createElement("li"); li.className = "nv-fleet" + (selFleets.has(f.id) ? " on" : "");
+        const where = f.path.length ? "Sailing to " + seaName(f.path[f.path.length - 1]) : (f.mission === "port" ? "In port off " : "In the ") + seaName(f.region);
+        li.innerHTML = '<div class="nv-top"><b></b><span class="nv-where"></span></div><p class="nv-ships"></p><div class="nv-row"><i class="dp-bar nv-org" title="Organisation"><b></b></i><span class="nv-str"></span><span class="nv-miss"></span><button type="button" class="ds-btn nv-pick">Send...</button></div>';
+        li.querySelector("b").textContent = f.name; li.querySelector(".nv-where").textContent = where;
+        li.querySelector(".nv-ships").textContent = fleetLine(f);
+        const ob = li.querySelector(".nv-org b"); ob.style.width = Math.round(f.org) + "%"; ob.style.background = "#4f9a3c";
+        li.querySelector(".nv-str").textContent = "Strength " + Math.round(N.strength(f));
+        const box = li.querySelector(".nv-miss");
+        for (const m of Object.keys(MISSION)) {
+          const b = document.createElement("button"); b.type = "button"; b.className = "ds-btn nv-m" + (f.mission === m ? " ds-ok" : ""); b.textContent = MISSION[m];
+          b.addEventListener("click", () => { N.setMission(f, m); delete ul.dataset.sig; renderNavy(); paintUnits(); });
+          box.appendChild(b);
+        }
+        li.querySelector(".nv-pick").addEventListener("click", () => { selFleets.clear(); selFleets.add(f.id); telegram("Click a sea to send the " + f.name); delete ul.dataset.sig; renderNavy(); paintUnits(); });
+        ul.appendChild(li);
+      }
+    }
+    // the seas you hold (and where the enemy does), where you have fleets or coast
+    const seen = new Set(mine.map(f => f.region));
+    const held = [...seen].map(r => [r, N.control(r, me)]).sort((a, b) => b[1] - a[1]);
+    $("nv-seas").innerHTML = held.length ? held.map(([r, c]) => '<span class="nv-sea ' + (c >= 0.6 ? "ok" : c <= 0.4 ? "no" : "maybe") + '">' + esc(seaName(r)) + " " + Math.round(c * 100) + "%</span>").join(" ") : "None";
+  }
+  function setNavyTab(open) {
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (armyOpen()) setArmyTab(false); closePanel(); }
+    $("c-navy").hidden = !open;
+    $("c-navy-tab").setAttribute("aria-pressed", String(open));
+    if (open) { delete $("nv-list").dataset.sig; renderNavy(); app.sfx.page?.(); }
+  }
+  function selectFleets(r, add) {
+    const mine = game.navy.fleetsOf(game.player.id).filter(f => f.region === r);
+    if (!add) { selFleets.clear(); selected.clear(); renderUnitsPanel(); }
+    for (const f of mine) selFleets.add(f.id);
+    app.sfx.click?.();
+    if (!navyOpen()) setNavyTab(true); else { delete $("nv-list").dataset.sig; renderNavy(); }
+    telegram(mine.length + (mine.length === 1 ? " fleet" : " fleets") + " selected - click a sea to send " + (mine.length === 1 ? "it" : "them"));
+    paintUnits();
+  }
+  function sailTo(r) {
+    const N = game.navy; let ok = 0, days = 0, why = "";
+    for (const id of selFleets) { const f = N.fleets.find(x => x.id === id); if (!f) continue; const res = N.order(f, r, f.mission === "port" ? "patrol" : null); if (res.ok) { ok++; days = Math.max(days, res.days); } else why = res.why; }
+    if (ok) { app.sfx.stamp?.(); telegram((ok === 1 ? "The fleet sails" : ok + " fleets sail") + " for the " + seaName(r) + (days ? " - about " + days + " days" : "")); }
+    else if (why) telegram(why);
+    selFleets.clear(); delete $("nv-list").dataset.sig; renderNavy(); paintUnits();
+  }
+  $("c-navy-tab").addEventListener("click", () => setNavyTab(!navyOpen()));
+  $("nv-close").addEventListener("click", () => { setNavyTab(false); $("c-navy-tab").focus(); });
 
   // ---------- diplomacy: talk to any government; proposals weighed by the rules, answered in character ----------
   const diploOpen = () => !$("c-diplo").hidden;
@@ -1461,7 +1544,7 @@
   }
   function renderDiplo() { if (!game || !diploOpen() || dpBusy) return; renderDiploList(); if (dpWith >= 0) { renderDiploMain(); } }
   function setDiploTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (armyOpen()) setArmyTab(false); closePanel(); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); closePanel(); }
     $("c-diplo").hidden = !open;
     $("c-diplo-tab").setAttribute("aria-pressed", String(open));
     if (open) { dpListSig = ""; diploStatus(); window.PPDiplomat && window.PPDiplomat.check().then(diploStatus); renderDiploList(); renderDiploMain(); app.sfx.page?.(); }
@@ -1516,7 +1599,9 @@
     if (tap && e.type === "pointerup" && app.current === "campaign") {
       const index = map.stateAt(e.clientX, e.clientY);
       const unit = !building() && map.unitAt(e.clientX, e.clientY);
-      if (unit && Number(unit.split(":")[1]) === game.player.id) { selectAt(Number(unit.split(":")[0]), e.shiftKey); return; }
+      if (unit && unit.startsWith("f:")) { const [, r, o] = unit.split(":").map(Number); if (o === game.player.id) { selectFleets(r, e.shiftKey); return; } }
+      else if (unit && Number(unit.split(":")[1]) === game.player.id) { selFleets.clear(); selectAt(Number(unit.split(":")[0]), e.shiftKey); return; }
+      if (selFleets.size && game.navy) { const sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph; if (sp && G.regionOf) { sailTo(G.regionOf[sp]); return; } }
       if (selected.size && index && !building()) { orderTo(targetAt(e.clientX, e.clientY)); return; }
       if (selected.size && !index) { clearSelection(); return; }
       if (building()) { if (index) buildAt(index); }
@@ -1570,7 +1655,9 @@
       if (!$("c-leave").hidden) closeLeave();
       else if (diploOpen()) setDiploTab(false);
       else if (selected.size) clearSelection();
+      else if (selFleets.size) { selFleets.clear(); paintUnits(); renderNavy(); }
       else if (armyOpen()) setArmyTab(false);
+      else if (navyOpen()) setNavyTab(false);
       else if (prodOpen()) setProdTab(false);
       else if (lawsOpen()) setLawsTab(false);
       else if (focusing()) setFocusTab(false);
@@ -1591,6 +1678,7 @@
     else if (e.key === "p" || e.key === "P") setLawsTab(!lawsOpen());
     else if (e.key === "e" || e.key === "E") setProdTab(!prodOpen());
     else if (e.key === "a" || e.key === "A") setArmyTab(!armyOpen());
+    else if ((e.key === "n" || e.key === "N") && game.navy) setNavyTab(!navyOpen());
     else if (e.key === "d" || e.key === "D") setDiploTab(!diploOpen());
   });
 

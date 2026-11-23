@@ -654,7 +654,8 @@
           copies(mx, cw, xx => {
             const bx = Math.round(xx - total / 2 + k * (cw + 2 * u)), by = Math.round(my - ch / 2);
             ctx.fillStyle = g.sel ? "#ffd84a" : "#0b0b0b"; ctx.fillRect(bx - u, by - u, cw + 2 * u, ch + 2 * u);
-            ctx.fillStyle = g.mine ? "#efe6cf" : "#cfc6b0"; ctx.fillRect(bx, by, cw, ch);
+            ctx.fillStyle = g.naval ? (g.mine ? "#dce6f0" : "#b9c7d6") : g.mine ? "#efe6cf" : "#cfc6b0"; ctx.fillRect(bx, by, cw, ch);
+            if (g.naval) { ctx.fillStyle = "#2a3a4f"; ctx.fillRect(bx + 6 * u, by + ch - 2 * u, cw - 8 * u, u); ctx.fillRect(bx + 8 * u, by + ch - 3 * u, cw - 12 * u, u); } // a hull
             ctx.fillStyle = g.colour || "#888"; ctx.fillRect(bx, by, 5 * u, ch);
             if (g.training) { ctx.fillStyle = "rgba(0,0,0,0.35)"; for (let y = 0; y < ch; y += 2 * u) ctx.fillRect(bx + 5 * u, by + y, cw - 5 * u, u); }
             ctx.fillStyle = "#1c1712"; ctx.fillText(String(g.n), bx + 12.5 * u, by + u);
@@ -944,6 +945,14 @@
         if (my < 0 || my >= H) return 0;
         const v = provGrid[(my >> provShift) * (W >> provShift) + (mx >> provShift)] || 0;
         return v <= provLand ? v : 0;
+      },
+      // the SEA province under a screen point (1-based among the sea provinces), or 0
+      seaAt(clientX, clientY) {
+        if (!provGrid) return 0;
+        const mx = Math.floor(wrap((clientX * dpr + lastOx) / scale)), my = Math.floor((clientY * dpr + lastOys) / scale);
+        if (my < 0 || my >= H) return 0;
+        const v = provGrid[(my >> provShift) * (W >> provShift) + (mx >> provShift)] || 0;
+        return v > provLand ? v - provLand : 0;
       },
       // map pixels -> [lon, lat] (province centres come in map pixels)
       lonLatOf(x, y) { return [lonOf(x), latOf(y)]; },

@@ -365,6 +365,7 @@
     const enemies = (a, b) => a >= 0 && b >= 0 && a !== b && atWarWith(a, b);
     let friendMemo = new Map();
     let accessCheck = () => false, planCheck = () => [];
+    let navy = null; // navy.js, once there are seas: landings need a fleet holding the sea; supply crosses safe seas
     const friendOf = (a, c) => { if (c === a) return true; if (c < 0) return false; const k = a * 4096 + c; let v = friendMemo.get(k); if (v === undefined) { v = allies(a).has(c) || sameSide(a, c) || accessCheck(c, a); friendMemo.set(k, v); } return v; };
     const friendly = (nId, i) => friendOf(nId, ctrl[i]);
     function sameSide(a, b) { return wars.some(w => (w.attackers.has(a) && w.attackers.has(b)) || (w.defenders.has(a) && w.defenders.has(b))); }
@@ -375,17 +376,19 @@
     const canEnter = (nId, from, to) => {
       if (!passable(nId, to)) return false;
       if (G.adj[from].includes(to)) return true;
-      return friendly(nId, to) && (isSea(from, to) || friendly(nId, from)); // strait or voyage: friendly shores only
+      if (friendly(nId, to) && (isSea(from, to) || friendly(nId, from))) return true; // strait or voyage to a friendly shore
+      // a landing on an enemy coast: only where our fleets hold the sea (1.5 to 1)
+      return !!navy && enemies(nId, ctrl[to]) && friendly(nId, from) && !!G.coast[from] && !!G.coast[to] && navy.canLand(nId, from, to);
     };
     // terrain: how fast troops move through it, and how hard it is to attack into (HOI4-like)
     const TERRAIN = { plains: [1, 1], desert: [0.9, 1], forest: [0.8, 0.85], hills: [0.75, 0.75], mountain: [0.55, 0.6], jungle: [0.65, 0.7], marsh: [0.55, 0.6], urban: [1, 0.7] };
     const terrainOf = p => (G && G.terrain && TERRAIN[G.terrain[p]]) || TERRAIN.plains;
 
     // travel days between neighbouring states for a division (two coasts that don't touch: a sea voyage)
-    const SEA_KM_DAY = 400, EMBARK_DAYS = 3;
+    const SEA_KM_DAY = 400, EMBARK_DAYS = 3, LANDING_PREP = 7; // a landing is planned for a week
     const touching = (a, b) => G.adj[a].includes(b) || G.sea[a].includes(b);
     function travelDays(d, a, b) {
-      if (G && !touching(a, b)) return EMBARK_DAYS + G.dist(a, b) / SEA_KM_DAY;
+      if (G && !touching(a, b)) return EMBARK_DAYS + G.dist(a, b) / SEA_KM_DAY + (enemies(d.owner, ctrl[b]) ? LANDING_PREP : 0);
       const s = stats(d), st = states[stOf(b) - 1], inf = (st && st.infra) || 2;
       const kmPerDay = Math.max(1, s.speed) * 8 * (0.75 + 0.08 * inf) * terrainOf(b)[0];
       return G.dist(a, b) / kmPerDay * (isSea(a, b) ? 2 : 1);
@@ -411,7 +414,7 @@
         for (const j of G.adj[i]) step(c, i, j);
         for (const j of G.sea[i]) step(c, i, j);
       }
-      if (best(to) === Infinity) return seaRoute(d, to);
+      if (best(to) === Infinity) return seaRoute(d, to) || landingRoute(d, to);
       const path = []; for (let i = to; i !== d.prov; i = rPrev[i]) path.push(i);
       return path.reverse();
     }
@@ -432,11 +435,24 @@
       if (leg1 === null || leg2 === null) return null;
       return [...leg1, b, ...leg2];
     }
+    // a landing: march to our coast nearest the target, then cross where the fleet holds the sea
+    function landingRoute(d, to) {
+      if (!navy || !G.coast[to] || !enemies(d.owner, ctrl[to])) return null;
+      const reach = [], seen = new Set([d.prov]), q = [d.prov];
+      while (q.length) { const i = q.pop(); if (G.coast[i]) reach.push(i); for (const j of G.adj[i].concat(G.sea[i])) if (!seen.has(j) && friendly(d.owner, j)) { seen.add(j); q.push(j); } }
+      reach.sort((a, b) => G.dist(a, to) - G.dist(b, to));
+      for (const a of reach.slice(0, 12)) {
+        if (!navy.canLand(d.owner, a, to)) continue;
+        const leg = a === d.prov ? [] : route({ ...d }, a);
+        if (leg) return [...leg, to];
+      }
+      return null;
+    }
     function order(d, to) {
       if (!d || d.train) return { ok: false, why: d && d.train ? "Still training" : "No division" };
       if (d.retreat) return { ok: false, why: "Retreating" };
       const p = route(d, to);
-      if (p === null) return { ok: false, why: "No way there - you can only enter your own, allied or enemy land" };
+      if (p === null) return { ok: false, why: G && G.coast[to] && enemies(d.owner, ctrl[to]) && navy ? "No way there - to land on that coast your fleet must hold the sea off it (1.5 to 1)" : "No way there - you can only enter your own, allied or enemy land" };
       d.path = p; d.prog = 0; d.attack = 0;
       return { ok: true, days: Math.round(p.reduce((a, j, k) => a + travelDays(d, k ? p[k - 1] : d.prov, j), 0)) };
     }
@@ -457,12 +473,28 @@
       const day = clock.now();
       const key = ctrlVer + ":" + Math.floor((day.year * 400 + day.month * 32 + day.day) / 7);
       const c = supplyCache.get(nId); if (c && c.key === key) return c.set;
-      const set = new Set(), start = capProv(nId);
+      const set = new Set(), start = capProv(nId), bySea = new Map();
+      const grow = (from, into) => { const q = [from]; into.add(from); while (q.length) { const i = q.pop(); for (const j of neighbours(i)) if (!into.has(j) && friendly(nId, j)) { into.add(j); q.push(j); } } return into; };
       if (start && G) {
-        const q = [start]; set.add(start);
-        while (q.length) { const i = q.pop(); for (const j of neighbours(i)) if (!set.has(j) && friendly(nId, j)) { set.add(j); q.push(j); } }
+        grow(start, set);
+        // land beyond the sea (colonies, a bridgehead, an ally's coast) is supplied through a port, if the lane is safe
+        if (navy) {
+          const homePorts = [...set].filter(p => G.coast[p]).sort((a, b) => (G.vp[b] || 0) - (G.vp[a] || 0)).slice(0, 8);
+          const done = new Set(set);
+          for (const d of divsOf(nId)) {
+            if (done.has(d.prov) || !friendly(nId, d.prov)) continue;
+            const comp = grow(d.prov, new Set());
+            for (const p of comp) done.add(p);
+            const ports = [...comp].filter(p => G.coast[p]).slice(0, 8);
+            let link = 0;
+            for (const a of ports) { for (const h of homePorts) if (navy.seaLane(nId, h, a)) { link = a; break; } if (link) break; }
+            if (!link) continue;
+            const loss = Math.max(...(G.coastRegions[link] || [0]).map(r => (r ? navy.raidLoss(r, nId) : 0)));
+            for (const p of comp) { set.add(p); bySea.set(p, 0.8 * (1 - loss)); } // a long way round: never quite full
+          }
+        }
       }
-      supplyCache.set(nId, { key, set });
+      supplyCache.set(nId, { key, set, bySea });
       return set;
     }
     // a state's roads and depots feed so many divisions; crowd more into it and all go hungry
@@ -473,6 +505,7 @@
       let here = 0; for (const x of divsInState(st)) if (!x.train && (x.owner === d.owner || (fr && friendOf(d.owner, x.owner)))) here++;
       let f = Math.min(1, cap / Math.max(1, here));
       if (cutOff(d)) f *= 0.25;
+      else if (navy) { const c = supplyCache.get(d.owner), s = c && c.bySea && c.bySea.get(d.prov); if (s !== undefined) f *= s; }
       return f;
     }
     // at war and no friendly road home to the capital: no supply, no replacements
@@ -509,7 +542,7 @@
       att = frontline(att); def = frontline(def);
       b.defenders = def.map(d => d.id);
       const A = sideNumbers(att), D = sideNumbers(def);
-      const sea = att.every(d => isSea(d.prov, i)) ? 0.5 : 1; // crossing water: a hard landing
+      const sea = att.every(d => !G || !G.adj[d.prov].includes(i)) ? 0.5 : 1; // crossing water (a strait or a landing): -50%
       const rollA = 0.85 + rng() * 0.3, rollD = 0.85 + rng() * 0.3;
       const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * terrainOf(i)[1] * rollA;
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1) * rollD;
@@ -692,7 +725,7 @@
     function estimate(att, def, j) {
       // expected hits each way for a day, as fightDay would count them
       const A = sideNumbers(att), D = sideNumbers(def);
-      const sea = att.every(d => isSea(d.prov, j)) ? 0.5 : 1;
+      const sea = att.every(d => !G || !G.adj[d.prov].includes(j)) ? 0.5 : 1;
       const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * terrainOf(j)[1];
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1);
       const onD = 0.1 * Math.min(atkA, D.def) + 0.4 * Math.max(0, atkA - D.def), onA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
@@ -833,6 +866,7 @@
       remove: (d, how) => removeDivision(d, how),
       place: (d, p) => relocate(d, p), // put a division somewhere outright (scenarios, tests)
       bindDiplomacy(access, plans) { accessCheck = access; planCheck = plans; friendMemo = new Map(); },
+      bindNavy(n) { navy = n; supplyCache.clear(); },
       toSave, load,
       setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = o; supplyCache.clear(); ctrlVer++; },
     };
