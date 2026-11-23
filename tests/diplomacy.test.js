@@ -77,3 +77,17 @@ w.doAction({ type: "war", target: "POL" }, { root: T(w, "GER") });
 for (let d = 0; d < 400; d++) w.clock.advanceHours(24);
 assert.ok(["war", "total"].includes(w.nations[T(w, "POL")].laws.economy), "at war, the AI moves to a war economy");
 console.log("all tests passed (diplomacy, events)");
+// a change of government leaves a faction led by another ideology
+{
+  const h = fresh(3);
+  h.doAction({ type: "faction_create", name: "Axis Pact" }, { root: T(h, "GER") });
+  h.doAction({ type: "faction_join", target: "GER" }, { root: T(h, "ITA") });
+  const evs = { ...events, ita_ev_rev: { id: "ita_ev_rev", title: "Revolution", text: "...", receiver: "ITA", options: [{ text: "Red flag", ai: 100, reward: { ideology: "communist" } }] } };
+  const h2 = createGame({ map, states: states.map(s => ({ ...s })), start: START, player: 3, focusData: { ...data, events: evs } });
+  h2.doAction({ type: "faction_create", name: "Axis Pact" }, { root: T(h2, "GER") });
+  h2.doAction({ type: "faction_join", target: "GER" }, { root: T(h2, "ITA") });
+  h2.doAction({ type: "event", event: "ita_ev_rev", target: "self" }, { root: T(h2, "ITA") });
+  assert.strictEqual(h2.nations[T(h2, "ITA")].ideology, "communist");
+  assert.strictEqual(h2.factionOf(T(h2, "ITA")), null, "communist Italy leaves the fascist pact");
+  console.log("ideology change leaves faction ok");
+}

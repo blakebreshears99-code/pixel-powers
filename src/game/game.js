@@ -383,7 +383,15 @@
       if (r.researchSlot) { n.researchSlots += r.researchSlot; e.research.setSlots(n.researchSlots); }
       if (r.spirit && !n.spirits.some(s => s.id === r.spirit.id)) n.spirits.push(r.spirit);
       if (r.removeSpirit) n.spirits = n.spirits.filter(s => s.id !== r.removeSpirit);
-      if (r.ideology) n.ideology = r.ideology;
+      if (r.ideology && r.ideology !== n.ideology) {
+        n.ideology = r.ideology;
+        // a new government leaves a faction led by a different ideology
+        const f = factionOf(whoId);
+        if (f && f.leader !== whoId && nations[f.leader].ideology !== n.ideology) {
+          f.members = f.members.filter(m => m !== whoId);
+          announce({ type: "faction", actor: whoId, faction: f.name, text: n.name + " leaves the " + f.name });
+        }
+      }
       for (const t of r.tech || []) if (e.research.grant(t)) e.researched.add(t);
     }
     // an event arrives: the computer answers at once (weighted), the player gets it on screen
