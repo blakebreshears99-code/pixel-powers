@@ -62,9 +62,13 @@
     function homeRegion(nId) {
       const n = nations[nId], cap = ctx.capitalProv ? ctx.capitalProv(nId) : 0;
       if (cap && G.coastRegions[cap] && G.coastRegions[cap].length) return G.coastRegions[cap][0];
-      // the sea off the nation's biggest coastal province
-      let best = 0, bw = -1;
-      for (const s of n.states) for (const p of (G.provsOf[s.index] || [])) { const r = G.coastRegions[p]; if (r && r.length && (G.vp[p] || 0) + 1 > bw) { bw = (G.vp[p] || 0) + 1; best = r[0]; } }
+      // an inland capital: the sea off the coast nearest to it (else the biggest port anywhere)
+      let best = 0, bd = Infinity;
+      for (const s of n.states) for (const p of (G.provsOf[s.index] || [])) {
+        const r = G.coastRegions[p]; if (!r || !r.length) continue;
+        const d = cap && G.dist ? G.dist(cap, p) : -((G.vp[p] || 0) + 1);
+        if (d < bd) { bd = d; best = r[0]; }
+      }
       return best;
     }
     function makeFleet(owner, region, ships, name) {
@@ -259,6 +263,7 @@
       if (!R.length) return;
       for (const n of nations) if (n.states.length) launch(n.id);
       for (const n of nations) if (n.states.length && !isPlayer(n.id)) admiral(n.id);
+      updateTrade();
     }
     // the computer: hold home waters; at war, seek out a weaker enemy fleet nearby; submarines raid the enemy's seas
     function admiral(nId) {
@@ -266,7 +271,8 @@
       const foes = fleets.filter(f => enemies(nId, f.owner));
       for (const f of mine) {
         if (f.mission === "port") { if (f.org >= 90) f.mission = shipStats(f).subs > shipStats(f).ships / 2 ? "raid" : "patrol"; else continue; }
-        if (!foes.length) { if (f.region !== f.home && f.mission === "patrol") order(f, f.home); continue; }
+        const atWar = nations.some(x => x.states.length && enemies(nId, x.id));
+        if (!foes.length && !atWar) { landing.delete(nId); if (f.region !== f.home && f.mission === "patrol") order(f, f.home); continue; }
         if (f.mission === "raid") {
           // the busiest enemy sea lane we can reach: an enemy's home waters
           const t = foes.map(x => x.home).find(r => seaPath(f.region, r)); if (t && t !== f.region) order(f, t);
@@ -279,7 +285,60 @@
           const p = seaPath(f.region, e.region); if (!p || p.length > 6) continue;
           if (p.length < bd) { bd = p.length; best = e; }
         }
-        if (best) order(f, best.region); else if (f.region !== f.home) order(f, f.home);
+        if (best) { order(f, best.region); continue; }
+        // nothing to fight that we can beat: the strongest fleet takes the army across instead, where the sea is ours
+        if (f === mine.filter(x => x.mission === "patrol").sort((a, b) => strength(b) - strength(a))[0]) {
+          const r = pickLanding(nId, f);
+          if (r) { landing.set(nId, r); if (f.region !== r) order(f, r); continue; }
+        }
+        landing.delete(nId);
+        if (f.region !== f.home) order(f, f.home);
+      }
+    }
+
+    // ---- the land a sea washes (for landings), lazily ----
+    let shoreOf = null;
+    function shore(r) {
+      if (!shoreOf) { shoreOf = R.map(() => []); (G.coastRegions || []).forEach((list, p) => { if (list) for (const x of list) shoreOf[x - 1].push(p); }); }
+      return shoreOf[r - 1] || [];
+    }
+    // the computer's admiral picks a sea off enemy land, near home and lightly held, to carry the army over
+    const landing = new Map(); // nation -> region it means to land from
+    function pickLanding(nId, f) {
+      const ctrl = ctx.provCtrl || (() => -1), s = strength(f);
+      // only a real navy carries an army across, and only to seas near home
+      if (fleets.filter(x => x.owner === nId).reduce((a, x) => a + strength(x), 0) < 400) return 0;
+      const home = homeRegion(nId);
+      let best = 0, bs = Infinity;
+      for (let r = 1; r <= R.length; r++) {
+        const land = shore(r).filter(p => enemies(nId, ctrl(p)));
+        if (!land.length) continue;
+        const vp = land.reduce((a, q) => a + ((G.vp && G.vp[q]) || 0), 0);
+        if (!vp) continue; // somewhere worth taking
+        const fromHome = home ? seaPath(home, r) : null; if (!fromHome || fromHome.length > 4) continue;
+        // everything the enemy has here and within two seas could come down on the landing
+        let near = 0; const ring = new Set([r]); for (const x of R[r - 1].adj) { ring.add(x); for (const y of R[x - 1].adj) ring.add(y); }
+        for (const e of fleets) if (enemies(nId, e.owner) && ring.has(e.region) && e.mission !== "port") near += strength(e);
+        if (near * 1.5 > s) continue;
+        const p = seaPath(f.region, r); if (!p) continue;
+        const score = fromHome.length * 3 + p.length + near / 50 - Math.min(20, vp / 5) - Math.min(5, land.length / 3);
+        if (score < bs) { bs = score; best = r; }
+      }
+      return best;
+    }
+    // trade at sea: how much of a nation's shipping raiders sink (0..0.8), refreshed monthly
+    const trade = new Map();
+    function tradeLoss(nId) { return trade.get(nId) || 0; }
+    function updateTrade() {
+      trade.clear();
+      for (const n of nations) {
+        if (!n.states.length) continue;
+        const seas = new Set();
+        for (const s of n.states) for (const p of (G.provsOf[s.index] || [])) for (const r of (G.coastRegions[p] || [])) seas.add(r);
+        if (!seas.size) continue;
+        let sum = 0; for (const r of seas) sum += raidLoss(r, n.id);
+        const loss = sum / seas.size;
+        if (loss > 0.01) trade.set(n.id, loss);
       }
     }
 
@@ -298,7 +357,8 @@
 
     return {
       CLASSES, HULL, FLEETS_1936, fleets, battles, regions: R, deploy1936, launch, order, day, monthly, strength, shipStats, control, presence,
-      canLand, seaLane, raidLoss, seaPath, homeRegion, makeFleet, surrender, toSave, load,
+      canLand, seaLane, raidLoss, seaPath, homeRegion, makeFleet, surrender, toSave, load, tradeLoss, shore,
+      landingFor: nId => landing.get(nId) || 0,
       on(type, fn) { hooks[type].push(fn); },
       fleetsOf: nId => fleets.filter(f => f.owner === nId),
       setMission(f, m) { if (f && ["patrol", "raid", "port"].includes(m)) { f.mission = m; if (m === "port") { f.path = seaPath(f.region, f.home) || []; f.prog = 0; } } },

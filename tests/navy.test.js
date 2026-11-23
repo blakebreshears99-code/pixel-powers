@@ -130,4 +130,18 @@ assert.ok(one.n.control(1, ENG) > 0.9, "Britain controls the North Sea");
   const fleetShips = b.navy.fleetsOf(GER).reduce((a, f) => a + (f.ships.destroyer_0 || 0), 0);
   assert.ok(fleetShips > 12, "new destroyers came off the slipways and joined the fleet: " + fleetShips);
 }
+// ---- raiders: U-boats in Britain's waters sink its shipping and cost it output ----
+{
+  const b = make(), n = b.navy;
+  n.fleets.length = 0;
+  b.diplomacy.declare(GER, ENG);
+  const cf0 = b.constructionFactories(ENG);
+  const u = n.makeFleet(GER, 1, { submarine_0: 40 }, "U-boats"); u.mission = "raid";
+  for (let i = 0; i < 40; i++) b.clock.advanceHours(24);
+  assert.ok(n.tradeLoss(ENG) > 0.2, "raiders sink British shipping: " + n.tradeLoss(ENG));
+  assert.ok(b.constructionFactories(ENG) < cf0, "and Britain builds less");
+  n.makeFleet(ENG, 1, { destroyer_0: 60 }, "Escorts");
+  for (let i = 0; i < 40; i++) b.clock.advanceHours(24);
+  assert.ok(n.tradeLoss(ENG) < 0.2, "escorts bring the losses down: " + n.tradeLoss(ENG));
+}
 console.log("navy tests passed");

@@ -134,6 +134,7 @@
         telegram("Battle of the " + b.name + ": we lost " + ours + " ships, the enemy " + theirs);
       });
       game.navy.on("sunk", f => { if (f.owner === me) telegram("The " + f.name + " is lost"); });
+      game.army.on("battle", ev => { if (ev.type === "landing" && game.army.enemies(me, ev.owner)) telegram(game.nations[ev.owner].name + " is landing troops at " + pName(ev.prov)); });
     }
     game.onOwners((list, to, prev) => { map.setStateOwners(list.map((s, i) => [s.index, to, prev[i], ws0Owner.get(s.index), prev[i] >= 0 && !game.nations[prev[i]].states.length])); paintBuildMap(); });
     const p = game.player;
@@ -1297,7 +1298,8 @@
     $("c-navy-tab").hidden = !N;
     if (!N || !navyOpen()) return;
     const me = game.player.id, mine = N.fleetsOf(me);
-    $("nv-sum").textContent = mine.length ? mine.length + " fleet" + (mine.length > 1 ? "s" : "") + " · " + Math.round(mine.reduce((a, f) => a + N.shipStats(f).ships, 0)) + " ships" : "No fleets";
+    const loss = N.tradeLoss(me);
+    $("nv-sum").textContent = (mine.length ? mine.length + " fleet" + (mine.length > 1 ? "s" : "") + " · " + Math.round(mine.reduce((a, f) => a + N.shipStats(f).ships, 0)) + " ships" : "No fleets") + (loss > 0.01 ? " · raiders sink " + Math.round(loss * 100) + "% of our shipping (-" + Math.round(Math.min(0.4, loss * 0.5) * 100) + "% output)" : "");
     const ul = $("nv-list"), sig = mine.map(f => f.id + ":" + f.region + ":" + f.path.length + ":" + f.mission + ":" + Math.round(f.org) + ":" + fleetLine(f) + ":" + selFleets.has(f.id)).join("|");
     if (ul.dataset.sig !== sig) {
       ul.dataset.sig = sig; ul.textContent = "";

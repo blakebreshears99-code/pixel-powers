@@ -754,7 +754,7 @@
         const home = foeNb.some(j => ownerOfProv(j) === nId);
         fronts.push({ i, foeNb, threat: (threat + 20) * own * planned, quota: 0, has: 0, planned: planned > 1, home, mine: own === 1 });
       }
-      if (!fronts.length) return;
+      if (!fronts.length) { if (navy && navy.landingFor && !only) landOps(nId, new Map()); return; } // no land front: across the sea, if anywhere
       // quotas: first hold every front (a few more where the enemy stands on our own soil, so no lone column walks
       // through an empty country), then share the rest out by threat. Short of men, home soil and the worst threats first.
       fronts.sort((a, b) => (b.home - a.home) || (b.threat - a.threat));
@@ -782,6 +782,8 @@
         best.has++;
         if (d.prov !== best.i) order(d, best.i);
       }
+      // a landing: when the admiral holds a sea off enemy land, rear divisions cross (one operation a month and a half)
+      if (navy && navy.landingFor && !only) landOps(nId, fAt);
       // attacks: from each front, into the enemy neighbour we beat by the widest margin (or an empty one)
       for (const f of fronts) {
         const here = divsAt(f.i).filter(d => d.owner === nId && !d.train && !d.retreat && (!only || only(d)) && !d.path.length && !battleOf(d) && d.org >= stats(d).maxOrg * 0.7);
@@ -804,6 +806,20 @@
         const go = empty ? [here.sort((a, b) => stats(b).speed - stats(a).speed)[0]] : here;
         for (const d of go) { d.path = [best]; d.prog = 0; }
       }
+    }
+    const lastLanding = new Map();
+    function landOps(nId, fAt) {
+      const r = navy.landingFor(nId); if (!r) return;
+      if (divsOf(nId).length < 12) return; // a small army keeps its men at home
+      const d0 = clock.now(), today = d0.year * 372 + d0.month * 31 + d0.day;
+      if (today - (lastLanding.get(nId) || -999) < 45 || navy.control(r, nId) < 0.6) return;
+      const targets = navy.shore(r).filter(p => enemies(nId, ctrl[p])).sort((a, b) => enemyDivsIn(nId, a).length - enemyDivsIn(nId, b).length || (G.vp[b] || 0) - (G.vp[a] || 0));
+      if (!targets.length) return;
+      const rear = divisions.filter(d => d.owner === nId && !d.train && !d.retreat && !d.path.length && !battleOf(d) && !fAt.has(d.prov) && d.org >= stats(d).maxOrg * 0.8);
+      if (rear.length < 2) return;
+      let sent = 0;
+      for (const d of rear.sort((a, b) => G.dist(a.prov, targets[0]) - G.dist(b.prov, targets[0])).slice(0, 4)) if (order(d, targets[0]).ok) sent++;
+      if (sent) { lastLanding.set(nId, today); fire("battle", { type: "landing", owner: nId, prov: targets[0], state: stOf(targets[0]), divisions: sent }); }
     }
     // the computer's recruiting, once a month: keep the army in step with industry and the manpower pool
     function aiRecruit(nId, major) {

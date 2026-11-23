@@ -349,6 +349,23 @@ def province_data(prov, owner, state_grid, places_src, lc_src, sr_src, marine_sr
         if pop > best[k]:
             best[k] = pop; names[k] = pp.get("name") or pp.get("nameascii")
         if pop >= 1_500_000: terr[k] = 6                              # urban
+    # capitals: each 1936 nation's capital city (its home country's modern capital, or the 1936 one where it moved)
+    if states_out:
+        CAP_1936 = {"China": "Nanjing", "Manchukuo": "Changchun", "Turkey": "Ankara", "Brazil": "Rio de Janeiro", "Australia": "Canberra"}
+        home = {o: names_[0] for o, names_ in OWNERS.items()}
+        best_cap = {}
+        for f in places:
+            pp = f["properties"]
+            lon, lat = f["geometry"]["coordinates"][:2]
+            if not (LAT_BOTTOM < lat < LAT_TOP): continue
+            k = int(lg[min(H - 1, int((LAT_TOP - lat) * PX_PER_DEG)), int((lon + 180) * PX_PER_DEG) % W])
+            if not k: continue
+            owner = states_out[int(st[k]) - 1]["owner"]
+            want = CAP_1936.get(owner)
+            ok = pp.get("name") == want if want else ("Admin-0 capital" in (pp.get("featurecla") or "") and pp.get("adm0name") in (owner, home.get(owner)))
+            if ok and float(pp.get("pop_max") or 0) >= best_cap.get(owner, (-1, 0))[0]: best_cap[owner] = (float(pp.get("pop_max") or 0), int(st[k]))
+        for owner, (_, s_) in best_cap.items(): states_out[s_ - 1]["capital"] = True
+        print(f"capitals: {len(best_cap)}")
     vpl = [v for k in np.flatnonzero(vp) for v in (int(k), int(vp[k]))]
     tcode = "".join("abcdefghi"[t] for t in terr[1:])
     xy = np.empty((L + S) * 2, np.int64)

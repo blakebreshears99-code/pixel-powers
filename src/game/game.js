@@ -200,10 +200,12 @@
         let over = mine.reduce((a, l) => a + l.factories, 0) - cap;
         for (let i = mine.length - 1; over > 0 && i >= 0; i--) { const cut = Math.min(over, mine[i].factories); p.setFactories(mine[i].id, mine[i].factories - cut); mine[i].factories -= cut; over -= cut; }
       }
-      const { produced } = p.dailyTick(econ[who].effects.totals.milOutput, r.mil + (r.dock || 0));
+      const { produced } = p.dailyTick(econ[who].effects.totals.milOutput - convoyPenalty(who), r.mil + (r.dock || 0));
       const st = nations[who].stockpile;
       for (const [id, u] of Object.entries(produced)) st[id] = (st[id] || 0) + u;
     }
+    // raiders sinking a nation's shipping: up to 40% off its factories' output (navy.js tradeLoss)
+    const convoyPenalty = who => { let n = null; try { n = navy; } catch (e) { return 0; } return n ? Math.min(0.4, n.tradeLoss(who) * 0.5) : 0; }; // (navy is set up further down)
     // ships are built in dockyards; everything else in armament works
     const isShip = eqId => (equipById.get(eqId) || {}).kind === "ship";
     const used = (who, yard) => econ[who].production.toSave().lines.filter(l => isShip(l.equipmentId) === yard).reduce((a, l) => a + l.factories, 0);
@@ -327,7 +329,7 @@
     function constructionFactories(id) {
       const civ = resources(id).civ, n = nations[id];
       const free = Math.max(0, Math.round(civ * (1 - ((lawOf("economy", n.laws.economy) || {}).consumer ?? CONSUMER.civilian))));
-      return Math.round(free * (1 + econ[id].effects.totals.civOutput));
+      return Math.round(free * (1 + econ[id].effects.totals.civOutput - convoyPenalty(id)));
     }
     // construction speed per building type (1 = normal): economy laws favour civil or military works
     function buildSpeed(who) {
@@ -659,7 +661,8 @@
     if (!graph && world && Graph) graph = Graph.buildGraph(world, map.width);
     // the armies' map: HOI4's provinces when the map was imported from it, else one province per state
     if (!pgraph) pgraph = graph && Graph && Graph.provinceGraph ? Graph.provinceGraph(world, map.width, graph) : null;
-    const capitalIdx = nations.map((n, i) => { const c = map.info && map.info[i] && map.info[i].capital; const k = c ? stateList.findIndex(s => s.id === c) : -1; return k >= 0 ? k + 1 : 0; });
+    // the capital: the map's say (HOI4 import), else the state our map marks as the capital, else (capitalOf) the biggest
+    const capitalIdx = nations.map((n, i) => { const c = map.info && map.info[i] && map.info[i].capital; const k = c ? stateList.findIndex(s => s.id === c) : stateList.findIndex(s => s.capital && s.owner === i); return k >= 0 ? k + 1 : 0; });
     function capitalOf(id) {
       const n = nations[id], c = capitalIdx[id];
       if (c && stateList[c - 1].owner === id) return c;
@@ -685,7 +688,7 @@
     }
     // ---- navies: fleets in named seas (navy.js); the army asks them about landings and supply by sea ----
     const navy = Navy && army && pgraph && pgraph.regions && pgraph.regions.length ? Navy.createNavy({ nations, G: pgraph, equipById, equipList, canMake, atWarWith, allies, announce, clock, seed,
-      mapWidth: map.width, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; } }) : null;
+      mapWidth: map.width, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; }, provCtrl: p => army.provCtrl(p) }) : null;
     if (navy) {
       army.bindNavy(navy);
       army.on("capitulate", (nId, leader) => navy.surrender(nId, leader));
