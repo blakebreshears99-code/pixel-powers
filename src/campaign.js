@@ -599,7 +599,7 @@
       ev.letter = ev.text;
       const lands = ev.proposal.type === "cede" ? (ev.text.match(/hand over (.*?) - or face war/) || [])[1] || "" : "";
       window.PPDiplomat.compose({ game, from: ev.proposal.from, type: ev.proposal.type, lands, onText: t => { if (game.pendingEvents[0] && game.pendingEvents[0].ev === ev) $("ev-text").textContent = t; } })
-        .then(t => { if (t) { ev.letter = t; game.diplomacy.log(ev.proposal.from, { who: "them", text: t }); } });
+        .then(t => { if (t) { ev.letter = t; game.diplomacy.log(ev.proposal.from, { who: "them", text: t, by: leaderName(ev.proposal.from) }); } });
     }
     const opts = $("ev-opts");
     opts.textContent = "";
@@ -1347,10 +1347,15 @@
     el.querySelector(".dp-x").addEventListener("click", () => { dpProp = null; renderProp(); renderDiploActions(); });
     $("dp-text").placeholder = a.lean === "UNDECIDED" ? "Add a letter to win them over (optional)..." : "Add a letter (optional), then send...";
   }
+  // who answers for a country: its leader by name and title ("Joseph Stalin, General Secretary")
+  function leaderName(id) {
+    const L = window.PPDiplomat && window.PPDiplomat.leaderOf(game, id);
+    return L ? (L.generic ? L.name : L.name + ", " + L.title) : game.nations[id].name + "'s government";
+  }
   function renderDiploLog() {
     const ul = $("dp-log"), l = game.diplomacy.talk.get(dpWith) || [];
     ul.textContent = "";
-    if (!l.length) { const li = document.createElement("li"); li.className = "dp-sys"; li.textContent = "No correspondence yet. Write to " + game.nations[dpWith].name + "'s government, or pick a proposal above."; ul.appendChild(li); }
+    if (!l.length) { const li = document.createElement("li"); li.className = "dp-sys"; li.textContent = "No correspondence yet. Write to " + leaderName(dpWith) + ", or pick a proposal above."; ul.appendChild(li); }
     for (const e of l) ul.appendChild(logEntry(e));
     ul.scrollTop = ul.scrollHeight;
   }
@@ -1358,6 +1363,7 @@
     const li = document.createElement("li");
     li.className = e.who === "me" ? "dp-me" : e.who === "them" ? "dp-them" : "dp-sys";
     const p = document.createElement("p"); p.textContent = e.text; li.appendChild(p);
+    if (e.who === "them" && e.by) { const c = document.createElement("cite"); c.textContent = "- " + e.by; li.appendChild(c); }
     if (e.verdict && e.verdict !== "NONE") { const s = document.createElement("span"); s.className = "dp-stamp " + (e.verdict === "ACCEPT" ? "ok" : "no"); s.textContent = e.verdict === "ACCEPT" ? "Accepted" : "Refused"; li.appendChild(s); }
     return li;
   }
@@ -1380,7 +1386,7 @@
     const t0 = performance.now();
     const r = await window.PPDiplomat.ask({ game, them, text, assessment: a, onText: t => { live.querySelector("p").textContent = t; ul.scrollTop = ul.scrollHeight; } });
     live.remove();
-    D.log(them, { who: "them", text: r.text, verdict: r.verdict, mood: r.mood });
+    D.log(them, { who: "them", text: r.text, verdict: r.verdict, mood: r.mood, by: leaderName(them) });
     if (text && r.persuasion && r.persuasion.notes.length) D.log(them, { who: "sys", text: "Your letter: " + r.persuasion.notes.map(([w, v]) => w.toLowerCase() + " " + (v > 0 ? "+" : "") + v).join(", ") });
     D.talkMood(them, me, r.mood);
     if (a) {

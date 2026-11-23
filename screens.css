@@ -1530,6 +1530,7 @@ em.ok { color: #2f6b2a; } em.maybe { color: #9a6a10; } em.no { color: #a8382c; }
 .dp-me { align-self: flex-end; } .dp-me p { background: #dfe7ef; border: 1px solid #8aa0b8; }
 .dp-them { align-self: flex-start; } .dp-them p { background: #fbf6e6; border: 1px solid #b39364; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
 .dp-them.typing p { color: #6b5e48; }
+.dp-them cite { display: block; font-size: 11px; color: #6b5e48; font-style: normal; margin: 2px 0 0 6px; }
 .dp-sys { align-self: center; font-size: 11px; color: #6b5e48; } .dp-sys p { padding: 2px 6px; }
 .dp-stamp { position: absolute; right: -6px; bottom: -8px; transform: rotate(-8deg); font: 700 10px "Courier New", Courier, var(--mono); text-transform: uppercase; letter-spacing: 0.1em; padding: 1px 5px; border: 2px solid; background: rgba(251,246,230,0.9); }
 .dp-stamp.ok { color: #2f6b2a; } .dp-stamp.no { color: #a8382c; }

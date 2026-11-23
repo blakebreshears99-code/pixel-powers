@@ -4,15 +4,6 @@
 // Without the model, answers come by "diplomatic pouch": short written templates.
 (function (root) {
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  const OFFICE = {
-    GER: "the Foreign Office of the German Reich in the Wilhelmstrasse, Berlin", ITA: "the Foreign Ministry of the Kingdom of Italy at the Palazzo Chigi, Rome",
-    ENG: "His Majesty's Foreign Office in Whitehall, London", FRA: "the Ministry of Foreign Affairs at the Quai d'Orsay, Paris",
-    SOV: "the People's Commissariat for Foreign Affairs in Moscow", USA: "the Department of State in Washington", JAP: "the Ministry of Foreign Affairs (Gaimusho) in Tokyo",
-    POL: "the Ministry of Foreign Affairs in Warsaw", CHI: "the Nationalist government's Ministry of Foreign Affairs in Nanking", SPR: "the Ministry of State in Madrid",
-    CZE: "the Foreign Ministry at the Czernin Palace, Prague", HUN: "the Royal Hungarian Foreign Ministry in Budapest", ROM: "the Royal Romanian Foreign Ministry in Bucharest",
-    YUG: "the Royal Yugoslav Foreign Ministry in Belgrade", TUR: "the Ministry of Foreign Affairs in Ankara", SWE: "the Royal Swedish Foreign Ministry in Stockholm",
-    AUS: "the Federal Chancellery's foreign office at the Ballhausplatz, Vienna", FIN: "the Ministry for Foreign Affairs in Helsinki", GRE: "the Royal Greek Foreign Ministry in Athens",
-  };
   const TEMPER = {
     GER: "assertive and exacting; demands respect for the Reich, resents the Treaty of Versailles, speaks of the Reich's rightful place",
     ITA: "theatrical and proud; dreams of a new Roman empire and calls the Mediterranean 'our sea'",
@@ -27,6 +18,64 @@
     SPR: "tense and divided; a country on the edge of civil war",
     HUN: "aggrieved; still mourning the lands lost at Trianon",
   };
+  // who writes: each country's real leader, by date ([until year*100+month, name, title, manner]; 0 = no end)
+  const LEADERS = {
+    GER: [[0, "Adolf Hitler", "Führer and Reich Chancellor", "speaks in sweeping, emotional terms of destiny, grievance and will; flatters, then turns sharp and impatient"]],
+    ITA: [[194307, "Benito Mussolini", "Duce and Head of Government", "bombastic and vain; loves grand Roman images and his own place in history"]],
+    ENG: [[193705, "Stanley Baldwin", "Prime Minister", "genial, unhurried and cautious; a country squire's calm"], [194005, "Neville Chamberlain", "Prime Minister", "precise and businesslike; earnestly hopes to settle quarrels by sensible agreement"],
+      [0, "Winston Churchill", "Prime Minister", "vivid, defiant and eloquent; relishes a fine phrase and never yields"]],
+    FRA: [[193606, "Albert Sarraut", "President of the Council", "a careful, worldly radical"], [193706, "Léon Blum", "President of the Council", "cultured, idealistic and humane"],
+      [193804, "Camille Chautemps", "President of the Council", "smooth and evasive"], [194003, "Édouard Daladier", "President of the Council", "blunt and worried; a soldier of Verdun who dreads another war"],
+      [194007, "Paul Reynaud", "President of the Council", "sharp, energetic and combative"], [0, "Philippe Pétain", "Head of the French State", "old, stiff and fatherly"]],
+    SOV: [[0, "Joseph Stalin", "General Secretary", "terse, cold and sardonic; suspects everyone, wastes no words"]],
+    USA: [[0, "Franklin D. Roosevelt", "President", "warm, confident and folksy; speaks of good neighbours and plain dealing"]],
+    JAP: [[193603, "Keisuke Okada", "Prime Minister", "a cautious old admiral"], [193702, "Kōki Hirota", "Prime Minister", "smooth and formal"], [193706, "Senjūrō Hayashi", "Prime Minister", "a stiff general"],
+      [193901, "Fumimaro Konoe", "Prime Minister", "aristocratic, polished and ambitious"], [193908, "Kiichirō Hiranuma", "Prime Minister", "a severe nationalist lawyer"],
+      [194001, "Nobuyuki Abe", "Prime Minister", "a mild retired general"], [194007, "Mitsumasa Yonai", "Prime Minister", "a cautious admiral who distrusts Berlin"],
+      [194110, "Fumimaro Konoe", "Prime Minister", "aristocratic, polished and ambitious"], [0, "Hideki Tōjō", "Prime Minister", "hard, disciplined and unbending"]],
+    POL: [[0, "Edward Rydz-Śmigły", "Marshal of Poland", "a proud soldier; will never bow to anyone"]],
+    CHI: [[0, "Chiang Kai-shek", "Generalissimo", "stern, weary and determined"]],
+    CZE: [[193810, "Edvard Beneš", "President", "earnest, legalistic and anxious"], [0, "Emil Hácha", "President", "a tired, cornered old judge"]],
+    SPR: [[0, "Manuel Azaña", "President of the Republic", "an intellectual, eloquent and tense"]],
+    HUN: [[0, "Miklós Horthy", "Regent", "an old admiral; proud, gruff, never forgets Trianon"]],
+    ROM: [[194009, "Carol II", "King of Romania", "a vain and scheming monarch"], [0, "Ion Antonescu", "Conducător", "a harsh, suspicious general"]],
+    YUG: [[194103, "Prince Paul", "Prince Regent", "a cultivated aesthete who wants to stay out of trouble"], [0, "Peter II", "King of Yugoslavia", "young and stubborn"]],
+    TUR: [[193811, "Mustafa Kemal Atatürk", "President", "commanding, modern and shrewd"], [0, "İsmet İnönü", "President", "careful and patient; keeps Turkey out of wars"]],
+    SWE: [[0, "Per Albin Hansson", "Prime Minister", "homely and practical; neutrality above all"]],
+    AUS: [[0, "Kurt Schuschnigg", "Federal Chancellor", "a solemn, devout lawyer fighting for Austria's independence"]],
+    FIN: [[193703, "Pehr Evind Svinhufvud", "President", "a stubborn old patriot"], [194012, "Kyösti Kallio", "President", "a modest farmer"], [0, "Risto Ryti", "President", "a cool banker"]],
+    GRE: [[193604, "George II", "King of the Hellenes", "a reserved monarch"], [194101, "Ioannis Metaxas", "Prime Minister", "an authoritarian general; proud and wary"]],
+    BEL: [[0, "Leopold III", "King of the Belgians", "young and earnest; clings to neutrality"]], HOL: [[0, "Wilhelmina", "Queen of the Netherlands", "formidable and upright"]],
+    NOR: [[0, "Haakon VII", "King of Norway", "plain and steadfast"]], DEN: [[0, "Thorvald Stauning", "Prime Minister", "an old, practical social democrat"]],
+    CAN: [[0, "William Lyon Mackenzie King", "Prime Minister", "cautious and roundabout"]],
+    AST: [[193904, "Joseph Lyons", "Prime Minister", "friendly and plain"], [194108, "Robert Menzies", "Prime Minister", "polished and loyal to the Empire"], [0, "John Curtin", "Prime Minister", "earnest and anxious about the Pacific"]],
+    SAF: [[193909, "J. B. M. Hertzog", "Prime Minister", "touchy about South Africa's independence"], [0, "Jan Smuts", "Prime Minister", "a learned old soldier-statesman"]],
+    IRE: [[0, "Éamon de Valera", "President of the Executive Council", "austere and proud; Ireland stays neutral"]], POR: [[0, "António de Oliveira Salazar", "President of the Council", "a dry, frugal professor"]],
+    MEX: [[194012, "Lázaro Cárdenas", "President", "a reforming general, proud of Mexico's oil"], [0, "Manuel Ávila Camacho", "President", "moderate and conciliatory"]],
+    BRA: [[0, "Getúlio Vargas", "President", "a smiling, cunning politician"]], ARG: [[193802, "Agustín P. Justo", "President", "a conservative general"], [0, "Roberto Ortiz", "President", "a cautious lawyer"]],
+    MAN: [[0, "Puyi", "Emperor of Manchukuo", "formal and hollow; says what Tokyo wants"]], ETH: [[0, "Haile Selassie", "Emperor of Ethiopia", "dignified and grave"]],
+  };
+  const GENERIC = { fascist: "Leader", communist: "Chairman", democratic: "Prime Minister", nonaligned: "Head of State" };
+  // the person who speaks for a country today (a country that has changed its government gets a nameless new leader)
+  function leaderOf(g, id) {
+    const n = g.nations[id], d = g.clock.now(), ym = d.year * 100 + d.month;
+    const list = n.ideology === ideologyAtStart(g, id) && LEADERS[n.tag];
+    const L = list && list.find(([until]) => !until || ym < until);
+    if (L) return { name: L[1], title: L[2], manner: L[3] };
+    return { name: "the " + GENERIC[n.ideology] + " of " + n.name, title: GENERIC[n.ideology], manner: "", generic: true };
+  }
+  // the laws in force, and what could be changed (and whether there is political power for it)
+  function lawsLine(g, id, own) {
+    const n = g.nations[id], L = g.laws; if (!L || !n.laws) return "";
+    const now = Object.keys(L).map(c => { const l = g.lawOf(c, n.laws[c]); return l ? l.name : null; }).filter(Boolean);
+    if (!own) return now.length ? "- Their laws: " + now.join(", ") + "." : "";
+    const pp = Math.floor(n.politicalPower || 0);
+    const next = Object.keys(L).map(c => {
+      const ladder = L[c].laws, i = ladder.findIndex(l => l.key === n.laws[c]);
+      return [ladder[i - 1], ladder[i + 1]].filter(Boolean).map(l => l.name + (l.cost > pp ? " (too costly now)" : "")).join(" or ");
+    }).filter(Boolean);
+    return "- Your laws (mention them only when they matter, e.g. rearming or trade): " + now.join(", ") + ". You could change to: " + next.join("; ") + ". You have " + pp + " political power.";
+  }
   const IDEO_VOICE = {
     fascist: "A nationalist dictatorship: proud, grandiose, speaks of national destiny, strength and will; despises weakness.",
     communist: "A communist state: speaks of the workers, the revolution and the struggle against imperialists; distrusts capitalists.",
@@ -47,8 +96,10 @@
   }
   function briefing(g, themId, a) {
     const D = g.diplomacy, them = g.nations[themId], me = g.player, d = g.clock.now();
-    const office = OFFICE[them.tag] || "the foreign ministry of " + them.name;
+    const L = leaderOf(g, themId), P = leaderOf(g, me.id);
     const temper = TEMPER[them.tag] && them.ideology === ideologyAtStart(g, themId) ? TEMPER[them.tag] + ". " : "";
+    const who = L.generic ? "the leader of " + them.fullName : L.name + ", " + L.title + " of " + them.fullName;
+    const to = P.generic ? "the leader of " + me.fullName : P.name + " (" + P.title + " of " + me.fullName + ")";
     const wars = g.wars.filter(w => w.attackers.has(themId) || w.defenders.has(themId)).map(w => [...(w.attackers.has(themId) ? w.defenders : w.attackers)].filter(x => g.nations[x].states.length).slice(0, 3).map(x => g.nations[x].name).join(", "));
     const fac = g.factionOf(themId);
     const pThem = D.power(themId), pMe = D.power(me.id), r = pMe / Math.max(1, pThem);
@@ -57,27 +108,29 @@
     const op = D.opinion(themId, me.id), parts = D.opinionParts(themId, me.id).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4).map(([t]) => t.toLowerCase());
     const treaties = [D.hasNap(themId, me.id) && "a non-aggression pact", fac && fac === g.factionOf(me.id) && "you are allies", g.atWarWith(themId, me.id) && "YOU ARE AT WAR WITH THEM"].filter(Boolean);
     const lines = [
-      "You are " + office + ". It is " + MONTHS[d.month - 1] + " " + d.year + ". You write for the " + IDEO_NAME[them.ideology] + " government of " + them.fullName + " in letters to the government of " + me.fullName + " (" + IDEO_NAME[me.ideology] + ").",
-      "Your manner: " + temper + IDEO_VOICE[them.ideology],
+      "You are " + who + ". It is " + MONTHS[d.month - 1] + " " + d.year + ". You are writing a personal letter, in your own words, to " + to + ", who leads a " + IDEO_NAME[me.ideology] + " country.",
+      "Your character: " + (L.manner ? L.manner + ". " : "") + "Your country: " + temper + IDEO_VOICE[them.ideology],
       "Facts you know:",
       "- You are " + (wars.length ? "at war with " + wars.join("; ") : "at peace") + "; " + (fac ? "a member of the " + fac.name : "in no alliance") + "; " + strength + ".",
       "- Your capital: " + capitalName(g, themId) + ". Your borders touch: " + ([...D.neighbours(themId)].filter(x => g.nations[x].states.length).sort((x, y) => D.power(y) - D.power(x)).slice(0, 5).map(x => g.nations[x].name).join(", ") || "only the sea") + ".",
       nb !== undefined ? "- You fear " + g.nations[nb].name + "." : "",
       ambitions(g, themId),
+      lawsLine(g, themId, true),
+      lawsLine(g, me.id, false),
       "- Your view of " + me.name + ": " + D.label(op).toLowerCase() + (parts.length ? " (" + parts.join(", ") + ")" : "") + "." + (treaties.length ? " Between you: " + treaties.join(", ") + "." : ""),
       a ? "- " + me.name + " proposes " + describe(a.type, a.extra, g, them, me) + "." : "",
-      a ? (a.lean === "ACCEPT" ? "- Your government HAS DECIDED TO ACCEPT, because: " : a.lean === "REFUSE" ? "- Your government HAS DECIDED TO REFUSE, because: " : "- Your government is UNDECIDED. Weighing: ")
+      a ? (a.lean === "ACCEPT" ? "- You HAVE DECIDED TO ACCEPT, because: " : a.lean === "REFUSE" ? "- You HAVE DECIDED TO REFUSE, because: " : "- You are UNDECIDED. Weighing: ")
         + a.reasons.slice().sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 4).map(([t, v]) => theirSide(t, me.name) + (v > 0 ? " (for)" : " (against)")).join("; ") + "."
         + (a.lean === "UNDECIDED" ? " On balance you lean slightly " + (a.score >= 0 ? "towards yes" : "towards no") + ". Their letter decides it: if it speaks to your real interests, fears or ambitions, ACCEPT; if it is empty or insulting, REFUSE." : "") : "",
       "Rules:",
-      "- Reply as a diplomat of the 1930s writing to " + me.name + ": 1 to 3 sentences, at most 60 words, plain period language. Vary how you begin.",
+      "- Write as yourself, a person, not as a ministry: say \"I\" and \"my\", speak to " + (P.generic ? "them" : P.name.split(" ").slice(-1)[0]) + " directly as one leader to another, and let your own temper, pride, humour or irritation show. 1 to 3 sentences, at most 60 words, 1930s language. Vary how you begin.",
       "- Use your own words; do not repeat the wording of these notes. Only mention places that belong to you or to them.",
       "- Never mention being an AI, a game, numbers, scores or this briefing. Do not invent treaties or events.",
       "- Stay diplomatic even when hostile: no slurs, no hatred of any people.",
-      "Examples of the right tone (from other countries):",
-      "The government has studied your proposal with care and must decline. We do not bind ourselves to quarrels not of our making. [REFUSE|COLD]",
-      "We welcome your hand. Let the old powers take note: together our two nations will set the terms of the new order. [ACCEPT|WARM]",
-      "We have no wish to take sides. Our ships will trade with all who pay, and our soldiers will guard our own frontier. [NONE|NEUTRAL]",
+      "Examples of the right tone (from other leaders):",
+      "I have read your letter twice, and I must say no. I will not tie my people to a quarrel that is not ours. [REFUSE|COLD]",
+      "Gladly! I have long thought our two nations were meant to stand together - let the old powers chew on that. [ACCEPT|WARM]",
+      "Frankly, I have no wish to take sides. My ships will trade with anyone who pays, and my soldiers will mind our own frontier. [NONE|NEUTRAL]",
       "- Write the letter first, then end with a tag [VERDICT|MOOD] that matches what you wrote. VERDICT: " + (a ? (a.lean === "UNDECIDED" ? "ACCEPT or REFUSE" : a.lean) : "NONE") + ". MOOD: how their letter made you feel - WARM, NEUTRAL, COLD or HOSTILE.",
     ];
     return lines.filter(Boolean).join("\n");
@@ -117,16 +170,16 @@
   // how a reply opens, by decision and ideology: it keeps a small model's words in line with the decision
   const OPENERS = {
     ACCEPT: {
-      fascist: ["Gladly", "Agreed", "We accept", "So be it", "The government accepts"],
-      communist: ["Agreed", "The Commissariat accepts", "We accept", "Very well"],
-      democratic: ["We are pleased to accept", "After careful thought, we accept", "The government accepts", "We agree"],
-      nonaligned: ["We accept", "Very well", "Our government agrees", "It is agreed"],
+      fascist: ["Gladly", "Agreed", "I accept", "So be it", "You have my hand"],
+      communist: ["Agreed", "I accept", "Very well", "Good"],
+      democratic: ["I am glad to accept", "After some thought, I accept", "With pleasure", "I agree"],
+      nonaligned: ["I accept", "Very well", "I agree", "It is agreed"],
     },
     REFUSE: {
-      fascist: ["No", "We refuse", "Never", "The government rejects this", "Out of the question"],
-      communist: ["Rejected", "We refuse", "The Commissariat declines", "No"],
-      democratic: ["We must decline", "Regretfully, we cannot accept", "The government must decline", "We are unable to agree"],
-      nonaligned: ["We must decline", "We cannot accept", "Our government declines", "Regrettably, no"],
+      fascist: ["No", "I refuse", "Never", "Out of the question", "You cannot be serious"],
+      communist: ["No", "I refuse", "Rejected", "Do not take me for a fool"],
+      democratic: ["I must decline", "I am sorry, but no", "I cannot agree", "I am afraid I must say no"],
+      nonaligned: ["I must decline", "I cannot accept", "Regrettably, no", "I think not"],
     },
   };
   function grammarFor(verdicts, opener) {
@@ -149,8 +202,8 @@
     const letter = (text || "").trim();
     const tone = { WARM: "Their letter pleased you", NEUTRAL: "Their letter left you unmoved", COLD: "Their letter left you cold", HOSTILE: "Their letter offended you" }[p.mood];
     const touched = p.notes.filter(([, v]) => v > 0).map(([w]) => w.toLowerCase()).slice(0, 2).join(" and ");
-    const decide = !a ? "\n(" + tone + (touched ? ": it " + touched.replace(/^speaks/, "spoke") : "") + ".)" : a.lean === "ACCEPT" ? "\n(Your government ACCEPTS. " + tone + ". Write a letter that clearly and warmly accepts, with no reservations or conditions.)"
-      : "\n(Your government REFUSES. " + tone + ". Write a letter that clearly refuses.)";
+    const decide = !a ? "\n(" + tone + (touched ? ": it " + touched.replace(/^speaks/, "spoke") : "") + ".)" : a.lean === "ACCEPT" ? "\n(You ACCEPT. " + tone + ". Write a letter that clearly and warmly accepts, with no reservations or conditions.)"
+      : "\n(You REFUSE. " + tone + ". Write a letter that clearly refuses.)";
     messages.push({ role: "user", content: a ? "Formal proposal from " + game.player.name + ": " + describe(a.type, a.extra, game, game.nations[them], game.player) + "." + (letter ? "\nTheir letter: " + letter : "\n(No letter.)") + decide : letter + decide });
     const verdicts = a ? [a.lean] : ["NONE"];
     const ideo = game.nations[them].ideology, list = a && OPENERS[a.lean] ? OPENERS[a.lean][ideo] || OPENERS[a.lean].nonaligned : null;
@@ -201,29 +254,29 @@
   // ---------- by diplomatic pouch: when the model is not running ----------
   const POUCH = {
     ACCEPT: {
-      fascist: ["The government welcomes your proposal. Together our nations will be feared.", "Agreed. History favours the bold, and so do we."],
-      communist: ["The Commissariat accepts. Let it be recorded that we keep our word.", "Agreed - for now our interests run together."],
-      democratic: ["After careful consideration, the government is pleased to accept.", "We accept, and trust this will serve the peace."],
-      nonaligned: ["We accept your proposal, in the interest of both our peoples.", "Very well. Our government agrees."],
+      fascist: ["I welcome your proposal. Together our nations will be feared.", "Agreed. History favours the bold, and so do we."],
+      communist: ["I accept. Remember that I keep my word.", "Agreed - for now our interests run together."],
+      democratic: ["After careful thought, I am pleased to accept.", "I accept, and trust this will serve the peace."],
+      nonaligned: ["I accept, in the interest of both our peoples.", "Very well. I agree."],
     },
     REFUSE: {
-      fascist: ["The government rejects this proposal. We do not bargain from weakness.", "No. Our destiny is not yours to arrange."],
-      communist: ["The Commissariat declines. We are not fools to be used by others.", "Rejected. Our interests lie elsewhere."],
-      democratic: ["Regretfully, the government cannot accept at this time.", "We must decline. Public opinion would not allow it."],
-      nonaligned: ["We must decline. Our independence comes first.", "Our government cannot agree to this."],
+      fascist: ["I reject this. I do not bargain from weakness.", "No. My country's destiny is not yours to arrange."],
+      communist: ["No. I am not a fool to be used by others.", "Rejected. My interests lie elsewhere."],
+      democratic: ["I am sorry, but I cannot accept at this time.", "I must decline. My people would not stand for it."],
+      nonaligned: ["I must decline. Our independence comes first.", "I cannot agree to this."],
     },
     NONE: {
-      fascist: ["Your letter has been received and noted in Rome and Berlin alike.", "We have read your words. Deeds will tell us more."],
-      communist: ["Your letter has been received and will be studied.", "Noted. The Commissariat will watch what you do."],
-      democratic: ["We thank you for your letter and will consider it carefully.", "Your message has been received with interest."],
-      nonaligned: ["Your letter has been received. We remain attentive.", "We thank you for your message."],
+      fascist: ["I have your letter. I will remember it.", "I have read your words. Deeds will tell me more."],
+      communist: ["I have your letter. I will think on it.", "Noted. I will watch what you do."],
+      democratic: ["Thank you for your letter. I will consider it carefully.", "I read your message with interest."],
+      nonaligned: ["I have your letter, and I am listening.", "Thank you for your message."],
     },
   };
   function pouch(g, them, a) {
     const n = g.nations[them], v = a ? (a.lean === "UNDECIDED" ? (a.score >= 0 ? "ACCEPT" : "REFUSE") : a.lean) : "NONE";
     const list = POUCH[v][n.ideology] || POUCH[v].nonaligned;
     let text = list[(g.clock.now().day + them) % list.length];
-    if (v === "NONE" && n.ideology === "fascist" && n.tag !== "GER" && n.tag !== "ITA") text = "We have read your words. Deeds will tell us more.";
+    if (v === "NONE" && n.ideology === "fascist" && n.tag !== "GER" && n.tag !== "ITA") text = "I have read your words. Deeds will tell me more.";
     return { verdict: v, mood: "NEUTRAL", text, offline: true };
   }
 
@@ -237,13 +290,13 @@
     if (state === "offline") return null;
     const P = game.player.name;
     const messages = [{ role: "system", content: briefing(game, from, null).replace(/- Write the letter first[\s\S]*$/, "- Write only the letter, then end with the tag [NONE|NEUTRAL].") },
-      { role: "user", content: "(Write a letter to the government of " + P + ", " + PURPOSE[type](P, lands) + ". Make your reasons plain, in your own voice.)" }];
-    const OPEN = { alliance: ["We propose", "Let us stand together", "Our government invites you", "We offer you our hand"], nap: ["We propose a pact", "Let there be peace between us", "We offer you a pact"],
-      cede: ["We demand", "The government demands", "This is our final word", "Hear our terms"] }[type];
+      { role: "user", content: "(Write a personal letter to the leader of " + P + ", " + PURPOSE[type](P, lands) + ". Make your reasons plain, in your own voice.)" }];
+    const OPEN = { alliance: ["I propose", "Let us stand together", "I write to invite you", "I offer you my hand"], nap: ["I propose a pact", "Let there be peace between us", "I offer you a pact"],
+      cede: ["I demand", "I will be plain", "This is my final word", "Hear my terms"] }[type];
     const opener = OPEN ? OPEN[Math.floor(Math.random() * OPEN.length)] : null;
     try { const out = await stream(messages, ["NONE"], onText, opener); state = "ready"; return out.text; }
     catch (e) { state = "offline"; return null; }
   }
 
-  root.PPDiplomat = { ask, compose, check, briefing, get state() { return state; } };
+  root.PPDiplomat = { ask, compose, check, briefing, leaderOf, get state() { return state; } };
 })(typeof window !== "undefined" ? window : globalThis);
