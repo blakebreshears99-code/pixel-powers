@@ -37,12 +37,13 @@
       return projects.map(p => ({ ...p }));
     }
 
-    function dailyTick(civFactories) {
+    // speed: optional per-type multipliers, e.g. { civ: 1.15, mil: 0.5 } (economy laws)
+    function dailyTick(civFactories, speed) {
       const done = [];
       let remaining = civFactories;
       for (const project of projects) {
         const cap = Math.min(remaining, MAX_FACTORIES_PER_PROJECT);
-        project.progress += cap * FACTORY_POINTS;
+        project.progress += cap * FACTORY_POINTS * (speed && speed[project.type] !== undefined ? speed[project.type] : 1);
         remaining -= cap;
       }
       const still = [];

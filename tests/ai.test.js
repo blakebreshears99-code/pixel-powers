@@ -134,7 +134,7 @@ function queuedTotal(game, s) { return game.queued(s, "civ") + game.queued(s, "m
   // GER is the player (id 0) here; POL (id 1) is the computer nation
   const reg = createGame({ map, states, start: START, player: 0, difficulty: "regular" });
   const elite = createGame({ map, states, start: START, player: 0, difficulty: "elite" });
-  checkEq(elite.effectsOf(1).totals.civOutput - reg.effectsOf(1).totals.civOutput, 0.3,
+  checkEq(Math.round((elite.effectsOf(1).totals.civOutput - reg.effectsOf(1).totals.civOutput) * 1000) / 1000, 0.3,
     "elite computer-nation civOutput should be 0.3 higher than regular");
   checkEq(elite.effectsOf(0).totals.civOutput, reg.effectsOf(0).totals.civOutput,
     "player civOutput unchanged between difficulties");

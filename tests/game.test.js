@@ -34,7 +34,7 @@ g.setPaused(false);
 assert.strictEqual(g.step(1 / 4), Math.floor(SPEEDS[1] / 4));
 const pp0 = g.player.politicalPower;
 g.clock.advanceHours(24);
-assert.strictEqual(g.player.politicalPower, pp0 + 2);
+assert.ok(Math.abs(g.player.politicalPower - (pp0 + 2 + g.effects.totals.ppPerDay)) < 1e-9, "a day adds 2 political power plus bonuses (laws, spirits)");
 // long frames are capped so a background tab never skips weeks
 g.setSpeed(3);
 assert.ok(g.step(10) <= SPEEDS[3] * 0.25);

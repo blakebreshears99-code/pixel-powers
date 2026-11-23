@@ -1,7 +1,8 @@
 // Adopted from Inkling 2 Mini's draft local/drafts/modifiers.js (tested; see tests/modifiers.test.js).
 (function (root) {
   "use strict";
-  const KEYS = ["civOutput", "milOutput", "manpowerRate", "ppPerDay", "stability", "researchSpeed"];
+  // civBuild / milBuild: construction speed of civil / military factories (economy laws)
+  const KEYS = ["civOutput", "milOutput", "manpowerRate", "ppPerDay", "stability", "researchSpeed", "civBuild", "milBuild"];
 
   function collect(sources) {
     const totals = Object.fromEntries(KEYS.map(k => [k, 0]));

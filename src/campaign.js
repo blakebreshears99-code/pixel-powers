@@ -172,7 +172,8 @@
   // ---------- research: a laboratory notebook ----------
   const researching = () => !$("c-research").hidden;
   const EFFECT = { civOutput: ["civil works output", 100, "%"], milOutput: ["armament output", 100, "%"], manpowerRate: ["recruitable population", 100, " pts"],
-    ppPerDay: ["political power a day", 1, ""], stability: ["stability", 100, "%"], researchSpeed: ["research speed", 100, "%"] };
+    ppPerDay: ["political power a day", 1, ""], stability: ["stability", 100, "%"], researchSpeed: ["research speed", 100, "%"],
+    civBuild: ["civil works construction", 100, "%"], milBuild: ["armament works construction", 100, "%"] };
   const effectText = t => {
     if (t.unlocks) return "Unlocks " + t.unlocks.replace(/_/g, " ");
     return Object.entries(t.modifiers || {}).map(([k, v]) => { const e = EFFECT[k]; if (!e) return k; const n = +(v * e[1]).toFixed(2); return (n > 0 ? "+" : "") + n + e[2] + " " + e[0]; }).join(", ") || "-";
@@ -605,7 +606,7 @@
       const share = Math.min(15, Math.max(0, left)); left -= share;
       const li = document.createElement("li");
       li.className = "cq-item " + p.type;
-      const days = share ? Math.ceil((cost - p.progress) / (share * 5)) : null;
+      const days = share ? Math.ceil((cost - p.progress) / (share * 5 * (game.buildSpeed(game.player.id)[p.type] || 1))) : null;
       li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-' + p.type + '"/></svg>'
         + '<span class="cq-what"></span><span class="cq-days"></span><i class="cq-bar"><b style="width:' + Math.floor(100 * p.progress / cost) + '%"></b></i>';
       li.querySelector(".cq-what").textContent = s ? s.name : "?"; // the icon says what; the room goes to where
