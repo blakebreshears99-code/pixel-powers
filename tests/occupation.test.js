@@ -44,8 +44,8 @@ const week = (g, n = 1) => { for (let i = 0; i < 7 * n; i++) g.clock.advanceHour
   const O = open.occupation; O.resistance.set(3, 99);
   let rose = null; O.on("uprising", e => { rose = e; });
   for (let i = 0; i < 80 && !rose; i++) { for (const d of open.army.divisions.filter(x => x.owner === POL)) open.army.remove(d, "destroyed"); week(open); }
-  assert.ok(rose && rose.freed, "Poznan rises");
-  assert.strictEqual(open.army.ctrlOf(3), POL, "and drives the occupiers out");
+  assert.ok(rose && !rose.freed, "Poznan rises");
+  assert.strictEqual(open.army.ctrlOf(3), GER, "but partisans never take land back: only troops do (HOI4)");
 }
 
 // ---- a government in exile: Poland, allied to France, is beaten; it fights on from Paris and comes home ----
