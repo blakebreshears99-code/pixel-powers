@@ -1118,34 +1118,58 @@
     if (!game || !game.army) return;
     const A = game.army, me = game.player.id;
     for (const id of [...selected]) if (!A.byId(id)) selected.delete(id); // lost in battle
-    const byState = new Map(); // by province
+    // zoomed out: one counter per nation per STATE (the divisions added up); zoomed in: per province
+    const detail = (map.getZoom ? map.getZoom() : 2) >= 4 || !(A.graph && A.graph.provinces);
+    const byState = new Map(); // place -> owner -> divisions
     for (const d of A.divisions) {
-      if (!byState.has(d.prov)) byState.set(d.prov, new Map());
-      const m = byState.get(d.prov); if (!m.has(d.owner)) m.set(d.owner, []); m.get(d.owner).push(d);
+      const k = detail ? "p" + d.prov : "s" + A.stateOf(d.prov);
+      if (!byState.has(k)) byState.set(k, new Map());
+      const m = byState.get(k); if (!m.has(d.owner)) m.set(d.owner, []); m.get(d.owner).push(d);
     }
     const units = [];
+    const mySide = x => x === me || game.allies(me).has(x);
     // routes first (drawn under the counters)
     for (const d of A.divisions) if (d.owner === me && d.path.length) {
       const pts = [d.prov, ...d.path].map(pCentre).filter(Boolean);
       if (pts.length > 1) units.push({ lon: pts[0][0], lat: pts[0][1], groups: [], path: pts, sel: selected.has(d.id) });
     }
-    for (const [st, owners] of byState) {
-      const c = pCentre(st); if (!c) continue;
-      const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me)).map(([o, ds]) => ({
-        key: st + ":" + o, colour: colourOf(o), n: ds.length, mine: o === me, sel: ds.some(d => selected.has(d.id)), training: ds.every(d => d.train),
+    for (const [place, owners] of byState) {
+      const id = Number(place.slice(1)), c = place[0] === "p" ? pCentre(id) : map.stateCentre(id); if (!c) continue;
+      const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me) || mySide(b[0]) - mySide(a[0])).slice(0, 3).map(([o, ds]) => ({
+        key: place + ":" + o, colour: colourOf(o), n: ds.length, mine: o === me, sel: ds.some(d => selected.has(d.id)), training: ds.every(d => d.train),
         org: Math.round(avg(ds, d => d.org / (A.stats(d).maxOrg || 1)) * 20) / 20, str: Math.round(avg(ds, d => d.men / A.TEMPLATES[d.tpl].men * A.fillOf(d)) * 20) / 20 }));
       units.push({ lon: c[0], lat: c[1], groups });
     }
+    // battles: one marker each (zoomed out, one per state), an arrow from the attackers; the bar shows how OUR side
+    // is doing (green winning, red losing); other people's battles faded
+    const seenB = new Set();
     for (const [st, b] of A.battles) {
-      const c = pCentre(st), a = A.byId(b.attackers[0]); if (!c || !a) continue;
-      units.push({ lon: c[0], lat: c[1], groups: [], battle: Math.round((b.share ?? 0.5) * 20) / 20, attColour: colourOf(a.owner), defColour: colourOf(A.provCtrl(st)) });
+      const a = A.byId(b.attackers[0]); if (!a) continue;
+      const key = detail ? st : A.stateOf(st); if (seenB.has(key)) continue; seenB.add(key);
+      const c = detail ? pCentre(st) : map.stateCentre(A.stateOf(st)), from = pCentre(a.prov); if (!c) continue;
+      const defOwner = A.provCtrl(st), attMine = mySide(a.owner), defMine = mySide(defOwner), ours = attMine || defMine;
+      const share = b.share ?? 0.5, ourShare = attMine ? share : defMine ? 1 - share : share;
+      units.push({ lon: c[0], lat: c[1], groups: [], battle: Math.round(ourShare * 20) / 20, ours, attColour: colourOf(a.owner),
+        fromLon: from && from[0], fromLat: from && from[1] });
     }
+    // the front: where our side's land meets our enemies'
+    const front = [], G = A.graph;
+    if (G && G.provinces && game.atWar(me)) {
+      for (let p = 1; p <= A.provinces; p++) {
+        const c = A.provCtrl(p); if (!mySide(c)) continue;
+        for (const q of G.adj[p]) { const e = A.provCtrl(q); if (e >= 0 && A.enemies(me, e)) front.push([p, q]); }
+      }
+    }
+    map.setFront(front);
     // fleets: one counter per nation in each sea, at the sea's middle; your moving fleets show their course
     const N = game.navy;
     if (N) {
       const at = r => { const c = N.regions[r - 1] && N.regions[r - 1].centre; return c ? map.lonLatOf(c[0], c[1]) : null; };
       const bySea = new Map();
-      for (const f of N.fleets) { const k = f.region; if (!bySea.has(k)) bySea.set(k, new Map()); const m = bySea.get(k); if (!m.has(f.owner)) m.set(f.owner, []); m.get(f.owner).push(f); }
+      for (const f of N.fleets) {
+        if (!navyOpen() && !mySide(f.owner) && !A.enemies(me, f.owner)) continue; // neutral navies only on the Navy screen
+        const k = f.region; if (!bySea.has(k)) bySea.set(k, new Map()); const m = bySea.get(k); if (!m.has(f.owner)) m.set(f.owner, []); m.get(f.owner).push(f);
+      }
       for (const f of N.fleets) if (f.owner === me && f.path.length) { const pts = [f.region, ...f.path].map(at).filter(Boolean); if (pts.length > 1) units.push({ lon: pts[0][0], lat: pts[0][1], groups: [], path: pts, sel: selFleets.has(f.id) }); }
       for (const [r, owners] of bySea) {
         const c = at(r); if (!c) continue;
@@ -1156,7 +1180,7 @@
       }
     }
     const AIR = game.air;
-    if (AIR) {
+    if (AIR && airOpen()) { // aircraft clutter the map: shown while the Air screen is open
       const byZone = new Map();
       for (const w of AIR.wings) { if (w.mission === "rest" && w.owner !== me) continue; const k = w.zone; if (!byZone.has(k)) byZone.set(k, new Map()); const m = byZone.get(k); if (!m.has(w.owner)) m.set(w.owner, []); m.get(w.owner).push(w); }
       for (const [z, owners] of byZone) {
@@ -1251,7 +1275,9 @@
     if (list.length > 12) { const li = document.createElement("li"); li.className = "pd-empty"; li.textContent = "+ " + (list.length - 12) + " more"; ul.appendChild(li); }
   }
   function selectAt(st, add) {
-    const mine = game.army.divisions.filter(d => d.owner === game.player.id && d.prov === st);
+    // a counter stands for a province ("p12") or, zoomed out, a whole state ("s5")
+    const A = game.army, id = Number(String(st).slice(1)), byState = String(st)[0] === "s";
+    const mine = A.divisions.filter(d => d.owner === game.player.id && (byState ? A.stateOf(d.prov) === id : d.prov === id));
     if (!add) selected.clear();
     const allIn = mine.every(d => selected.has(d.id));
     for (const d of mine) { if (add && allIn) selected.delete(d.id); else selected.add(d.id); }
@@ -1383,6 +1409,7 @@
     if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (armyOpen()) setArmyTab(false); if (airOpen()) setAirTab(false); closePanel(); }
     $("c-navy").hidden = !open;
     $("c-navy-tab").setAttribute("aria-pressed", String(open));
+    paintUnits(); // neutral navies too, while this screen is open
     if (open) { delete $("nv-list").dataset.sig; renderNavy(); app.sfx.page?.(); }
   }
   function selectFleets(r, add) {
@@ -1530,6 +1557,7 @@
     if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); closePanel(); }
     $("c-air").hidden = !open;
     $("c-air-tab").setAttribute("aria-pressed", String(open));
+    paintUnits(); // aircraft are drawn only while this screen is open
     if (open) { delete $("aw-list").dataset.sig; renderAir(); app.sfx.page?.(); }
   }
   function selectWings(z, add) {
@@ -1777,6 +1805,9 @@
   $("dp-text").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendDiplo(); } e.stopPropagation(); });
   $("sp-diplo").addEventListener("click", () => { const s = game.states[selectedState - 1]; if (s && s.owner >= 0) openDiplo(s.owner); });
 
+  // zoomed in, counters split by province; zoomed out, merged by state
+  let zoomBand = null;
+  if (map.onZoom) map.onZoom(z => { const band = z >= 4; if (band !== zoomBand) { zoomBand = band; if (game && app.current === "campaign") paintUnits(); } });
   // ---------- map: tap a state, drag to pan ----------
   let drag = null;
   // mouse wheel / trackpad: zoom one step per notch, towards the cursor
@@ -1788,7 +1819,7 @@
     if (Math.abs(wheelAcc) < 60) return;
     map.zoomBy(wheelAcc < 0 ? 1 : -1, e.clientX, e.clientY);
     wheelAcc = 0;
-    paintMarks();
+    paintMarks(); // (counters re-group through map.onZoom)
   }, { passive: false });
   canvas.addEventListener("pointerdown", e => {
     if (app.current !== "campaign" || !e.isPrimary || e.button !== 0 || drag) return;
@@ -1822,7 +1853,7 @@
       if (unit && unit.startsWith("w:")) { const [, z, o] = unit.split(":").map(Number); if (o === game.player.id) { selectWings(z, e.shiftKey); return; } }
       if (selWings.size && game.air) { const p = map.provinceAt(e.clientX, e.clientY), sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph; const z = p && G.zoneOf ? G.zoneOf[p] : sp && G.regionOf ? -G.regionOf[sp] : 0; if (z) { flyTo(z); return; } }
       if (unit && unit.startsWith("f:")) { const [, r, o] = unit.split(":").map(Number); if (o === game.player.id) { selectFleets(r, e.shiftKey); return; } }
-      else if (unit && Number(unit.split(":")[1]) === game.player.id) { selFleets.clear(); selectAt(Number(unit.split(":")[0]), e.shiftKey); return; }
+      else if (unit && /^[ps]\d/.test(unit) && Number(unit.split(":")[1]) === game.player.id) { selFleets.clear(); selectAt(unit.split(":")[0], e.shiftKey); return; }
       if (selFleets.size && game.navy) { const sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph; if (sp && G.regionOf) { sailTo(G.regionOf[sp]); return; } }
       if (selected.size && index && !building()) { orderTo(targetAt(e.clientX, e.clientY)); return; }
       if (selected.size && !index) { clearSelection(); return; }

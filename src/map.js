@@ -271,6 +271,7 @@
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
     let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], mapUnits = [], unitHits = [], mapWeather = [], mapRails = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let stateCentres = null; // state index -> [lon, lat], filled on first use
+    const zoomHooks = []; // told when the zoom step changes (the campaign re-groups its counters)
     let provGrid = null, provShift = 1, provLand = 65535, provBox = null, namesTimer = 0; // campaign: per-pixel provinces (the armies' map)
     // land that changed hands: one repainted patch canvas per map tile (reused, so it never piles up), drawn over the tiles
     let ownerPatches = new Map(), ownerDirty = false, patchGen = 0, owner0 = null, patchDraw = 0;
@@ -489,6 +490,11 @@
         for (let x = -ox - SW; x < screen.width; x += SW)
           if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(o.canvas, x + hx, hy, hw, hh);
       }
+      if (frontCanvas) {
+        const o = frontCanvas, k = o.k * scale, hx = o.x * scale, hy = o.y * scale - oys, hw = o.canvas.width * k, hh = o.canvas.height * k;
+        for (let x = -ox - SW; x < screen.width; x += SW)
+          if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(o.canvas, x + hx, hy, hw, hh);
+      }
       if (names.length && !ambient) drawNames(ox, oys, SW);
       if (highlightCanvas) {
         const hc = highlightCanvas, hx = hc.x * scale, hy = hc.y * scale - oys, hw = hc.canvas.width * scale, hh = hc.canvas.height * scale;
@@ -660,8 +666,17 @@
       }
       ctx.restore();
     }
+    // ---- counters, HOI4-style: filled with the nation's colour, a symbol for what it is, the number large ----
+    // land: an infantry box; navy: a hull; air: wings. Battles: crossed swords with an arrow from the attackers,
+    // a bar green when our side is winning, red when losing (faded when it's someone else's war).
+    const ICON = {
+      land: ["#######", "##...##", "#.#.#.#", "#..#..#", "#.#.#.#", "##...##", "#######"],
+      naval: [".......", "...#...", "...##..", "...#...", "#######", ".#####.", "..###.."],
+      air: ["...#...", "...#...", ".#####.", "#######", "...#...", "..###..", "......."],
+    };
+    const lum = hex => { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114; };
     function drawUnits(ox, oys, SW) {
-      const u = Math.max(2, Math.round(dpr * 1.5)), cw = 20 * u, ch = 11 * u;
+      const u = Math.max(2, Math.round(dpr * 1.5)), cw = 22 * u, ch = 11 * u;
       const at = (lon, lat) => [(((toX(lon) % W) + W) % W) * scale - ox, toY(lat) * scale - oys];
       const copies = (x, w, fn) => { for (let xx = ((x % SW) + SW) % SW - SW; xx < screen.width + SW; xx += SW) if (xx + w > -w && xx - w < screen.width) fn(xx); };
       ctx.save();
@@ -681,41 +696,93 @@
         });
       }
       ctx.setLineDash([]);
-      ctx.font = (5 * u) + 'px "Press Start 2P", monospace'; ctx.textBaseline = "top"; ctx.textAlign = "center";
+      // attack arrows: from where the attackers stand into the battle
+      for (const m of mapUnits) {
+        if (m.battle == null || m.fromLon == null) continue;
+        const [bx0, by0] = at(m.lon, m.lat), [ax0, ay0] = at(m.fromLon, m.fromLat);
+        let dx = ax0 - bx0; if (dx > SW / 2) dx -= SW; if (dx < -SW / 2) dx += SW;
+        copies(bx0, 40 * u, xx => {
+          ctx.globalAlpha = m.ours ? 1 : 0.45;
+          ctx.strokeStyle = "#0b0b0b"; ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.moveTo(xx + dx, ay0); ctx.lineTo(xx, by0); ctx.stroke();
+          ctx.strokeStyle = m.attColour || "#c8372d"; ctx.lineWidth = 1.5 * u; ctx.beginPath(); ctx.moveTo(xx + dx, ay0); ctx.lineTo(xx, by0); ctx.stroke();
+          ctx.globalAlpha = 1;
+        });
+      }
+      ctx.font = "bold " + (6 * u) + 'px "Press Start 2P", monospace'; ctx.textBaseline = "top"; ctx.textAlign = "center";
+      const placed = []; // screen boxes already drawn: a counter that would sit on another moves down a row
+      const free = (x, y, w, h) => !placed.some(b => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y);
       for (const m of mapUnits) {
         const [mx, my] = at(m.lon, m.lat);
-        if (m.battle != null) { // crossed swords and who is winning
-          copies(mx, 30 * u, xx => {
-            const bx = Math.round(xx - 11 * u), by = Math.round(my - ch / 2 - 13 * u);
-            ctx.fillStyle = "#0b0b0b"; ctx.fillRect(bx - u, by - u, 24 * u, 12 * u);
-            ctx.fillStyle = "#e9e1c8"; ctx.fillRect(bx, by, 22 * u, 10 * u);
-            ctx.fillStyle = "#8b1f17"; SWORDS.forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") ctx.fillRect(bx + (7 + x) * u, by + u + y * u, u, u); }));
-            const w = 20 * u, a = Math.round(w * Math.max(0, Math.min(1, m.battle)));
-            ctx.fillStyle = m.attColour || "#c8372d"; ctx.fillRect(bx + u, by + 8 * u + u, a, u);
-            ctx.fillStyle = m.defColour || "#3e5a78"; ctx.fillRect(bx + u + a, by + 8 * u + u, w - a, u);
+        if (m.battle != null) { // crossed swords; the bar: green our side winning, red losing, grey someone else's
+          copies(mx, 20 * u, xx => {
+            const bx = Math.round(xx - 6 * u), by = Math.round(my - 6 * u);
+            ctx.globalAlpha = m.ours ? 1 : 0.5;
+            ctx.fillStyle = "#0b0b0b"; ctx.fillRect(bx - u, by - u, 14 * u, 15 * u);
+            ctx.fillStyle = "#e9e1c8"; ctx.fillRect(bx, by, 12 * u, 13 * u);
+            ctx.fillStyle = "#8b1f17"; SWORDS.forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") ctx.fillRect(bx + (2.5 + x) * u, by + u + y * u, u, u); }));
+            const w = 10 * u, a = Math.round(w * Math.max(0, Math.min(1, m.battle)));
+            ctx.fillStyle = "#2a2520"; ctx.fillRect(bx + u, by + 9 * u, w, 3 * u);
+            ctx.fillStyle = m.ours ? (m.battle >= 0.5 ? "#4fbf3c" : "#e0402c") : "#9a9a9a"; ctx.fillRect(bx + u, by + 9 * u, a, 3 * u);
+            ctx.globalAlpha = 1;
+            placed.push({ x: bx - u, y: by - u, w: 14 * u, h: 15 * u });
           });
+          continue;
         }
         const groups = m.groups || [m];
+        if (!groups.length) continue;
         const total = groups.length * (cw + 2 * u) - 2 * u;
-        groups.forEach((g, k) => {
-          copies(mx, cw, xx => {
-            const bx = Math.round(xx - total / 2 + k * (cw + 2 * u)), by = Math.round(my - ch / 2);
+        copies(mx, cw, xx => {
+          let x0 = Math.round(xx - total / 2), y0 = Math.round(my - ch / 2);
+          for (let tries = 0; tries < 4 && !free(x0 - u, y0 - u, total + 2 * u, ch + 2 * u); tries++) y0 += ch + 3 * u;
+          placed.push({ x: x0 - u, y: y0 - u, w: total + 2 * u, h: ch + 2 * u });
+          groups.forEach((g, k) => {
+            const bx = x0 + k * (cw + 2 * u), by = y0;
+            const kind = g.naval ? "naval" : g.air ? "air" : "land", fill = g.colour || "#888", dark = lum(fill) < 140;
             ctx.fillStyle = g.sel ? "#ffd84a" : "#0b0b0b"; ctx.fillRect(bx - u, by - u, cw + 2 * u, ch + 2 * u);
-            ctx.fillStyle = g.naval ? (g.mine ? "#dce6f0" : "#b9c7d6") : g.mine ? "#efe6cf" : "#cfc6b0"; ctx.fillRect(bx, by, cw, ch);
-            if (g.naval) { ctx.fillStyle = "#2a3a4f"; ctx.fillRect(bx + 6 * u, by + ch - 2 * u, cw - 8 * u, u); ctx.fillRect(bx + 8 * u, by + ch - 3 * u, cw - 12 * u, u); } // a hull
-            if (g.air) { ctx.fillStyle = g.mine ? "#e8f1f8" : "#c9d9e6"; ctx.fillRect(bx + 5 * u, by, cw - 5 * u, ch); ctx.fillStyle = "#2a3a4f"; ctx.fillRect(bx + 6 * u, by + ch - 3 * u, cw - 8 * u, u); ctx.fillRect(bx + 12 * u, by + ch - 5 * u, u, 4 * u); } // a wing
-            ctx.fillStyle = g.colour || "#888"; ctx.fillRect(bx, by, 5 * u, ch);
-            if (g.training) { ctx.fillStyle = "rgba(0,0,0,0.35)"; for (let y = 0; y < ch; y += 2 * u) ctx.fillRect(bx + 5 * u, by + y, cw - 5 * u, u); }
-            ctx.fillStyle = "#1c1712"; ctx.fillText(String(g.n), bx + 12.5 * u, by + u);
-            const bw = cw - 7 * u;
-            ctx.fillStyle = "#2a2520"; ctx.fillRect(bx + 6 * u, by + 7 * u, bw, u); ctx.fillRect(bx + 6 * u, by + 9 * u, bw, u);
-            ctx.fillStyle = "#4f9a3c"; ctx.fillRect(bx + 6 * u, by + 7 * u, Math.round(bw * Math.max(0, Math.min(1, g.org))), u);
-            ctx.fillStyle = "#c9a45a"; ctx.fillRect(bx + 6 * u, by + 9 * u, Math.round(bw * Math.max(0, Math.min(1, g.str))), u);
+            ctx.fillStyle = fill; ctx.fillRect(bx, by, cw, ch);
+            if (!g.mine) { ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.fillRect(bx, by, cw, ch); } // ours bright, theirs a shade darker
+            // the kind of counter: a symbol on a light square
+            ctx.fillStyle = kind === "land" ? "#efe6cf" : kind === "naval" ? "#dce6f0" : "#e8f1f8"; ctx.fillRect(bx + u, by + u, 8 * u, 9 * u);
+            ctx.fillStyle = "#1c1712"; ICON[kind].forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") ctx.fillRect(bx + (1.5 + x) * u, by + (2 + y) * u, u, u); }));
+            if (g.training) { ctx.fillStyle = "rgba(0,0,0,0.35)"; for (let y = 0; y < ch; y += 2 * u) ctx.fillRect(bx + 9 * u, by + y, cw - 9 * u, u); }
+            // the number, large, in black or white to stand out from the colour
+            const label = g.n >= 1000 ? Math.round(g.n / 100) / 10 + "k" : String(g.n);
+            ctx.fillStyle = dark ? "#0b0b0b" : "#ffffff"; ctx.fillText(label, bx + 15.5 * u + u / 2, by + 1.5 * u + u / 2);
+            ctx.fillStyle = dark ? "#ffffff" : "#0b0b0b"; ctx.fillText(label, bx + 15.5 * u, by + 1.5 * u);
+            // organisation (green) and strength (gold), along the bottom
+            const bw = cw - 10 * u;
+            ctx.fillStyle = "#2a2520"; ctx.fillRect(bx + 9.5 * u, by + 8 * u, bw, u); ctx.fillRect(bx + 9.5 * u, by + 9.5 * u, bw, u);
+            ctx.fillStyle = "#4fbf3c"; ctx.fillRect(bx + 9.5 * u, by + 8 * u, Math.round(bw * Math.max(0, Math.min(1, g.org))), u);
+            ctx.fillStyle = "#e3b84a"; ctx.fillRect(bx + 9.5 * u, by + 9.5 * u, Math.round(bw * Math.max(0, Math.min(1, g.str))), u);
             if (xx >= -cw && xx <= screen.width + cw) unitHits.push({ key: g.key, x: bx - u, y: by - u, w: cw + 2 * u, h: ch + 2 * u });
           });
         });
       }
       ctx.restore();
+    }
+    // ---- the front line: our side's land against the enemy's, a thick red seam along the border ----
+    let frontCanvas = null, frontSig = "";
+    function buildFront(pairs) {
+      if (!provGrid || !pairs.length) return null;
+      const gw = W >> provShift, B = provBox, want = new Map();
+      for (const [a, b] of pairs) { if (!want.has(a)) want.set(a, new Set()); want.get(a).add(b); if (!want.has(b)) want.set(b, new Set()); want.get(b).add(a); }
+      let x0 = gw, x1 = -1, y0 = 1e9, y1 = -1;
+      for (const p of want.keys()) { if (!(B.x1[p] >= B.x0[p])) continue; x0 = Math.min(x0, B.x0[p]); x1 = Math.max(x1, B.x1[p]); y0 = Math.min(y0, B.y0[p]); y1 = Math.max(y1, B.y1[p]); }
+      if (x1 < 0 || x1 - x0 > gw * 0.8) { x0 = 0; x1 = gw - 1; } // a front round the world: the whole width
+      const cw = x1 - x0 + 1, chh = y1 - y0 + 1;
+      const c = document.createElement("canvas"); c.width = cw; c.height = chh;
+      const g = c.getContext("2d"), img = g.createImageData(cw, chh), px = new Uint32Array(img.data.buffer);
+      const RED = (255 << 24) | (34 << 16) | (40 << 8) | 210, DARK = (255 << 24) | (20 << 16) | (20 << 8) | 90;
+      for (const [p, others] of want) {
+        if (!(B.x1[p] >= B.x0[p])) continue;
+        for (let y = B.y0[p]; y <= B.y1[p]; y++) for (let x = B.x0[p]; x <= B.x1[p]; x++) {
+          if (provGrid[y * gw + x] !== p) continue;
+          const n = [x + 1 < gw ? provGrid[y * gw + x + 1] : 0, x > 0 ? provGrid[y * gw + x - 1] : 0, provGrid[(y + 1) * gw + x] || 0, y > 0 ? provGrid[(y - 1) * gw + x] : 0];
+          if (n.some(q => others.has(q)) && x >= x0 && x <= x1) px[(y - y0) * cw + (x - x0)] = (x + y) % 3 ? RED : DARK;
+        }
+      }
+      g.putImageData(img, 0, 0);
+      return { canvas: c, x: x0 << provShift, y: y0 << provShift, k: 1 << provShift };
     }
     // grease pencil: a wobbly hand-drawn loop around each mark (deterministic per mark)
     function drawMarks(ox, oys, SW) {
@@ -870,6 +937,7 @@
       // Title-screen ambience: aircraft. Off elsewhere so the loop can idle.
       setZoom(z) { if (z !== zoom) { zoom = z; resize(); } },
       getZoom() { return zoom; },
+      onZoom(fn) { zoomHooks.push(fn); },
       // Zoom in (+1) or out (-1) one step, keeping the map point under (clientX, clientY) where it is.
       zoomBy(step, clientX = window.innerWidth / 2, clientY = window.innerHeight / 2) {
         if (destroyed || zoom === 0) return false; // the title screen's whole-world view doesn't zoom
@@ -885,6 +953,7 @@
         const mx = wrap((cx + offset * scale) / scale), my = (cy + viewTop(toY(focusLat)) * scale) / scale;
         zoom = next; panTarget = null;
         zoomAnim = { to, mx, my, cx, cy };
+        for (const fn of zoomHooks) fn(zoom);
         if (paused) { scale = to; holdPoint(mx, my, cx, cy); zoomAnim = null; draw(); }
         else wake();
         return true;
@@ -942,6 +1011,12 @@
       setPins(pins) { mapPins = pins || []; force = true; draw(); },
       setMarks(marks) { mapMarks = marks || []; force = true; draw(); },
       setUnits(units) { mapUnits = units || []; force = true; draw(); },
+      // the player's front lines: [[ourProvince, enemyProvince], ...] (rebuilt only when they change)
+      setFront(pairs) {
+        const sig = pairs.length + ":" + pairs.reduce((a, [x, y]) => (a * 31 + x * 7 + y) % 1000000007, 0);
+        if (sig === frontSig) return;
+        frontSig = sig; frontCanvas = buildFront(pairs); force = true; draw();
+      },
       // the army counter under a screen point (CSS px), or null
       unitAt(clientX, clientY) {
         const x = clientX * dpr, y = clientY * dpr;
