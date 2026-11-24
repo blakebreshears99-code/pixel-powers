@@ -993,7 +993,7 @@
       for (const d of units) {
         if (left <= 0) break;
         if (d.prov === cap && !guard) { guard = true; continue; }
-        if (byProv.has(d.prov) || d.path.length || G.adj[d.prov].some(p => enemies(nId, ctrl[p]) && !ctx.holdFront?.(nId, ctrl[p]))) continue;
+        if (byProv.has(d.prov) || d.path.length || G.adj[d.prov].some(p => enemies(nId, ctrl[p]) && !ctx.holdFront?.(nId, ctrl[p], stOf(p)))) continue;
         let best = null, dist = Infinity;
         for (const f of posts) {
           if (f.has >= quota || (labels && labels[d.prov] !== labels[f.p])) continue;
@@ -1028,7 +1028,7 @@
           if (homeland(j)) threat += vpOf(j) * 4 + (j === cap ? 200 : 0);
         }
         const planned = foeNb.some(j => targets.has(ctrl[j]));
-        const held = foeNb.length && ctx.holdFront && foeNb.every(j => ctx.holdFront(nId, ctrl[j]));
+        const held = foeNb.length && ctx.holdFront && foeNb.every(j => ctx.holdFront(nId, ctrl[j], stOf(j)));
         if (foeNb.length) {
           const pressure = Math.min(...foeNb.map(j => foesAt(j).length));
           const opportunity = Math.max(...foeNb.map(j => (1 + Math.min(1, vpOf(j) / 12)) / (1 + Math.abs(foesAt(j).length - 1))));
@@ -1111,7 +1111,7 @@
         const here = standing.filter(d => d.owner === nId && (!only || only(d)) && !d.path.length && !battleOf(d) && d.org >= stats(d).maxOrg * 0.6);
         here.sort((a, b) => stats(b).speed - stats(a).speed || b.org - a.org);
         for (const j of f.foeNb) {
-          if (ctx.holdFront && ctx.holdFront(nId, ctrl[j])) continue;
+          if (ctx.holdFront?.(nId, ctrl[j], stOf(j))) continue;
           const reserve = f.i === cap || f.foeNb.some(k => k !== j && foesAt(k).length);
           const available = reserve && !standing.some(d => !here.includes(d) && !d.path.length) ? here.slice(0, -1) : here;
           if (!available.length) continue;
@@ -1151,7 +1151,7 @@
           d.path = [a.j]; d.prog = 0;
           if (a.defenders || stats(d).speed < 6 || a.support < 2) continue;
           // A mobile spearhead can exploit a gap towards a nearby city or cut a retreat road.
-          const follow = G.adj[a.j].filter(p => enemies(nId, ctrl[p]) && !foesAt(p).length);
+          const follow = G.adj[a.j].filter(p => enemies(nId, ctrl[p]) && !foesAt(p).length && !ctx.holdFront?.(nId, ctrl[p], stOf(p)));
           const value = p => vpOf(p) + G.adj[p].filter(q => friendly(nId, q)).length * 2;
           follow.sort((p, q) => value(q) - value(p));
           if (follow.length && value(follow[0]) >= 4) d.path.push(follow[0]);
@@ -1191,7 +1191,8 @@
       if (divsOf(nId).length < 12) return; // a small army keeps its men at home
       const d0 = clock.now(), today = d0.year * 372 + d0.month * 31 + d0.day;
       if (today - (lastLanding.get(nId) || -999) < 45 || navy.control(r, nId) < 0.6) return;
-      const targets = navy.shore(r).filter(p => enemies(nId, ctrl[p])).sort((a, b) => enemyDivsIn(nId, a).length - enemyDivsIn(nId, b).length || (G.vp[b] || 0) - (G.vp[a] || 0));
+      const targets = navy.shore(r).filter(p => enemies(nId, ctrl[p]) && !ctx.holdFront?.(nId, ctrl[p], stOf(p)))
+        .sort((a, b) => enemyDivsIn(nId, a).length - enemyDivsIn(nId, b).length || (G.vp[b] || 0) - (G.vp[a] || 0));
       if (!targets.length) return;
       const rear = divisions.filter(d => d.owner === nId && !d.train && !d.retreat && !d.path.length && !battleOf(d) && !fAt.has(d.prov) && d.org >= stats(d).maxOrg * 0.8);
       if (rear.length < 2) return;

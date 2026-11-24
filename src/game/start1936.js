@@ -159,7 +159,11 @@
         ],
       },
     },
-    historicalHold: [{ before: 19400510, pair: ["GER", "FRA"] }],
+    historicalHold: [
+      { before: 19400510, pair: ["GER", "FRA"] },
+      // The Soviet front advances into Germany. The Western Allies have responsibility for France and the Low Countries.
+      { before: 19450509, pair: ["SOV", "GER"], origins: ["FRA", "BEL", "HOL", "LUX"] },
+    ],
     historicalSkip: ["ger_rome_pact", "ita_military_pact", "ita_italian_pact", "usa_pacific_declaration"],
     // population growth per year (fraction) for nations the list below doesn't name: the 1930s world average
     popGrowth: 0.011,

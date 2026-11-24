@@ -856,8 +856,13 @@
         }
       }
     }
-    const holdFront = (a, b) => history.length && computer(a) && computer(b) && (start.historicalHold || []).some(rule =>
-      dateKey(clock.now()) < rule.before && rule.pair.includes(nations[a].tag) && rule.pair.includes(nations[b].tag));
+    const holdFront = (a, b, state) => history.length && computer(a) && computer(b) && (start.historicalHold || []).some(rule => {
+      if (dateKey(clock.now()) >= rule.before) return false;
+      const attacker = nations[a]?.tag, defender = nations[b]?.tag;
+      if (rule.origins) return attacker === rule.pair[0] && defender === rule.pair[1] &&
+        rule.origins.includes(nations[originalOwners[state - 1]]?.tag);
+      return rule.pair.includes(attacker) && rule.pair.includes(defender);
+    });
     function runFocus(who, year) {
       const fs = econ[who].focus;
       if (who === game.player.id && !fs.current) startQueued();
