@@ -121,6 +121,7 @@
     game.onEvent(() => showEvent());
     if (game.conference) setTimeout(openPeace, 0);
     // borders: the 1936 map, then anything this campaign has already changed (a loaded save)
+    map.setCampaignNations(game.nations);
     map.setStateOwners(null);
     const changed = game.states.filter(s => { const o = ws0Owner.get(s.index); return o !== undefined && o !== s.owner; }).map(s => { const o = ws0Owner.get(s.index); return [s.index, s.owner, o, o, o >= 0 && !game.nations[o].states.length]; });
     if (changed.length) map.setStateOwners(changed);
@@ -727,6 +728,7 @@
     opts.querySelector("button")?.focus();
   }
   function onDiplomacy(e) {
+    if (e.quiet) return; // the campaign dispatch already describes this government change
     const me = game.player.id, mine = e.actor === me || e.target === me || e.from === me;
     if (e.type === "conference") { openPeace(); }
     if (e.type === "letter" && e.target === me) { receiveLetter(e); return; }

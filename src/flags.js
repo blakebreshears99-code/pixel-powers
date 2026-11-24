@@ -6,7 +6,7 @@
   function paint(el, id, ideology, scale = 3) {
     const WM = window.WORLDMAP, F = WM && WM.flags;
     if (!el) return false;
-    if (!F || id == null || id < 0) { el.hidden = true; el.style.backgroundImage = ""; return false; }
+    if (!F || id == null || id < 0 || id >= WM.nations.length) { el.hidden = true; el.style.backgroundImage = ""; return false; }
     const col = Math.max(0, F.cols.indexOf(ideology));
     el.hidden = false;
     el.style.width = F.w * scale + "px"; el.style.height = F.h * scale + "px";

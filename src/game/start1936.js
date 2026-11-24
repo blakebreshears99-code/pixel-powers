@@ -8,6 +8,10 @@
 // ai.prefer picks a side in exclusive research (doctrines, air doctrine, industry);
 // ai.rearm is the year the computer starts building mostly military factories.
 (function (root) {
+  const bessarabia = ["Bessarabia", "Southern Bessarabia", "Bucovina", "Chernivtsi", "Briceni", "Edineţ", "Rîşcani", "Glodeni", "Făleşti", "Ungheni",
+    "Nisporeni", "Hîncesti", "Leova", "Cantemir", "Cahul", "Ocniţa", "Donduseni", "Soroca", "Camenca", "Rezina", "Stîngă Nistrului", "Grigoriopol",
+    "Bender", "Ștefan Vodă", "Causeni", "Cimişlia", "Basarabeasca", "Taraclia", "Comrat", "Criuleni", "Străşeni", "Anenii Noi", "Orhei",
+    "Transnistria", "Chişinău", "Teleneşti", "Şoldăneşti", "Floreşti", "Ialoveni", "Drochia", "Sîngerei", "Bălţi"];
   const START_1936 = {
     id: "1936",
     title: "The Gathering Storm",
@@ -18,14 +22,32 @@
     // Canonical tags for untagged maps where the country's first three letters differ.
     tags: { "British Raj": "RAJ", Chile: "CHL", China: "CHI", Ethiopia: "ETH", Manchukuo: "MAN",
       Netherlands: "HOL", Spain: "SPR", "South Africa": "SAF", "New Zealand": "NZL", "Dominican Rep.": "DOM" },
+    // Dormant slots keep IDs stable across saves. Each activates only on a map with its parent.
+    successors: [
+      ["Nationalist Spain", "#a16b37", "XSP", "SPR"],
+      ["East Germany", "#925a5e", "XDE", "GER"],
+      ["Korea", "#9e8460", "XKR", "JAP"],
+      ["Libya", "#ad9765", "XLY", "ITA"],
+      ["Ethiopia", "#9882bf", "ETH", "ITA"],
+    ],
+    spanishRising: [
+      "Galicia", "León", "Navarra", "Burgos", "Valladolid", "Salamanca", "Western Aragón", "Sevilla", "Granada",
+      "Islas Baleares", "Islas Canarias", "Spanish Africa", "Equatorial Guinea", "Rio de Oro", "Sidi Ifni",
+      "La Coruña", "Lugo", "Pontevedra", "Orense", "Zamora", "Palencia", "Segovia", "Ávila", "Soria", "La Rioja",
+      "Álava", "Huesca", "Zaragoza", "Cáceres", "Cádiz", "Huelva", "Ceuta", "Western Sahara",
+      "Santa Cruz de Tenerife", "Las Palmas", "Baleares", "Litoral", "Kié-Ntem", "Centro Sur", "Wele-Nzás", "Annobón", "Bioko Norte", "Bioko Sur",
+    ],
     // Dated decisions for historical AI. Existing focuses still award their normal rewards.
     // These wars specify their participants because several signatories stayed neutral in one another's wars.
+    historyEnd: 19450902,
     history: [
       { date: 19360307, actor: "GER", focus: "ger_rhineland", id: "rhineland", text: "Germany remilitarises the Rhineland" },
       { date: 19360509, actor: "ITA", focus: "ita_ethiopia", actions: [{ type: "offer", target: "ETH", terms: [{ type: "annex", by: "FROM", target: "ROOT" }] }] },
+      { date: 19360717, actor: "SPR", civilWar: true },
       { date: 19361125, actor: "GER", actions: [{ type: "offer", target: "JAP", id: "anti_comintern", text: "Germany proposes the Anti-Comintern Pact.",
         terms: [{ type: "dispatch", by: "FROM", target: "ROOT", text: "Germany and Japan sign the Anti-Comintern Pact" }] }] },
-      { date: 19370707, actor: "JAP", focus: "jap_china", actions: [{ type: "war", target: "CHI", separate: true, with: ["MAN"] }] },
+      { date: 19370707, actor: "JAP", focus: "jap_china", reserves: [{ target: "MAN", front: "CHI", formations: [["infantry_art", 12]] }],
+        actions: [{ type: "war", target: "CHI", separate: true, with: ["MAN"] }] },
       { date: 19380312, actor: "GER", focus: "ger_vienna_pressure", actions: [{ type: "event", target: "AUS", event: "ger_ev_anschluss", option: 0 }] },
       { date: 19380930, actor: "GER", focus: "ger_munich_terms", actions: [{ type: "offer", target: "CZE", id: "munich",
         terms: [{ type: "cede", target: "FROM", states: ["North Sudetenland", "South Sudetenland", "Sudeten Silesia", "Sudetenland", "Eastern Sudetenland", "Ústecký", "Liberecký", "Karlovarský"] }] }] },
@@ -42,23 +64,108 @@
       { date: 19390903, actor: "FRA", focus: "fra_franco_british_staff", afterWar: ["GER", "POL"], actions: [{ type: "faction_join", target: "ENG" }, { type: "war", target: "GER", separate: true }] },
       { date: 19390917, actor: "SOV", focus: "sov_carve_poland", afterWar: ["GER", "POL"], actions: [{ type: "war", target: "POL", separate: true }] },
       { date: 19391130, actor: "SOV", focus: "sov_winter_campaign", actions: [{ type: "war", target: "FIN", separate: true }] },
+      { date: 19400313, actor: "SOV", afterWar: ["SOV", "FIN"], actions: [{ type: "offer", target: "FIN", id: "moscow_peace", terms: [
+        { type: "cede", target: "FROM", states: ["Karjala", "Salla", "Kymi"] }, { type: "peace", target: "FROM" }] }] },
       { date: 19400409, actor: "GER", actions: [{ type: "war", target: "DEN", separate: true }, { type: "war", target: "NOR", separate: true }] },
-      { date: 19400510, actor: "GER", stage: ["HOL", "BEL", "LUX"], afterWar: ["GER", "FRA"], id: "fall_gelb", text: "Germany opens its western offensive",
+      { date: 19400510, actor: "GER", stage: ["BEL", "LUX", "HOL"], afterWar: ["GER", "FRA"], id: "fall_gelb", text: "Germany opens its western offensive",
+        reserves: [{ front: "LUX", formations: [["light_armor", 3], ["motorised", 3], ["infantry_art", 5]] }],
         actions: ["HOL", "BEL", "LUX"].map(target => ({ type: "war", target, separate: true })) },
       { date: 19400610, actor: "ITA", focus: "ita_mediterranean_war", afterWar: ["GER", "ENG"], actions: [
         { type: "faction_join", target: "GER" }, { type: "war", target: "ENG", support: "GER" }, { type: "war", target: "FRA", support: "GER" }] },
+      { date: 19400628, actor: "SOV", actions: [{ type: "offer", target: "ROM", id: "bessarabia", terms: [
+        { type: "cede", target: "FROM", states: bessarabia }] }] },
+      { date: 19400806, actor: "SOV", actions: ["EST", "LAT", "LIT"].map(target => ({
+        type: "offer", target, terms: [{ type: "annex", by: "FROM", target: "ROOT" }],
+      })) },
       { date: 19400927, actor: "JAP", focus: "jap_tripartite_agreement", actions: [{ type: "offer", target: "GER", id: "tripartite",
         text: "Japan proposes a defensive pact with Germany and Italy.", terms: [{ type: "faction_join", by: "FROM", target: "ROOT" },
           { type: "dispatch", by: "FROM", target: "ROOT", text: "Germany, Italy and Japan sign the Tripartite Pact" }] }] },
-      { date: 19410622, actor: "GER", focus: "ger_eastern_invasion", stage: ["SOV"], actions: [{ type: "end_nap", target: "SOV" }, { type: "war", target: "SOV", separate: true }] },
+      { date: 19410622, actor: "GER", focus: "ger_eastern_invasion", stage: ["SOV"], reserves: [{ front: "SOV", formations: [["medium_armor", 5], ["motorised", 6], ["infantry_art", 22]] }],
+        actions: [{ type: "end_nap", target: "SOV" }, { type: "war", target: "SOV", separate: true }] },
       { date: 19411207, actor: "JAP", focus: "jap_break_with_washington", actions: [{ type: "war", target: "USA", separate: true }, { type: "war", target: "ENG", separate: true }] },
-      { date: 19411211, actor: "GER", afterWar: ["JAP", "USA"], actions: [{ type: "war", target: "USA", separate: true }] },
+      { date: 19411211, actor: "GER", afterWar: ["JAP", "USA"], actions: [{ type: "war", target: "USA", separate: true, with: ["ITA"] }] },
+      { date: 19411212, actor: "USA", afterWar: ["GER", "USA"], actions: [{ type: "faction_join", target: "ENG" }] },
+      { date: 19420101, actor: "USA", afterWar: ["GER", "USA"], aid: [{ target: "ENG", amount: 2000, months: 42 }, { target: "SOV", amount: 2200, months: 42 }] },
+      { date: 19420801, actor: "USA", afterWar: ["GER", "USA"], mobilize: { mil: 26, conscription: "service", output: 0.25 } },
+      { date: 19420802, actor: "ENG", afterWar: ["GER", "ENG"], mobilize: { mil: 14, conscription: "extensive", output: 0.2 } },
+      { date: 19421119, actor: "SOV", afterWar: ["GER", "SOV"], stage: ["GER"], mobilize: { mil: 22, conscription: "service", output: 0.3 } },
+      { date: 19430202, actor: "SOV", afterWar: ["GER", "SOV"], id: "eastern_turn", text: "The Soviet counteroffensive shifts the initiative on the Eastern Front" },
+      { date: 19430705, actor: "SOV", afterWar: ["GER", "SOV"], stage: ["GER"] },
+      { date: 19430801, actor: "GER", afterWar: ["GER", "SOV"], shortages: 0.25 },
+      { date: 19441001, actor: "JAP", afterWar: ["JAP", "USA"], shortages: 0.27 },
+      { date: 19450809, actor: "SOV", afterWar: ["JAP", "USA"], stage: ["MAN", "JAP"], actions: [
+        { type: "war", target: "JAP", separate: true, defendWith: ["MAN"] }, { type: "dispatch", id: "soviet_japan", target: "MAN", text: "The Soviet Union attacks Manchukuo" }] },
     ],
+    offensives: [
+      { from: 19390901, until: 19391020, actor: "GER", targets: ["POL"], power: 2.15 },
+      { from: 19400510, until: 19400831, actor: "GER", targets: ["HOL", "BEL", "LUX", "FRA"], power: 4,
+        goals: [["Ile de France", "Val-de-Marne"], ["Normandy", "Calvados"]] },
+      { from: 19410622, until: 19411115, actor: "GER", targets: ["SOV"], power: 3.6,
+        goals: [["Minsk"], ["Smolensk"], ["Kaluga"]] },
+      { from: 19410622, until: 19411205, actor: "SOV", targets: ["GER"], power: 0.45 },
+      { from: 19411115, until: 19420301, actor: "GER", targets: ["SOV"], power: 0.65 },
+      { from: 19421119, until: 19430301, actor: "SOV", targets: ["GER"], power: 1.8 },
+      { from: 19430705, until: 19450531, actor: "SOV", targets: ["GER"], power: 1.55,
+        goals: [["Warsaw", "Masovian"], ["Brandenburg", "Berlin"]] },
+      { from: 19430710, until: 19430930, actor: "ENG", targets: ["ITA"], power: 1.6 },
+      { from: 19440606, until: 19450531, actor: "ENG", targets: ["GER"], power: 1.65 },
+      { from: 19440606, until: 19450531, actor: "USA", targets: ["GER"], power: 1.65 },
+      { from: 19450809, until: 19450902, actor: "SOV", targets: ["JAP", "MAN"], power: 2.6 },
+    ],
+    landings: [
+      { id: "sicily", date: 19430710, actor: "ENG", enemy: "ITA", states: ["Sicily", "Palermo", "Trapani", "Syracuse", "Siracusa"], count: 10, text: "Allied forces launch the Sicily landings" },
+      { id: "d_day", date: 19440606, actor: "ENG", enemy: "GER", states: ["Normandy", "Calvados", "Manche", "Seine-Maritime"], count: 18, text: "Allied forces launch the Normandy landings" },
+    ],
+    // Late wars do not have a joint-victory or political-collapse model. These deadlines
+    // end the AI wars when losses and the field armies have not already done so.
+    surrenders: [
+      { loser: "ITA", foes: ["ENG", "USA"], from: 19430710, deadline: 19430908 },
+      { loser: "GER", foes: ["SOV", "ENG", "USA"], from: 19450424, deadline: 19450508 },
+      { loser: "JAP", foes: ["USA", "SOV", "ENG", "CHI"], from: 19450815, deadline: 19450902 },
+    ],
+    settlement: {
+      eastPoland: ["Stanisławów", "Lwów", "Wołyn", "Polesie", "Nowogródek", "Wilejka", "Vilna", "Volyn", "Brest", "Rivne", "Vilniaus", "Grodno", "Ivano-Frankivs'k", "L'viv", "Ternopil'"],
+      europe: {
+        restore: ["GER", "AUS", "CZE", "POL", "FRA", "BEL", "HOL", "LUX", "DEN", "NOR", "GRE", "YUG", "ALB", "FIN", "ROM", "HUN", "BUL", "EST", "LAT", "LIT"],
+        grants: [
+          ["GER", "SOV", ["Königsberg", "Kaliningrad"]],
+          ["GER", "POL", ["Ermland-Masuren", "Hinterpommern", "Lower Silesia", "Upper Silesia", "Ostmark", "Lower Silesian", "Opole", "Warmian-Masurian", "Lubusz", "West Pomeranian"]],
+          ["GER", "XDE", ["Thüringen", "Mecklenburg", "Vorpommern", "Brandenburg", "Sachsen", "Mecklenburg-Vorpommern", "Sachsen-Anhalt", "Berlin"]],
+          ["EST", "SOV"], ["LAT", "SOV"], ["LIT", "SOV"],
+          ["CZE", "SOV", ["Transcarpathia", "Carpathian Ruthenia"]],
+          ["FIN", "SOV", ["Karjala", "Salla", "Kymi", "Petsamo"]],
+          ["ROM", "SOV", bessarabia],
+        ],
+      },
+      italy: {
+        restore: ["ITA", "ETH", "ALB", "GRE", "YUG"],
+        grants: [
+          ["ITA", "XLY", { box: [8, 18, 26, 34] }],
+          ["ITA", "ETH", ["Southern Nations, Nationalities and Peoples", "Afar", "Amhara", "Tigray", "Benshangul-Gumaz", "Gambela Peoples", "Oromiya", "Dire Dawa", "Addis Ababa", "Harari People", "Somali"]],
+          ["ITA", "ENG", { box: [35, -3, 52, 19] }],
+          ["ITA", "GRE", ["Dodecanese"]],
+          ["ITA", "YUG", ["Zadar", "Istria", "Litorale", "Kobarid"]],
+        ],
+      },
+      pacific: {
+        restore: ["JAP", "CHI", "MAN", "ENG", "USA", "HOL", "INS", "MAL", "PHI", "FRA", "RAJ", "SOV"],
+        grants: [
+          ["MAN", "CHI"],
+          ["JAP", "CHI", ["East Hebei", "Dalian"]],
+          ["JAP", "CHI", { box: [117.8, 21.4, 123.5, 26.5] }],
+          ["JAP", "XKR", ["Gyeonggi", "Pyongan-Hwanghae", "Hamgyong", "Gangwon", "Gyeongsang", "Chungcheong-Jeolla", "Kangwŏn-do", "Hwanghae-bukto", "Hamgyŏng-bukto", "Rasŏn", "Ryanggang", "Chagang-do", "P'yŏngan-bukto", "South Chungcheong", "P'yŏngan-namdo", "Hwanghae-namdo", "Incheon", "North Jeolla", "South Jeolla", "South Gyeongsang", "Busan", "Ulsan", "North Gyeongsang", "Hamgyŏng-namdo", "Jeju", "Seoul", "Daejeon", "Sejong", "North Chungcheong", "Gwangju", "Daegu", "P'yŏngyang"]],
+          ["JAP", "SOV", ["South Sakhalin", "Kuril Islands"]],
+          ["JAP", "USA", { box: [128, -1, 174, 27.5] }],
+        ],
+      },
+    },
     historicalHold: [{ before: 19400510, pair: ["GER", "FRA"] }],
     historicalSkip: ["ger_rome_pact", "ita_military_pact", "ita_italian_pact", "usa_pacific_declaration"],
     // population growth per year (fraction) for nations the list below doesn't name: the 1930s world average
     popGrowth: 0.011,
     nations: {
+      XSP: { ideology: "fascist", warSupport: 0.6, laws: { conscription: "extensive", economy: "war" } },
+      XDE: { ideology: "communist" },
       GER: { name: "Germany", popGrowth: 0.006, laws: { conscription: "limited", economy: "partial" },
         ai: { prefer: ["doc_armour", "air_support", "concentrated_1"], rearm: 1936 } },
       SOV: { name: "Soviet Union", popGrowth: 0.017, laws: { conscription: "limited", economy: "partial" },

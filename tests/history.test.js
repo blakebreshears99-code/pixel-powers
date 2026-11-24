@@ -51,4 +51,34 @@ const war = (g, a, b) => g.atWarWith(id(g, a), id(g, b));
   advance(g, 25);
   assert.ok(!war(g, "SOV", "POL"), "the computer does not order a player's invasion");
 }
+{
+  const spanishMap = { nations: [["Spain", "#fec"], ["Germany", "#aaa"], ["Italy", "#dca"], ["Soviet Union", "#c33"], ["Spratly Is.", "#aaa"]] };
+  const spanishStates = [
+    { id: 1, name: "Madrid", owner: "Spain" }, { id: 2, name: "Navarra", owner: "Spain" },
+    ...spanishMap.nations.slice(1).map(([owner], i) => ({ id: i + 3, name: owner, owner })),
+  ].map(s => ({ ...s, civ: 2, mil: 2, infra: 2, manpower: 1000000 }));
+  const july = { ...start, date: day(1936, 7, 16) };
+  const run = aiPlayer => createGame({ map: spanishMap, states: spanishStates, player: 0, aiPlayer, start: july, seed: 7 });
+  const g = run(true);
+  advance(g);
+  const nat = id(g, "XSP");
+  assert.ok(war(g, "SPR", "XSP"));
+  assert.deepStrictEqual(g.nations[0].states.map(s => s.name), ["Madrid"]);
+  assert.deepStrictEqual(g.nations[nat].states.map(s => s.name), ["Navarra"]);
+  assert.strictEqual(g.nations[0].ideology, "democratic");
+  assert.strictEqual(g.nations[nat].ideology, "fascist");
+  assert.deepStrictEqual([...g.diplomacy.treaties].map(t => t.b), [nat, nat, 0], "only the three historical donors send equipment");
+  advance(g, 989); // the two-state fixture has no movement graph, so the deadline resolves the war
+  assert.strictEqual(g.nations[0].ideology, "fascist");
+  assert.strictEqual(g.nations[0].states.length, 2);
+  assert.ok(!g.atWar(0) && !g.factionOf(0));
+
+  const human = run(false);
+  advance(human);
+  const { game: restored } = loadGame(human.serialize(), { map: spanishMap, states: spanishStates, starts: { "1936": july } });
+  assert.strictEqual(restored.player.tag, "SPR");
+  assert.strictEqual(restored.states[1].owner, nat);
+  advance(restored, 989);
+  assert.ok(war(restored, "SPR", "XSP"), "a human Spain fights the civil war without a scheduled defeat");
+}
 console.log("historical AI tests passed");

@@ -59,7 +59,7 @@
   // gets its name bent along the piece's long axis, sized to fit its length and thickness.
   // Each name is rendered once into a small sprite (pixel font, hard alpha) in map pixels.
   // labels: optional Map(nation id -> text) - a new government's name; falls back to the short name when it won't fit
-  function buildNames(owner, labels) {
+  function buildNames(owner, labels, nations = WM.nations) {
     const S = 4, w = Math.floor(W / S), h = Math.floor(H / S);
     const g = new Int16Array(w * h);
     for (let y = 0; y < h; y++)
@@ -89,7 +89,8 @@
       if (n < 90) continue; // too small for a readable name
       const own = labels && labels.get(id);
       // a long government name may use smaller letters; if it still won't fit, the short name
-      const short = WM.nations[id][0];
+      const short = nations[id]?.[0];
+      if (!short) continue;
       // too long: "Socialist Republic of Germany" -> "Socialist Germany" (its leading adjective + the short name)
       const first = own && own.split(" ")[0];
       const compact = first && /(ist|ian|ic|al|ese|ish|ary|ive)$/i.test(first) && !own.toLowerCase().startsWith(short.toLowerCase()) ? first + " " + short : null;
@@ -269,6 +270,7 @@
     let fontReady = !document.fonts;   // set once the pixel font has loaded
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
+    let campaignNations = WM.nations;
     let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], mapUnits = [], unitHits = [], mapWeather = [], mapRails = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let stateCentres = null; // state index -> [lon, lat], filled on first use
     const zoomHooks = []; // told when the zoom step changes (the campaign re-groups its counters)
@@ -283,7 +285,7 @@
     function toned(id) {
       let c = tonedCache.get(id);
       if (!c) {
-        const n = parseInt(((WM.nations[id] || [])[1] || "#888888").slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, grey = (r + g + b) / 3;
+        const n = parseInt((campaignNations[id]?.[1] || "#888888").slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, grey = (r + g + b) / 3;
         c = [r * 0.88 + grey * 0.12, g * 0.88 + grey * 0.12, b * 0.88 + grey * 0.12];
         tonedCache.set(id, c);
       }
@@ -571,7 +573,7 @@
     // curved country names: built once the pixel font is loaded, off the first paint's critical path
     const makeNames = () => {
       if (destroyed) return;
-      names = buildNames(owner, nameOverride);
+      names = buildNames(owner, nameOverride, campaignNations);
       force = true; draw();
     };
     (document.fonts ? document.fonts.load('16px "Press Start 2P"').catch(() => {}) : Promise.resolve())
@@ -1031,12 +1033,13 @@
       // same 2x2 grain, darkened for coast (0.55), country border (0.68), state line (0.72) and province
       // line (0.84). Borders follow the new owners; an old country border inside one owner becomes a
       // state line; province lines are read from the original tiles.
+      setCampaignNations(list) { campaignNations = list.map(n => [n.name, n.color]); tonedCache.clear(); areas = null; },
       setStateOwners(changes) {
         if (!stateGrid) return;
         if (!changes) { // a new campaign: the 1936 borders again
           if (!ownerPatches.size && !ownerDirty) return;
           ownerPatches = new Map(); ownerDirty = false; patchGen++; owner.set(decodeOwner()); colourOverride.clear(); nameOverride.clear(); tonedCache.clear();
-          centreCache.clear(); areas = null; names = buildNames(owner, nameOverride); force = true; draw(); return;
+          centreCache.clear(); areas = null; names = buildNames(owner, nameOverride, campaignNations); force = true; draw(); return;
         }
         if (!changes.length) return;
         repaintOwners(stateGrid, stateShift, changes);
@@ -1104,7 +1107,7 @@
         centreCache.clear(); areas = null;
         // country names re-flow over the new borders a little later, once for many changes (it scans the world)
         if (!namesTimer) namesTimer = setTimeout(() => {
-          const run = () => { namesTimer = 0; if (destroyed) return; names = buildNames(owner, nameOverride); requestDraw(); };
+          const run = () => { namesTimer = 0; if (destroyed) return; names = buildNames(owner, nameOverride, campaignNations); requestDraw(); };
           if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 3000 }); else run();
         }, 4000);
         force = true; draw();
@@ -1142,7 +1145,7 @@
           if (to !== undefined) owner[k] = to;
         }
         centreCache.clear(); areas = null;
-        names = buildNames(owner, nameOverride);
+        names = buildNames(owner, nameOverride, campaignNations);
         repaintRegion(px0, py0, pw, ph, -1);
         force = true; draw();
       }
@@ -1151,7 +1154,7 @@
       // A government change renames the country on the map (null = its own name again)
       setNationLabel(id, text) {
         if (text) nameOverride.set(id, text); else if (!nameOverride.delete(id)) return;
-        names = buildNames(owner, nameOverride);
+        names = buildNames(owner, nameOverride, campaignNations);
         force = true; draw();
       },
       // A government change: the nation's land in a new colour (null = its own again), repainted like annexed land
@@ -1224,7 +1227,7 @@
         panTarget = null; glide.vx = vxCss; glide.vy = vyCss; wake();
       },
       zoomLimits() { return { min: ZOOM_STEPS[0], max: ZOOM_STEPS[ZOOM_STEPS.length - 1], now: zoom }; },
-      areaOf(id) { if (!areas) { areas = new Uint32Array(WM.nations.length); for (const o of owner) if (o >= 0) areas[o]++; } return Math.round((areas[id] || 0) * (3 / PX_PER_DEG) ** 2); }, // in 3 px/deg units (stats were calibrated there)
+      areaOf(id) { if (!areas) { areas = new Uint32Array(campaignNations.length); for (const o of owner) if (o >= 0) areas[o]++; } return Math.round((areas[id] || 0) * (3 / PX_PER_DEG) ** 2); }, // in 3 px/deg units (stats were calibrated there)
       nationIndex(name) { return WM.nations.findIndex(n => n[0] === name); },
       destroy() {
         if (rafId) cancelAnimationFrame(rafId);
