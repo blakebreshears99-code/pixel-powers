@@ -506,8 +506,8 @@
     }
 
     // ---- other governments notice your laws: rearming worries some and pleases others ----
-    const RISE = { conscription: ["extensive", "service"], economy: ["partial", "war", "total"], trade: ["closed"] };
-    const FALL = { conscription: ["volunteer"], economy: ["civilian"] };
+    const RISE = { conscription: ["extensive", "service", "adults", "scraping"], economy: ["partial", "war", "total"], trade: ["closed"] };
+    const FALL = { conscription: ["volunteer", "disarmed"], economy: ["civilian"] };
     function lawChanged(n, cat, law) {
       if (!law || n.id !== playerId()) return;
       const up = (RISE[cat] || []).includes(law.key), down = (FALL[cat] || []).includes(law.key);

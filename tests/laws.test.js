@@ -29,6 +29,19 @@ assert.ok(Math.abs(civ.buildSpeed(0).civ - 1.15) < 1e-9 && Math.abs(civ.buildSpe
 const back = loadGame(g.serialize(), { map, states: states.map(s => ({ ...s })), starts: { 1936: START }, focusData: { trees: {}, ai: {}, spirits: {} } }).game;
 assert.strictEqual(back.player.laws.economy, "total");
 assert.strictEqual(back.effects.totals.milOutput, g.effects.totals.milOutput, "law effects restored with the save");
+// HOI4's seven drafts: the higher ones need a war (and war support, or lost ground) and cost the works and the depots
+assert.deepStrictEqual(LAWS.conscription.laws.map(l => l.key), ["disarmed", "volunteer", "limited", "extensive", "service", "adults", "scraping"]);
+assert.deepStrictEqual(LAWS.conscription.laws.map(l => l.rate), [0.01, 0.015, 0.025, 0.05, 0.1, 0.2, 0.25], "HOI4's shares");
+{
+  const p = fresh(); p.player.politicalPower = 999;
+  assert.match(p.canSetLaw("conscription", "service"), /war/, "Service by Requirement needs a war (war support 30%)");
+  assert.match(p.canSetLaw("conscription", "adults"), /war/);
+  p.doAction({ type: "war", target: "POL" }, { root: 0 });
+  assert.strictEqual(p.canSetLaw("conscription", "service"), null, "at war it can be called");
+  assert.match(p.canSetLaw("conscription", "scraping") || "", /war support above 85%|quarter/, "scraping the barrel: only when desperate");
+  assert.ok(p.setLaw("conscription", "service").ok);
+  assert.ok(p.effects.totals.milOutput < 0 && p.effects.totals.trainingTime > 0, "the works lose skilled men; training is longer");
+}
 // computer nations mobilise over time (Poland, non-aligned: rearms 1939)
 const ai = fresh();
 for (let d = 0; d < 365 * 4; d++) ai.clock.advanceHours(24);

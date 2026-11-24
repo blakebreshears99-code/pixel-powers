@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   // civBuild / milBuild: construction speed of civil / military factories (economy laws)
-  const KEYS = ["civOutput", "milOutput", "manpowerRate", "ppPerDay", "stability", "researchSpeed", "civBuild", "milBuild", "popGrowth"];
+  const KEYS = ["civOutput", "milOutput", "manpowerRate", "ppPerDay", "stability", "researchSpeed", "civBuild", "milBuild", "popGrowth", "trainingTime"];
 
   function collect(sources) {
     const totals = Object.fromEntries(KEYS.map(k => [k, 0]));

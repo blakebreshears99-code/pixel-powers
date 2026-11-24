@@ -77,7 +77,7 @@
 
   // ---------------------------------------------------------------------------------------------
   function createArmy(ctx) {
-    const { nations, states, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, clock, capitalOf, refresh } = ctx;
+    const { trainingFactor, nations, states, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, clock, capitalOf, refresh } = ctx;
     let rng = mulberry32((ctx.seed || 1) ^ 0x5eed1936);
     const divisions = [];              // every division in the world
     let nextId = 1;
@@ -367,7 +367,7 @@
     }
     function recruit(nId, tpl, stateIndex) {
       const r = canRecruit(nId, tpl, stateIndex); if (!r.ok) return r;
-      const d = makeDivision(nId, tpl, mainOf(stateIndex), { train: TRAIN_DAYS, org: 0 });
+      const d = makeDivision(nId, tpl, mainOf(stateIndex), { train: Math.round(TRAIN_DAYS * (trainingFactor ? trainingFactor(nId) : 1)), org: 0 }); // hurried or slow drafts train longer
       d.deployTo = stateIndex; // trains "in the depots" (off the map) and deploys there when ready
       return { ok: true, division: d };
     }

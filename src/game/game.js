@@ -34,7 +34,7 @@
   const SPEEDS = [0, 6, 24, 48, 96, 192]; // game hours per real second: 1x, 4x, 8x, 16x, 32x
   const TURBO = 99; // secret testing speed (shift-click 32x): uncapped
   // share of the population that can be recruited, by conscription law
-  const CONSCRIPTION = { volunteer: 0.015, limited: 0.025, extensive: 0.05, service: 0.08 };
+  const CONSCRIPTION = { disarmed: 0.01, volunteer: 0.015, limited: 0.025, extensive: 0.05, service: 0.1, adults: 0.2, scraping: 0.25 };
   const PP_PER_DAY = 2, PP_CAP = 999;
   // share of civil factories busy making consumer goods, by economy law (HOI4's values)
   // HOI4's five difficulties. The bonuses go to the player (easier) or to every computer nation (harder);
@@ -66,10 +66,14 @@
   // factories making consumer goods (economy). Names and effects are data, so they can be retuned freely.
   const LAWS = {
     conscription: { name: "Conscription", laws: [
-      { icon: "l-volunteer", key: "volunteer", name: "Volunteer Army", cost: 0, rate: 0.015, modifiers: { civOutput: 0.05, stability: 0.05 }, text: "Only those who sign up serve. Workers stay at the bench and nobody complains." },
-      { icon: "l-limited", key: "limited", name: "Limited Draft", cost: 100, rate: 0.025, modifiers: { civOutput: 0.02 }, text: "Young men are called up by lot for short terms." },
-      { icon: "l-extensive", key: "extensive", name: "Extensive Draft", cost: 150, rate: 0.05, modifiers: { civOutput: -0.05, stability: -0.03 }, text: "Most men of military age serve. Workshops feel the loss." },
-      { icon: "l-service", key: "service", name: "Universal Service", cost: 200, rate: 0.08, modifiers: { civOutput: -0.1, stability: -0.08 }, text: "Every able man is liable for service, for as long as needed. Five times the soldiers of a volunteer army." },
+      // HOI4's mobilization laws (common/ideas/_manpower.txt): share recruitable, and what calling men up costs the works
+      { icon: "l-disarmed", key: "disarmed", name: "Disarmed Nation", cost: 150, rate: 0.01, modifiers: {}, text: "A token force, as a treaty or a pacifist parliament allows." },
+      { icon: "l-volunteer", key: "volunteer", name: "Volunteer Only", cost: 0, rate: 0.015, modifiers: {}, text: "Only those who sign up serve." },
+      { icon: "l-limited", key: "limited", name: "Limited Conscription", cost: 150, rate: 0.025, modifiers: {}, text: "Young men are called up by lot for short terms. Needs war support above 10%." },
+      { icon: "l-extensive", key: "extensive", name: "Extensive Conscription", cost: 150, rate: 0.05, modifiers: { trainingTime: 0.1 }, text: "Most men of military age serve; training is hurried. Needs war, or war support above 20%." },
+      { icon: "l-service", key: "service", name: "Service by Requirement", cost: 150, rate: 0.1, modifiers: { civOutput: -0.1, milOutput: -0.1, civBuild: -0.1, milBuild: -0.1, trainingTime: 0.2 }, text: "Every man the army needs is called, skilled workers too. Needs war, or war support above 60%." },
+      { icon: "l-adults", key: "adults", name: "All Adults Serve", cost: 150, rate: 0.2, modifiers: { civOutput: -0.3, milOutput: -0.3, civBuild: -0.3, milBuild: -0.3, trainingTime: 0.3 }, text: "Men and women, young and old: the factories empty into the depots. Needs war, and war support above 70% or enemy troops on our soil." },
+      { icon: "l-scraping", key: "scraping", name: "Scraping the Barrel", cost: 150, rate: 0.25, modifiers: { civOutput: -0.4, milOutput: -0.4, civBuild: -0.4, milBuild: -0.4, trainingTime: 0.5 }, text: "Boys and old men with a week's drill. Needs war, and war support above 85% or a quarter of the country lost." },
     ] },
     economy: { name: "Economy", laws: [
       { icon: "l-civilian", key: "civilian", name: "Civilian Economy", cost: 0, consumer: 0.35, modifiers: { civBuild: 0.15, milBuild: -0.5, milOutput: -0.1, stability: 0.05 }, text: "Shops come first. A third of industry makes goods for homes; arms plants wait." },
@@ -960,6 +964,21 @@
       if (!law) return "Unknown law";
       if (n.laws[cat] === key) return "Already in force";
       if (n.politicalPower < law.cost) return "Needs " + law.cost + " political power (you have " + Math.floor(n.politicalPower) + ")";
+      return cat === "conscription" ? draftBar(key, who) : null;
+    }
+    // HOI4's bars to the higher drafts: war, war support (the nation's own, +20% while it fights), or losing ground
+    const warSupportOf = who => (nations[who].warSupport ?? 0.3) + (atWar(who) ? 0.2 : 0);
+    function groundLost(who) {
+      const own = nations[who].states; if (!own.length || !army) return 0;
+      return own.filter(s => army.ctrlOf(s.index) !== who).length / own.length;
+    }
+    function draftBar(key, who) {
+      const war = atWar(who), ws = warSupportOf(who), pct = Math.round(ws * 100) + "%";
+      if (key === "limited" && ws <= 0.1) return "Needs war support above 10% (" + pct + ")";
+      if (key === "extensive" && !war && ws <= 0.2) return "Needs a war, or war support above 20% (" + pct + ")";
+      if (key === "service" && !war && ws <= 0.6) return "Needs a war, or war support above 60% (" + pct + ")";
+      if (key === "adults" && !(war && (ws > 0.7 || groundLost(who) > 0))) return "Needs a war, and war support above 70% or enemy troops on our soil";
+      if (key === "scraping" && !(war && (ws > 0.85 || groundLost(who) > 0.25))) return "Needs a war, and war support above 85% or a quarter of the country lost";
       return null;
     }
     function setLaw(cat, key, who = game.player.id) {
@@ -980,7 +999,13 @@
       if (atWar(who)) { t.economy = t.economy === "total" ? "total" : "war"; t.conscription = t.conscription === "service" ? "service" : "extensive"; }
       // a long war that has used up the draft: every able man is called (without it Germany's army bled out by 1944)
       // (and once called, they stay called while the war lasts)
-      if (atWar(who) && army && (n.laws.conscription === "service" || (n.laws.conscription === "extensive" && army.manpowerFree(who) < 0.1 * resources(who).manpower))) t.conscription = "service";
+      // further, one law at a time and only while the depots are empty: All Adults Serve, then Scraping the Barrel
+      if (atWar(who) && army) {
+        const DRAFT = ["extensive", "service", "adults", "scraping"], at = DRAFT.indexOf(n.laws.conscription);
+        const dry = army.manpowerFree(who) < 0.1 * resources(who).manpower;
+        if (at >= 1) t.conscription = n.laws.conscription; // once called, they stay called while the war lasts
+        if (at >= 0 && at < DRAFT.length - 1 && dry) t.conscription = DRAFT[at + 1];
+      }
       // Historical AI: no faster mobilisation than the real country managed (HOI4's 1939 laws), until its date
       if (history.length) for (const cap of (start.lawCaps || {})[n.tag] || []) {
         if (dateKey(clock.now()) >= cap.until) continue;
@@ -1079,7 +1104,7 @@
       };
     }
     let occ = null; // occupation.js, below
-    const army = Army ? Army.createArmy({ nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock, holdFront, offensive,
+    const army = Army ? Army.createArmy({ trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock, holdFront, offensive,
       capitalOf, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: frenchArmistice, canSurrender }) : null;
     if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }
 
