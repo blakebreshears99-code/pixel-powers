@@ -277,6 +277,27 @@
     let provGrid = null, provShift = 1, provLand = 65535, provBox = null, namesTimer = 0; // campaign: per-pixel provinces (the armies' map)
     // land that changed hands: one repainted patch canvas per map tile (reused, so it never piles up), drawn over the tiles
     let ownerPatches = new Map(), ownerDirty = false, patchGen = 0, owner0 = null, patchDraw = 0;
+    // who holds each land province now (the campaign's armies): every pixel of land in a repainted area takes its
+    // province's holder, so no speck of an old owner is left where the 1936 art and the province grid disagree
+    let provOwnerFn = null;
+    function claimRegion(px0, py0, pw, ph) {
+      if (!provOwnerFn || !provGrid) return;
+      if (!owner0) owner0 = decodeOwner();
+      const sh = provShift, gw = W >> sh, gh = H >> sh;
+      const held = new Map(), ownerOf = v => { let o = held.get(v); if (o === undefined) { o = provOwnerFn(v); held.set(v, o); } return o; };
+      for (let y = 0; y < ph; y++) {
+        const yy = y + py0, gy = yy >> sh;
+        for (let x = 0; x < pw; x++) {
+          const xx = x + px0, k = yy * W + xx;
+          if (owner0[k] < 0 || owner[k] < 0) continue; // sea and lakes stay
+          const gx = xx >> sh;
+          const v = provGrid[gy * gw + gx];
+          if (!v || v > provLand) continue; // a coastal cell counted as sea: left as it is
+          const o = ownerOf(v);
+          if (o >= 0) owner[k] = o;
+        }
+      }
+    }
     const requestDraw = () => { if (!patchDraw && !destroyed) patchDraw = requestAnimationFrame(() => { patchDraw = 0; force = true; draw(); }); };
     // the map painter's land shading (tools/build_worldmap.py K_*): kept in step so repainted land matches
     const PAINT_K = { coast: 0.55, border: 0.6, state: 0.74, province: 0.9 };
@@ -1064,6 +1085,10 @@
         return true;
       },
       hasProvinces() { return !!provGrid; },
+      // fn(province) -> the nation holding it now (or -1): pixels of land that changes hands follow it
+      setOwnerSource(fn) { provOwnerFn = fn || null; },
+      // for tests: the per-pixel owners and the province grid
+      debugOwners() { return { owner, W, H, provGrid, provShift, provLand }; },
       // 1-based LAND province under a screen point, or 0 (sea provinces are for the navies, later)
       provinceAt(clientX, clientY) {
         if (!provGrid) return 0;
@@ -1102,6 +1127,7 @@
               owner[k] = n;
             }
           }
+          claimRegion(px0, py0, pw, ph);
           repaintRegion(px0, py0, pw, ph, -1);
         }
         centreCache.clear(); areas = null;
@@ -1144,6 +1170,7 @@
           const k = (y + py0) * W + x + px0, to = gone.get(owner[k]);
           if (to !== undefined) owner[k] = to;
         }
+        claimRegion(px0, py0, pw, ph);
         centreCache.clear(); areas = null;
         names = buildNames(owner, nameOverride, campaignNations);
         repaintRegion(px0, py0, pw, ph, -1);

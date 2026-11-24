@@ -50,7 +50,7 @@
   async function begin(nationId, difficulty = "regular", custom = null, historicalAI = true) {
     let ws;
     try { ws = await loadStates(); } catch (e) { console.error(e); app.toast("State data failed to load - reload and try again."); return; }
-    map.loadStates(ws); map.loadProvinces(ws.provinces);
+    map.loadStates(ws); map.loadProvinces(ws.provinces); map.setOwnerSource(v => (game && game.army ? game.army.provCtrl(v) ?? -1 : -1)); // land pixels follow who holds them
     const start = (window.PP_STARTS || {})["1936"];
     setup(window.PPGame.createGame({ map: WM, states: ws.states, world: ws, start, player: nationId, estimate: app.estimate, difficulty, custom, historicalAI }));
     slot = -1;
@@ -1141,7 +1141,7 @@
     try { ws = await loadStates(); } catch (e) { app.toast("State data failed to load - reload and try again."); return; }
     try {
       const { game: g } = window.PPGame.loadGame(s.text, { map: WM, states: ws.states, world: ws, starts: window.PP_STARTS || {}, estimate: app.estimate });
-      map.loadStates(ws); map.loadProvinces(ws.provinces);
+      map.loadStates(ws); map.loadProvinces(ws.provinces); map.setOwnerSource(v => (game && game.army ? game.army.provCtrl(v) ?? -1 : -1)); // land pixels follow who holds them
       setup(g);
       slot = i;
       app.show("campaign");
@@ -2179,7 +2179,7 @@
     canvas.style.cursor = "";
   };
 
-  window.PPCampaign = { begin, loadSlot, save: saveNow, get game() { return game; } };
+  window.PPCampaign = { begin, loadSlot, save: saveNow, get game() { return game; }, get map() { return map; } };
 
   // ---------- refresh: carry on where you were ----------
   // closing or reloading the page files the campaign quietly and notes its slot for this tab;
