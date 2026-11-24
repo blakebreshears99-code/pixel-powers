@@ -100,6 +100,8 @@
       { from: 19390901, until: 19391020, actor: "GER", targets: ["POL"], power: 2.15 },
       { from: 19400510, until: 19400831, actor: "GER", targets: ["HOL", "BEL", "LUX", "FRA"], power: 4,
         goals: [["Ile de France", "Val-de-Marne"], ["Normandy", "Calvados"]] },
+      // the British Expeditionary Force fought beside the French, and was driven out with them (Dunkirk)
+      { from: 19400510, until: 19400625, actor: "GER", targets: ["ENG"], power: 4 },
       { from: 19410622, until: 19411115, actor: "GER", targets: ["SOV"], power: 3.6,
         goals: [["Minsk"], ["Smolensk"], ["Kaluga"]] },
       { from: 19410622, until: 19411205, actor: "SOV", targets: ["GER"], power: 0.45 },

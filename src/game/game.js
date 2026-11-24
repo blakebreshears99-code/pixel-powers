@@ -820,6 +820,22 @@
       const rule = historicalSurrender(n);
       return !rule || today >= rule.from;
     }
+    // 13 June 1940: with the Germans at the gates, Paris is declared an open city and they march in unopposed the next
+    // day (only when both are the computer's, as the rest of history; the armistice still waits for 22 June)
+    let parisOpened = !!(save && save.paris);
+    function parisOpenCity(today) {
+      if (parisOpened || today < 19400613 || today > 19400701) return;
+      const fra = tagged("FRA"), ger = tagged("GER");
+      if (!alive(fra) || !alive(ger) || !computer(fra.id) || !computer(ger.id) || !atWarWith(fra.id, ger.id)) return;
+      const paris = army.mainOf(capitalOf(fra.id)), G = army.graph;
+      if (!paris || army.provCtrl(paris) !== fra.id || !G || !G.dist) return;
+      const near = army.divisions.filter(d => d.owner === ger.id && !d.train && G.dist(paris, d.prov) <= 150).sort((a, b) => G.dist(paris, a.prov) - G.dist(paris, b.prov))[0];
+      if (!near) return;
+      parisOpened = true;
+      army.occupyProv(paris, ger.id);
+      near.path = []; near.attack = 0; army.place(near, paris); // a garrison marches in
+      announce({ type: "history", id: "paris_open_city", actor: ger.id, target: fra.id, text: "Paris is declared an open city - German troops enter without a fight" });
+    }
     function runHistoricalSurrenders(today) {
       const sides = spanishSides();
       if (today >= 19390401 && sides.length && sides.every(n => computer(n.id))) army.capitulate(sides[0].id);
@@ -1014,10 +1030,11 @@
     }
     function frenchArmistice(id, lost) {
       const n = nations[id];
-      if (!history.length || n.tag !== "FRA" || !computer(id) || lost < 0.22 || dateKey(clock.now()) < 19400622) return null;
+      // (once Paris has fallen, less is enough: the government had given up the capital)
+      if (!history.length || n.tag !== "FRA" || !computer(id) || lost < (parisOpened ? 0.15 : 0.22) || dateKey(clock.now()) < 19400622) return null;
       const ger = tagged("GER");
       if (!alive(ger) || !computer(ger.id) || !atWarWith(id, ger.id) ||
-          army.provCtrl(army.mainOf(capitalOf(id))) !== ger.id) return null;
+          (army.provCtrl(army.mainOf(capitalOf(id))) !== ger.id && !parisOpened)) return null;
       return () => {
         // In the armistice the northern and Atlantic occupation zones are ceded, even where
         // individual garrisons had not yet surrendered. Normandy then remains a valid landing target.
@@ -1376,6 +1393,7 @@
         const today = dateKey(date);
         runHistoricalLandings(today);
         runHistoricalSurrenders(today);
+        parisOpenCity(today);
       }
       for (const n of nations) {
         if (ai && (n !== game.player || aiPlayer)) ai.day(n.id, date);
@@ -1460,7 +1478,7 @@
       toSave() {
         if (army) army.dropCaches(); // see army.dropCaches: the game after a save plays on as its loaded copy would
         return {
-          start: start.id, mapId, difficulty, historicalAI, historyDone: [...historyDone], seed, aiPlayer: aiPlayer ? 1 : 0, rolls: [eventRoll, exileRoll, letterRoll], custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
+          start: start.id, mapId, difficulty, historicalAI, historyDone: [...historyDone], seed, aiPlayer: aiPlayer ? 1 : 0, rolls: [eventRoll, exileRoll, letterRoll], paris: parisOpened ? 1 : 0, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
