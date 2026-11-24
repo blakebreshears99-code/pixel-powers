@@ -48,3 +48,24 @@ for (let day = 0; day < 10; day++) legacy.clock.advanceHours(24);
 assert.ok(legacy.army.divisions.length > 0);
 
 console.log('saveload tests passed');
+
+// a peace conference saved half-way loads at the same turn, with the same demands standing
+{
+  const tags = make({ seed: 1 }).nations.map(n => n.tag), GER = tags.indexOf('GER'), POL = tags.indexOf('POL'), SOV = tags.indexOf('SOV');
+  const g = make({ seed: 1, player: GER, aiPlayer: false });
+  g.doAction({ type: 'war', target: 'POL' }, { root: GER });
+  g.doAction({ type: 'war', target: 'POL' }, { root: SOV });
+  const pol = g.nations[POL].states.map(s => s.index);
+  pol.forEach((i, k) => g.army.occupy(i, k % 2 ? SOV : GER));
+  g.army.capitulate(POL);
+  assert.ok(g.conference, 'a conference');
+  assert.ok(g.peaceSubmit([{ state: pol[0], type: 'take' }]).ok);
+  g.peaceTurn();
+  const h = load(g), c = g.conference.peace, d = h.conference && h.conference.peace;
+  assert.ok(d, 'the conference survives the save');
+  assert.strictEqual(d.turn, c.turn);
+  assert.deepStrictEqual(d.results(), c.results());
+  assert.deepStrictEqual(d.victors.map(v => [v.id, v.wallet]), c.victors.map(v => [v.id, v.wallet]));
+  assert.ok(h.peaceLeave().ok && !h.conference, 'and can be finished');
+  console.log('saveload conference test passed');
+}

@@ -706,8 +706,8 @@
       // the air war above: the side holding the sky fights better, dive bombers add hits (anti-air blunts them)
       const sky = air && air.battle(i, att[0].owner, def[0].owner, def.reduce((a, d) => a + stats(d).air, 0), att.reduce((a, d) => a + stats(d).air, 0));
       if (sky) { hitsOnD = hitsOnD * sky.att + sky.casOnDef; hitsOnA = hitsOnA * sky.def + sky.casOnAtt; b.sky = sky; }
-      hurt(def, hitsOnD, A.pierce >= D.armour ? 1 : 0.5);
-      hurt(att, hitsOnA, D.pierce >= A.armour ? 1 : 0.5);
+      hurt(def, hitsOnD, A.pierce >= D.armour ? 1 : 0.5, att);
+      hurt(att, hitsOnA, D.pierce >= A.armour ? 1 : 0.5, def);
       // Reserves can replace losses, but still suffer disruption when the line comes under pressure.
       if (hitsOnD > hitsOnA) {
         const line = new Set(def);
@@ -731,14 +731,18 @@
       for (const d of att) { const r = G.river(d.prov, i); if (r < worst) worst = r; }
       return worst === 2 ? 0.6 : worst === 1 ? 0.8 : 1;
     }
-    function hurt(list, hits, armourK) {
+    // the men each nation has put out of the fight, by whom: [killer * 4096 + victim] -> men (a victor's share of a peace)
+    const dealt = new Map();
+    function hurt(list, hits, armourK, by = []) {
       const w = list.reduce((a, d) => a + stats(d).width, 0) || 1;
+      const bw = by.reduce((a, d) => a + stats(d).width, 0) || 1;
       for (const d of list) {
         const share = stats(d).width / w, T = TPL[d.tpl];
         d.org = Math.max(0, d.org - hits * K_ORG * armourK * share);
         const hp = hits * K_HP * armourK * share, frac = Math.min(1, hp / T.hp);
         const deadMen = Math.min(d.men, frac * T.men);
         d.men -= deadMen; lost[d.owner] += deadMen;
+        for (const x of by) { const k = x.owner * 4096 + d.owner; dealt.set(k, (dealt.get(k) || 0) + deadMen * stats(x).width / bw); }
         for (const held of Object.values(d.eq)) for (const id of Object.keys(held)) held[id] = Math.max(0, held[id] * (1 - frac * 0.6)); // some equipment is lost with them
         touch(d);
       }
@@ -875,8 +879,8 @@
       for (const s of back) recount(s);
       fire("capitulate", nId, leader);
       // conquered land is not core: its factories and people work for the new owner only in part (see resources)
-      // a peace conference: only what the victors actually hold changes hands now; the rest waits for the terms
-      for (const [c, all] of byOcc) { const list = plan && plan.conference ? all.filter(s => sctrl[s.index] === c) : all; if (!list.length) continue; for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) { for (const p of provsOf(s.index)) setCtrl(p, c); sctrl[s.index] = c; } }
+      // a peace conference: nothing changes hands now; every state waits for the terms
+      for (const [c, all] of byOcc) { const list = plan && plan.conference ? [] : all; if (!list.length) continue; for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) { for (const p of provsOf(s.index)) setCtrl(p, c); sctrl[s.index] = c; } }
       reconcileEnclaves(nId, foes, (a, b) => sidesAgainst(a, nId).some(side => side.has(b)));
       ctx.removeFromWars(nId);
       warMemo?.clear();
@@ -1236,7 +1240,7 @@
         next: nextId, rng: rng.state(), ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost],
         divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, d.men, d.org, d.train, d.retreat || 0, d.path, d.prog, d.name,
           Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0]),
-        battles: [...battles].map(([i, b]) => [i, b]), landed: [...lastLanding],
+        battles: [...battles].map(([i, b]) => [i, b]), landed: [...lastLanding], dealt: [...dealt],
       };
     }
     function load(s) {
@@ -1266,6 +1270,7 @@
       if (s.rng) rng.state(s.rng);
       if (same) for (const [i, b] of s.battles || []) battles.set(i, b);
       lastLanding.clear(); for (const [n, day] of s.landed || []) lastLanding.set(n, day);
+      dealt.clear(); for (const [k, v] of s.dealt || []) dealt.set(k, v);
     }
 
     return {
@@ -1284,7 +1289,7 @@
       bindOccupation(o) { occupation = o; },
       beginTick() { warMemo = new Map(); }, endTick() { warMemo = null; },
       logistics,
-      toSave, load, dropCaches,
+      toSave, load, dropCaches, kills: (by, of) => dealt.get(by * 4096 + of) || 0,
       setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = o; supplyCache.clear(); ctrlVer++; },
     };
   }

@@ -18,6 +18,7 @@
   const Air = node ? require("./air.js") : root.PPAir;
   const Weather = node ? require("./weather.js") : root.PPWeather;
   const Occupation = node ? require("./occupation.js") : root.PPOccupation;
+  const Peace = node ? require("./peace.js") : root.PPPeace;
   const Graph = node ? require("./graph.js") : root.PPGraph;
   const OOB = node ? { "1936": require("./oob1936.js") } : root.PP_OOB;
   const Diplomacy = node ? require("./diplomacy.js") : root.PPDiplomacy;
@@ -1038,8 +1039,12 @@
     if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }
 
     // ---- a nation beaten: governments in exile, and a peace conference when the player is among the victors ----
-    let conference = null; // { loser, foes, leader, share, states: [index] } waiting for the player's terms
+    // conference: { loser, foes, coalitions, leader, host, former, cap, victors, points, states, peace (peace.js) }
+    let conference = null;
     const stateWorth = s => 5 + (s.civ || 0) * 3 + (s.mil || 0) * 4 + (s.dock || 0) * 3 + (s.vp || []).reduce((a, [, v]) => a + v, 0) * 0.5;
+    // a state's worth at the peace table, as HOI4 counts it: 10, its people, its kind of land, its buildings
+    const LAND_VALUE = { wasteland: 0, enclave: 0, tiny_island: 0, small_island: 4, pastoral: 4, rural: 8, town: 16, large_town: 20, city: 24, large_city: 32, metropolis: 40, megalopolis: 48 };
+    const peaceValue = s => Math.round(10 + (s.manpower || 0) / 1e5 + (LAND_VALUE[s.category] ?? 8) + 5 * (s.civ || 0) + 8 * (s.mil || 0) + 5 * (s.dock || 0) + (s.infra || 0));
     function beforeCapitulation(nId, foes, byOcc, leader) {
       const n = nations[nId], cap = capitalOf(nId);
       if (spanishSides().some(x => x.id === nId) && ["SPR", "XSP"].includes(nations[leader].tag))
@@ -1051,14 +1056,15 @@
       const meet = !aiPlayer && foes.has(player) && nId !== player;
       const settlement = !meet && history.length && computer(nId) && historicalSettlement(n, foes);
       if (meet) {
-        // the player's share of the victory: how much of the beaten nation's worth its armies took
-        let mine = 0, all = 0; for (const [c, list] of byOcc) for (const s of list) { if (army.ctrlOf(s.index) !== c) continue; const w = stateWorth(s); all += w; if (c === player) mine += w; }
-        const share = Math.max(0.2, Math.min(1, all ? mine / all : 0.2));
+        if (conference) peaceLeave(); // one table at a time: the earlier peace is signed as it stands
+        // war participation (HOI4): the land each victor holds of the beaten nation, and the soldiers it put out of the fight
+        const victors = [...foes].filter(x => nations[x].states.length);
+        const points = victors.map(v => n.states.reduce((a, s) => a + (army.ctrlOf(s.index) === v ? 4 * (0.2 * peaceValue(s) + 1) : 0), 0) + army.kills(v, nId) / 1000 * 0.5);
         const coalitions = wars.flatMap(w => w.attackers.has(nId) ? [[...w.defenders]] : w.defenders.has(nId) ? [[...w.attackers]] : []);
-        conference = { loser: nId, foes: [...foes], coalitions, leader, share, host, former, cap };
+        conference = { loser: nId, foes: [...foes], coalitions, leader, host, former, cap, victors, points };
       }
       return { conference: meet, after: () => {
-        if (meet) { conference.states = n.states.map(s => s.index); conference.budget = Math.round(conference.share * conference.states.reduce((a, i) => a + stateWorth(stateList[i - 1]), 0)); announce({ type: "conference", actor: player, target: nId, text: "Peace conference: the terms for " + n.name }); }
+        if (meet) { openConference(conference); announce({ type: "conference", actor: player, target: nId, text: "Peace conference: the terms for " + n.name }); }
         else if (settlement) settlement();
         else if (host >= 0 && !n.states.length) { n.exile = { host, states: former, cap }; announce({ type: "exile", actor: nId, target: host, text: "The " + n.name + " government flees to " + nations[host].name + " and fights on in exile" }); }
       } };
@@ -1128,23 +1134,133 @@
       for (const id of new Set([loser.id, ...moved.keys()])) if (alive(nations[id])) { refreshEffects(id); aiProduction(id); }
       announce({ type: "history", id: "settlement_" + loser.tag, actor: loser.id, text: "The peace settlement sets new borders after " + loser.name + "'s surrender" });
     }
-    // the player's terms: states to take (within the budget), whether the rump becomes our subject
+    // the table: every state the beaten nation still owns; prices and wants per victor (see peace.js)
+    function openConference(c, save = null) {
+      c.states = c.states || nations[c.loser].states.map(s => s.index);
+      c.hops = new Map();
+      c.peace = Peace.createConference({ loser: c.loser, victors: c.victors.map((id, k) => ({ id, points: c.points[k] })), states: c.states,
+        value: i => peaceValue(stateList[i - 1]), cost: (v, i, type) => peaceCost(c, v, i, type), want: (v, i) => peaceWant(c, v, i), prefer: (v, i) => peacePrefer(c, v, i), save });
+    }
+    // how many states away a victor's own land (or what its armies hold) is - HOI4's "influence"
+    function peaceHops(c, v, i, own = false) {
+      const key = own ? -1 - v : v; // own: from its own land only, not what its armies hold
+      if (!c.hops.has(key)) {
+        const d = new Map(), q = [];
+        for (const s of stateList) if (s.owner === v || (!own && army && army.ctrlOf(s.index) === v)) { d.set(s.index, 0); q.push(s.index); }
+        for (let k = 0; k < q.length; k++) { const x = q[k], h = d.get(x); if (h >= 4) continue; for (const y of (graph && graph.adj[x]) || []) if (!d.has(y)) { d.set(y, h + 1); q.push(y); } }
+        c.hops.set(key, d);
+      }
+      return c.hops.get(key).get(i) ?? 9;
+    }
+    // whose home a state is: its core nation, or the beaten nation's own
+    const coreNation = (c, s) => (s.core >= 0 ? s.core : c.loser);
+    const isMajor = id => !!nations[id] && MAJOR_TAGS.has(nations[id].tag);
+    // a demand's price before the conference's own surcharges (HOI4's static modifiers, simplified)
+    function peaceCost(c, v, i, type) {
+      const s = stateList[i - 1]; if (!s || s.owner !== c.loser) return null;
+      const core = coreNation(c, s);
+      let k = 1;
+      if (type === "liberate") {
+        if (core === c.loser || core === v || !nations[core]) return null;
+        if (c.victors.some(x => atWarWith(core, x))) return null; // not for the beaten side's friends
+        k *= 0.9;
+      } else if (type === "puppet") {
+        if (core !== c.loser) return null; // a subject is made of the beaten nation's own land
+      } else if (core === v) k *= 0.25;      // our own people
+      else if (c.victors.includes(core)) k *= 3; // an ally's home: dear
+      else if (claims.get(v)?.has(i)) k *= 0.9;
+      if (army && army.ctrlOf(i) === v) k *= 0.95;
+      if (isMajor(c.loser)) k *= 0.8;
+      const h = peaceHops(c, v, i);
+      k *= h <= 1 ? 0.8 : h === 2 ? 0.9 : h === 3 ? 1 : h === 4 ? 1.1 : 1.2;
+      return peaceValue(s) * k;
+    }
+    // what a computer victor asks for: its own people, a friend's freed land, its claims, what its armies hold, then nearby
+    function peaceWant(c, v, i) {
+      const s = stateList[i - 1], core = coreNation(c, s);
+      if (core === v) return 4;
+      if (claims.get(v)?.has(i)) return 3;
+      if (core !== c.loser && nations[core] && (allies(v).has(core) || nations[core].exile)) return 2.5;
+      if (army && army.ctrlOf(i) === v) return 2;
+      const h = peaceHops(c, v, i);
+      return h <= 1 ? 1.5 : h <= 3 ? 0.8 : isMajor(v) ? 0.3 : 0;
+    }
+    function peacePrefer(c, v, i) {
+      const s = stateList[i - 1], core = coreNation(c, s);
+      if (core !== c.loser && core !== v && nations[core] && (allies(v).has(core) || nations[core].exile)) return "liberate";
+      // a beaten major's heartland far from our own: a subject government there, not a province of ours
+      if (core === c.loser && isMajor(c.loser) && peaceHops(c, v, i, true) >= 3) return "puppet";
+      return "take";
+    }
+    // the player's demands for this turn
+    function peaceSubmit(demands) { const c = conference; if (!c) return { ok: false, why: "No peace to settle" }; return c.peace.submit(game.player.id, demands); }
+    // everyone's demands are in: the turn is settled (the computer victors ask now); the last turn signs the peace
+    function peaceTurn() {
+      const c = conference; if (!c) return { ok: false, why: "No peace to settle" };
+      const r = c.peace.resolve(computer);
+      if (r.finished) finishConference();
+      return { ok: true, ...r };
+    }
+    // the player signs and leaves: its standing demands hold; the others finish the conference without it
+    function peaceLeave() {
+      const c = conference; if (!c) return { ok: false, why: "No peace to settle" };
+      c.peace.leave(game.player.id);
+      for (let k = 0; k <= Peace.MAX_TURNS && conference === c; k++) peaceTurn();
+      return { ok: true };
+    }
+    function finishConference() {
+      const c = conference; if (!c) return;
+      const loser = nations[c.loser], me = game.player.id;
+      const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+      const take = new Map(), free = new Map(), puppet = new Map();
+      for (const r of c.peace.results()) {
+        const s = stateList[r.state - 1]; if (!s || s.owner !== c.loser) continue;
+        const core = coreNation(c, s);
+        if (r.type === "liberate" && nations[core]) push(free, core, s);
+        else if (r.type === "puppet") push(puppet, r.victor, s);
+        else push(take, r.victor, s);
+      }
+      // the largest subject's maker keeps the rump as its subject; other subject demands are taken outright
+      const lord = [...puppet].sort((a, b) => b[1].length - a[1].length)[0]?.[0];
+      for (const [v, list] of puppet) if (v !== lord) for (const s of list) push(take, v, s);
+      for (const [v, list] of take) { for (const s of list) if (s.core === undefined) s.core = c.loser; transferStates(list, v); }
+      for (const [to, list] of free) {
+        for (const s of list) s.core = to;
+        transferStates(list, to);
+        const n = nations[to];
+        if (n.exile) { n.exile = undefined; announce({ type: "liberated", actor: to, text: "The government of " + n.name + " returns from exile" }); }
+      }
+      if (army) army.reconcileEnclaves(c.loser, new Set(c.foes), (a, b) => c.coalitions ? c.coalitions.some(side => side.includes(a) && side.includes(b)) : allies(a).has(b));
+      if (loser.states.length && lord !== undefined) { alliesChanged(); loser.overlord = lord; const f = factionOf(lord); if (f) joinFaction(c.loser, f); }
+      else if (!loser.states.length && c.host >= 0 && nations[c.host].states.length) loser.exile = { host: c.host, states: c.former, cap: c.cap };
+      const parts = [];
+      for (const [v, list] of take) parts.push(list.length + (list.length === 1 ? " state" : " states") + " to " + nations[v].name);
+      for (const [to, list] of free) parts.push(list.length + " freed for " + nations[to].name);
+      if (lord !== undefined && loser.states.length) parts.push(loser.name + " becomes a subject of " + nations[lord].name);
+      announce({ type: "peace", actor: me, target: c.loser, text: "The peace with " + loser.name + " is signed" + (parts.length ? ": " + parts.join("; ") : "") });
+      conference = null;
+      for (const id of new Set([c.loser, ...c.victors, ...free.keys()])) if (nations[id] && nations[id].states.length) { refreshEffects(id); if (computer(id)) aiProduction(id); }
+    }
+    // one-step terms (tests, scripts): ask for these states (and perhaps the rest as a subject) turn after turn as the
+    // points come in, then sign and leave; refused at once when they cost more than our whole share of the victory
     function settlePeace({ take = [], puppet = false } = {}) {
       const c = conference; if (!c) return { ok: false, why: "No peace to settle" };
-      const loser = nations[c.loser], me = game.player.id;
-      const picks = take.map(i => stateList[i - 1]).filter(s => s && s.owner === c.loser);
-      const cost = picks.reduce((a, s) => a + stateWorth(s), 0) + (puppet ? Math.round(c.budget * 0.3) : 0);
-      if (cost > c.budget + 0.5) return { ok: false, why: "Those terms are worth " + Math.round(cost) + "; your share of the victory is " + c.budget };
-      for (const s of picks) if (s.core === undefined) s.core = c.loser;
-      if (picks.length) transferStates(picks, me);
-      // the other victors take what they claim of the rest
-      for (const x of c.foes) { if (x === me || !nations[x].states.length) continue; const cl = claims.get(x); if (!cl) continue; const theirs = loser.states.filter(s => cl.has(s.index)); for (const s of theirs) if (s.core === undefined) s.core = c.loser; if (theirs.length) transferStates(theirs, x); }
-      army.reconcileEnclaves(c.loser, new Set(c.foes), (a, b) => c.coalitions ? c.coalitions.some(side => side.includes(a) && side.includes(b)) : allies(a).has(b));
-      if (loser.states.length && puppet) { alliesChanged(); loser.overlord = me; const f = factionOf(me); if (f) joinFaction(c.loser, f); }
-      else if (!loser.states.length && c.host >= 0 && nations[c.host].states.length) loser.exile = { host: c.host, states: c.former, cap: c.cap };
-      announce({ type: "peace", actor: me, target: c.loser, text: "The peace with " + loser.name + " is signed" + (picks.length ? ": " + picks.length + " states to " + nations[me].name : "") + (puppet && loser.states.length ? "; " + loser.name + " becomes our subject" : "") });
-      conference = null;
-      return { ok: true };
+      const me = game.player.id, P = c.peace, v = P.victor(me);
+      const wanted = take.map(i => ({ state: i, type: "take" }));
+      if (puppet) for (const s of nations[c.loser].states) if (!take.includes(s.index) && coreNation(c, s) === c.loser) wanted.push({ state: s.index, type: "puppet" });
+      const total = wanted.reduce((a, d) => a + (P.priceFor(me, d.state, d.type) ?? Infinity), 0);
+      if (!v || total > v.total + 0.5) return { ok: false, why: "Those terms are worth " + Math.round(total) + "; your share of the victory is " + (v ? v.total : 0) };
+      for (let k = 0; k <= Peace.MAX_TURNS && conference === c; k++) {
+        const ask = []; let left = v.wallet;
+        for (const d of wanted) {
+          const h = P.holders.get(d.state); if (h && h.victor === me && h.type === d.type) continue;
+          const p = P.priceFor(me, d.state, d.type); if (p !== null && p <= left) { ask.push(d); left -= p; }
+        }
+        if (!ask.length && wanted.every(d => { const h = P.holders.get(d.state); return h && h.victor === me; })) break;
+        P.submit(me, ask);
+        peaceTurn();
+      }
+      return conference === c ? peaceLeave() : { ok: true };
     }
     // each month: a government in exile comes home when its allies free its capital; it writes to its friends
     let exileRoll = save && save.rolls ? save.rolls[1] >>> 0 : (seed ^ 0xe7e1e) >>> 0;
@@ -1311,7 +1427,7 @@
       // production
       equipmentList: equipList, equipById, canMake, addLine, setLineFactories, switchLine, freeMil, freeDock, isShip, coastalState,
       // armies
-      army, navy, air, weather, graph, capitalOf, diplomacy: diplo, occupation: occ, settlePeace, stateWorth,
+      army, navy, air, weather, graph, capitalOf, diplomacy: diplo, occupation: occ, settlePeace, stateWorth, peaceValue, peaceSubmit, peaceTurn, peaceLeave,
       get conference() { return conference; },
       get production() { return econ[game.player.id].production; },
       productionOf: id => econ[id].production,
@@ -1354,7 +1470,7 @@
           researching: econ[game.player.id].research.active(),
           // computer nations: queue, researched (as tech indexes) and laboratories
           owners: stateList.map(s => s.owner), stateOrder: nations.map(n => n.states.map(s => s.index)), // the order matters: sums and ties
-          army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, focusQueue, occ: occ ? occ.toSave() : 0, conference,
+          army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, focusQueue, occ: occ ? occ.toSave() : 0, conference: conference ? (({ peace, hops, ...meta }) => ({ ...meta, peace: peace.toSave() }))(conference) : null,
           exiles: nations.map(n => n.exile || 0),
           diplomacy: diplo ? diplo.toSave() : 0,
           diplo: {
@@ -1454,7 +1570,7 @@
       if (air) { if (save.air) air.load(save.air); else air.deploy1936(); }
       if (occ && save.occ) occ.load(save.occ);
       if (save.focusQueue) focusQueue = save.focusQueue.slice();
-      if (save.conference) conference = save.conference;
+      if (save.conference && save.conference.peace) { const { peace, ...meta } = save.conference; conference = meta; openConference(conference, peace); } // (an old one-step conference is dropped)
       (save.exiles || []).forEach((e, i) => { if (e && nations[i]) nations[i].exile = e; });
       if (diplo && save.diplomacy) diplo.load(save.diplomacy);
     }

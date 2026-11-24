@@ -1568,7 +1568,22 @@ em.ok { color: #2f6b2a; } em.maybe { color: #9a6a10; } em.no { color: #a8382c; }
 .pc-bar { position: relative; display: inline-block; flex: 1; height: 8px; background: #2a2520; } .pc-bar b { position: absolute; left: 0; top: 0; bottom: 0; }
 .pc-list { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow: auto; display: grid; gap: 2px; font-size: 12px; }
 .pc-list label { display: flex; gap: 6px; align-items: baseline; cursor: pointer; } .pc-w { color: #6b5e48; font-size: 11px; margin-left: auto; }
-.pc-puppet { display: block; font-size: 12px; margin: 6px 0; }
+.pc-victors { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.pc-victors li { display: flex; align-items: center; gap: 5px; } .pc-victors li.me { font-weight: 700; }
+.pc-sw { width: 12px; height: 12px; border: 1px solid #2a2520; display: inline-block; flex: none; }
+.pc-victors small { color: #6b5e48; }
+.pc-types { display: flex; gap: 4px; }
+.pc-types button { flex: 1; min-height: 32px; cursor: pointer; font: 700 12px "Courier New", Courier, var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: #30271d; background: #d9ccaa; border: 2px solid #8f7952; }
+.pc-types button[aria-pressed="true"] { background: #30271d; color: #ebe1c6; border-color: #30271d; }
+.pc-types button:focus-visible { outline: 3px dashed #8b2b22; outline-offset: 2px; }
+.pc-list li { display: grid; grid-template-columns: 14px 1fr auto auto; gap: 6px; align-items: baseline; padding: 3px 4px; cursor: pointer; border: 1px solid transparent; }
+.pc-list li:hover { background: rgba(48,39,29,0.08); }
+.pc-list li.ask { background: #f0d77a; border-color: #8f7952; }
+.pc-list li.mine b { text-decoration: underline; }
+.pc-list li.off { color: #8d8063; cursor: default; }
+.pc-list .pc-hold { font-size: 11px; color: #4a3d2c; } .pc-list .pc-hold.fight { color: #8b2b22; font-weight: 700; }
+.pc-list .pc-price { font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
+.pc-last { margin: 0; font-size: 12px; color: #30271d; min-height: 1em; }
 .pc-go { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
 /* the focus queue */
 .fo-qn { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px; background: #c9a45a; color: #1c1712; font-size: 11px; line-height: 18px; text-align: center; border: 2px solid #0b0b0b; }
@@ -1635,3 +1650,5 @@ em.ok { color: #2f6b2a; } em.maybe { color: #9a6a10; } em.no { color: #a8382c; }
 .ar-n button { width: 20px; height: 20px; background: #2a2520; color: #e9e1c8; border: 1px solid #0b0b0b; cursor: pointer; font-weight: 700; }
 .ar-bars { display: grid; gap: 3px; } .ar-bars .rt-bar { height: 6px; } .ar-bars .rt-bar.eq b { background: #c9a45a; }
 .ar-days { font-weight: 700; font-size: 12px; } .ar-where { font-size: 12px; margin: 0 0 4px; } .ar-where small { color: #6b5e48; }
+/* the peace conference: narrow enough to leave the beaten nation on the map beside it (after .carmy) */
+.claws.cpeace { width: min(600px, calc(100vw - 32px)); }

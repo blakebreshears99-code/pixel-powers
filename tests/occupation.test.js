@@ -66,7 +66,7 @@ const week = (g, n = 1) => { for (let i = 0; i < 7 * n; i++) g.clock.advanceHour
   assert.ok(!g.nations[POL].exile && g.states[3].owner === POL, "Poland is liberated: its government returns");
 }
 
-// ---- the peace conference: the player's terms, within its share of the victory ----
+// ---- the peace conference (HOI4's): every state on the table, occupation makes it cheaper, points by participation ----
 {
   const g = make(GER), A = g.army;
   g.diplomacy.declare(GER, POL);
@@ -74,21 +74,24 @@ const week = (g, n = 1) => { for (let i = 0; i < 7 * n; i++) g.clock.advanceHour
   A.capitulate(POL, g.wars[0]);
   const c = g.conference;
   assert.ok(c && c.loser === POL, "a conference for Poland");
-  assert.strictEqual(g.states[2].owner, GER, "what Germany held is German already");
-  assert.deepStrictEqual(c.states, [4], "Warsaw waits for the terms");
-  assert.ok(c.share >= 0.99, "Germany alone won: the whole share");
-  assert.ok(g.settlePeace({ take: [4] }).ok, "and it may take Warsaw");
+  assert.strictEqual(g.states[2].owner, POL, "nothing changes hands before the terms");
+  assert.deepStrictEqual(c.states.slice().sort(), [3, 4], "every Polish state is on the table");
+  const P = c.peace, v = P.victor(GER);
+  assert.ok(v.share >= 0.99 && v.wallet === v.total && v.total > 0, "Germany alone won: all the points, at once");
+  const per = i => P.priceFor(GER, i, "take") / g.peaceValue(g.states[i - 1]);
+  assert.ok(per(3) < per(4), "what its armies hold costs Germany less");
+  assert.ok(g.settlePeace({ take: [3, 4] }).ok, "and it may take both");
+  assert.strictEqual(g.states[2].owner, GER);
   assert.strictEqual(g.states[3].owner, GER);
   assert.strictEqual(g.nations[POL].states.length, 0);
-  // a smaller share: puppet the rump instead
+  assert.ok(!g.conference, "the peace is signed");
+  // the rest as a subject instead
   const h = make(GER), B = h.army;
   h.diplomacy.declare(GER, POL);
-  B.capitulate(POL, h.wars[0]); // nothing taken: the minimum share
-  const k = h.conference;
-  assert.ok(k.share <= 0.21, "nothing occupied: a small share");
-  assert.ok(!h.settlePeace({ take: [3, 4] }).ok, "too much for that share");
-  assert.ok(h.settlePeace({ take: [], puppet: true }).ok, "but a subject Poland is within it");
+  B.capitulate(POL, h.wars[0]);
+  assert.ok(h.settlePeace({ take: [], puppet: true }).ok, "a subject Poland");
   assert.strictEqual(h.nations[POL].overlord, GER);
+  assert.ok(h.nations[POL].states.length > 0, "Poland keeps its land, as our subject");
   assert.ok(!h.conference, "the peace is signed");
 }
 console.log("occupation tests passed");
