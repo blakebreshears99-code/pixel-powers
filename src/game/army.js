@@ -327,6 +327,7 @@
     function recruit(nId, tpl, stateIndex) {
       const r = canRecruit(nId, tpl, stateIndex); if (!r.ok) return r;
       const d = makeDivision(nId, tpl, mainOf(stateIndex), { train: TRAIN_DAYS, org: 0 });
+      d.deployTo = stateIndex; // trains "in the depots" (off the map) and deploys there when ready
       return { ok: true, division: d };
     }
     function disband(d) { if (d && !battleOf(d)) { removeDivision(d, "disband"); return true; } return false; }
@@ -780,7 +781,12 @@
       friendMemo = new Map(); battleIdx = null;
       // movement and attacks
       for (const d of divisions) {
-        if (d.train) { d.train--; d.org = Math.min(stats(d).maxOrg, d.org + stats(d).maxOrg / TRAIN_DAYS); continue; }
+        if (d.train) {
+          d.train--; d.org = Math.min(stats(d).maxOrg, d.org + stats(d).maxOrg / TRAIN_DAYS);
+          // trained: it deploys where it was meant to, or (that state lost meanwhile) at the capital
+          if (!d.train) { const st = d.deployTo || stOf(d.prov), p = mainOf(st); const ok = sctrl[st] === d.owner && friendly(d.owner, p); relocate(d, ok ? p : (capProv(d.owner) || d.prov)); d.deployTo = 0; fire("division", d, "deployed"); }
+          continue;
+        }
         if (d.retreat) { d.retreat--; continue; }
         if (!d.path.length || battleOf(d)) continue;
         // a day's march may cover more than one small province (what is left of the day carries on)

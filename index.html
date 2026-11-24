@@ -128,10 +128,10 @@
         <button type="button" class="dept ctab" id="c-diplo-tab" aria-pressed="false" aria-controls="c-diplo" title="Diplomacy (D)"><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg><span>Diplomacy</span></button>
           <button type="button" class="dept ctab" id="c-build-tab" aria-pressed="false" aria-controls="c-build" title="Construction (B)"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span>Construction</span></button>
         <button type="button" class="dept ctab" id="c-prod-tab" aria-pressed="false" aria-controls="c-prod" title="Production (E)"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Production</span></button>
+        <button type="button" class="dept ctab" id="c-stock-tab" aria-pressed="false" aria-controls="c-stock" title="Stockpile (K)"><span class="ic nv-anchor" aria-hidden="true">&#9636;</span><span>Stockpile</span></button>
         <button type="button" class="dept ctab" id="c-army-tab" aria-pressed="false" aria-controls="c-army" title="Army (A)"><svg class="ic" aria-hidden="true"><use href="#f-rifle"/></svg><span>Army</span></button>
         <button type="button" class="dept ctab" id="c-navy-tab" aria-pressed="false" aria-controls="c-navy" title="Navy (N)" hidden><span class="ic nv-anchor" aria-hidden="true">&#9875;</span><span>Navy</span></button>
         <button type="button" class="dept ctab" id="c-air-tab" aria-pressed="false" aria-controls="c-air" title="Air force (W)" hidden><span class="ic nv-anchor" aria-hidden="true">&#9992;</span><span>Air</span></button>
-        <button type="button" class="dept ctab" id="c-mode" title="Map mode: political, weather, supply (M)"><span class="ic nv-anchor" aria-hidden="true">&#9729;</span><span id="c-mode-l">Political</span></button>
         </nav>
       </div>
       <div class="cright">
@@ -198,11 +198,21 @@
         <p class="lw-pp" id="pd-works"></p>
         <button type="button" class="rn-close lw-close" id="pd-close" aria-label="Close production" title="Close (E or Esc)">&times;</button>
       </header>
+      <div class="pd-tabs" role="tablist"><button type="button" role="tab" data-kind="land" aria-selected="true">Land</button><button type="button" role="tab" data-kind="air" aria-selected="false">Air</button><button type="button" role="tab" data-kind="naval" aria-selected="false">Naval</button></div>
       <ol class="pd-lines" id="pd-lines"></ol>
-      <div class="pd-add"><label for="pd-new">New line</label><select id="pd-new"></select><button type="button" class="ds-btn" id="pd-add">Add line</button></div>
-      <h4 class="pd-h4">Stockpile</h4>
-      <ul class="pd-stock" id="pd-stock"></ul>
-      <p class="lw-foot">Each line uses up to 15 armament works and gets more efficient the longer it runs. Switching model starts it over.</p>
+      <button type="button" class="ds-btn ds-ok pd-addbtn" id="pd-add">+ Add production</button>
+      <div class="pd-pick" id="pd-pick" hidden><p class="pd-pick-h">Choose what to build <button type="button" class="cq-x" id="pd-pick-x" aria-label="Close">&times;</button></p><ol class="pd-grid" id="pd-grid"></ol></div>
+      <p class="lw-foot">A line takes up to 15 factories (dockyards for ships) and gets more efficient the longer it runs; switching model starts it over. What it makes goes to the stockpile (K).</p>
+    </aside>
+    <aside class="claws cprod cstock" id="c-stock" aria-labelledby="sk-h" hidden>
+      <header class="lw-head">
+        <p class="lw-kicker">Quartermaster General</p>
+        <h3 class="lw-h" id="sk-h">Stockpile</h3>
+        <p class="lw-pp" id="sk-sum"></p>
+        <button type="button" class="rn-close lw-close" id="sk-close" aria-label="Close the stockpile" title="Close (K or Esc)">&times;</button>
+      </header>
+      <table class="sk-table"><thead><tr><th>Equipment</th><th>In stock</th><th>Made / month</th><th>Used / month</th><th>Trend</th><th>Army lacks</th></tr></thead><tbody id="sk-body"></tbody></table>
+      <p class="lw-foot">Made: from your production lines. Used: taken from the stockpile by divisions refitting and training, new ships and aircraft, and shipments abroad (the last 30 days). Army lacks: what your divisions are short of right now.</p>
     </aside>
     <aside class="claws cdiplo" id="c-diplo" aria-labelledby="dp-h" hidden>
       <header class="lw-head">
@@ -234,12 +244,20 @@
         <p class="lw-pp" id="ar-sum"></p>
         <button type="button" class="rn-close lw-close" id="ar-close" aria-label="Close the army" title="Close (A or Esc)">&times;</button>
       </header>
-      <h4 class="pd-h4">Train a division</h4>
-      <p class="ar-where" id="ar-where"></p>
-      <ol class="ar-tpls" id="ar-tpls"></ol>
+      <div class="ar-cols">
+        <section class="ar-col">
+          <h4 class="pd-h4">Recruit</h4>
+          <p class="ar-where" id="ar-where"></p>
+          <ol class="ar-tpls" id="ar-tpls"></ol>
+        </section>
+        <section class="ar-col">
+          <h4 class="pd-h4">Deployment <small id="ar-qn"></small></h4>
+          <ol class="ar-queue" id="ar-queue"></ol>
+        </section>
+      </div>
       <h4 class="pd-h4">Your divisions <button type="button" class="ds-btn ar-all" id="ar-all" title="The generals man every front, fall back and attack where they are stronger">All to the generals</button><button type="button" class="ds-btn ar-all" id="ar-sel" title="Select the whole army on the map">Select all</button></h4>
       <ol class="ar-list" id="ar-list"></ol>
-      <p class="lw-foot">Click your counters on the map to select divisions (shift adds), then click a state to send them - into enemy land is an attack. Divisions take equipment from the stockpile, newest models first, and swap old models for new ones as they arrive.</p>
+      <p class="lw-foot">New divisions train in the depots (not on the map) and deploy where you chose when they are ready; open one of your states on the map to deploy there. Click your counters on the map to select divisions (shift adds), then click a state to send them - into enemy land is an attack. Divisions take equipment from the stockpile, newest models first, and swap old models for new ones as they arrive.</p>
     </aside>
     <aside class="claws carmy cnavy" id="c-navy" aria-labelledby="nv-h" hidden>
       <header class="lw-head">
@@ -277,6 +295,17 @@
       <div class="pc-go"><button type="button" class="ds-btn" id="pc-none">Take nothing</button><button type="button" class="ds-btn ds-ok" id="pc-sign">Sign the peace</button></div>
       <p class="lw-foot">Your share of the victory comes from the land your armies took; what they hold is already yours. Pick what else to take within it; the other victors take what they claim, and the rest stays with the beaten government (or, made our subject, follows us).</p>
     </aside>
+    <nav class="c-modes" id="c-modes" aria-label="Map modes">
+      <button type="button" data-mode="political" aria-pressed="true" title="Political map (M cycles)"><span aria-hidden="true">&#9873;</span><b>Political</b></button>
+      <button type="button" data-mode="weather" aria-pressed="false" title="Today's weather"><span aria-hidden="true">&#9729;</span><b>Weather</b></button>
+      <button type="button" data-mode="supply" aria-pressed="false" title="Supply and railways"><span aria-hidden="true">&#9875;</span><b>Supply</b></button>
+      <button type="button" data-mode="resistance" aria-pressed="false" title="Resistance in held land"><span aria-hidden="true">&#9876;</span><b>Resistance</b></button>
+    </nav>
+    <div class="c-note" id="c-note" role="alertdialog" aria-labelledby="nt-count" hidden>
+      <p class="nt-head"><b id="nt-count">Dispatch</b></p>
+      <ol class="nt-list" id="nt-list"></ol>
+      <button type="button" class="ds-btn ds-ok" id="nt-ok">OK</button>
+    </div>
     <aside class="cunits" id="c-units" aria-labelledby="un-h" hidden>
       <header><b id="un-h">Division</b><button type="button" class="ds-btn un-stop" id="un-auto" aria-pressed="false" title="Generals: at war they man the fronts, fall back and attack where they are stronger">Generals</button><button type="button" class="ds-btn un-stop" id="un-stop" title="Cancel their orders">Halt</button><button type="button" class="rn-close" id="un-close" aria-label="Deselect" title="Deselect (Esc)">&times;</button></header>
       <p class="un-hint">Click a state to move there - right-click works too. Esc deselects.</p>
@@ -300,6 +329,7 @@
       </header>
       <div class="fo-top">
         <div class="fo-current" id="fo-current" aria-live="polite"></div>
+          <div class="fo-queue" id="fo-queue"></div>
         <div class="fo-spirits-box"><span class="fo-label">National spirits</span><ul class="fo-spirits" id="fo-spirits"></ul></div>
       </div>
       <div class="rt-tabs fo-branches" id="fo-branches" aria-label="Jump to a branch"></div>

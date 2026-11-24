@@ -205,7 +205,34 @@
       }
       const { produced } = p.dailyTick(econ[who].effects.totals.milOutput - convoyPenalty(who), r.mil + (r.dock || 0));
       const st = nations[who].stockpile;
-      for (const [id, u] of Object.entries(produced)) st[id] = (st[id] || 0) + u;
+      for (const [id, u] of Object.entries(produced)) { st[id] = (st[id] || 0) + u; if (who === game.player.id) madeToday[family(id)] = (madeToday[family(id)] || 0) + u; }
+    }
+    // ---- the player's stockpile flows (the Stockpile screen): made and used by family, the last 30 days ----
+    // "used" is everything that left the stockpile: divisions refitting and training, new ships and aircraft,
+    // shipments abroad - worked out as made minus what the stockpile grew by
+    const family = id => id.replace(/_\d+$/, "");
+    let madeToday = {}, lastStock = null;
+    const flowDays = []; // [{ made: {fam: n}, used: {fam: n} }], newest last, 30 at most
+    function stockTotals(who) { const t = {}; for (const [id, v] of Object.entries(nations[who].stockpile)) t[family(id)] = (t[family(id)] || 0) + v; return t; }
+    function recordFlows() {
+      const now = stockTotals(game.player.id), made = madeToday, used = {};
+      if (lastStock) for (const f of new Set([...Object.keys(now), ...Object.keys(lastStock), ...Object.keys(made)])) {
+        const u = (made[f] || 0) - ((now[f] || 0) - (lastStock[f] || 0));
+        if (u > 0.001) used[f] = u;
+      }
+      flowDays.push({ made, used }); if (flowDays.length > 30) flowDays.shift();
+      lastStock = now; madeToday = {};
+    }
+    // per family: { stock, made, used } (made and used over the last 30 days), and what the army lacks
+    function stockReport() {
+      const out = {}, now = stockTotals(game.player.id);
+      const add = (f, k, v) => { (out[f] = out[f] || { stock: 0, made: 0, used: 0, short: 0 })[k] += v; };
+      for (const [f, v] of Object.entries(now)) add(f, "stock", v);
+      for (const d of flowDays) { for (const [f, v] of Object.entries(d.made)) add(f, "made", v); for (const [f, v] of Object.entries(d.used)) add(f, "used", v); }
+      if (army) for (const d of army.divisions) if (d.owner === game.player.id) {
+        for (const [f, need] of Object.entries(army.TEMPLATES[d.tpl].need)) { const have = Object.values(d.eq[f] || {}).reduce((a, b) => a + b, 0); if (have < need) add(f, "short", need - have); }
+      }
+      return { families: out, days: flowDays.length };
     }
     // raiders sinking a nation's shipping: up to 40% off its factories' output (navy.js tradeLoss)
     const convoyPenalty = who => { let n = null; try { n = navy; } catch (e) { return 0; } return n ? Math.min(0.4, n.tradeLoss(who) * 0.5) : 0; }; // (navy is set up further down)
@@ -590,9 +617,50 @@
       refreshEffects(whoId);
     }
     function runFocus(who, year) {
-      const f = econ[who].focus.dailyTick(year);
-      if (f) applyFocus(who, f);
+      const fs = econ[who].focus;
+      if (who === game.player.id && !fs.current) startQueued();
+      const f = fs.dailyTick(year);
+      if (f) { applyFocus(who, f); if (who === game.player.id) startQueued(); }
     }
+    // ---- the player's focus queue: what to work on next, in order ----
+    let focusQueue = [];
+    // would this focus be open once everything done, under way and queued before it is finished?
+    function plannable(id, ahead) {
+      const fs = econ[game.player.id].focus, f = fs.byId.get(id); if (!f) return "Not available";
+      const has = x => fs.isDone(x) || (fs.current && fs.current.id === x) || ahead.includes(x);
+      if (has(id)) return "Already done, under way or queued";
+      for (const x of f.excludes || []) if (has(x)) return "Ruled out by " + fs.byId.get(x).name;
+      for (const g of fs.focuses) if ((g.excludes || []).includes(id) && has(g.id)) return "Ruled out by " + g.name;
+      const all = (f.requires || []).filter(x => !has(x));
+      if (all.length) return "Needs " + all.map(x => fs.byId.get(x).name).join(" / ") + " (queue it first)";
+      if (f.requiresAny && f.requiresAny.length && !f.requiresAny.some(has)) return "Needs one of " + f.requiresAny.map(x => fs.byId.get(x).name).join(" / ");
+      return null;
+    }
+    function queueFocus(id) {
+      const why = plannable(id, focusQueue);
+      if (why) return { ok: false, why };
+      focusQueue.push(id);
+      return { ok: true, place: focusQueue.length };
+    }
+    // take a focus (and everything queued after it that needed it) off the queue
+    function unqueueFocus(id) {
+      const i = focusQueue.indexOf(id); if (i < 0) return false;
+      const keep = focusQueue.slice(0, i), rest = focusQueue.slice(i + 1);
+      focusQueue = keep;
+      for (const x of rest) if (!plannable(x, focusQueue)) focusQueue.push(x);
+      return true;
+    }
+    // start the first queued focus that can start now (ones that can never start any more are dropped)
+    function startQueued() {
+      const fs = econ[game.player.id].focus;
+      while (focusQueue.length && !fs.current) {
+        const id = focusQueue[0];
+        if (fs.status(id) === "open") { fs.start(id); focusQueue.shift(); for (const fn of focusQueueHooks) fn(id); return; }
+        if (plannable(id, focusQueue.slice(1)) && fs.status(id) !== "locked") { focusQueue.shift(); continue; } // ruled out now
+        break; // still waiting on something
+      }
+    }
+    const focusQueueHooks = [];
     // change a law: costs political power; returns { ok } or { ok: false, why }
     function canSetLaw(cat, key, who = game.player.id) {
       const n = nations[who], law = lawOf(cat, key);
@@ -842,6 +910,7 @@
       }
       if (diplo && date.day === 1) { diplo.monthly(); if (!aiPlayer) letterToPlayer(); }
       runArmies(date);
+      recordFlows();
       for (const fn of dayHooks) fn(date);
     });
 
@@ -881,6 +950,7 @@
       onDiplomacy(fn) { diploHooks.push(fn); }, onEvent(fn) { eventHooks.push(fn); }, onOwners(fn) { ownerHooks.push(fn); },
       events, pathOf: id => paths[id], historicalAI, seed,
       cancelFocus: () => econ[game.player.id].focus.cancel(),
+      stockReport, queueFocus, unqueueFocus, get focusQueue() { return focusQueue.slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
       onFocus(fn) { focusHooks.push(fn); },
       // the player's (game.construction / game.research / game.effects) and anyone's (...Of(id))
       get construction() { return econ[game.player.id].construction; },
@@ -909,7 +979,7 @@
           researching: econ[game.player.id].research.active(),
           // computer nations: queue, researched (as tech indexes) and laboratories
           owners: stateList.map(s => s.owner),
-          army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, occ: occ ? occ.toSave() : 0, conference,
+          army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, focusQueue, occ: occ ? occ.toSave() : 0, conference,
           exiles: nations.map(n => n.exile || 0),
           diplomacy: diplo ? diplo.toSave() : 0,
           diplo: {
@@ -1003,6 +1073,7 @@
       if (navy) { if (save.navy) navy.load(save.navy); else navy.deploy1936(); } // a save from before navies: the 1936 fleets
       if (air) { if (save.air) air.load(save.air); else air.deploy1936(); }
       if (occ && save.occ) occ.load(save.occ);
+      if (save.focusQueue) focusQueue = save.focusQueue.slice();
       if (save.conference) conference = save.conference;
       (save.exiles || []).forEach((e, i) => { if (e && nations[i]) nations[i].exile = e; });
       if (diplo && save.diplomacy) diplo.load(save.diplomacy);

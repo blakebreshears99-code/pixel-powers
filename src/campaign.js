@@ -23,7 +23,22 @@
   }
 
   // campaign messages arrive as telegrams: capitals, no full stop, STOP at the end
-  const telegram = msg => { app.sfx.telegraph?.(); app.toast(String(msg).replace(/[.!]+$/, "").replace(/ - /g, " STOP ").toUpperCase() + " STOP"); };
+  // telegrams: they gather in a dispatch in the middle of the screen until OK is clicked (newest first)
+  const notes = [];
+  const telegram = msg => {
+    app.sfx.telegraph?.();
+    const text = String(msg).replace(/[.!]+$/, "").replace(/ - /g, " STOP ").toUpperCase() + " STOP";
+    const box = $("c-note");
+    if (!box) { app.toast(text); return; }
+    const d = game ? game.clock.now() : null;
+    notes.unshift({ text, when: d ? d.day + " " + ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][d.month - 1] + " " + d.year : "" });
+    if (notes.length > 40) notes.length = 40;
+    const ul = $("nt-list"); ul.textContent = "";
+    for (const n of notes) { const li = document.createElement("li"); li.innerHTML = "<small></small><span></span>"; li.querySelector("small").textContent = n.when; li.querySelector("span").textContent = n.text; ul.appendChild(li); }
+    $("nt-count").textContent = notes.length > 1 ? notes.length + " dispatches" : "Dispatch";
+    if (box.hidden) { box.hidden = false; $("nt-ok").focus({ preventScroll: true }); }
+  };
+  function closeNotes() { notes.length = 0; $("c-note").hidden = true; }
 
   // ---------- formatting ----------
   const big = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(Math.round(n));
@@ -122,6 +137,7 @@
         if (to === me && s.owner !== me) telegram("Our troops take " + s.name);
         else if (prev === me && to !== me && to >= 0 && game.army.enemies(me, to)) telegram(s.name + " falls to " + game.nations[to].name);
       });
+      game.army.on("division", (d, how) => { if (how === "deployed" && d.owner === game.player.id) { telegram(d.name + " deployed in " + pName(d.prov)); paintUnits(); } });
       game.army.on("battle", ev => { if (ev.type === "destroyed" && ev.division.owner === game.player.id) telegram(ev.division.name + " encircled and destroyed in " + stName(ev.state)); });
       flushOccupation(); paintUnits();
     }
@@ -245,7 +261,7 @@
       telegram("Slowing to speed " + (sp - 1) + " - the world can't keep up");
     }
   }
-  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir();
+  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir(); renderStock();
     // weekly and monthly refreshes (the screens skip days at speed, so by elapsed time, not by the date)
     const now = game.clock.now(), dn = now.year * 372 + now.month * 31 + now.day, mo = now.year * 12 + now.month;
     if (mapMode !== "political" && dn - lastModePaint >= 7) { lastModePaint = dn; paintMode(); }
@@ -457,69 +473,112 @@
     light_tank: "Light tanks", medium_tank: "Medium tanks", heavy_tank: "Heavy tanks", fighter: "Fighters", cas: "Close support", bomber: "Bombers",
     destroyer: "Destroyers", cruiser: "Cruisers", battleship: "Battleships", carrier: "Carriers", submarine: "Submarines" };
   const famOf = id => id.replace(/_\d+$/, "");
+  // ---------- production, HOI4-style: Land / Air / Naval tabs, a card per line, "Add production" picks from a grid ----------
+  let prodKind = "land";
+  const kindOf = e => (e.kind === "ship" ? "naval" : e.kind === "plane" ? "air" : "land");
   function renderProduction() {
     if (!game || !prodOpen()) return;
-    const lines = game.production.toSave().lines, res = game.resources(game.player.id), mil = res.mil, dock = res.dock || 0;
-    const used = lines.filter(l => !game.isShip(l.equipmentId)).reduce((a, l) => a + l.factories, 0), yards = lines.filter(l => game.isShip(l.equipmentId)).reduce((a, l) => a + l.factories, 0);
-    $("pd-works").innerHTML = icn("i-mil") + " <b>" + used + " / " + mil + "</b> armament works busy · &#9875; <b>" + yards + " / " + dock + "</b> dockyards busy";
+    const res = game.resources(game.player.id), all = game.production.toSave().lines;
+    const lines = all.filter(l => kindOf(game.equipById.get(l.equipmentId)) === prodKind);
+    const yard = prodKind === "naval", cap = yard ? res.dock || 0 : res.mil;
+    const used = all.filter(l => game.isShip(l.equipmentId) === yard).reduce((a, l) => a + l.factories, 0);
+    $("pd-works").innerHTML = (yard ? "&#9875; <b>" + used + " / " + cap + "</b> dockyards in use" : icn("i-mil") + " <b>" + used + " / " + cap + "</b> armament works in use");
+    document.querySelectorAll("#c-prod .pd-tabs [data-kind]").forEach(t => t.setAttribute("aria-selected", String(t.dataset.kind === prodKind)));
     const bonus = 1 + game.effects.totals.milOutput;
-    const box = $("pd-lines"), sig = lines.map(l => l.id + l.equipmentId).join() + "|" + game.techs.filter(t => t.equipment && game.isResearched(t.id)).length;
+    const stockOfFam = f => Object.entries(game.player.stockpile).reduce((a, [id, v]) => a + (famOf(id) === f ? v : 0), 0);
     const perMonth = l => { const e = game.equipById.get(l.equipmentId); return l.factories * l.efficiency * bonus * 30 / (e.stats.cost || 1); };
     const fmt = v => v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
+    const box = $("pd-lines"), sig = prodKind + "|" + lines.map(l => l.id + l.equipmentId).join() + "|" + game.techs.filter(t => t.equipment && game.isResearched(t.id)).length;
     if (box.dataset.sig !== sig) {
       box.dataset.sig = sig; box.textContent = "";
       for (const l of lines) {
-        const e = game.equipById.get(l.equipmentId), li = document.createElement("li");
-        li.className = "pd-line"; li.dataset.id = l.id;
-        li.innerHTML = '<svg class="pd-ic" aria-hidden="true"><use href="#' + (FAM_ICON[famOf(e.id)] || "f-gears") + '"/></svg>'
-          + '<select class="pd-model" aria-label="Model"></select>'
-          + '<span class="pd-f"><button type="button" class="pd-minus" aria-label="One works fewer">−</button><b class="pd-n"></b><button type="button" class="pd-plus" aria-label="One works more">+</button></span>'
-          + '<i class="rt-bar pd-eff"><b></b></i><span class="pd-out"></span><button type="button" class="cq-x pd-x" aria-label="Stop this line">×</button>';
+        const e = game.equipById.get(l.equipmentId), f = famOf(e.id), li = document.createElement("li");
+        li.className = "pd-card"; li.dataset.id = l.id;
+        li.innerHTML = '<div class="pd-pic"><svg aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg><span class="pd-fam"></span></div>'
+          + '<div class="pd-mid"><select class="pd-model" aria-label="Model"></select><i class="rt-bar pd-eff"><b></b></i><span class="pd-effl"></span></div>'
+          + '<div class="pd-fac"><button type="button" class="pd-minus" aria-label="One factory fewer">&minus;</button><b class="pd-n"></b><button type="button" class="pd-plus" aria-label="One factory more">+</button><small>' + (yard ? "dockyards" : "factories") + '</small></div>'
+          + '<div class="pd-outbox"><b class="pd-out"></b><small>a month</small><span class="pd-st"></span></div>'
+          + '<button type="button" class="cq-x pd-x" aria-label="Stop this line" title="Stop this line">&times;</button>';
+        li.querySelector(".pd-fam").textContent = FAM_NAME[f] || f;
         const sel = li.querySelector(".pd-model");
-        for (const m of game.equipmentList.filter(x => x.kind === e.kind && game.canMake(game.player.id, x.id))) {
-          const o = document.createElement("option"); o.value = m.id; o.textContent = m.name; o.selected = m.id === e.id; sel.appendChild(o);
-        }
+        for (const m of game.equipmentList.filter(x => famOf(x.id) === f && game.canMake(game.player.id, x.id))) { const o = document.createElement("option"); o.value = m.id; o.textContent = m.name; o.selected = m.id === e.id; sel.appendChild(o); }
         sel.title = "Switch model (efficiency starts over)";
         sel.addEventListener("change", () => { const r = game.switchLine(l.id, sel.value); if (!r.ok) telegram(r.why); app.sfx.click?.(); renderProduction(); });
-        li.querySelector(".pd-minus").addEventListener("click", () => { const cur = game.production.toSave().lines.find(x => x.id === l.id); game.setLineFactories(l.id, cur.factories - 1); renderProduction(); });
-        li.querySelector(".pd-plus").addEventListener("click", () => { const cur = game.production.toSave().lines.find(x => x.id === l.id); game.setLineFactories(l.id, cur.factories + 1); renderProduction(); });
+        const setF = dlt => { const cur = game.production.toSave().lines.find(x => x.id === l.id); const r = game.setLineFactories(l.id, cur.factories + dlt); if (r && !r.ok) telegram(r.why); renderProduction(); };
+        li.querySelector(".pd-minus").addEventListener("click", () => setF(-1));
+        li.querySelector(".pd-plus").addEventListener("click", () => setF(+1));
         li.querySelector(".pd-x").addEventListener("click", () => { game.removeLine(l.id); app.sfx.click?.(); renderProduction(); });
         box.appendChild(li);
       }
-      if (!lines.length) box.innerHTML = '<li class="pd-empty">No production lines yet. Add one below - rifles first.</li>';
-      // new line: researched models not in production yet
-      const sel = $("pd-new"); sel.textContent = "";
-      for (const m of game.equipmentList.filter(x => game.canMake(game.player.id, x.id) && !lines.some(l => l.equipmentId === x.id))) {
-        const o = document.createElement("option"); o.value = m.id; o.textContent = (FAM_NAME[famOf(m.id)] || m.kind) + ": " + m.name; sel.appendChild(o);
-      }
+      if (!lines.length) box.innerHTML = '<li class="pd-empty">' + (prodKind === "land" ? "No land production. Add rifles first." : prodKind === "air" ? "No aircraft in production." : (cap ? "No ships in production." : "No dockyards: build them in a coastal state (Construction).")) + "</li>";
     }
     for (const l of lines) {
       const li = box.querySelector('[data-id="' + l.id + '"]'); if (!li) continue;
+      const f = famOf(l.equipmentId);
       li.querySelector(".pd-n").textContent = l.factories;
       li.querySelector(".pd-eff b").style.width = Math.round(l.efficiency * 100) + "%";
-      li.querySelector(".pd-eff").title = "Efficiency " + Math.round(l.efficiency * 100) + "%";
-      li.querySelector(".pd-out").textContent = "~" + fmt(perMonth(l)) + " a month";
+      li.querySelector(".pd-effl").textContent = "Efficiency " + Math.round(l.efficiency * 100) + "%";
+      li.querySelector(".pd-out").textContent = "~" + fmt(perMonth(l));
+      li.querySelector(".pd-st").textContent = "In stock: " + Math.floor(stockOfFam(f)).toLocaleString("en-GB");
     }
-    // stockpile by family
-    const st = {}; for (const [id, v] of Object.entries(game.player.stockpile)) { const f = famOf(id); st[f] = (st[f] || 0) + v; }
-    const ul = $("pd-stock"); ul.textContent = "";
-    for (const [f, v] of Object.entries(st).sort((a, b) => b[1] - a[1])) {
-      if (v < 1) continue;
-      const li = document.createElement("li");
-      li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg><b></b><span></span>';
-      li.querySelector("b").textContent = Math.floor(v).toLocaleString("en-GB"); li.querySelector("span").textContent = FAM_NAME[f] || f;
-      ul.appendChild(li);
-    }
-    if (!ul.children.length) ul.innerHTML = '<li class="pd-empty">Empty</li>';
   }
-  $("pd-add").addEventListener("click", () => {
-    const id = $("pd-new").value; if (!id) return;
-    const r = game.addLine(id, 5);
-    if (!r.ok) { telegram(r.why); return; }
-    app.sfx.stamp?.(); renderProduction();
-  });
+  // "Add production": what can be built on this tab and isn't in production yet
+  function openPicker() {
+    const all = game.production.toSave().lines, grid = $("pd-grid"); grid.textContent = "";
+    const can = game.equipmentList.filter(x => kindOf(x) === prodKind && game.canMake(game.player.id, x.id) && !all.some(l => l.equipmentId === x.id));
+    // newest model of each family first
+    can.sort((a, b) => famOf(a.id).localeCompare(famOf(b.id)) || b.year - a.year);
+    for (const m of can) {
+      const li = document.createElement("li"), f = famOf(m.id);
+      li.innerHTML = '<button type="button"><svg aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg><b></b><small></small></button>';
+      li.querySelector("b").textContent = m.name; li.querySelector("small").textContent = (FAM_NAME[f] || f) + " · " + m.year + " · cost " + (m.stats.cost || 1);
+      li.querySelector("button").addEventListener("click", () => {
+        const r = game.addLine(m.id, 3);
+        if (!r.ok) { telegram(r.why); return; }
+        app.sfx.stamp?.(); $("pd-pick").hidden = true; renderProduction();
+      });
+      grid.appendChild(li);
+    }
+    if (!can.length) grid.innerHTML = '<li class="pd-empty">Everything researched for this is already in production.</li>';
+    $("pd-pick").hidden = false;
+  }
+  $("pd-add").addEventListener("click", openPicker);
+  $("pd-pick-x").addEventListener("click", () => { $("pd-pick").hidden = true; });
+  document.querySelectorAll("#c-prod .pd-tabs [data-kind]").forEach(t => t.addEventListener("click", () => { prodKind = t.dataset.kind; $("pd-pick").hidden = true; app.sfx.click?.(); renderProduction(); }));
+
+  // ---------- the stockpile: what we have, what comes in and goes out, what the army lacks ----------
+  const stockOpen = () => !$("c-stock").hidden;
+  function renderStock() {
+    if (!game || !stockOpen()) return;
+    const r = game.stockReport(), k = 30 / Math.max(1, r.days), body = $("sk-body"); body.textContent = "";
+    const fams = Object.entries(r.families).filter(([, v]) => v.stock >= 0.5 || v.made > 0 || v.used > 0 || v.short > 0)
+      .sort((a, b) => (b[1].short > 0) - (a[1].short > 0) || b[1].stock - a[1].stock);
+    let warn = 0;
+    for (const [f, v] of fams) {
+      const made = v.made * k, usedM = v.used * k, net = made - usedM, tr = document.createElement("tr");
+      const none = v.stock < 1, out = !none && net < -0.5 && v.stock / -net < 3; // under three months left at this rate
+      const trend = net > 0.5 ? '<span class="sk-up">&#9650; +' + Math.round(net) + "</span>" : net < -0.5 ? '<span class="sk-down">&#9660; ' + Math.round(net) + "</span>" : '<span class="sk-flat">&#9644; steady</span>';
+      if (none && v.short > 0 || out) warn++;
+      tr.className = none ? (v.short > 0 ? "sk-none" : "") : out ? "sk-low" : "";
+      tr.innerHTML = '<td><svg class="ic" aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg> <span></span></td><td class="n">' + (none ? "<b>None</b>" : Math.floor(v.stock).toLocaleString("en-GB")) + '</td><td class="n">' + Math.round(made).toLocaleString("en-GB")
+        + '</td><td class="n">' + Math.round(usedM).toLocaleString("en-GB") + "</td><td>" + trend + (out ? ' <small>(~' + Math.max(1, Math.round(v.stock / -net)) + " mo left)</small>" : "") + '</td><td class="n">' + (v.short > 0.5 ? '<b class="sk-short">' + Math.round(v.short).toLocaleString("en-GB") + "</b>" : "-") + "</td>";
+      tr.querySelector("span").textContent = FAM_NAME[f] || f;
+      body.appendChild(tr);
+    }
+    if (!fams.length) body.innerHTML = '<tr><td colspan="6" class="pd-empty">Nothing in stock and nothing made yet.</td></tr>';
+    $("sk-sum").textContent = warn ? warn + " running short" : "All supplied";
+  }
+  function setStockTab(open) {
+    if (open) { if (prodOpen()) setProdTab(false); if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
+    $("c-stock").hidden = !open;
+    $("c-stock-tab").setAttribute("aria-pressed", String(open));
+    if (open) { renderStock(); app.sfx.page?.(); }
+  }
+  $("c-stock-tab").addEventListener("click", () => setStockTab(!stockOpen()));
+  $("sk-close").addEventListener("click", () => { setStockTab(false); $("c-stock-tab").focus(); });
   function setProdTab(open) {
     if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
+    if (open && stockOpen()) setStockTab(false);
     $("c-prod").hidden = !open;
     $("c-prod-tab").setAttribute("aria-pressed", String(open));
     if (open) { delete $("pd-lines").dataset.sig; renderProduction(); app.sfx.page?.(); }
@@ -769,6 +828,14 @@
       c.addEventListener("click", () => {
         const st = game.focus.status(f.id);
         if (st === "current") return;
+        // queued already: click again to take it off the queue
+        if (game.focusQueue.includes(f.id)) { game.unqueueFocus(f.id); app.sfx.click?.(); renderFocus(); return; }
+        // a focus under way (or this one not open yet): add it to the queue
+        if (game.focus.current || st !== "open") {
+          const q = game.queueFocus(f.id);
+          if (!q.ok) { telegram(q.why); return; }
+          app.sfx.click?.(); renderFocus(); return;
+        }
         const r = game.startFocus(f.id);
         if (!r.ok) { telegram(r.why); return; }
         app.sfx.stamp?.(); renderFocus();
@@ -865,6 +932,26 @@
       b.addEventListener("click", () => { game.cancelFocus(); telegram("Focus abandoned - " + curF.name); renderFocus(); });
       box.appendChild(b);
     } else box.innerHTML = '<span class="rt-empty">No focus<small>Pick one from the tree - it runs while you play</small></span>';
+    }
+    // the queue: numbered on the tree, listed under the current focus (click one to take it off)
+    const queue = game.focusQueue, qbox = $("fo-queue"), qSig = queue.join();
+    for (const [id, card] of focusCards) {
+      const k = queue.indexOf(id); let badge = card.querySelector(".fo-qn");
+      if (k < 0) { if (badge) badge.remove(); continue; }
+      if (!badge) { badge = document.createElement("b"); badge.className = "fo-qn"; card.appendChild(badge); }
+      badge.textContent = k + 1;
+    }
+    if (qbox && qbox.dataset.sig !== qSig) {
+      qbox.dataset.sig = qSig; qbox.textContent = "";
+      if (queue.length) {
+        const h = document.createElement("span"); h.className = "fo-qh"; h.textContent = "Next:"; qbox.appendChild(h);
+        queue.forEach((id, k) => {
+          const qf = fs.byId.get(id), b = document.createElement("button");
+          b.type = "button"; b.className = "fo-qi"; b.title = "Take " + qf.name + " off the queue";
+          b.textContent = (k + 1) + ". " + qf.name; b.addEventListener("click", () => { game.unqueueFocus(id); renderFocus(); });
+          qbox.appendChild(b);
+        });
+      } else qbox.innerHTML = '<span class="fo-qh">Click focuses while one runs to queue them</span>';
     }
     // spirits (rebuilt only when they change)
     const ul = $("fo-spirits"), spSig = game.player.spirits.map(s => s.id).join();
@@ -1077,6 +1164,7 @@
     selectedState = index;
     map.setStateHighlight(index);
     renderPanel();
+    if (armyOpen()) renderArmy(); // one of ours: new divisions now deploy here
     const p = $("state-panel");
     p.hidden = false;
     // the report prints out of the slot: restart the feed animation and tick like a teleprinter
@@ -1122,6 +1210,7 @@
     const detail = (map.getZoom ? map.getZoom() : 2) >= 4 || !(A.graph && A.graph.provinces);
     const byState = new Map(); // place -> owner -> divisions
     for (const d of A.divisions) {
+      if (d.train) continue; // in the depots: shown on the Army screen, not the map
       const k = detail ? "p" + d.prov : "s" + A.stateOf(d.prov);
       if (!byState.has(k)) byState.set(k, new Map());
       const m = byState.get(k); if (!m.has(d.owner)) m.set(d.owner, []); m.get(d.owner).push(d);
@@ -1303,37 +1392,66 @@
   $("un-stop").addEventListener("click", () => { for (const id of selected) { const d = game.army.byId(id); if (d && !d.retreat) { d.path = []; d.prog = 0; } } renderUnitsPanel(); paintUnits(); });
 
   // the War Office: train divisions, see the whole army
+  // where new divisions deploy: the state picked (any of ours you open on the map while the Army screen is open), else the capital
+  let deployTo = 0;
   function trainWhere() {
-    const s = selectedState && game.states[selectedState - 1];
-    if (s && s.owner === game.player.id && game.army.ctrlOf(s.index) === game.player.id) return s.index;
-    return game.army.capitalNow(game.player.id);
+    const ok = i => { const s = i && game.states[i - 1]; return s && s.owner === game.player.id && game.army.ctrlOf(s.index) === game.player.id; };
+    if (armyOpen() && ok(selectedState)) deployTo = selectedState;
+    return ok(deployTo) ? deployTo : game.army.capitalNow(game.player.id);
   }
+  const trainCount = new Map(); // template -> how many to train at once
   function renderArmy() {
     if (!game || !armyOpen()) return;
-    const A = game.army, me = game.player.id, mine = A.divisions.filter(d => d.owner === me);
-    $("ar-sum").innerHTML = icn("i-man") + " <b>" + mine.length + "</b> divisions · <b>" + big(A.menIn(me)) + "</b> men · <b>" + big(A.manpowerFree(me)) + "</b> free manpower";
+    const A = game.army, me = game.player.id, all = A.divisions.filter(d => d.owner === me);
+    const mine = all.filter(d => !d.train), training = all.filter(d => d.train);
+    $("ar-sum").innerHTML = icn("i-man") + " <b>" + mine.length + "</b> divisions" + (training.length ? " (+" + training.length + " training)" : "") + " · <b>" + big(A.menIn(me)) + "</b> men · <b>" + big(A.manpowerFree(me)) + "</b> free manpower";
     const where = trainWhere();
-    $("ar-where").textContent = where ? "New divisions train in " + stName(where) + (selectedState && where === selectedState ? "" : " (open one of your states on the map to train there)") : "You have no state to train in";
+    $("ar-where").innerHTML = where ? "Deploy to: <b></b> <small>(open one of your states on the map to change)</small>" : "You have no state to deploy in";
+    if (where) $("ar-where").querySelector("b").textContent = stName(where);
     const st = game.player.stockpile, stockOf = f => (A.modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
-    const tb = $("ar-tpls"), sig = Object.keys(A.TEMPLATES).map(k => k + Object.entries(A.TEMPLATES[k].need).map(([f, n]) => Math.floor(stockOf(f) / Math.max(1, n / 4))).join(".")).join() + "|" + Math.floor(A.manpowerFree(me) / 5000);
+    // recruit: a compact row per template, how many, Train
+    const tb = $("ar-tpls"), sig = Object.keys(A.TEMPLATES).map(k => k + (trainCount.get(k) || 1) + Object.entries(A.TEMPLATES[k].need).map(([f, n]) => Math.floor(stockOf(f) / Math.max(1, n / 4))).join(".")).join() + "|" + Math.floor(A.manpowerFree(me) / 5000);
     if (tb.dataset.sig !== sig) {
       tb.dataset.sig = sig; tb.textContent = "";
       for (const [k, T] of Object.entries(A.TEMPLATES)) {
-        const li = document.createElement("li"); li.className = "ar-tpl-card";
+        const li = document.createElement("li"); li.className = "ar-row";
+        const n = trainCount.get(k) || 1;
         const bats = Object.entries(T.battalions).map(([b, c]) => c + " " + A.BATTALIONS[b].name.toLowerCase()).join(", ");
-        const needs = Object.entries(T.need).map(([f, n]) => '<span class="' + (stockOf(f) >= n ? "ok" : "short") + '">' + (FAM_SHORT[f] || f) + " " + n + " <i>(" + Math.floor(stockOf(f)).toLocaleString("en-GB") + " in stock)</i></span>").join("");
-        li.innerHTML = '<div><b class="ar-name"></b><p class="ar-bats"></p><p class="ar-needs">' + needs + '</p></div><div class="ar-train"><span>' + Math.round(T.men / 100) / 10 + 'K men</span><button type="button" class="ds-btn">Train</button></div>';
-        li.querySelector(".ar-name").textContent = T.name; li.querySelector(".ar-bats").textContent = bats + " · width " + T.width;
-        li.querySelector("button").addEventListener("click", () => {
-          const r = game.army.recruit(me, k, trainWhere());
-          if (!r.ok) { telegram(r.why); return; }
-          app.sfx.stamp?.(); telegram(T.name + " training in " + pName(r.division.prov) + " - ready in 60 days");
-          delete $("ar-list").dataset.sig; renderArmy(); paintUnits();
+        const short = Object.entries(T.need).filter(([f, x]) => stockOf(f) < x * n);
+        li.innerHTML = '<div class="ar-rname"><b></b><small></small></div><span class="ar-cost' + (short.length ? " short" : "") + '"></span>'
+          + '<span class="ar-n"><button type="button" class="ar-m" aria-label="Fewer">&minus;</button><b>' + n + '</b><button type="button" class="ar-p" aria-label="More">+</button></span><button type="button" class="ds-btn ds-ok ar-go">Train</button>';
+        li.querySelector("b").textContent = T.name; li.querySelector("small").textContent = bats + " · width " + T.width;
+        const cost = li.querySelector(".ar-cost");
+        cost.textContent = Math.round(T.men * n / 100) / 10 + "K men" + (short.length ? " · short of " + short.map(([f]) => (FAM_SHORT[f] || f).toLowerCase()).join(", ") : "");
+        cost.title = Object.entries(T.need).map(([f, x]) => (FAM_SHORT[f] || f) + ": " + x * n + " needed, " + Math.floor(stockOf(f)).toLocaleString("en-GB") + " in stock").join("\n");
+        li.querySelector(".ar-m").addEventListener("click", () => { trainCount.set(k, Math.max(1, n - 1)); renderArmy(); });
+        li.querySelector(".ar-p").addEventListener("click", () => { trainCount.set(k, Math.min(10, n + 1)); renderArmy(); });
+        li.querySelector(".ar-go").addEventListener("click", () => {
+          let ok = 0, why = "";
+          for (let i = 0; i < n; i++) { const r = game.army.recruit(me, k, trainWhere()); if (r.ok) ok++; else { why = r.why; break; } }
+          if (!ok) { telegram(why); return; }
+          app.sfx.stamp?.(); delete $("ar-queue").dataset.sig; renderArmy();
         });
         tb.appendChild(li);
       }
     }
-    const ul = $("ar-list"), lsig = mine.map(d => d.id + ":" + d.prov + ":" + d.path.length + ":" + d.train + ":" + Math.round(d.org) + ":" + Math.round(d.men / 100) + ":" + Math.round(A.fillOf(d) * 50) + ":" + A.battleOf(d)).join();
+    // deployment: the divisions in training - days left, equipment and men gathered so far
+    const q = $("ar-queue"), qsig = training.map(d => d.id + ":" + d.train + ":" + Math.round(A.fillOf(d) * 20) + ":" + Math.round(d.men / 500)).join();
+    $("ar-qn").textContent = training.length ? "(" + training.length + ")" : "";
+    if (q.dataset.sig !== qsig) {
+      q.dataset.sig = qsig; q.textContent = "";
+      for (const d of training.sort((a, b) => a.train - b.train)) {
+        const T = A.TEMPLATES[d.tpl], li = document.createElement("li"); li.className = "ar-trn";
+        const done = 1 - d.train / 60, fill = A.fillOf(d), men = Math.min(1, d.men / T.men);
+        li.innerHTML = '<div class="ar-rname"><b></b><small></small></div><div class="ar-bars"><i class="rt-bar" title="Training"><b style="width:' + Math.round(done * 100) + '%"></b></i><i class="rt-bar eq" title="Equipment"><b style="width:' + Math.round(fill * 100) + '%"></b></i></div><span class="ar-days"></span><button type="button" class="cq-x" aria-label="Cancel" title="Cancel (the men and equipment go back)">&times;</button>';
+        li.querySelector("b").textContent = d.name; li.querySelector("small").textContent = "to " + stName(d.deployTo || A.stateOf(d.prov)) + " · equipment " + Math.round(fill * 100) + "% · men " + Math.round(men * 100) + "%";
+        li.querySelector(".ar-days").textContent = d.train + "d";
+        li.querySelector(".cq-x").addEventListener("click", () => { if (game.army.disband(d)) { app.sfx.click?.(); delete q.dataset.sig; renderArmy(); } });
+        q.appendChild(li);
+      }
+      if (!training.length) q.innerHTML = '<li class="pd-empty">Nobody in training.</li>';
+    }
+    const ul = $("ar-list"), lsig = mine.map(d => d.id + ":" + d.prov + ":" + d.path.length + ":" + Math.round(d.org) + ":" + Math.round(d.men / 100) + ":" + Math.round(A.fillOf(d) * 50) + ":" + A.battleOf(d)).join();
     if (ul.dataset.sig === lsig) return;
     ul.dataset.sig = lsig; ul.textContent = "";
     for (const d of mine) {
@@ -1342,7 +1460,7 @@
       li.addEventListener("click", pick); li.addEventListener("keydown", e => { if (e.key === "Enter") pick(); });
       ul.appendChild(li);
     }
-    if (!mine.length) ul.innerHTML = '<li class="pd-empty">No divisions. Train one above.</li>';
+    if (!mine.length) ul.innerHTML = '<li class="pd-empty">No divisions yet. Recruit some above.</li>';
   }
   function setArmyTab(open) {
     if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); }
@@ -1429,6 +1547,7 @@
     selFleets.clear(); delete $("nv-list").dataset.sig; renderNavy(); paintUnits();
   }
   $("c-navy-tab").addEventListener("click", () => setNavyTab(!navyOpen()));
+  $("nt-ok").addEventListener("click", closeNotes);
   $("nv-close").addEventListener("click", () => { setNavyTab(false); $("c-navy-tab").focus(); });
 
   // ---------- the peace conference: the player's terms for a beaten enemy ----------
@@ -1489,7 +1608,7 @@
   let mapMode = "political";
   function setMapMode(m) {
     mapMode = m;
-    $("c-mode-l").textContent = m[0].toUpperCase() + m.slice(1);
+    document.querySelectorAll("#c-modes [data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
     paintMode();
   }
   function paintMode() {
@@ -1518,7 +1637,7 @@
     } else if (!building()) { map.setRails([]); map.setStateOverlay(null); }
     else map.setRails([]);
   }
-  $("c-mode").addEventListener("click", () => setMapMode(MODES[(MODES.indexOf(mapMode) + 1) % MODES.length]));
+  document.querySelectorAll("#c-modes [data-mode]").forEach(b => b.addEventListener("click", () => { app.sfx.click?.(); setMapMode(b.dataset.mode); }));
 
   // ---------- the air force: wings over land zones and seas ----------
   const airOpen = () => !$("c-air").hidden;
@@ -1903,6 +2022,7 @@
     if (app.current !== "campaign" || !game) return;
     if (e.target.closest && e.target.closest("input, textarea")) return;
     if (e.key === "Escape") {
+      if (!$("c-note").hidden) { closeNotes(); return; }
       if (!$("c-news").hidden) { $("np-go").click(); return; }
       if (!$("c-event").hidden) return; // an event needs an answer
       if (!$("c-leave").hidden) closeLeave();
@@ -1914,6 +2034,7 @@
       else if (armyOpen()) setArmyTab(false);
       else if (navyOpen()) setNavyTab(false);
       else if (prodOpen()) setProdTab(false);
+      else if (stockOpen()) setStockTab(false);
       else if (lawsOpen()) setLawsTab(false);
       else if (focusing()) setFocusTab(false);
       else if (researching()) setResearchTab(false);
@@ -1935,6 +2056,7 @@
     else if (e.key === "a" || e.key === "A") setArmyTab(!armyOpen());
     else if ((e.key === "n" || e.key === "N") && game.navy) setNavyTab(!navyOpen());
     else if ((e.key === "w" || e.key === "W") && game.air) setAirTab(!airOpen());
+    else if (e.key === "k" || e.key === "K") setStockTab(!stockOpen());
     else if (e.key === "m" || e.key === "M") setMapMode(MODES[(MODES.indexOf(mapMode) + 1) % MODES.length]);
     else if (e.key === "d" || e.key === "D") setDiploTab(!diploOpen());
   });
@@ -1973,6 +2095,13 @@
     $("c-event").hidden = true;
     setInert(false);
     map.setPins([]); map.setMarks([]);
+    // the world map is shared with the menus: put it back to 1936, with none of this campaign's marks on it
+    if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false);
+    $("c-peace").hidden = true; closeNotes();
+    selected.clear(); selFleets.clear(); selWings.clear(); unitsSig = "";
+    map.setUnits([]); map.setFront([]); map.setWeather([]); map.setRails([]); map.setStateOverlay(null); map.setStateHighlight(0);
+    mapMode = "political"; document.querySelectorAll("#c-modes [data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === "political")));
+    map.setStateOwners(null); // 1936 borders and colours again
     canvas.style.cursor = "";
   };
 
