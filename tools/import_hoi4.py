@@ -403,6 +403,22 @@ def provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D
                     if not lreg[a] and lreg[b]: lreg[a] = lreg[b]
                     elif not lreg[b] and lreg[a]: lreg[b] = lreg[a]
         lreg[lreg == 0] = 1
+        # each region's weather by month (HOI4's periods): [tmin, tmax, clear, rain, heavy rain, snow, blizzard, mud, sandstorm]
+        def climate(f):
+            t = strip_comments(read_text(f)); out = []
+            for m in re.finditer(r"period\s*=\s*\{", t):
+                body = block(t[m.start():], "period") or ""
+                tm = re.search(r"temperature\s*=\s*\{\s*(-?[\d.]+)\s+(-?[\d.]+)", body)
+                g = lambda k: num(body, k, float, 0.0)
+                out.append([round(float(tm.group(1))) if tm else 10, round(float(tm.group(2))) if tm else 20] + [round(g(k) * 100) for k in ("no_phenomenon", "rain_light", "rain_heavy", "snow", "blizzard", "mud", "sandstorm")])
+            return out[:12] if len(out) >= 12 else None
+        lclim, sclim = [], []
+        for f in sorted(strat.glob("*.txt"), key=lambda f: int(f.stem.split("-")[0]) if f.stem.split("-")[0].isdigit() else 0):
+            body = block(strip_comments(read_text(f)), "provinces") or ""
+            ids = [int(x) for x in body.split() if x.isdigit() and int(x) < pidx.size]
+            if any(0 < pidx[x] <= L for x in ids): lclim.append(climate(f))
+            if any(pidx[x] > L for x in ids): sclim.append(climate(f))
+        sea_js += ",\n    landClimate: %s,\n    seaClimate: %s" % (json.dumps(lclim, separators=(",", ":")), json.dumps(sclim, separators=(",", ":")))
         sea_js += ",\n    landRegion: \"%s\",\n    landNames: %s" % (b64u16(lreg), json.dumps(lnames, ensure_ascii=False))
         print(f"air zones over land: {len(lnames)}")
         marine = None
@@ -420,9 +436,44 @@ def provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D
         reg, rnames = sea_regions.regions(ll, sp, coast, marine)
         sea_js = ",\n    seaRegion: \"%s\",\n    seaNames: %s" % (b64u16(reg), json.dumps(rnames, ensure_ascii=False))
         print(f"sea regions: {len(rnames)}")
+    # railways (map/railways.txt: level, count, provinces along the line) and supply hubs (map/supply_nodes.txt)
+    rail = np.zeros(L + 1, np.int64)
+    if (D / "map/railways.txt").exists():
+        for line in read_text(D / "map/railways.txt").splitlines():
+            q = [int(x) for x in line.split() if x.isdigit()]
+            if len(q) < 3: continue
+            for pid in q[2:]:
+                if pid < pidx.size and 0 < pidx[pid] <= L: rail[pidx[pid]] = max(rail[pidx[pid]], q[0])
+    hubs = []
+    if (D / "map/supply_nodes.txt").exists():
+        for line in read_text(D / "map/supply_nodes.txt").splitlines():
+            q = [int(x) for x in line.split() if x.isdigit()]
+            if len(q) >= 2 and q[1] < pidx.size and 0 < pidx[q[1]] <= L: hubs.append(int(pidx[q[1]]))
+    # rivers (map/rivers.bmp: river pixels are colour indices under 254, wider rivers higher): a border a river runs along
+    riv = []
+    if (D / "map/rivers.bmp").exists():
+        rv = np.asarray(Image.open(D / "map/rivers.bmp"))
+        river = (rv < 254) & (rv >= 3)
+        big = (rv >= 6) & (rv < 254)
+        from scipy.ndimage import binary_dilation
+        near, nearBig = binary_dilation(river, iterations=2), binary_dilation(big, iterations=2)
+        seen = {}
+        for a, b, m1 in ((g, np.roll(g, -1, axis=1), near & np.roll(near, -1, axis=1)), (g[:-1], g[1:], near[:-1] & near[1:])):
+            mm = (a != b) & (a > 0) & (b > 0) & (a <= L) & (b <= L) & m1
+            lo, hi = np.minimum(a[mm], b[mm]).astype(np.int64), np.maximum(a[mm], b[mm]).astype(np.int64)
+            k, c = np.unique(lo * 65536 + hi, return_counts=True)
+            for kk, cc in zip(k.tolist(), c.tolist()): seen[kk] = seen.get(kk, 0) + cc
+        bigs = set()
+        for a, b, m1 in ((g, np.roll(g, -1, axis=1), nearBig & np.roll(nearBig, -1, axis=1)), (g[:-1], g[1:], nearBig[:-1] & nearBig[1:])):
+            mm = (a != b) & (a > 0) & (b > 0) & (a <= L) & (b <= L) & m1
+            bigs.update((np.minimum(a[mm], b[mm]).astype(np.int64) * 65536 + np.maximum(a[mm], b[mm]).astype(np.int64)).tolist())
+        for kk, cc in seen.items():
+            if cc >= 3: riv += [kk // 65536, kk % 65536, 2 if kk in bigs else 1]
+    print(f"railways: {int((rail > 0).sum())} provinces, {len(hubs)} supply hubs, {len(riv) // 3} river crossings")
     print(f"provinces: {L} land, {S} sea, {keys.size} touching pairs, {len(straits) // 2} straits, {len(vp) // 2} with victory points")
-    return ("{ land: %d, sea: %d, terrainCodes: %s, scale: 2,\n    state: \"%s\",\n    xy: \"%s\",\n    pairs: \"%s\",\n    straits: \"%s\",\n    terrain: \"%s\",\n    vp: \"%s\",\n    rle: \"%s\"%s }"
-            % (L, S, json.dumps(TERRAIN), b64u16(state), b64u16(xy), b64u16(pairs), b64u16(straits), terr, b64u16(vp), rle16(g[1::2, 1::2]), sea_js))
+    return ("{ land: %d, sea: %d, terrainCodes: %s, scale: 2,\n    state: \"%s\",\n    xy: \"%s\",\n    pairs: \"%s\",\n    straits: \"%s\",\n    terrain: \"%s\",\n    vp: \"%s\",\n    rle: \"%s\"%s,\n    rail: \"%s\",\n    hubs: \"%s\",\n    rivers: \"%s\" }"
+            % (L, S, json.dumps(TERRAIN), b64u16(state), b64u16(xy), b64u16(pairs), b64u16(straits), terr, b64u16(vp), rle16(g[1::2, 1::2]), sea_js,
+               b64u16(rail[1:]), b64u16(hubs), b64u16(riv)))
 
 
 def find_hoi4():

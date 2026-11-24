@@ -229,6 +229,20 @@ def sea_cells(water, spacing_px=56, seed=1937):
     return g
 
 
+def lines_mask(path, keep, width_of):
+    """Rasterise GeoJSON lines (railways, rivers) onto the map grid: value = the width class of the line."""
+    m = Image.new("L", (W, H), 0); d = ImageDraw.Draw(m)
+    for f in json.loads(Path(path).read_text(encoding="utf-8"))["features"]:
+        p = f["properties"]
+        if not keep(p): continue
+        g = f["geometry"]; parts = [g["coordinates"]] if g["type"] == "LineString" else g["coordinates"] if g["type"] == "MultiLineString" else []
+        w = width_of(p)
+        for line in parts:
+            pts = [((lon + 180) * PX_PER_DEG, (LAT_TOP - lat) * PX_PER_DEG) for lon, lat in line]
+            if len(pts) >= 2: d.line(pts, fill=w, width=1)
+    return np.array(m)
+
+
 def province_data(prov, owner, state_grid, places_src, lc_src, sr_src, marine_src=None, states_out=None):
     """The armies' (and later the navies') map in the same format as tools/import_hoi4.py writes:
     land provinces 1..L (each inside one state), then sea provinces; which touch; straits; terrain;
@@ -395,6 +409,30 @@ def province_data(prov, owner, state_grid, places_src, lc_src, sr_src, marine_sr
         reg, rnames = sea_regions.regions(lonlat, sp, coast, marine_src)
         sea_js = ",\n    seaRegion: \"%s\",\n    seaNames: %s" % (b64u16(reg), json.dumps(rnames, ensure_ascii=False))
         print(f"sea regions: {len(rnames)}, e.g. {rnames[:12]}")
+    # railways: a province with track in it; two tracks or more (busy lines, junctions) count as a better line
+    logi_js = ""
+    rail_src = Path(places_src).with_name("ne_10m_railroads.geojson"); river_src = Path(places_src).with_name("ne_10m_rivers_lake_centerlines.geojson")
+    if rail_src.exists() and river_src.exists():
+        rm = lines_mask(rail_src, lambda p: True, lambda p: 1)
+        on = (rm > 0) & (lg > 0)
+        px = np.bincount(lg[on], minlength=L + 1)
+        rail = np.where(px > 0, np.where(px >= 12, 3, np.where(px >= 5, 2, 1)), 0)
+        # supply hubs: big railed cities and the capitals
+        hubs = [int(k) for k in np.flatnonzero((rail > 0) & (vp >= 12))]
+        # rivers: big ones (scalerank 0-6); a province border a river runs along is a river crossing
+        vm = lines_mask(river_src, lambda p: p.get("featurecla") == "River" and (p.get("scalerank") or 9) <= 6, lambda p: 2 if (p.get("scalerank") or 9) <= 3 else 1)
+        from scipy.ndimage import grey_dilation
+        vm = grey_dilation(vm, size=(3, 3))
+        seen, size = {}, {}
+        for a, b, va, vb in ((lg, np.roll(lg, -1, axis=1), vm, np.roll(vm, -1, axis=1)), (lg[:-1], lg[1:], vm[:-1], vm[1:])):
+            mm = (a != b) & (a > 0) & (b > 0) & (va > 0) & (vb > 0)
+            k = np.minimum(a[mm], b[mm]).astype(np.int64) * 65536 + np.maximum(a[mm], b[mm]).astype(np.int64)
+            w = np.maximum(va[mm], vb[mm])
+            for kk, ww in zip(k.tolist(), w.tolist()): seen[kk] = seen.get(kk, 0) + 1; size[kk] = max(size.get(kk, 0), ww)
+        riv = [v for kk, cc in seen.items() if cc >= 3 for v in (kk // 65536, kk % 65536, size[kk])]
+        logi_js = ",\n    rail: \"%s\",\n    hubs: \"%s\",\n    rivers: \"%s\"" % (b64u16(rail[1:]), b64u16(hubs), b64u16(riv))
+        print(f"railways: {int((rail > 0).sum())} provinces, {len(hubs)} hubs, {len(riv) // 3} river crossings")
+    sea_js += logi_js
     print(f"provinces: {L} land, {S} sea, {keys.size} touching pairs, {len(straits)} straits, {len(vpl) // 2} with victory points; terrain {counts}")
     return facts, ("{ land: %d, sea: %d, terrainCodes: %s, scale: 2,\n    state: \"%s\",\n    xy: \"%s\",\n    pairs: \"%s\",\n    straits: \"%s\",\n    terrain: \"%s\",\n    vp: \"%s\",\n    names: %s,\n    rle: \"%s\"%s }"
             % (L, S, json.dumps(TERRAIN), b64u16(st[1:]), b64u16(xy), b64u16(pairs), b64u16(strait_list), tcode, b64u16(vpl),

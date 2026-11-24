@@ -367,6 +367,7 @@
     let accessCheck = () => false, planCheck = () => [];
     let navy = null; // navy.js, once there are seas: landings need a fleet holding the sea; supply crosses safe seas
     let air = null;  // air.js: who holds the sky over a battle, and dive bombers joining it
+    let weather = null; // weather.js: mud, snow and frost
     const friendOf = (a, c) => { if (c === a) return true; if (c < 0) return false; const k = a * 4096 + c; let v = friendMemo.get(k); if (v === undefined) { v = allies(a).has(c) || sameSide(a, c) || accessCheck(c, a); friendMemo.set(k, v); } return v; };
     const friendly = (nId, i) => friendOf(nId, ctrl[i]);
     function sameSide(a, b) { return wars.some(w => (w.attackers.has(a) && w.attackers.has(b)) || (w.defenders.has(a) && w.defenders.has(b))); }
@@ -391,8 +392,10 @@
     function travelDays(d, a, b) {
       if (G && !touching(a, b)) return EMBARK_DAYS + G.dist(a, b) / SEA_KM_DAY + (enemies(d.owner, ctrl[b]) ? LANDING_PREP : 0);
       const s = stats(d), st = states[stOf(b) - 1], inf = (st && st.infra) || 2;
-      const kmPerDay = Math.max(1, s.speed) * 8 * (0.75 + 0.08 * inf) * terrainOf(b)[0];
-      return G.dist(a, b) / kmPerDay * (isSea(a, b) ? 2 : 1);
+      const kmPerDay = Math.max(1, s.speed) * 8 * (0.75 + 0.08 * inf) * terrainOf(b)[0] * (weather ? weather.move(b) : 1);
+      // by train: a railway through both, on our side of the line
+      const train = G.rail && G.rail[a] && G.rail[b] && friendly(d.owner, a) && friendly(d.owner, b) ? 0.5 : 1;
+      return G.dist(a, b) / kmPerDay * (isSea(a, b) ? 2 : 1) * train;
     }
     // cheapest route by travel time through passable provinces (the destination may be hostile)
     let rBest = null, rPrev = null, rStamp = null, rGen = 0;
@@ -505,9 +508,40 @@
       const fr = friendly(d.owner, d.prov);
       let here = 0; for (const x of divsInState(st)) if (!x.train && (x.owner === d.owner || (fr && friendOf(d.owner, x.owner)))) here++;
       let f = Math.min(1, cap / Math.max(1, here));
+      f *= logistics(d.owner, d.prov);
       if (cutOff(d)) f *= 0.25;
       else if (navy) { const c = supplyCache.get(d.owner), s = c && c.bySea && c.bySea.get(d.prov); if (s !== undefined) f *= s; }
       return f;
+    }
+    // ---- logistics: how far a province is from a supply hub (railways are short, mountains long) ----
+    // hubs: the map's (HOI4's supply nodes, or our big railed cities), the capital and the big ports; recomputed weekly
+    const logiCache = new Map();
+    function logistics(nId, p) {
+      if (!G || !G.hubs || !G.hubs.length) return 1;
+      const d0 = clock.now(), week = Math.floor((d0.year * 372 + d0.month * 31 + d0.day) / 7);
+      let c = logiCache.get(nId);
+      if (!c || c.week !== week) { c = { week, dist: hubDistances(nId) }; logiCache.set(nId, c); }
+      const k = c.dist[p];
+      return k === undefined || !isFinite(k) ? 0.45 : Math.max(0.45, Math.min(1, 1.1 - 0.06 * k));
+    }
+    let lBest = null;
+    function hubDistances(nId) {
+      if (!lBest) lBest = new Float32Array(P + 1);
+      const best = new Float32Array(P + 1).fill(Infinity), open = new Heap();
+      const start = p => { if (friendly(nId, p) && best[p] > 0) { best[p] = 0; open.push(0, p); } };
+      for (const h of G.hubs) start(h);
+      const cap = capProv(nId); if (cap) start(cap);
+      for (const s of nations[nId].states) for (const p of provsOf(s.index)) if (G.coast[p] && (G.vp[p] || 0) >= 10) start(p); // ports
+      while (open.size) {
+        const [c, i] = open.pop(); if (c > best[i]) continue;
+        for (const j of G.adj[i]) {
+          if (!friendly(nId, j)) continue;
+          const t = G.terrain && G.terrain[j], rough = t === "mountain" || t === "jungle" || t === "marsh" ? 1.5 : 1;
+          const w = c + (G.rail && G.rail[i] && G.rail[j] ? 0.3 : rough);
+          if (w < best[j]) { best[j] = w; open.push(w, j); }
+        }
+      }
+      return best;
     }
     // at war and no friendly road home to the capital: no supply, no replacements
     const vpOf = p => (G && G.vp ? G.vp[p] || 0 : 0);
@@ -545,7 +579,7 @@
       const A = sideNumbers(att), D = sideNumbers(def);
       const sea = att.every(d => !G || !G.adj[d.prov].includes(i)) ? 0.5 : 1; // crossing water (a strait or a landing): -50%
       const rollA = 0.85 + rng() * 0.3, rollD = 0.85 + rng() * 0.3;
-      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * terrainOf(i)[1] * rollA;
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * terrainOf(i)[1] * riverAt(att, i) * (weather ? weather.attack(i) : 1) * rollA;
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1) * rollD;
       let hitsOnD = 0.1 * Math.min(atkA, D.def) + 0.4 * Math.max(0, atkA - D.def);
       let hitsOnA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
@@ -559,6 +593,13 @@
       return true;
     }
     const sumOrg = list => list.reduce((a, d) => a + d.org / (stats(d).maxOrg || 1), 0);
+    // attacking over a river: -20% (a great river -40%), unless some attackers come from a dry side
+    function riverAt(att, i) {
+      if (!G || !G.river) return 1;
+      let worst = 2;
+      for (const d of att) { const r = G.river(d.prov, i); if (r < worst) worst = r; }
+      return worst === 2 ? 0.6 : worst === 1 ? 0.8 : 1;
+    }
     function hurt(list, hits, armourK) {
       const w = list.reduce((a, d) => a + stats(d).width, 0) || 1;
       for (const d of list) {
@@ -708,6 +749,8 @@
         d.org = Math.min(s.maxOrg, d.org + rate);
         if (sup < 0.3) d.org = Math.max(0, d.org - s.maxOrg * 0.02);
       }
+      // frost: a hard winter or a blizzard costs men where they stand
+      if (weather) for (const d of divisions) { if (d.train) continue; const c = weather.cold(d.prov); if (c) { const loss = d.men * c; d.men -= loss; lost[d.owner] += loss; touch(d); } }
       // cut off, a division wastes away: men fall sick, desert or are picked off, equipment breaks (as in HOI4,
       // a pocket can still fight and grab empty land, but not for long)
       for (const d of [...divisions]) {
@@ -730,7 +773,7 @@
       // expected hits each way for a day, as fightDay would count them
       const A = sideNumbers(att), D = sideNumbers(def);
       const sea = att.every(d => !G || !G.adj[d.prov].includes(j)) ? 0.5 : 1;
-      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * terrainOf(j)[1];
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * terrainOf(j)[1] * riverAt(att, j) * (weather ? weather.attack(j) : 1);
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1);
       const onD = 0.1 * Math.min(atkA, D.def) + 0.4 * Math.max(0, atkA - D.def), onA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
       // in organisation per division-width terms: how fast each side breaks
@@ -888,6 +931,8 @@
       bindDiplomacy(access, plans) { accessCheck = access; planCheck = plans; friendMemo = new Map(); },
       bindNavy(n) { navy = n; supplyCache.clear(); },
       bindAir(a) { air = a; },
+      bindWeather(w) { weather = w; },
+      logistics,
       toSave, load,
       setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = o; supplyCache.clear(); ctrlVer++; },
     };

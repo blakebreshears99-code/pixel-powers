@@ -97,7 +97,7 @@
     }
     return { adj, sea, coast: seaOf.map(l => l.length > 0), centre, dist, size: L, state, provsOf, main, terrain, vp, seaOf, seaAdj, seaSize: P.sea,
       rle: P.rle, scale: P.scale || 2, provinces: true, names: P.names || {}, ...seaRegions(P, L, centre, seaOf, seaAdj, W),
-      ...airZones(P, L, adj, sea, centre, state, vp, world.states, W) };
+      ...airZones(P, L, adj, sea, centre, state, vp, world.states, W), ...logistics(P, L) };
   }
   // the navies' map: named sea regions (each a group of sea provinces), which touch, and which a coast faces
   // regionOf[seaProvince 1..S], regions: [{ name, centre: [x, y], adj: [regions], provs }], coastRegions[landProvince]
@@ -183,6 +183,15 @@
     });
     return { zones, zoneOf };
   }
+  // railways (level per land province), supply hubs, river crossings ("a-b" -> 1 river, 2 a great river), climate
+  function logistics(P, L) {
+    const rail = new Uint8Array(L + 1), rr = P.rail ? decode(P.rail) : [];
+    for (let i = 0; i < Math.min(L, rr.length); i++) rail[i + 1] = rr[i];
+    const hubs = P.hubs ? [...decode(P.hubs)] : [];
+    const rivers = new Map(), rv = P.rivers ? decode(P.rivers) : [];
+    for (let k = 0; k + 2 < rv.length; k += 3) rivers.set(Math.min(rv[k], rv[k + 1]) * 65536 + Math.max(rv[k], rv[k + 1]), rv[k + 2]);
+    return { rail, hubs, rivers, river: (a, b) => rivers.get(Math.min(a, b) * 65536 + Math.max(a, b)) || 0, landClimate: P.landClimate || null, seaClimate: P.seaClimate || null };
+  }
   // each state is its own single province (no province data)
   function identity(world, g) {
     const S = g.size, state = new Uint16Array(S + 1), provsOf = [[]], main = new Uint32Array(S + 1), vp = new Uint16Array(S + 1);
@@ -191,7 +200,7 @@
       const st = world && world.states ? world.states[s - 1] : null;
       vp[s] = st && st.vp ? st.vp.reduce((a, [, v]) => a + v, 0) : 0;
     }
-    return { ...g, state, provsOf, main, terrain: new Array(S + 1).fill("plains"), vp, seaOf: g.coast.map(() => []), seaAdj: [], seaSize: 0, provinces: false, regions: [], regionOf: null, coastRegions: [], zones: [], zoneOf: null };
+    return { ...g, state, provsOf, main, terrain: new Array(S + 1).fill("plains"), vp, seaOf: g.coast.map(() => []), seaAdj: [], seaSize: 0, provinces: false, regions: [], regionOf: null, coastRegions: [], zones: [], zoneOf: null, rail: new Uint8Array(S + 1), hubs: [], rivers: new Map(), river: () => 0 };
   }
 
   const api = { buildGraph, provinceGraph, identity, KM_PER_PX };

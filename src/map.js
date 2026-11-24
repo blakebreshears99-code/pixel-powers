@@ -269,7 +269,7 @@
     let fontReady = !document.fonts;   // set once the pixel font has loaded
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
-    let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], mapUnits = [], unitHits = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
+    let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], mapUnits = [], unitHits = [], mapWeather = [], mapRails = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let stateCentres = null; // state index -> [lon, lat], filled on first use
     let provGrid = null, provShift = 1, provLand = 65535, provBox = null, namesTimer = 0; // campaign: per-pixel provinces (the armies' map)
     let ownerPatches = [], ownerDirty = false, patchGen = 0, owner0 = null; // annexed land: repainted tile patches
@@ -492,6 +492,8 @@
       if (mapMarks.length) drawMarks(ox, oys, SW);
       if (mapPins.length) drawPins(ox, oys, SW);
       unitHits = [];
+      if (mapRails.length) drawRails(ox, oys, SW);
+      if (mapWeather.length) drawWeather(ox, oys, SW);
       if (mapUnits.length) drawUnits(ox, oys, SW);
       if (highlightCanvas && highlightLabel && !selectedNameShown) drawLabel(ox, oys, SW); // plate only when no painted name is in view
       if (plane.on) drawPlane(ox, oys, SW);
@@ -558,7 +560,8 @@
     (document.fonts ? document.fonts.load('16px "Press Start 2P"').catch(() => {}) : Promise.resolve())
       .then(() => setTimeout(makeNames, 0));
     // Map(stateIndex -> [r, g, b, a]) -> a canvas covering those states (state-grid resolution), or null
-    function makeOverlay(colours) {
+    function makeOverlay(colours, grid = stateGrid, shift = stateShift) {
+      const stateGrid = grid, stateShift = shift;
       const gw = W >> stateShift, gh = H >> stateShift;
       const lut = new Uint32Array(65536);
       for (const [i, [r, g, b, a]] of colours) lut[i] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
@@ -613,6 +616,39 @@
     // army counters: one per nation per state - colour band, division count, organisation and strength bars;
     // battles get crossed swords and a tug-of-war bar; the selected divisions' routes are dashed lines
     const SWORDS = ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", "##...##", "#.....#"];
+    // weather: 7x7 pixel glyphs (# ink), each with its ink colour
+    const GLYPH = {
+      clear: ["#ffcf3a", "...#...", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "...#..."],
+      rain: ["#5a8fd0", ".#####.", "#######", ".#####.", ".......", ".#.#.#.", "#.#.#..", "......."],
+      storm: ["#3a5a90", ".#####.", "#######", ".#####.", "...#...", "..##.#.", ".#.#.#.", "#.#.#.."],
+      snow: ["#e8f2ff", "...#...", ".#.#.#.", "..###..", "###.###", "..###..", ".#.#.#.", "...#..."],
+      blizzard: ["#ffffff", "#.#.#.#", ".#.#.#.", "#.###.#", "###.###", "#.###.#", ".#.#.#.", "#.#.#.#"],
+      sand: ["#d8a85a", ".......", "#####..", "...####", "######.", "..#####", "####...", "......."],
+    };
+    function drawWeather(ox, oys, SW) {
+      const u = Math.max(2, Math.round(dpr * 1.5));
+      for (const w of mapWeather) {
+        const x0 = (((toX(w.lon) % W) + W) % W) * scale - ox, y = toY(w.lat) * scale - oys;
+        const g = GLYPH[w.sky] || GLYPH.clear;
+        for (let xx = ((x0 % SW) + SW) % SW - SW; xx < screen.width + SW; xx += SW) {
+          if (xx < -20 * u || xx > screen.width + 20 * u || y < -20 * u || y > screen.height + 20 * u) continue;
+          const bx = Math.round(xx - 5 * u), by = Math.round(y - 5 * u);
+          ctx.fillStyle = w.mud ? "#6b4a2a" : "rgba(11,11,11,0.75)"; ctx.fillRect(bx, by, 10 * u, 10 * u);
+          ctx.fillStyle = g[0];
+          for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) if (g[r + 1][c] === "#") ctx.fillRect(bx + (1.5 + c) * u, by + (1.5 + r) * u, u, u);
+        }
+      }
+    }
+    function drawRails(ox, oys, SW) {
+      ctx.save(); ctx.strokeStyle = "rgba(30,24,18,0.75)"; ctx.lineWidth = Math.max(1, scale * 0.6); ctx.setLineDash([Math.max(2, scale * 1.5), Math.max(1, scale)]);
+      for (const [lo1, la1, lo2, la2] of mapRails) {
+        let x1 = (((toX(lo1) % W) + W) % W) * scale - ox, x2 = (((toX(lo2) % W) + W) % W) * scale - ox;
+        if (x2 - x1 > SW / 2) x2 -= SW; if (x1 - x2 > SW / 2) x2 += SW;
+        const y1 = toY(la1) * scale - oys, y2 = toY(la2) * scale - oys;
+        for (let k = -1; k <= 1; k++) { const dx = k * SW; if (Math.max(x1, x2) + dx < 0 || Math.min(x1, x2) + dx > screen.width) continue; ctx.beginPath(); ctx.moveTo(x1 + dx, y1); ctx.lineTo(x2 + dx, y2); ctx.stroke(); }
+      }
+      ctx.restore();
+    }
     function drawUnits(ox, oys, SW) {
       const u = Math.max(2, Math.round(dpr * 1.5)), cw = 20 * u, ch = 11 * u;
       const at = (lon, lat) => [(((toX(lon) % W) + W) % W) * scale - ox, toY(lat) * scale - oys];
@@ -1041,6 +1077,14 @@
         if (x1 < 0) return;
         repaintRegion(x0, y0, x1 - x0 + 1, y1 - y0 + 1, id);
       },
+      // province colours (supply map mode): Map(province -> [r, g, b, a]) or null; drawn like the state overlay
+      setProvinceOverlay(colours) {
+        stateOverlay = colours && provGrid ? makeOverlay(colours, provGrid, provShift) : null;
+        force = true; draw();
+      },
+      // weather glyphs [{ lon, lat, sky, mud }] (weather map mode) and railway lines [[lon, lat, lon, lat]] (supply mode)
+      setWeather(list) { mapWeather = list || []; force = true; draw(); },
+      setRails(list) { mapRails = list || []; force = true; draw(); },
       setStateOverlay(colours) {
         stateOverlay = colours && stateGrid ? makeOverlay(colours) : null;
         force = true; draw();

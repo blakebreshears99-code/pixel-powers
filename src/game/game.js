@@ -16,6 +16,7 @@
   const Army = node ? require("./army.js") : root.PPArmy;
   const Navy = node ? require("./navy.js") : root.PPNavy;
   const Air = node ? require("./air.js") : root.PPAir;
+  const Weather = node ? require("./weather.js") : root.PPWeather;
   const Graph = node ? require("./graph.js") : root.PPGraph;
   const OOB = node ? { "1936": require("./oob1936.js") } : root.PP_OOB;
   const Diplomacy = node ? require("./diplomacy.js") : root.PPDiplomacy;
@@ -694,9 +695,17 @@
       army.bindNavy(navy);
       army.on("capitulate", (nId, leader) => navy.surrender(nId, leader));
     }
+    // ---- weather (weather.js): mud, snow, frost and storms by zone and season ----
+    const lonLat = (x, y) => {
+      const PJ = map.proj;
+      if (PJ) return [PJ.lon0 + x * PJ.sx / map.width, (2.5 * Math.atan(Math.exp((PJ.y0 - y) / PJ.k / 1.25)) - 0.625 * Math.PI) * 180 / Math.PI];
+      const k = map.pxPerDeg || map.width / 360; return [x / k - 180, (map.latTop ?? 80) - y / k];
+    };
+    const weather = Weather && army && pgraph && pgraph.zones && pgraph.zones.length ? Weather.createWeather({ G: pgraph, clock, seed, lonLat }) : null;
+    if (weather) army.bindWeather(weather);
     // ---- the air war: wings over land zones and seas (air.js) ----
     const air = Air && army && pgraph && pgraph.zones && pgraph.zones.length ? Air.createAir({ nations, G: pgraph, equipById, equipList, canMake, atWarWith, allies, clock, seed,
-      states: stateList, mapWidth: map.width, army, navy, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; }, provCtrl: p => army.provCtrl(p) }) : null;
+      states: stateList, mapWidth: map.width, army, navy, weather, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; }, provCtrl: p => army.provCtrl(p) }) : null;
     if (air) { army.bindAir(air); army.on("capitulate", nId => air.surrender(nId)); }
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
     // ---- diplomacy: opinions, treaties, war goals, proposals (diplomacy.js) ----
@@ -783,7 +792,7 @@
       // production
       equipmentList: equipList, equipById, canMake, addLine, setLineFactories, switchLine, freeMil, freeDock, isShip, coastalState,
       // armies
-      army, navy, air, graph, capitalOf, diplomacy: diplo,
+      army, navy, air, weather, graph, capitalOf, diplomacy: diplo,
       get production() { return econ[game.player.id].production; },
       productionOf: id => econ[id].production,
       removeLine: lineId => { try { return econ[game.player.id].production.remove(lineId); } catch (e) { return false; } },

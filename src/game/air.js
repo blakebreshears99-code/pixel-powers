@@ -111,12 +111,13 @@
     // { att, def } multipliers on each side's attacks, plus { casOnDef, casOnAtt } extra hits from dive bombers
     function battle(p, attOwner, defOwner, defAA, attAA) {
       const z = zoneOfProv(p); if (!z) return null;
-      const s = superiority(z, attOwner), out = { att: 1 + 0.25 * (s - 0.5), def: 1 - 0.25 * (s - 0.5), casOnDef: 0, casOnAtt: 0 };
+      const fly = ctx.weather ? ctx.weather.air(z) : 1; // in a blizzard nobody flies
+      const s = superiority(z, attOwner), out = { att: 1 + 0.25 * (s - 0.5) * fly, def: 1 - 0.25 * (s - 0.5) * fly, casOnDef: 0, casOnAtt: 0 };
       for (const w of over(z)) {
         if (w.mission !== "cas") continue;
         const side = friends(attOwner, w.owner) ? "casOnDef" : enemies(attOwner, w.owner) ? "casOnAtt" : null; if (!side) continue;
         const sky = side === "casOnDef" ? s : 1 - s, aa = side === "casOnDef" ? defAA : attAA;
-        out[side] += power(w, "ground_attack") * 0.004 * sky * Math.max(0.3, 1 - aa / 60);
+        out[side] += power(w, "ground_attack") * 0.004 * sky * fly * Math.max(0.3, 1 - aa / 60);
         if (aa > 0) lose(w, Math.min(0.02, aa / 3000)); // anti-air shoots some down
       }
       return out;
@@ -140,7 +141,7 @@
       for (const w of wings) {
         if (w.mission === "rest") w.org = Math.min(100, w.org + 6); else w.org = Math.max(20, w.org - 0.5);
         if (w.mission === "naval" && w.zone < 0 && ctx.navy) { // strikes on enemy fleets at sea
-          const s = superiority(w.zone, w.owner), hit = (power(w, "ground_attack") + power(w, "strategic") * 0.5) * 0.02 * s;
+          const s = superiority(w.zone, w.owner), hit = (power(w, "ground_attack") + power(w, "strategic") * 0.5) * 0.02 * s * (ctx.weather ? ctx.weather.air(w.zone) : 1);
           if (hit > 0) ctx.navy.airStrike(-w.zone, w.owner, hit);
         }
       }
@@ -161,7 +162,7 @@
     function bombing() {
       for (const w of wings) {
         if (w.mission !== "bomb" || w.zone <= 0) continue;
-        const s = superiority(w.zone, w.owner), points = power(w, "strategic") * s * 0.3 + (w._carry || 0);
+        const s = superiority(w.zone, w.owner), points = power(w, "strategic") * s * 0.3 * (ctx.weather ? 0.5 + 0.5 * ctx.weather.air(w.zone) : 1) + (w._carry || 0);
         let left = points;
         const targets = [...new Set(Z[w.zone - 1].provs.map(p => G.state[p]))].map(i => states[i - 1]).filter(st => st && enemies(w.owner, st.owner) && (st.mil || st.dock || st.civ));
         targets.sort((a, b) => (b.mil + (b.dock || 0)) - (a.mil + (a.dock || 0)));

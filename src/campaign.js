@@ -223,7 +223,7 @@
     rafId = requestAnimationFrame(frame);
   }
   let uiDirty = false;
-  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir(); if (selected.size) renderUnitsPanel(); if (game.clock.now().day === 1 || diploOpen()) renderDiplo(); }
+  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir(); if (mapMode !== "political" && game.clock.now().day % 7 === 1) paintMode(); if (selected.size) renderUnitsPanel(); if (game.clock.now().day === 1 || diploOpen()) renderDiplo(); }
   function run() { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && game && !game.paused) run(); });
 
@@ -249,7 +249,9 @@
     $("sp-civ").textContent = game.hasIndustry ? s.civ : "-";
     $("sp-mil").textContent = game.hasIndustry ? s.mil : "-";
     $("sp-dock").textContent = game.hasIndustry ? (s.dock || 0) + (game.coastalState(s) ? "" : " (inland)") : "-";
-    $("sp-infra").textContent = s.infra ? s.infra + " / 5" : "-";
+    const G = game.army && game.army.graph, mainP = game.army ? game.army.mainOf(s.index) : 0;
+    const railed = G && G.rail ? (game.army.provsOf(s.index) || []).filter(p => G.rail[p]).length : 0;
+    $("sp-infra").textContent = (s.infra ? s.infra + " / 5" : "-") + (G && G.rail ? " · " + (railed ? "railway" : "no railway") : "") + (game.weather && mainP && G.zoneOf ? " · " + game.weather.describe(game.weather.today(G.zoneOf[mainP])) : "");
     const vp = (s.vp || []).reduce((a, [, v]) => a + v, 0);
     $("sp-vp").textContent = vp || "-";
     const mine = !!owner && owner.id === game.player.id;
@@ -917,7 +919,7 @@
     map.setMarks(marks);
   }
   function paintBuildMap() {
-    if (!game || !building()) { map.setStateOverlay(null); return; }
+    if (!game || !building()) { if (mapMode !== "supply") map.setStateOverlay(null); return; } // the supply map keeps its colours
     const colours = new Map();
     for (const s of game.player.states) colours.set(s.index, ramp(fullness(s)));
     map.setStateOverlay(colours);
@@ -930,6 +932,7 @@
     $("c-build-tab").setAttribute("aria-pressed", String(open));
     if (open) closePanel();
     paintBuildMap();
+    if (!open && mapMode === "supply") paintMode(); // back to the supply colours
     renderQueue();
   }
   $("c-build-tab").addEventListener("click", () => setBuildTab(!building()));
@@ -1370,6 +1373,37 @@
   $("c-navy-tab").addEventListener("click", () => setNavyTab(!navyOpen()));
   $("nv-close").addEventListener("click", () => { setNavyTab(false); $("c-navy-tab").focus(); });
 
+  // ---------- map modes: political (the usual), weather (today's sky by zone), supply (your provinces) ----------
+  const MODES = ["political", "weather", "supply"];
+  let mapMode = "political";
+  function setMapMode(m) {
+    mapMode = m;
+    $("c-mode-l").textContent = m[0].toUpperCase() + m.slice(1);
+    paintMode();
+  }
+  function paintMode() {
+    if (!game) return;
+    const A = game.army, G = A && A.graph, W = game.weather;
+    if (mapMode === "weather" && W && G && G.zones) {
+      map.setWeather(G.zones.map((z, i) => { const w = W.today(i + 1), ll = map.lonLatOf(z.centre[0], z.centre[1]); return { lon: ll[0], lat: ll[1], sky: w.sky, mud: w.mud }; }));
+    } else map.setWeather([]);
+    if (mapMode === "supply" && G && G.provinces) {
+      const me = game.player.id, colours = new Map(), rails = [];
+      for (let p = 1; p <= A.provinces; p++) {
+        if (A.provCtrl(p) !== me && !A.friendly(me, p)) continue;
+        const f = A.logistics(me, p);
+        colours.set(p, [Math.round(220 - 170 * f), Math.round(60 + 160 * f), 60, 150]);
+      }
+      if (G.rail) for (let p = 1; p <= A.provinces; p++) if (G.rail[p]) for (const q of G.adj[p]) if (q > p && G.rail[q]) {
+        const a = map.lonLatOf(G.centre[p][0], G.centre[p][1]), b = map.lonLatOf(G.centre[q][0], G.centre[q][1]);
+        if (Math.abs(a[0] - b[0]) < 30) rails.push([a[0], a[1], b[0], b[1]]);
+      }
+      map.setProvinceOverlay(colours); map.setRails(rails);
+    } else if (!building()) { map.setRails([]); map.setStateOverlay(null); }
+    else map.setRails([]);
+  }
+  $("c-mode").addEventListener("click", () => setMapMode(MODES[(MODES.indexOf(mapMode) + 1) % MODES.length]));
+
   // ---------- the air force: wings over land zones and seas ----------
   const airOpen = () => !$("c-air").hidden;
   const selWings = new Set();
@@ -1781,6 +1815,7 @@
     else if (e.key === "a" || e.key === "A") setArmyTab(!armyOpen());
     else if ((e.key === "n" || e.key === "N") && game.navy) setNavyTab(!navyOpen());
     else if ((e.key === "w" || e.key === "W") && game.air) setAirTab(!airOpen());
+    else if (e.key === "m" || e.key === "M") setMapMode(MODES[(MODES.indexOf(mapMode) + 1) % MODES.length]);
     else if (e.key === "d" || e.key === "D") setDiploTab(!diploOpen());
   });
 
