@@ -887,7 +887,8 @@
     if (why.length) add("p", "lt-req", why.join(". ") + ".");
     add("p", "lt-cost" + (st === "done" || st === "current" ? " on" : st === "open" ? "" : " no"),
       st === "done" ? "Completed" : st === "current" ? "In progress" : st === "excluded" ? "Ruled out by " + fs.byId.get(fs.excludedBy(f.id)).name
-        : st === "locked" ? "Not yet available" : fs.current ? "Finish the current focus first" : "Click to start");
+        : game.focusQueue.includes(f.id) ? "Queued #" + (game.focusQueue.indexOf(f.id) + 1) + " - click to take it off the queue"
+        : st === "locked" ? "Not yet available - click to queue it after what it needs" : fs.current ? "Click to queue it" : "Click to start");
     placeTip(el);
   }
   // daily refresh: classes, texts and bars only (cards stay mounted, so keyboard focus survives)
@@ -966,12 +967,13 @@
       const c = focusCards.get(f.id), st = fs.status(f.id);
       const cls = "rt-card fo-card " + f.branch + " " + (st === "current" ? "on" : st) + (f.excludes ? " choice" : "") + (f.path ? " path" : "");
       if (c.className !== cls) c.className = cls;
-      c.disabled = st !== "open";
-      c.setAttribute("aria-disabled", String(st !== "open"));
+      // open and locked focuses stay clickable: started now if nothing is running, otherwise queued
+      const dead = st === "done" || st === "current" || st === "excluded";
+      c.disabled = dead;
+      c.setAttribute("aria-disabled", String(dead));
       const meta = st === "done" ? "✓ Done" : st === "current" ? cur.daysLeft + " days left" : st === "excluded" ? "Ruled out" : f.days + " days";
       const metaEl = c.querySelector(".rt-meta"); if (metaEl.textContent !== meta) metaEl.textContent = meta;
       c.querySelector(".rt-bar b").style.width = st === "current" ? Math.max(3, 100 - Math.round(100 * cur.daysLeft / f.days)) + "%" : "0";
-      if (cur && st === "open") c.disabled = true; // one at a time: the rest wait
     }
     $("fo-wires").querySelectorAll("path").forEach(p => p.classList.toggle("lit", lit.has(p.dataset.from)));
   }
