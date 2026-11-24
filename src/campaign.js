@@ -1016,18 +1016,10 @@
     if (buildType === "dock" && !game.coastalState(s)) return 1; // inland: no dockyards
     return slots ? (s.civ + s.mil + (s.dock || 0) + game.queued(s, "civ") + game.queued(s, "mil") + game.queued(s, "dock")) / slots : 1;
   }
-  // map dressing: grease-pencil circles round states with work queued
+  // no map dressing for construction (the works orders list says where); pins stay available for later
   function paintMarks() {
     if (!game) return;
-    map.setPins([]); // no capital pin (owner's call); pins stay available for army orders later
-    const seen = new Set(), marks = [];
-    for (const p of game.construction.list()) {
-      if (seen.has(p.stateId)) continue;
-      seen.add(p.stateId);
-      const sc = map.stateCentre(p.stateId);
-      if (sc) marks.push({ lon: sc[0], lat: sc[1], r: 16 });
-    }
-    map.setMarks(marks);
+    map.setPins([]); map.setMarks([]);
   }
   function paintBuildMap() {
     if (!game || !building()) { if (mapMode !== "supply" && mapMode !== "resistance") map.setStateOverlay(null); return; } // those map modes keep their colours
@@ -1070,7 +1062,6 @@
     const list = game.construction.list(), box = $("cq-list");
     // keep keyboard focus on the same order's Cancel button across the daily redraw
     const held = focusId ?? (document.activeElement?.classList.contains("cq-x") ? Number(document.activeElement.dataset.id) : null);
-    $("cb-mark").hidden = !list.length;
     $("cq-empty").hidden = !!list.length;
     $("cq-count").textContent = list.length ? "(" + list.length + ")" : "";
     const sig = list.map(p => p.id).join();
