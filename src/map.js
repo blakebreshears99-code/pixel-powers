@@ -272,7 +272,9 @@
     let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], mapUnits = [], unitHits = [], mapWeather = [], mapRails = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let stateCentres = null; // state index -> [lon, lat], filled on first use
     let provGrid = null, provShift = 1, provLand = 65535, provBox = null, namesTimer = 0; // campaign: per-pixel provinces (the armies' map)
-    let ownerPatches = [], ownerDirty = false, patchGen = 0, owner0 = null; // annexed land: repainted tile patches
+    // land that changed hands: one repainted patch canvas per map tile (reused, so it never piles up), drawn over the tiles
+    let ownerPatches = new Map(), ownerDirty = false, patchGen = 0, owner0 = null, patchDraw = 0;
+    const requestDraw = () => { if (!patchDraw && !destroyed) patchDraw = requestAnimationFrame(() => { patchDraw = 0; force = true; draw(); }); };
     // the map painter's land shading (tools/build_worldmap.py K_*): kept in step so repainted land matches
     const PAINT_K = { coast: 0.55, border: 0.6, state: 0.74, province: 0.9 };
     // the map painter's colours: nation colour toned 12% toward its grey (tools/build_worldmap.py paint)
@@ -329,8 +331,17 @@
           d[i] = Math.max(0, Math.min(255, (c[0] + g0) * kk)); d[i + 1] = Math.max(0, Math.min(255, (c[1] + g0) * kk)); d[i + 2] = Math.max(0, Math.min(255, (c[2] + g0) * kk)); d[i + 3] = 255;
         }
         g.putImageData(img, 0, 0);
-        ownerPatches.push({ canvas: cv, x: px0, y: py0 });
-        force = true; draw();
+        // into each tile's patch canvas: the whole region is written, clear pixels too (land handed back shows the
+        // original tile again, not an older occupier's colour)
+        need.forEach(([c, r]) => {
+          const tx = c * T.w, ty = r * T.h, key = r * T.cols + c;
+          const ix = Math.max(0, tx - px0), iy = Math.max(0, ty - py0), iw = Math.min(pw, tx + T.w - px0) - ix, ih = Math.min(ph, ty + T.h - py0) - iy;
+          if (iw <= 0 || ih <= 0) return;
+          let p = ownerPatches.get(key);
+          if (!p) { const tc = document.createElement("canvas"); tc.width = T.w; tc.height = T.h; p = { canvas: tc, x: tx, y: ty, g: tc.getContext("2d") }; ownerPatches.set(key, p); }
+          p.g.putImageData(img, px0 - tx, py0 - ty, ix, iy, iw, ih);
+        });
+        requestDraw(); // one draw for however many patches land this frame
       });
     }
     const colourOverride = new Map(); // nation id -> "#rrggbb" (a new government's colour)
@@ -465,7 +476,7 @@
         ctx.fillStyle = g; ctx.fillRect(0, -oys, screen.width, 10 * scale);
       }
       selectedNameShown = false;
-      for (const o of ownerPatches) { // annexed land, recoloured from the real tiles
+      for (const o of ownerPatches.values()) { // annexed land, recoloured from the real tiles
         const hx = o.x * scale, hy = o.y * scale - oys, hw = o.canvas.width * scale, hh = o.canvas.height * scale;
         if (hy > screen.height || hy + hh < 0) continue;
         ctx.filter = baseFilter;
@@ -948,8 +959,8 @@
       setStateOwners(changes) {
         if (!stateGrid) return;
         if (!changes) { // a new campaign: the 1936 borders again
-          if (!ownerPatches.length && !ownerDirty) return;
-          ownerPatches = []; ownerDirty = false; patchGen++; owner.set(decodeOwner()); colourOverride.clear(); nameOverride.clear(); tonedCache.clear();
+          if (!ownerPatches.size && !ownerDirty) return;
+          ownerPatches = new Map(); ownerDirty = false; patchGen++; owner.set(decodeOwner()); colourOverride.clear(); nameOverride.clear(); tonedCache.clear();
           centreCache.clear(); areas = null; names = buildNames(owner, nameOverride); force = true; draw(); return;
         }
         if (!changes.length) return;
@@ -1017,7 +1028,10 @@
         }
         centreCache.clear(); areas = null;
         // country names re-flow over the new borders a little later, once for many changes (it scans the world)
-        if (!namesTimer) namesTimer = setTimeout(() => { namesTimer = 0; if (destroyed) return; names = buildNames(owner, nameOverride); force = true; draw(); }, 1500);
+        if (!namesTimer) namesTimer = setTimeout(() => {
+          const run = () => { namesTimer = 0; if (destroyed) return; names = buildNames(owner, nameOverride); requestDraw(); };
+          if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 3000 }); else run();
+        }, 4000);
         force = true; draw();
       },
     };

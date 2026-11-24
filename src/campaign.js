@@ -88,7 +88,7 @@
     game = g;
     if (!ws0Owner.size) { const idx = new Map(g.nations.map(n => [n.tag, n.id])); g.nations.forEach(n => idx.set(n.name, n.id)); (window.WORLDSTATES?.states || []).forEach((s, i) => ws0Owner.set(i + 1, idx.get(s.owner) ?? -1)); }
     // the panels redraw once a day - or once a frame at the uncapped testing speed
-    game.onDay(() => { if (game.speed === window.PPGame.TURBO) { uiDirty = true; return; } renderDaily(); });
+    game.onDay(() => { uiDirty = true; }); // the frame loop refreshes the screens, at most every 150 ms
     focusTreeFor = null; recentNews.length = 0;
     for (const id of ["fo-current", "fo-spirits", "lw-body", "rt-tree", "cq-list"]) delete $(id).dataset.sig; // a new game redraws everything once
     game.onFocus((n, f) => {
@@ -209,6 +209,7 @@
     $("dial-needle").style.setProperty("--a", game.paused ? "-75deg" : game.speed === window.PPGame.TURBO ? "85deg" : ["-75deg", "-45deg", "-15deg", "15deg", "45deg", "70deg"][game.speed] || "0deg");
   }
   function setPaused(p) {
+    if (p && uiDirty && game) { uiDirty = false; renderDaily(); $("c-date").textContent = dispatchTime(); } // show where things stand
     game.setPaused(p);
     renderSpeed();
     if (!p) run();
@@ -220,11 +221,38 @@
     if (!game || app.current !== "campaign" || game.paused || document.hidden) return;
     const dt = last ? (t - last) / 1000 : 0;
     last = t;
-    if (game.step(dt)) { if (uiDirty) { uiDirty = false; renderDaily(); } $("c-date").textContent = dispatchTime(); if (selectedState) renderPanel(); }
+    const t0 = performance.now(), stepped = game.step(dt);
+    keepUp(dt, performance.now() - t0, t);
+    if (stepped || uiDirty) {
+      const now = performance.now();
+      if (uiDirty && now - lastUi >= 150) { uiDirty = false; lastUi = now; renderDaily(); $("c-date").textContent = dispatchTime(); if (selectedState) renderPanel(); }
+    }
     rafId = requestAnimationFrame(frame);
   }
-  let uiDirty = false;
-  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir(); if (mapMode !== "political" && game.clock.now().day % 7 === 1) paintMode(); if (selected.size) renderUnitsPanel(); if (game.clock.now().day === 1 || diploOpen()) renderDiplo(); }
+  let uiDirty = false, lastUi = 0;
+  // like HOI4: when the world can't keep up (under ~20 frames a second for two seconds, the simulation part of
+  // the cost), drop to the next slower speed; not again for 8 seconds
+  const lagWin = []; let lastDrop = 0;
+  function keepUp(dt, cost, t) {
+    if (!dt || dt > 1) { lagWin.length = 0; return; } // a tab switch or a pause is not lag
+    lagWin.push([dt, cost, t]);
+    while (lagWin.length && t - lagWin[0][2] > 2000) lagWin.shift();
+    if (lagWin.length < 10 || t - lagWin[0][2] < 1800 || t - lastDrop < 8000) return;
+    const fps = lagWin.length / ((t - lagWin[0][2]) / 1000), sim = lagWin.reduce((a, x) => a + x[1], 0) / lagWin.length;
+    const sp = game.speed;
+    if (fps < 20 && sim > 12 && sp > 1 && sp !== window.PPGame.TURBO) {
+      game.setSpeed(sp - 1); renderSpeed(); lastDrop = t; lagWin.length = 0;
+      telegram("Slowing to speed " + (sp - 1) + " - the world can't keep up");
+    }
+  }
+  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir();
+    // weekly and monthly refreshes (the screens skip days at speed, so by elapsed time, not by the date)
+    const now = game.clock.now(), dn = now.year * 372 + now.month * 31 + now.day, mo = now.year * 12 + now.month;
+    if (mapMode !== "political" && dn - lastModePaint >= 7) { lastModePaint = dn; paintMode(); }
+    if (selected.size) renderUnitsPanel();
+    if (mo !== lastDiploMonth || diploOpen()) { lastDiploMonth = mo; renderDiplo(); }
+  }
+  let lastModePaint = 0, lastDiploMonth = 0;
   function run() { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && game && !game.paused) run(); });
 

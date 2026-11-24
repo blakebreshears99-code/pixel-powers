@@ -811,6 +811,7 @@
       if (sig !== warSig) { warSig = sig; army.tidyPeace(); }
       if (occ && dayNo0(date) % 7 === 0) occ.weekly();
       if (date.day === 1) exiles();
+      army.beginTick(); // wars are settled for the rest of this step: remember who fights whom
       if (navy) { navy.day(); if (date.day === 1) navy.monthly(id => id === game.player.id && !aiPlayer); }
       if (air) { if (date.day === 1) air.monthly(id => id === game.player.id && !aiPlayer); air.day(); }
       army.day();
@@ -819,8 +820,9 @@
         if (n === game.player && !aiPlayer) { if ((dayNo + n.id) % 2 === 0) army.aiWar(n.id, 1.3, d => d.auto); continue; } // the player's generals: divisions handed to them
         if (!n.states.length || !ai) continue;
         if ((dayNo + n.id) % 3 === 0) army.aiWar(n.id, 1.3);
-        if (date.day === 1) army.aiRecruit(n.id, MAJOR_TAGS.has(n.tag));
+        if (date.day === 1 + (n.id % 28)) army.aiRecruit(n.id, MAJOR_TAGS.has(n.tag)); // spread over the month
       }
+      army.endTick();
     }
 
     const dayHooks = [];
@@ -832,8 +834,9 @@
         runResearch(n.id);
         runFocus(n.id, date.year);
         runProduction(n.id);
-        if (date.day === 1 && ai && (n !== game.player || aiPlayer)) aiProduction(n.id);
-        if (date.day === 1 && ai && (n !== game.player || aiPlayer)) aiLaws(n.id, date.year);
+        const chores = date.day === 1 + ((n.id * 7) % 28); // each nation on its own day of the month
+        if (chores && ai && (n !== game.player || aiPlayer)) aiProduction(n.id);
+        if (chores && ai && (n !== game.player || aiPlayer)) aiLaws(n.id, date.year);
         if (date.day === 1) growPopulation(n);
         n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
       }

@@ -332,7 +332,7 @@
     function disband(d) { if (d && !battleOf(d)) { removeDivision(d, "disband"); return true; } return false; }
 
     // ---- reinforcement and upgrades (daily, per nation) ----
-    function reinforce(nId) {
+    function reinforce(nId, days = 1) {
       const mine = divsOf(nId).slice();
       if (!mine.length) return;
       let free = manpowerFree(nId);
@@ -342,17 +342,17 @@
         if (cutOff(d)) continue; // nothing gets through to a pocket
         const T = TPL[d.tpl];
         let changed = false;
-        if (d.men < T.men && free > 0) { const add = Math.min(T.men - d.men, T.men * REINFORCE, free); d.men += add; free -= add; changed = true; }
+        if (d.men < T.men && free > 0) { const add = Math.min(T.men - d.men, T.men * REINFORCE * days, free); d.men += add; free -= add; changed = true; }
         for (const [f, need] of Object.entries(T.need)) {
           const held = d.eq[f] || (d.eq[f] = {});
           const have = Object.values(held).reduce((a, b) => a + b, 0);
           if (have < need - 0.01) {
-            for (const [id, n] of takeFromStock(nId, f, Math.min(need - have, need * REINFORCE))) { held[id] = (held[id] || 0) + n; changed = true; }
+            for (const [id, n] of takeFromStock(nId, f, Math.min(need - have, need * REINFORCE * days))) { held[id] = (held[id] || 0) + n; changed = true; }
           } else {
             // full: swap the oldest models held for newer ones in the stockpile
             const oldest = Object.keys(held).filter(id => held[id] >= 0.5).sort((a, b) => rank(a) - rank(b))[0];
             if (!oldest) continue;
-            const got = takeFromStock(nId, f, Math.min(held[oldest], need * UPGRADE), rank(oldest));
+            const got = takeFromStock(nId, f, Math.min(held[oldest], need * UPGRADE * days), rank(oldest));
             for (const [id, n] of got) { held[id] = (held[id] || 0) + n; held[oldest] -= n; giveToStock(nId, oldest, n); changed = true; }
             if (held[oldest] < 0.5) { giveToStock(nId, oldest, held[oldest]); delete held[oldest]; }
           }
@@ -362,7 +362,13 @@
     }
 
     // ---- who may stand where ----
-    const enemies = (a, b) => a >= 0 && b >= 0 && a !== b && atWarWith(a, b);
+    // at war? asked thousands of times a day: remembered for the length of one day's step (see beginTick)
+    let warMemo = null;
+    const enemies = (a, b) => {
+      if (a < 0 || b < 0 || a === b) return false;
+      if (!warMemo) return atWarWith(a, b);
+      const k = a * 4096 + b; let v = warMemo.get(k); if (v === undefined) { v = atWarWith(a, b); warMemo.set(k, v); } return v;
+    };
     let friendMemo = new Map();
     let accessCheck = () => false, planCheck = () => [];
     let navy = null; // navy.js, once there are seas: landings need a fleet holding the sea; supply crosses safe seas
@@ -399,6 +405,15 @@
       const train = G.rail && G.rail[a] && G.rail[b] && friendly(d.owner, a) && friendly(d.owner, b) ? 0.5 : 1;
       return G.dist(a, b) / kmPerDay * (isSea(a, b) ? 2 : 1) * train;
     }
+    // how fast troops cross each province (roads and terrain), refreshed weekly (roads get built)
+    let pfCache = null, pfWeek = -1;
+    function provFactors() {
+      const d0 = clock.now(), wk = Math.floor((d0.year * 372 + d0.month * 31 + d0.day) / 7);
+      if (pfCache && pfWeek === wk) return pfCache;
+      pfCache = new Float64Array(P + 1); pfWeek = wk;
+      for (let p = 1; p <= P; p++) { const st = states[stOf(p) - 1], inf = (st && st.infra) || 2; pfCache[p] = (0.75 + 0.08 * inf) * terrainOf(p)[0]; }
+      return pfCache;
+    }
     // cheapest route by travel time through passable provinces (the destination may be hostile)
     let rBest = null, rPrev = null, rStamp = null, rGen = 0;
     function route(d, to) {
@@ -406,19 +421,25 @@
       if (!rBest) { rBest = new Float64Array(P + 1); rPrev = new Int32Array(P + 1); rStamp = new Uint32Array(P + 1); }
       const gen = ++rGen, best = i => (rStamp[i] === gen ? rBest[i] : Infinity);
       rStamp[d.prov] = gen; rBest[d.prov] = 0;
-      const open = new Heap(); open.push(0, d.prov);
-      const step = (c, i, j) => {
-        if (!canEnter(d.owner, i, j)) return;
+      const pf = provFactors(), sp = Math.max(1, stats(d).speed) * 8, owner = d.owner;
+      // A*: no step is quicker than by train at best speed, so this never overestimates what is left
+      const fastest = sp * 1.2 / 0.5, h = j => G.dist(j, to) / fastest;
+      const open = new Heap(); open.push(h(d.prov), d.prov);
+      const step = (c, i, j, strait) => {
+        if (!canEnter(owner, i, j)) return;
+        const fj = friendly(owner, j);
+        const train = G.rail && G.rail[i] && G.rail[j] && fj && friendly(owner, i) ? 0.5 : 1;
+        const t = G.dist(i, j) / (sp * pf[j] * (weather ? weather.move(j) : 1)) * (strait ? 2 : 1) * train;
         // through hostile land a route may go, but each enemy province costs a fight: weigh them heavier
-        const w = c + travelDays(d, i, j) * (friendly(d.owner, j) ? 1 : 2.5);
-        if (w < best(j)) { rStamp[j] = gen; rBest[j] = w; rPrev[j] = i; open.push(w, j); }
+        const w = c + t * (fj ? 1 : 2.5);
+        if (w < best(j)) { rStamp[j] = gen; rBest[j] = w; rPrev[j] = i; open.push(w + h(j), j); }
       };
       while (open.size) {
-        const [c, i] = open.pop();
-        if (c > best(i)) continue;
+        const [, i] = open.pop();
         if (i === to) break;
-        for (const j of G.adj[i]) step(c, i, j);
-        for (const j of G.sea[i]) step(c, i, j);
+        const c = best(i);
+        for (const j of G.adj[i]) step(c, i, j, false);
+        for (const j of G.sea[i]) step(c, i, j, true);
       }
       if (best(to) === Infinity) return seaRoute(d, to) || landingRoute(d, to);
       const path = []; for (let i = to; i !== d.prov; i = rPrev[i]) path.push(i);
@@ -475,32 +496,66 @@
       return own.length ? own[0].index : 0;
     }
     const capProv = nId => { const c = capitalNow(nId); return c ? mainOf(c) : 0; };
+    // ---- supply lines: the friendly land joined to the capital (and, by safe sea lanes, beyond) ----
+    // The land is worked out once per SIDE (allies, co-belligerents and those granting access see the same friendly
+    // ground): every friendly province labelled with its connected piece. A nation's supply is the piece holding its
+    // capital, plus pieces its divisions stand in that a safe sea lane reaches. Refreshed at most every few days.
+    const sideCache = new Map(); // side key -> { day, ver, lbl: Int32Array, ports: Map(label -> [coastal provinces]) }
+    const fresh = (c, dn, salt) => c && dn - c.day < 10 && (c.ver === ctrlVer || (dn + salt) % 5 !== 0);
+    function sideOf(nId) {
+      const F = new Set([nId]);
+      for (const a of allies(nId)) F.add(a);
+      for (const w of wars) { if (w.attackers.has(nId)) w.attackers.forEach(x => F.add(x)); if (w.defenders.has(nId)) w.defenders.forEach(x => F.add(x)); }
+      for (const n of nations) if (n.id !== nId && accessCheck(n.id, nId)) F.add(n.id);
+      return F;
+    }
+    function sideLabels(F, dn) {
+      const key = [...F].sort((a, b) => a - b).join(","), salt = key.length;
+      let c = sideCache.get(key);
+      if (fresh(c, dn, salt)) return c;
+      const lbl = new Int32Array(P + 1).fill(-1), ports = new Map();
+      let k = 0;
+      for (let p = 1; p <= P; p++) {
+        if (lbl[p] >= 0 || !F.has(ctrl[p])) continue;
+        const id = k++, q = [p], list = []; lbl[p] = id;
+        while (q.length) {
+          const i = q.pop();
+          if (G.coast && G.coast[i] && list.length < 24) list.push(i);
+          for (const j of neighbours(i)) if (lbl[j] < 0 && F.has(ctrl[j])) { lbl[j] = id; q.push(j); }
+        }
+        ports.set(id, list.sort((a, b) => (G.vp[b] || 0) - (G.vp[a] || 0)).slice(0, 8));
+      }
+      c = { day: dn, ver: ctrlVer, lbl, ports };
+      sideCache.set(key, c);
+      if (sideCache.size > 64) sideCache.delete(sideCache.keys().next().value); // old alliances
+      return c;
+    }
     function connected(nId) {
-      const day = clock.now();
-      const key = ctrlVer + ":" + Math.floor((day.year * 400 + day.month * 32 + day.day) / 7);
-      const c = supplyCache.get(nId); if (c && c.key === key) return c.set;
-      const set = new Set(), start = capProv(nId), bySea = new Map();
-      const grow = (from, into) => { const q = [from]; into.add(from); while (q.length) { const i = q.pop(); for (const j of neighbours(i)) if (!into.has(j) && friendly(nId, j)) { into.add(j); q.push(j); } } return into; };
+      const day = clock.now(), dn = day.year * 372 + day.month * 31 + day.day;
+      const c = supplyCache.get(nId);
+      if (fresh(c, dn, nId)) return c.set;
+      const start = capProv(nId), bySea = new Map(), linked = new Set();
+      let lbl = null, home = -1;
       if (start && G) {
-        grow(start, set);
+        const side = sideLabels(sideOf(nId), dn);
+        lbl = side.lbl; home = lbl[start];
         // land beyond the sea (colonies, a bridgehead, an ally's coast) is supplied through a port, if the lane is safe
-        if (navy) {
-          const homePorts = [...set].filter(p => G.coast[p]).sort((a, b) => (G.vp[b] || 0) - (G.vp[a] || 0)).slice(0, 8);
-          const done = new Set(set);
+        if (navy && home >= 0) {
+          const homePorts = side.ports.get(home) || [], tried = new Set([home]);
           for (const d of divsOf(nId)) {
-            if (done.has(d.prov) || !friendly(nId, d.prov)) continue;
-            const comp = grow(d.prov, new Set());
-            for (const p of comp) done.add(p);
-            const ports = [...comp].filter(p => G.coast[p]).slice(0, 8);
+            const L = lbl[d.prov]; if (L < 0 || tried.has(L)) continue;
+            tried.add(L);
             let link = 0;
-            for (const a of ports) { for (const h of homePorts) if (navy.seaLane(nId, h, a)) { link = a; break; } if (link) break; }
+            for (const a of side.ports.get(L) || []) { for (const h of homePorts) if (navy.seaLane(nId, h, a)) { link = a; break; } if (link) break; }
             if (!link) continue;
             const loss = Math.max(...(G.coastRegions[link] || [0]).map(r => (r ? navy.raidLoss(r, nId) : 0)));
-            for (const p of comp) { set.add(p); bySea.set(p, 0.8 * (1 - loss)); } // a long way round: never quite full
+            linked.add(L); bySea.set(L, 0.8 * (1 - loss)); // a long way round: never quite full
           }
         }
       }
-      supplyCache.set(nId, { key, set, bySea });
+      const has = p => !!lbl && lbl[p] >= 0 && (lbl[p] === home || linked.has(lbl[p]));
+      const set = { has, *[Symbol.iterator]() { if (!lbl) return; for (let p = 1; p <= P; p++) if (has(p)) yield p; } };
+      supplyCache.set(nId, { ver: ctrlVer, day: dn, set, bySea, lbl });
       return set;
     }
     // a state's roads and depots feed so many divisions; crowd more into it and all go hungry
@@ -513,7 +568,7 @@
       f *= logistics(d.owner, d.prov);
       if (occupation) f *= occupation.supply(d.owner, d.prov); // partisans on the supply lines
       if (cutOff(d)) f *= 0.25;
-      else if (navy) { const c = supplyCache.get(d.owner), s = c && c.bySea && c.bySea.get(d.prov); if (s !== undefined) f *= s; }
+      else if (navy) { const c = supplyCache.get(d.owner), s = c && c.bySea && c.lbl && c.bySea.get(c.lbl[d.prov]); if (s !== undefined) f *= s; }
       return f;
     }
     // ---- logistics: how far a province is from a supply hub (railways are short, mountains long) ----
@@ -521,7 +576,7 @@
     const logiCache = new Map();
     function logistics(nId, p) {
       if (!G || !G.hubs || !G.hubs.length) return 1;
-      const d0 = clock.now(), week = Math.floor((d0.year * 372 + d0.month * 31 + d0.day) / 7);
+      const d0 = clock.now(), week = Math.floor((d0.year * 372 + d0.month * 31 + d0.day + nId) / 14); // every two weeks, staggered
       let c = logiCache.get(nId);
       if (!c || c.week !== week) { c = { week, dist: hubDistances(nId) }; logiCache.set(nId, c); }
       const k = c.dist[p];
@@ -649,7 +704,7 @@
       const owner = ownerOfProv(p);
       ctrl[p] = owner >= 0 && (owner === by || friendly(by, p) || sameSide(by, owner) || allies(by).has(owner)) && !enemies(by, owner) ? owner : by;
       if (ctrl[p] === prev) return;
-      supplyCache.clear(); ctrlVer++;
+      ctrlVer++; // supply lines notice within a few days (connected); clearing every cache on each capture was ruinous
       fire("province", p, ctrl[p], prev);
       recount(stOf(p));
     }
@@ -768,7 +823,8 @@
         if (d.men < T.men * 0.1) { removeDivision(d, "destroyed"); fire("battle", { type: "destroyed", division: d, prov: d.prov, state: stOf(d.prov) }); }
       }
       battleIdx = null;
-      for (const n of nations) if (n.states.length || divsOf(n.id).length) reinforce(n.id);
+      const dn = clock.now().day;
+      for (const n of nations) if ((n.states.length || divsOf(n.id).length) && (dn + n.id) % 3 === 0) reinforce(n.id, 3); // every third day, three days' worth
       checkSurrender();
     }
 
@@ -939,6 +995,7 @@
       bindAir(a) { air = a; },
       bindWeather(w) { weather = w; },
       bindOccupation(o) { occupation = o; },
+      beginTick() { warMemo = new Map(); }, endTick() { warMemo = null; },
       logistics,
       toSave, load,
       setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = o; supplyCache.clear(); ctrlVer++; },
