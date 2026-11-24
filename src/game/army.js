@@ -39,7 +39,7 @@
   const TRAIN_DAYS = 60;         // a new division trains this long
   const REINFORCE = 0.12;        // share of a division's needs it can refill a day
   const UPGRADE = 0.06;          // share of a full division's equipment swapped for newer models a day
-  const K_ORG = 0.6, K_HP = 0.35; // damage per hit
+  const K_ORG = 1.2, K_HP = 0.35; // damage per hit
   const family = id => String(id).replace(/_\d+$/, "");
   const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -244,7 +244,7 @@
       fire("division", d, how);
     }
     const idIndex = new Map();
-    const byId = id => { const d = idIndex.get(id); if (d && divisions.includes(d)) return d; const f = divisions.find(x => x.id === id) || null; if (f) idIndex.set(id, f); return f; };
+    const byId = id => idIndex.get(id) || null;
     // where everyone stands: rebuilt only when a division appears, disappears or moves
     let posDirty = true, atProv = new Map(), inState = new Map(), byOwner = new Map();
     const moved = () => { posDirty = true; };
@@ -313,6 +313,33 @@
         for (const d of divisions) if (d.owner === n.id) for (const [f, x] of Object.entries(TPL[d.tpl].need)) need[f] = (need[f] || 0) + x;
         for (const [f, x] of Object.entries(need)) { const m = bestModel(n.id, f); if (m) giveToStock(n.id, m.id, Math.round(x * 0.15)); }
       }
+    }
+    function raise(owner, tpl, spots, count) {
+      if (!spots.length) return;
+      for (let i = 0; i < count; i++) equipFully(makeDivision(owner, tpl, spots[i % spots.length]), true);
+    }
+    function splitArmy(owner, rebel, territory, fraction) {
+      const troops = [...divsOf(owner)];
+      const posts = capture => {
+        const side = territory.filter(s => s.rebel === capture);
+        const border = side.filter(s => s.front);
+        return (border.length ? border : side).map(s => mainOf(s.index));
+      };
+      const loyal = posts(false), rising = posts(true);
+      const defect = Math.round(troops.length * fraction);
+      const defectingStates = new Set(territory.filter(s => s.rebel).map(s => s.index));
+      troops.sort((a, b) => defectingStates.has(stOf(b.prov)) - defectingStates.has(stOf(a.prov)));
+      troops.forEach((d, i) => {
+        d.owner = i < defect ? rebel : owner;
+        const line = i < defect ? rising : loyal;
+        relocate(d, line[i % line.length]);
+        d.path = []; d.prog = 0; d.attack = 0;
+      });
+      moved();
+    }
+    function reassignArmy(from, to) {
+      for (const d of divsOf(from)) { d.owner = to; d.path = []; d.prog = 0; d.attack = 0; }
+      moved();
     }
     // the best model of a family this nation has researched, or the oldest one (bought abroad) if none
     function bestModel(nId, fam) {
@@ -413,7 +440,7 @@
     function travelDays(d, a, b) {
       if (G && !touching(a, b)) return EMBARK_DAYS + G.dist(a, b) / SEA_KM_DAY + (enemies(d.owner, ctrl[b]) ? LANDING_PREP : 0);
       const s = stats(d), st = states[stOf(b) - 1], inf = (st && st.infra) || 2;
-      const kmPerDay = Math.max(1, s.speed) * 8 * (0.75 + 0.08 * inf) * terrainOf(b)[0] * (weather ? weather.move(b) : 1);
+      const kmPerDay = Math.max(1, s.speed) * 8 * (0.75 + 0.08 * inf) * terrainOf(b)[0] * (weather ? weather.move(b) : 1) * operationPace(d.owner, b);
       // by train: a railway through both, on our side of the line
       const train = G.rail && G.rail[a] && G.rail[b] && friendly(d.owner, a) && friendly(d.owner, b) ? 0.5 : 1;
       return G.dist(a, b) / kmPerDay * (isSea(a, b) ? 2 : 1) * train;
@@ -443,7 +470,7 @@
         const fj = friendly(owner, j);
         if (friendlyOnly && !fj) return;
         const train = G.rail && G.rail[i] && G.rail[j] && fj && friendly(owner, i) ? 0.5 : 1;
-        const t = G.dist(i, j) / (sp * pf[j] * (weather ? weather.move(j) : 1)) * (strait ? 2 : 1) * train;
+        const t = G.dist(i, j) / (sp * pf[j] * (weather ? weather.move(j) : 1) * operationPace(owner, j)) * (strait ? 2 : 1) * train;
         // through hostile land a route may go, but each enemy province costs a fight: weigh them heavier
         const w = c + t * (fj ? 1 : 2.5);
         if (w < best(j)) { rStamp[j] = gen; rBest[j] = w; rPrev[j] = i; open.push(w + h(j), j); }
@@ -639,7 +666,11 @@
     const attackWidth = list => COMBAT_WIDTH + 30 * Math.max(0, approaches(list) - 1);
     function frontline(list, width = COMBAT_WIDTH, spread = false) {
       const out = []; let w = 0;
-      let ready = [...list].sort((a, b) => (b.org / (stats(b).maxOrg || 1)) - (a.org / (stats(a).maxOrg || 1)));
+      const strength = d => {
+        const s = stats(d);
+        return spread ? (s.soft + s.hard + s.breakthrough) * d.org / s.width : d.org / (s.maxOrg || 1);
+      };
+      let ready = [...list].sort((a, b) => strength(b) - strength(a));
       if (spread && width > COMBAT_WIDTH) {
         const origins = new Set(), first = [], rest = [];
         for (const d of ready) {
@@ -658,12 +689,13 @@
       let def = divsAt(i).filter(x => !x.train && !x.retreat && att.some(a => enemies(a.owner, x.owner)));
       if (!att.length || !def.length) return false;
       b.defenders = def.map(d => d.id); // reserves under fire cannot rest or redeploy out of the battle
+      const reserves = def;
       const flanks = approaches(att) - 1;
       att = frontline(att, COMBAT_WIDTH + 30 * flanks, true); def = frontline(def);
       const A = sideNumbers(att), D = sideNumbers(def);
       const sea = att.every(d => !G || !G.adj[d.prov].includes(i)) ? 0.5 : 1; // crossing water (a strait or a landing): -50%
       const rollA = 0.85 + rng() * 0.3, rollD = 0.85 + rng() * 0.3;
-      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * terrainOf(i)[1] * riverAt(att, i) * (weather ? weather.attack(i) : 1) * rollA;
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, flanks) * sea * terrainOf(i)[1] * riverAt(att, i) * (weather ? weather.attack(i) : 1) * rollA * offensive(att[0].owner, def[0].owner, i);
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1) * rollD;
       const covered = D.def / (1 + 0.4 * flanks);
       let hitsOnD = 0.1 * Math.min(atkA, covered) + 0.4 * Math.max(0, atkA - covered);
@@ -673,11 +705,22 @@
       if (sky) { hitsOnD = hitsOnD * sky.att + sky.casOnDef; hitsOnA = hitsOnA * sky.def + sky.casOnAtt; b.sky = sky; }
       hurt(def, hitsOnD, A.pierce >= D.armour ? 1 : 0.5);
       hurt(att, hitsOnA, D.pierce >= A.armour ? 1 : 0.5);
+      // Reserves can replace losses, but still suffer disruption when the line comes under pressure.
+      if (hitsOnD > hitsOnA) {
+        const line = new Set(def);
+        for (const d of reserves) if (!line.has(d)) d.org = Math.max(0, d.org - (hitsOnD - hitsOnA) * 0.15);
+      }
+      // A front that has collapsed cannot keep feeding fresh reserves into the same position.
+      b.broken = att.some(d => d.org >= stats(d).maxOrg * 0.3) &&
+        sumOrg(def) < def.length * 0.5 && (hitsOnD > hitsOnA * 1.5 || flanks || A.armour > D.pierce);
       b.days++; b.lastAtt = hitsOnD; b.lastDef = hitsOnA;
       b.share = (sumOrg(att) + 1) / (sumOrg(att) + sumOrg(def) + 2); // who's winning, for the map
       return true;
     }
     const sumOrg = list => list.reduce((a, d) => a + d.org / (stats(d).maxOrg || 1), 0);
+    const assaultPower = (a, d, flanks) => 1.2 + 0.5 * flanks + (a.armour > d.pierce ? 0.65 : 0);
+    const offensive = (a, b, p) => ctx.offensive ? ctx.offensive(a, b, stOf(p)) : 1;
+    const operationPace = (a, p) => Math.max(1, Math.min(1.65, Math.sqrt(offensive(a, ctrl[p], p))));
     // attacking over a river: -20% (a great river -40%), unless some attackers come from a dry side
     function riverAt(att, i) {
       if (!G || !G.river) return 1;
@@ -702,7 +745,7 @@
       for (const id of [...b.attackers]) { const d = byId(id); if (!d || d.org < stats(d).maxOrg * 0.1 || d.men < TPL[d.tpl].men * 0.1) { if (d) { d.attack = 0; d.path = []; d.prog = 0; } b.attackers = b.attackers.filter(x => x !== id); } }
       const att = b.attackers.map(byId).filter(Boolean);
       for (const d of divsAt(i).filter(x => !x.train && att.some(a => enemies(a.owner, x.owner)))) {
-        if (d.org < stats(d).maxOrg * 0.1 || d.men < TPL[d.tpl].men * 0.1 || d.retreat) retreatFrom(d, i, att);
+        if (b.broken || d.org < stats(d).maxOrg * 0.1 || d.men < TPL[d.tpl].men * 0.1 || d.retreat) retreatFrom(d, i, att);
       }
       const left = divsAt(i).filter(x => !x.train && att.some(a => enemies(a.owner, x.owner)));
       if (!att.length) { battles.delete(i); return; }
@@ -721,7 +764,8 @@
       if (!opts.length) { removeDivision(d, "destroyed"); fire("battle", { type: "destroyed", division: d, prov: i, state: stOf(i) }); return; }
       const pressure = p => G.adj[p].reduce((n, j) => n + (enemies(d.owner, ctrl[j]) ? enemyDivsIn(d.owner, j).length : 0), 0);
       const costs = opts.map(p => ({ p, cost: G.dist(i, p) + 100 * pressure(p) })).sort((a, b) => a.cost - b.cost);
-      relocate(d, costs[0].p); d.path = []; d.prog = 0; d.attack = 0; d.retreat = 4; // a few days to rally
+      relocate(d, costs[0].p); d.path = []; d.prog = 0; d.attack = 0; d.retreat = 4;
+      d.org = Math.min(d.org, stats(d).maxOrg * 0.2);
     }
 
     // ---- occupation, surrender, peace ----
@@ -774,7 +818,7 @@
           checked.add(nId);
           const lost = coreShareLost(nId);
           const armistice = ctx.armistice && ctx.armistice(nId, lost);
-          if (armistice || lost >= surrenderLimit(nId)) capitulate(nId, w, armistice);
+          if (armistice || (lost >= surrenderLimit(nId) && (!ctx.canSurrender || ctx.canSurrender(nId)))) capitulate(nId, w, armistice);
         }
       }
     }
@@ -880,7 +924,10 @@
           if (need > time) { d.prog += time / t; break; }
           time -= need;
           relocate(d, next); d.path.shift(); d.prog = 0;
-          if (enemies(d.owner, ctrl[next])) { occupyProv(next, d.owner); break; } // taking it ends the day's march
+          if (enemies(d.owner, ctrl[next])) {
+            occupyProv(next, d.owner);
+            if (stats(d).speed < 6) break;
+          }
         }
       }
       battleIdx = null;
@@ -917,7 +964,7 @@
       // expected hits each way for a day, as fightDay would count them
       const A = sideNumbers(att), D = sideNumbers(def);
       const sea = att.every(d => !G || !G.adj[d.prov].includes(j)) ? 0.5 : 1;
-      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * terrainOf(j)[1] * riverAt(att, j) * (weather ? weather.attack(j) : 1);
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, Math.max(0, approaches(att) - 1)) * sea * terrainOf(j)[1] * riverAt(att, j) * (weather ? weather.attack(j) : 1) * offensive(att[0]?.owner, def[0].owner, j);
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1);
       const covered = D.def / (1 + 0.4 * Math.max(0, approaches(att) - 1));
       const onD = 0.1 * Math.min(atkA, covered) + 0.4 * Math.max(0, atkA - covered), onA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
@@ -946,7 +993,7 @@
       for (const d of units) {
         if (left <= 0) break;
         if (d.prov === cap && !guard) { guard = true; continue; }
-        if (byProv.has(d.prov) || d.path.length || G.adj[d.prov].some(p => enemies(nId, ctrl[p]))) continue;
+        if (byProv.has(d.prov) || d.path.length || G.adj[d.prov].some(p => enemies(nId, ctrl[p]) && !ctx.holdFront?.(nId, ctrl[p]))) continue;
         let best = null, dist = Infinity;
         for (const f of posts) {
           if (f.has >= quota || (labels && labels[d.prov] !== labels[f.p])) continue;
@@ -1047,7 +1094,7 @@
           const s = dist / (!f.has ? 3 : 1);
           if (s < score) { score = s; best = f; }
         }
-        if (!best) break;
+        if (!best) continue;
         if (d.path.length && d.prov !== best.i && d.path.every(j => friendly(nId, j)) && !best.home) continue;
         const path = route(d, best.i, true);
         if (path === null) continue;
@@ -1094,15 +1141,51 @@
           score: Math.min(4, advantage) + Math.min(2, vpOf(j) / 12) + Math.min(1, support / 4) + (closesPocket ? 1.5 : 0) });
       }
       options.sort((a, b) => b.score - a.score || a.j - b.j);
-      const usedOrigins = new Set();
       for (const a of options) {
-        const available = a.units.filter(d => !usedOrigins.has(d.prov) && !d.path.length);
-        if (available.length < a.minimum || a.ratio(available) < a.needed || (a.defenders && a.ratio([]) >= a.needed)) continue;
+        const available = a.units.filter(d => !d.path.length &&
+          (divsAt(d.prov).some(u => u !== d && !u.path.length && !u.train && !u.retreat && friendly(nId, u.prov)) ||
+            !G.adj[d.prov].some(p => p !== a.j && enemies(nId, ctrl[p]) && foesAt(p).length)));
+        if (available.length < a.minimum || a.ratio(available) < a.needed) continue;
         const force = a.defenders ? frontline(available, attackWidth(available), true) : available.slice(0, a.support < 2 ? 2 : a.minimum);
-        for (const d of force) { d.path = [a.j]; d.prog = 0; usedOrigins.add(d.prov); }
+        for (const d of force) {
+          d.path = [a.j]; d.prog = 0;
+          if (a.defenders || stats(d).speed < 6 || a.support < 2) continue;
+          // A mobile spearhead can exploit a gap towards a nearby city or cut a retreat road.
+          const follow = G.adj[a.j].filter(p => enemies(nId, ctrl[p]) && !foesAt(p).length);
+          const value = p => vpOf(p) + G.adj[p].filter(q => friendly(nId, q)).length * 2;
+          follow.sort((p, q) => value(q) - value(p));
+          if (follow.length && value(follow[0]) >= 4) d.path.push(follow[0]);
+        }
       }
     }
     const lastLanding = new Map();
+    function orderLanding(nId, target, count) {
+      if (!navy || !enemies(nId, ctrl[target]) || !G.coast[target]) return 0;
+      const rear = divsOf(nId).filter(d => !d.train && !d.retreat && !d.path.length && !battleOf(d) &&
+        d.org >= stats(d).maxOrg * 0.65 && !G.adj[d.prov].some(p => enemies(nId, ctrl[p])));
+      rear.sort((a, b) => G.dist(a.prov, target) - G.dist(b.prov, target));
+      let sent = 0;
+      for (const d of rear.slice(0, count)) if (order(d, target).ok) sent++;
+      if (sent) fire("battle", { type: "landing", owner: nId, prov: target, state: stOf(target), divisions: sent });
+      return sent;
+    }
+    function orderSpearhead(nId, target, count) {
+      if (!G || !enemies(nId, ctrl[target])) return;
+      const ready = divsOf(nId).filter(d => !d.train && !d.retreat && !d.path.length && !battleOf(d) &&
+        d.org >= stats(d).maxOrg * 0.65 && stats(d).speed >= 5 && friendly(nId, d.prov) &&
+        d.prov !== capProv(nId));
+      const cost = d => G.dist(d.prov, target) / stats(d).speed;
+      ready.sort((a, b) => cost(a) - cost(b));
+      let sent = 0;
+      for (const d of ready.slice(0, count * 2)) {
+        const force = divsAt(d.prov);
+        if (force.length < 2 && G.adj[d.prov].some(p => enemyDivsIn(nId, p).length)) continue;
+        const path = route(d, target);
+        if (!path?.length || path.some((p, i) => !G.adj[i ? path[i - 1] : d.prov].includes(p))) continue;
+        d.path = path; d.prog = 0;
+        if (++sent >= count) break;
+      }
+    }
     function landOps(nId, fAt) {
       const r = navy.landingFor(nId); if (!r) return;
       if (divsOf(nId).length < 12) return; // a small army keeps its men at home
@@ -1162,15 +1245,16 @@
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
         if (!(prov >= 1 && prov <= P)) continue; // a position this map doesn't have
-        divisions.push({ id, owner, tpl, prov, men, org, train, retreat, path: same ? path || [] : [], prog: same ? prog || 0 : 0, attack: 0, name, auto: !!auto,
-          eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 });
+        const d = { id, owner, tpl, prov, men, org, train, retreat, path: same ? path || [] : [], prog: same ? prog || 0 : 0, attack: 0, name, auto: !!auto,
+          eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 };
+        divisions.push(d); idIndex.set(id, d);
       }
     }
 
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
-      aiWar, aiRecruit, stageBorder, estimate, reconcileEnclaves,
+      aiWar, aiRecruit, stageBorder, orderLanding, orderSpearhead, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
       on(type, fn) { hooks[type].push(fn); },
