@@ -821,7 +821,7 @@
       // conquered land is not core: its factories and people work for the new owner only in part (see resources)
       // a peace conference: only what the victors actually hold changes hands now; the rest waits for the terms
       for (const [c, all] of byOcc) { const list = plan && plan.conference ? all.filter(s => sctrl[s.index] === c) : all; if (!list.length) continue; for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) { for (const p of provsOf(s.index)) setCtrl(p, c); sctrl[s.index] = c; } }
-      reconcileEnclaves(nId, foes);
+      reconcileEnclaves(nId, foes, (a, b) => sidesAgainst(a, nId).some(side => side.has(b)));
       ctx.removeFromWars(nId);
       warMemo?.clear();
       friendMemo.clear();

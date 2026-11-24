@@ -9,7 +9,7 @@ const scenarios = [
     Germany: [...infantry(46), ["medium_armor", 7], ["motorised", 9]],
     Poland: [...infantry(8), ["infantry", 20], ["cavalry", 7], ["garrison", 2]],
   } },
-  { name: "Western campaign", date: [1940, 5, 10], days: 365, main: "France", forces: {
+  { name: "Western campaign", date: [1940, 5, 10], days: 365, main: "France", cover: { France: ["Belgium", "Luxembourg"] }, forces: {
     Germany: [...infantry(108), ["medium_armor", 10], ["motorised", 15], ["mountain", 8]],
     France: [...infantry(48), ["infantry", 27], ["garrison", 9], ["light_armor", 5], ["motorised", 5]],
     Belgium: infantry(18), Netherlands: infantry(9),
@@ -44,7 +44,8 @@ function run(s) {
   }
   stage(ger, targets.map(n => n.id));
   for (const n of targets) {
-    stage(n.id, [ger]);
+    const cover = (s.cover?.[n.name] || []).map(name => g.nations.find(x => x.name === name).id);
+    stage(n.id, [ger, ...cover]);
     g.doAction({ type: "war", target: n.tag, separate: true }, { root: ger });
   }
   let end = null, total = 0, gaps = 0, pockets = 0, samples = 0, capitalLost = false;
@@ -86,7 +87,7 @@ function raid() {
     mil: 2, infra: 4, manpower: 1e7, vp: [[i + 1, i === 0 ? 30 : 4]],
   }));
   const graph = { adj, sea: adj.map(() => []), coast: adj.map(() => false), dist: (a, b) => a === b ? 0 : 70, size: states.length };
-  const g = make({ map, world: null, states, graph, pgraph: null, historicalAI: false, focusData: {},
+  const g = make({ map, world: null, states, graph, pgraph: null, seed: 7, historicalAI: false, focusData: {},
     start: { ...start, oob: { GER: infantry(8), OPP: infantry(5), MNR: [["motorised", 1]] } } });
   const a = g.army;
   a.divisions.filter(d => d.owner === 0).forEach((d, i) => a.place(d, i ? 3 + i % 2 : 1));
