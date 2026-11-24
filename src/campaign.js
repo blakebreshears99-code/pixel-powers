@@ -80,7 +80,7 @@
   // flags and government colours
   const ideology1936 = new Map();
   function paintPlayerFlag() {
-    const p = game.player, has = window.PPFlags && window.PPFlags.paint($("c-flag"), p.id, p.ideology, 3);
+    const p = game.player, has = window.PPFlags && window.PPFlags.paint($("c-flag"), p.id, p.ideology, 2);
     $("c-plate").classList.toggle("has-flag", !!has);
   }
   function onGovernment(e) {
@@ -319,12 +319,17 @@
     if (t.unlocks) return "Unlocks " + t.unlocks.replace(/_/g, " ");
     return Object.entries(t.modifiers || {}).map(([k, v]) => { const e = EFFECT[k]; if (!e) return k; const n = +(v * e[1]).toFixed(2); return (n > 0 ? "+" : "") + n + e[2] + " " + e[0]; }).join(", ") || "-";
   };
+  // one screen at a time: opening any of them closes every other
+  function closeOtherScreens(keep) {
+    const S = { research: [researching, setResearchTab], focus: [focusing, setFocusTab], laws: [lawsOpen, setLawsTab], build: [building, setBuildTab],
+      prod: [prodOpen, setProdTab], stock: [stockOpen, setStockTab], army: [armyOpen, setArmyTab], navy: [navyOpen, setNavyTab], air: [airOpen, setAirTab], diplo: [diploOpen, setDiploTab] };
+    for (const [k, [isOpen, set]] of Object.entries(S)) if (k !== keep && isOpen()) set(false);
+  }
   function setResearchTab(open) {
-    if (open && focusing()) setFocusTab(false);
-    if (open && lawsOpen()) setLawsTab(false);
+    if (open) closeOtherScreens("research");
     $("c-research").hidden = !open;
     $("c-research-tab").setAttribute("aria-pressed", String(open));
-    if (open) { closePanel(); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false); renderResearch(); app.sfx.page?.(); }
+    if (open) { closePanel(); renderResearch(); app.sfx.page?.(); }
   }
   const TAB_ICON = { infantry: "i-man", artillery: "i-mil", armor: "i-mil", doctrine: "i-flag", naval: "i-infra", air: "i-flask", industry: "i-civ", electronics: "i-hand" };
   const icn = id => '<svg class="ic" aria-hidden="true"><use href="#' + id + '"/></svg>';
@@ -473,78 +478,67 @@
     light_tank: "Light tanks", medium_tank: "Medium tanks", heavy_tank: "Heavy tanks", fighter: "Fighters", cas: "Close support", bomber: "Bombers",
     destroyer: "Destroyers", cruiser: "Cruisers", battleship: "Battleships", carrier: "Carriers", submarine: "Submarines" };
   const famOf = id => id.replace(/_\d+$/, "");
-  // ---------- production, HOI4-style: Land / Air / Naval tabs, a card per line, "Add production" picks from a grid ----------
-  let prodKind = "land";
-  const kindOf = e => (e.kind === "ship" ? "naval" : e.kind === "plane" ? "air" : "land");
   function renderProduction() {
     if (!game || !prodOpen()) return;
-    const res = game.resources(game.player.id), all = game.production.toSave().lines;
-    const lines = all.filter(l => kindOf(game.equipById.get(l.equipmentId)) === prodKind);
-    const yard = prodKind === "naval", cap = yard ? res.dock || 0 : res.mil;
-    const used = all.filter(l => game.isShip(l.equipmentId) === yard).reduce((a, l) => a + l.factories, 0);
-    $("pd-works").innerHTML = (yard ? "&#9875; <b>" + used + " / " + cap + "</b> dockyards in use" : icn("i-mil") + " <b>" + used + " / " + cap + "</b> armament works in use");
-    document.querySelectorAll("#c-prod .pd-tabs [data-kind]").forEach(t => t.setAttribute("aria-selected", String(t.dataset.kind === prodKind)));
+    const lines = game.production.toSave().lines, res = game.resources(game.player.id), mil = res.mil, dock = res.dock || 0;
+    const used = lines.filter(l => !game.isShip(l.equipmentId)).reduce((a, l) => a + l.factories, 0), yards = lines.filter(l => game.isShip(l.equipmentId)).reduce((a, l) => a + l.factories, 0);
+    $("pd-works").innerHTML = icn("i-mil") + " <b>" + used + " / " + mil + "</b> armament works busy · &#9875; <b>" + yards + " / " + dock + "</b> dockyards busy";
     const bonus = 1 + game.effects.totals.milOutput;
-    const stockOfFam = f => Object.entries(game.player.stockpile).reduce((a, [id, v]) => a + (famOf(id) === f ? v : 0), 0);
+    const box = $("pd-lines"), sig = lines.map(l => l.id + l.equipmentId).join() + "|" + game.techs.filter(t => t.equipment && game.isResearched(t.id)).length;
     const perMonth = l => { const e = game.equipById.get(l.equipmentId); return l.factories * l.efficiency * bonus * 30 / (e.stats.cost || 1); };
     const fmt = v => v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
-    const box = $("pd-lines"), sig = prodKind + "|" + lines.map(l => l.id + l.equipmentId).join() + "|" + game.techs.filter(t => t.equipment && game.isResearched(t.id)).length;
     if (box.dataset.sig !== sig) {
       box.dataset.sig = sig; box.textContent = "";
       for (const l of lines) {
-        const e = game.equipById.get(l.equipmentId), f = famOf(e.id), li = document.createElement("li");
-        li.className = "pd-card"; li.dataset.id = l.id;
-        li.innerHTML = '<div class="pd-pic"><svg aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg><span class="pd-fam"></span></div>'
-          + '<div class="pd-mid"><select class="pd-model" aria-label="Model"></select><i class="rt-bar pd-eff"><b></b></i><span class="pd-effl"></span></div>'
-          + '<div class="pd-fac"><button type="button" class="pd-minus" aria-label="One factory fewer">&minus;</button><b class="pd-n"></b><button type="button" class="pd-plus" aria-label="One factory more">+</button><small>' + (yard ? "dockyards" : "factories") + '</small></div>'
-          + '<div class="pd-outbox"><b class="pd-out"></b><small>a month</small><span class="pd-st"></span></div>'
-          + '<button type="button" class="cq-x pd-x" aria-label="Stop this line" title="Stop this line">&times;</button>';
-        li.querySelector(".pd-fam").textContent = FAM_NAME[f] || f;
+        const e = game.equipById.get(l.equipmentId), li = document.createElement("li");
+        li.className = "pd-line"; li.dataset.id = l.id;
+        li.innerHTML = '<svg class="pd-ic" aria-hidden="true"><use href="#' + (FAM_ICON[famOf(e.id)] || "f-gears") + '"/></svg>'
+          + '<select class="pd-model" aria-label="Model"></select>'
+          + '<span class="pd-f"><button type="button" class="pd-minus" aria-label="One works fewer">−</button><b class="pd-n"></b><button type="button" class="pd-plus" aria-label="One works more">+</button></span>'
+          + '<i class="rt-bar pd-eff"><b></b></i><span class="pd-out"></span><button type="button" class="cq-x pd-x" aria-label="Stop this line">×</button>';
         const sel = li.querySelector(".pd-model");
-        for (const m of game.equipmentList.filter(x => famOf(x.id) === f && game.canMake(game.player.id, x.id))) { const o = document.createElement("option"); o.value = m.id; o.textContent = m.name; o.selected = m.id === e.id; sel.appendChild(o); }
+        for (const m of game.equipmentList.filter(x => x.kind === e.kind && game.canMake(game.player.id, x.id))) {
+          const o = document.createElement("option"); o.value = m.id; o.textContent = m.name; o.selected = m.id === e.id; sel.appendChild(o);
+        }
         sel.title = "Switch model (efficiency starts over)";
         sel.addEventListener("change", () => { const r = game.switchLine(l.id, sel.value); if (!r.ok) telegram(r.why); app.sfx.click?.(); renderProduction(); });
-        const setF = dlt => { const cur = game.production.toSave().lines.find(x => x.id === l.id); const r = game.setLineFactories(l.id, cur.factories + dlt); if (r && !r.ok) telegram(r.why); renderProduction(); };
-        li.querySelector(".pd-minus").addEventListener("click", () => setF(-1));
-        li.querySelector(".pd-plus").addEventListener("click", () => setF(+1));
+        li.querySelector(".pd-minus").addEventListener("click", () => { const cur = game.production.toSave().lines.find(x => x.id === l.id); game.setLineFactories(l.id, cur.factories - 1); renderProduction(); });
+        li.querySelector(".pd-plus").addEventListener("click", () => { const cur = game.production.toSave().lines.find(x => x.id === l.id); game.setLineFactories(l.id, cur.factories + 1); renderProduction(); });
         li.querySelector(".pd-x").addEventListener("click", () => { game.removeLine(l.id); app.sfx.click?.(); renderProduction(); });
         box.appendChild(li);
       }
-      if (!lines.length) box.innerHTML = '<li class="pd-empty">' + (prodKind === "land" ? "No land production. Add rifles first." : prodKind === "air" ? "No aircraft in production." : (cap ? "No ships in production." : "No dockyards: build them in a coastal state (Construction).")) + "</li>";
+      if (!lines.length) box.innerHTML = '<li class="pd-empty">No production lines yet. Add one below - rifles first.</li>';
+      // new line: researched models not in production yet
+      const sel = $("pd-new"); sel.textContent = "";
+      for (const m of game.equipmentList.filter(x => game.canMake(game.player.id, x.id) && !lines.some(l => l.equipmentId === x.id))) {
+        const o = document.createElement("option"); o.value = m.id; o.textContent = (FAM_NAME[famOf(m.id)] || m.kind) + ": " + m.name; sel.appendChild(o);
+      }
     }
     for (const l of lines) {
       const li = box.querySelector('[data-id="' + l.id + '"]'); if (!li) continue;
-      const f = famOf(l.equipmentId);
       li.querySelector(".pd-n").textContent = l.factories;
       li.querySelector(".pd-eff b").style.width = Math.round(l.efficiency * 100) + "%";
-      li.querySelector(".pd-effl").textContent = "Efficiency " + Math.round(l.efficiency * 100) + "%";
-      li.querySelector(".pd-out").textContent = "~" + fmt(perMonth(l));
-      li.querySelector(".pd-st").textContent = "In stock: " + Math.floor(stockOfFam(f)).toLocaleString("en-GB");
+      li.querySelector(".pd-eff").title = "Efficiency " + Math.round(l.efficiency * 100) + "%";
+      li.querySelector(".pd-out").textContent = "~" + fmt(perMonth(l)) + " a month";
     }
-  }
-  // "Add production": what can be built on this tab and isn't in production yet
-  function openPicker() {
-    const all = game.production.toSave().lines, grid = $("pd-grid"); grid.textContent = "";
-    const can = game.equipmentList.filter(x => kindOf(x) === prodKind && game.canMake(game.player.id, x.id) && !all.some(l => l.equipmentId === x.id));
-    // newest model of each family first
-    can.sort((a, b) => famOf(a.id).localeCompare(famOf(b.id)) || b.year - a.year);
-    for (const m of can) {
-      const li = document.createElement("li"), f = famOf(m.id);
-      li.innerHTML = '<button type="button"><svg aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg><b></b><small></small></button>';
-      li.querySelector("b").textContent = m.name; li.querySelector("small").textContent = (FAM_NAME[f] || f) + " · " + m.year + " · cost " + (m.stats.cost || 1);
-      li.querySelector("button").addEventListener("click", () => {
-        const r = game.addLine(m.id, 3);
-        if (!r.ok) { telegram(r.why); return; }
-        app.sfx.stamp?.(); $("pd-pick").hidden = true; renderProduction();
-      });
-      grid.appendChild(li);
+    // stockpile by family
+    const st = {}; for (const [id, v] of Object.entries(game.player.stockpile)) { const f = famOf(id); st[f] = (st[f] || 0) + v; }
+    const ul = $("pd-stock"); ul.textContent = "";
+    for (const [f, v] of Object.entries(st).sort((a, b) => b[1] - a[1])) {
+      if (v < 1) continue;
+      const li = document.createElement("li");
+      li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg><b></b><span></span>';
+      li.querySelector("b").textContent = Math.floor(v).toLocaleString("en-GB"); li.querySelector("span").textContent = FAM_NAME[f] || f;
+      ul.appendChild(li);
     }
-    if (!can.length) grid.innerHTML = '<li class="pd-empty">Everything researched for this is already in production.</li>';
-    $("pd-pick").hidden = false;
+    if (!ul.children.length) ul.innerHTML = '<li class="pd-empty">Empty</li>';
   }
-  $("pd-add").addEventListener("click", openPicker);
-  $("pd-pick-x").addEventListener("click", () => { $("pd-pick").hidden = true; });
-  document.querySelectorAll("#c-prod .pd-tabs [data-kind]").forEach(t => t.addEventListener("click", () => { prodKind = t.dataset.kind; $("pd-pick").hidden = true; app.sfx.click?.(); renderProduction(); }));
+  $("pd-add").addEventListener("click", () => {
+    const id = $("pd-new").value; if (!id) return;
+    const r = game.addLine(id, 5);
+    if (!r.ok) { telegram(r.why); return; }
+    app.sfx.stamp?.(); renderProduction();
+  });
 
   // ---------- the stockpile: what we have, what comes in and goes out, what the army lacks ----------
   const stockOpen = () => !$("c-stock").hidden;
@@ -569,7 +563,7 @@
     $("sk-sum").textContent = warn ? warn + " running short" : "All supplied";
   }
   function setStockTab(open) {
-    if (open) { if (prodOpen()) setProdTab(false); if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
+    if (open) { closeOtherScreens("stock"); closePanel(); }
     $("c-stock").hidden = !open;
     $("c-stock-tab").setAttribute("aria-pressed", String(open));
     if (open) { renderStock(); app.sfx.page?.(); }
@@ -577,8 +571,7 @@
   $("c-stock-tab").addEventListener("click", () => setStockTab(!stockOpen()));
   $("sk-close").addEventListener("click", () => { setStockTab(false); $("c-stock-tab").focus(); });
   function setProdTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
-    if (open && stockOpen()) setStockTab(false);
+    if (open) { closeOtherScreens("prod"); closePanel(); }
     $("c-prod").hidden = !open;
     $("c-prod-tab").setAttribute("aria-pressed", String(open));
     if (open) { delete $("pd-lines").dataset.sig; renderProduction(); app.sfx.page?.(); }
@@ -664,8 +657,7 @@
   const hideLawTip = () => { $("lw-tip").hidden = true; };
   function setLawsTab(open) {
     hideLawTip();
-    if (open && prodOpen()) setProdTab(false);
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
+    if (open) { closeOtherScreens("laws"); closePanel(); }
     $("c-laws").hidden = !open;
     $("c-laws-tab").setAttribute("aria-pressed", String(open));
     if (open) { renderLaws(); app.sfx.page?.(); }
@@ -985,8 +977,7 @@
   }
   function setFocusTab(open) {
     hideLawTip();
-    if (open && prodOpen()) setProdTab(false);
-    if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
+    if (open) { closeOtherScreens("focus"); closePanel(); }
     $("c-focus").hidden = !open;
     $("c-focus-tab").setAttribute("aria-pressed", String(open));
     if (open) {
@@ -1043,9 +1034,7 @@
     map.setStateOverlay(colours);
   }
   function setBuildTab(open) {
-    if (open && researching()) setResearchTab(false);
-    if (open && focusing()) setFocusTab(false);
-    if (open && lawsOpen()) setLawsTab(false);
+    if (open) closeOtherScreens("build");
     $("c-build").hidden = !open;
     $("c-build-tab").setAttribute("aria-pressed", String(open));
     if (open) closePanel();
@@ -1463,7 +1452,7 @@
     if (!mine.length) ul.innerHTML = '<li class="pd-empty">No divisions yet. Recruit some above.</li>';
   }
   function setArmyTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); }
+    if (open) closeOtherScreens("army"); // the state panel stays: open a state to deploy there
     $("c-army").hidden = !open;
     $("c-army-tab").setAttribute("aria-pressed", String(open));
     if (open) { delete $("ar-tpls").dataset.sig; delete $("ar-list").dataset.sig; $("ar-all").textContent = game.army.divisions.some(d => d.owner === game.player.id) && game.army.divisions.filter(d => d.owner === game.player.id).every(d => d.auto) ? "Take back command" : "All to the generals"; renderArmy(); app.sfx.page?.(); }
@@ -1524,7 +1513,7 @@
     $("nv-seas").innerHTML = held.length ? held.map(([r, c]) => '<span class="nv-sea ' + (c >= 0.6 ? "ok" : c <= 0.4 ? "no" : "maybe") + '">' + esc(seaName(r)) + " " + Math.round(c * 100) + "%</span>").join(" ") : "None";
   }
   function setNavyTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (armyOpen()) setArmyTab(false); if (airOpen()) setAirTab(false); closePanel(); }
+    if (open) { closeOtherScreens("navy"); closePanel(); }
     $("c-navy").hidden = !open;
     $("c-navy-tab").setAttribute("aria-pressed", String(open));
     paintUnits(); // neutral navies too, while this screen is open
@@ -1609,6 +1598,7 @@
   function setMapMode(m) {
     mapMode = m;
     document.querySelectorAll("#c-modes [data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+    $("cm-name").textContent = document.querySelector('#c-modes [data-mode="' + m + '"]').getAttribute("aria-label");
     paintMode();
   }
   function paintMode() {
@@ -1673,7 +1663,7 @@
     }
   }
   function setAirTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); closePanel(); }
+    if (open) { closeOtherScreens("air"); closePanel(); }
     $("c-air").hidden = !open;
     $("c-air-tab").setAttribute("aria-pressed", String(open));
     paintUnits(); // aircraft are drawn only while this screen is open
@@ -1911,7 +1901,7 @@
   }
   function renderDiplo() { if (!game || !diploOpen() || dpBusy) return; renderDiploList(); if (dpWith >= 0) { renderDiploMain(); } }
   function setDiploTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); closePanel(); }
+    if (open) { closeOtherScreens("diplo"); closePanel(); }
     $("c-diplo").hidden = !open;
     $("c-diplo-tab").setAttribute("aria-pressed", String(open));
     if (open) { dpListSig = ""; diploStatus(); window.PPDiplomat && window.PPDiplomat.check().then(diploStatus); renderDiploList(); renderDiploMain(); app.sfx.page?.(); }
@@ -2100,7 +2090,7 @@
     $("c-peace").hidden = true; closeNotes();
     selected.clear(); selFleets.clear(); selWings.clear(); unitsSig = "";
     map.setUnits([]); map.setFront([]); map.setWeather([]); map.setRails([]); map.setStateOverlay(null); map.setStateHighlight(0);
-    mapMode = "political"; document.querySelectorAll("#c-modes [data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === "political")));
+    mapMode = "political"; document.querySelectorAll("#c-modes [data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === "political"))); $("cm-name").textContent = "Political";
     map.setStateOwners(null); // 1936 borders and colours again
     canvas.style.cursor = "";
   };

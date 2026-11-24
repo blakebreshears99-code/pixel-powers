@@ -305,7 +305,7 @@
       const tag = major ? major.tag : name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase();
       $("card-tag").textContent = tag;
       // the real flag (from your HOI4 import) replaces the coloured plate
-      const hasFlag = window.PPFlags && window.PPFlags.paint($("card-flag"), id, (WM.info && WM.info[id] && WM.info[id].ideology) || ideo, 3);
+      const hasFlag = window.PPFlags && window.PPFlags.paint($("card-flag"), id, (WM.info && WM.info[id] && WM.info[id].ideology) || ideo, 2);
       $("card-plate").classList.toggle("has-flag", !!hasFlag);
       $("tab-tag").textContent = tag;
       stampCard("Classified", false);

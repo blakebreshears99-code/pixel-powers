@@ -207,9 +207,9 @@ def main(hoi4):
         })
 
     # ---- flags: one sprite sheet, a row per nation, a column per ideology (from gfx/flags, your install) ----
-    # pixel art: shrunk to 22x14 in solid colours, the shading taken out (tools/pixel_flag.py),
+    # pixel art: shrunk to 33x21 in solid colours, the shading taken out (tools/pixel_flag.py),
     # then shown scaled up with crisp pixels like the rest of the game
-    FLAG_W, FLAG_H, FLAG_IDEO = 22, 14, [("fascist", "fascism"), ("democratic", "democratic"), ("communist", "communism"), ("nonaligned", "neutrality")]
+    FLAG_W, FLAG_H, FLAG_IDEO = 33, 21, [("fascist", "fascism"), ("democratic", "democratic"), ("communist", "communism"), ("nonaligned", "neutrality")]
     sheet = Image.new("RGBA", (FLAG_W * len(FLAG_IDEO), FLAG_H * len(nations)), (0, 0, 0, 0))
     found = 0
     for row, (name, col, tag) in enumerate(nations):
