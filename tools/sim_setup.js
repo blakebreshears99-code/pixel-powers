@@ -3,10 +3,13 @@ const fs = require("fs"), path = require("path");
 // A second checkout can run the same benchmark with its old engine.
 function setup(root = path.join(__dirname, ".."), bundled = false) {
   global.window = global;
-  const imported = !bundled && fs.existsSync(path.join(root, "local/hoi4/worldstates.js"));
-  const source = imported ? "local/hoi4" : "src";
-  require(path.join(root, source, "worldmap.js"));
-  require(path.join(root, source, "worldstates.js"));
+  const requested = process.argv.find(a => a.startsWith("--import="))?.slice(9);
+  const local = path.resolve(requested || path.join(root, "local/hoi4"));
+  const imported = !bundled && fs.existsSync(path.join(local, "worldstates.js"));
+  if (requested && !bundled && !imported) throw new Error("No imported worldstates.js in " + local);
+  const source = imported ? local : path.join(root, "src");
+  require(path.join(source, "worldmap.js"));
+  require(path.join(source, "worldstates.js"));
   require(path.join(root, "src/nations.js"));
   const map = window.WORLDMAP, world = window.WORLDSTATES;
   const { createGame } = require(path.join(root, "src/game/game.js"));
