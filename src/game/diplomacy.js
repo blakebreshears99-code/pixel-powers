@@ -358,7 +358,7 @@
     function readLetter(from, to, text) { return Treaty ? Treaty.readTreaty(text, { me: from, them: to, nations, states }) : { terms: [], unread: [] }; }
     const describeTerm = t => (Treaty ? Treaty.describe(t, nations, states) : t.type);
     const stateWorth = s => 8 + (s.civ || 0) * 4 + (s.mil || 0) * 5 + (s.vp || []).reduce((a, [, v]) => a + v, 0) * 0.4;
-    const ARMS_WORTH = { infantry_equipment: 0.01, artillery: 0.15, light_tank: 0.4, medium_tank: 0.6, truck: 0.05, anti_tank: 0.12, anti_air: 0.12 };
+    const ARMS_WORTH = { infantry_equipment: 0.01, artillery: 0.15, light_tank: 0.4, medium_tank: 0.6, truck: 0.05, anti_tank: 0.12, anti_air: 0.12, fighter: 0.5, cas: 0.5, bomber: 0.7 };
     const stockOf = (id, fam) => Object.entries(nations[id].stockpile || {}).reduce((a, [k, v]) => a + (k.replace(/_\d+$/, "") === fam ? v : 0), 0);
     // how `to` weighs a treaty `from` proposes: one score, its reasons, a lean - like any other proposal
     function assessTreaty(from, to, terms) {

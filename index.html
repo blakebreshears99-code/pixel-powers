@@ -130,6 +130,7 @@
         <button type="button" class="dept ctab" id="c-prod-tab" aria-pressed="false" aria-controls="c-prod" title="Production (E)"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Production</span></button>
         <button type="button" class="dept ctab" id="c-army-tab" aria-pressed="false" aria-controls="c-army" title="Army (A)"><svg class="ic" aria-hidden="true"><use href="#f-rifle"/></svg><span>Army</span></button>
         <button type="button" class="dept ctab" id="c-navy-tab" aria-pressed="false" aria-controls="c-navy" title="Navy (N)" hidden><span class="ic nv-anchor" aria-hidden="true">&#9875;</span><span>Navy</span></button>
+        <button type="button" class="dept ctab" id="c-air-tab" aria-pressed="false" aria-controls="c-air" title="Air force (W)" hidden><span class="ic nv-anchor" aria-hidden="true">&#9992;</span><span>Air</span></button>
         </nav>
       </div>
       <div class="cright">
@@ -250,6 +251,16 @@
       <h4 class="pd-h4">Your seas</h4>
       <p class="nv-seas" id="nv-seas"></p>
       <p class="lw-foot">Pick a fleet, then click a sea on the map to send it there. <b>Patrol</b> holds the sea and fights what comes; <b>Raid</b> hunts enemy convoys (submarines are hard to find); <b>Port</b> rests and repairs at home. A landing on an enemy coast needs your fleets to hold the sea off it, 1.5 to 1; armies beyond the sea are supplied while the sea lanes are safe. New ships come from the Production screen (E) and join the fleet at the start of each month.</p>
+    </aside>
+    <aside class="claws carmy cnavy" id="c-air" aria-labelledby="aw-h" hidden>
+      <header class="lw-head">
+        <p class="lw-kicker">Air Ministry</p>
+        <h3 class="lw-h" id="aw-h">Air force</h3>
+        <p class="lw-pp" id="aw-sum"></p>
+        <button type="button" class="rn-close lw-close" id="aw-close" aria-label="Close the air force" title="Close (W or Esc)">&times;</button>
+      </header>
+      <ol class="nv-list" id="aw-list"></ol>
+      <p class="lw-foot">Pick a wing, then click the map: a land zone or a sea. <b>Superiority</b> (fighters) contests the sky - whoever holds it fights up to 12% better below. <b>Support</b> sends dive bombers into the land battles there (anti-air blunts them). <b>Bomb</b> wrecks the enemy's factories and dockyards in the zone. <b>Naval</b> strikes enemy fleets at sea. <b>Rest</b> grounds a wing to recover. Fighters reach 900 km from friendly ground, dive bombers 700, bombers 1,600. New planes come from the Production screen (E) each month.</p>
     </aside>
     <aside class="cunits" id="c-units" aria-labelledby="un-h" hidden>
       <header><b id="un-h">Division</b><button type="button" class="ds-btn un-stop" id="un-auto" aria-pressed="false" title="Generals: at war they man the fronts, fall back and attack where they are stronger">Generals</button><button type="button" class="ds-btn un-stop" id="un-stop" title="Cancel their orders">Halt</button><button type="button" class="rn-close" id="un-close" aria-label="Deselect" title="Deselect (Esc)">&times;</button></header>
@@ -474,6 +485,7 @@
   <script src="src/game/graph.js?v=p8" defer></script>
   <script src="src/game/army.js?v=p8" defer></script>
   <script src="src/game/navy.js?v=p8" defer></script>
+  <script src="src/game/air.js?v=p8" defer></script>
   <script src="src/game/oob1936.js?v=p8" defer></script>
   <script src="src/game/treaty.js?v=p8" defer></script>
   <script src="src/game/diplomacy.js?v=p8" defer></script>

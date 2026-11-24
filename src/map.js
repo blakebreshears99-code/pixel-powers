@@ -656,6 +656,7 @@
             ctx.fillStyle = g.sel ? "#ffd84a" : "#0b0b0b"; ctx.fillRect(bx - u, by - u, cw + 2 * u, ch + 2 * u);
             ctx.fillStyle = g.naval ? (g.mine ? "#dce6f0" : "#b9c7d6") : g.mine ? "#efe6cf" : "#cfc6b0"; ctx.fillRect(bx, by, cw, ch);
             if (g.naval) { ctx.fillStyle = "#2a3a4f"; ctx.fillRect(bx + 6 * u, by + ch - 2 * u, cw - 8 * u, u); ctx.fillRect(bx + 8 * u, by + ch - 3 * u, cw - 12 * u, u); } // a hull
+            if (g.air) { ctx.fillStyle = g.mine ? "#e8f1f8" : "#c9d9e6"; ctx.fillRect(bx + 5 * u, by, cw - 5 * u, ch); ctx.fillStyle = "#2a3a4f"; ctx.fillRect(bx + 6 * u, by + ch - 3 * u, cw - 8 * u, u); ctx.fillRect(bx + 12 * u, by + ch - 5 * u, u, 4 * u); } // a wing
             ctx.fillStyle = g.colour || "#888"; ctx.fillRect(bx, by, 5 * u, ch);
             if (g.training) { ctx.fillStyle = "rgba(0,0,0,0.35)"; for (let y = 0; y < ch; y += 2 * u) ctx.fillRect(bx + 5 * u, by + y, cw - 5 * u, u); }
             ctx.fillStyle = "#1c1712"; ctx.fillText(String(g.n), bx + 12.5 * u, by + u);

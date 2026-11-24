@@ -15,7 +15,8 @@
 (function (root) {
   const ARMS = { rifle: "infantry_equipment", rifles: "infantry_equipment", "small arms": "infantry_equipment", gun: "artillery", guns: "artillery",
     artillery: "artillery", cannon: "artillery", tank: "light_tank", tanks: "light_tank", truck: "truck", trucks: "truck", lorries: "truck", lorry: "truck",
-    "anti-tank": "anti_tank", "anti-air": "anti_air", "aa guns": "anti_air", "at guns": "anti_tank" };
+    "anti-tank": "anti_tank", "anti-air": "anti_air", "aa guns": "anti_air", "at guns": "anti_tank",
+    fighter: "fighter", fighters: "fighter", bomber: "bomber", bombers: "bomber", "dive bombers": "cas", "dive bomber": "cas" };
   const NUMBER = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twenty: 20, fifty: 50,
     hundred: 100, "a hundred": 100, thousand: 1000, "a thousand": 1000 };
   const DEFAULT_MONTHS = 24;
@@ -120,7 +121,7 @@
         if (list.length) { add({ type: "demil", by, states: list, months: months(c) || DEFAULT_MONTHS }); read = true; }
       }
       // equipment
-      const arms = lc.match(/(\d[\d,]*|a hundred|a thousand|hundred|thousand|twenty|fifty|ten)\s+(rifles|rifle|small arms|guns|gun|artillery|cannon|tanks|tank|trucks|truck|lorries|anti-tank|anti-air|aa guns|at guns)/);
+      const arms = lc.match(/(\d[\d,]*|a hundred|a thousand|hundred|thousand|twenty|fifty|ten)\s+(rifles|rifle|small arms|guns|gun|artillery|cannon|tanks|tank|trucks|truck|lorries|anti-tank|anti-air|aa guns|at guns|dive bombers|dive bomber|fighters|fighter|bombers|bomber)/);
       if (arms) {
         const n = /^\d/.test(arms[1]) ? Number(arms[1].replace(/,/g, "")) : NUMBER[arms[1]] || 0;
         // "... 500 rifles and 20 tanks": a clause that starts with the number carries on the one before
@@ -148,7 +149,7 @@
       case "alliance": return "Alliance";
       case "guarantee": return n(t.by) + " guarantees " + n(t.target);
       case "demil": return n(t.by) + " keeps no troops in " + st(t.states) + span(t.months);
-      case "arms": return n(t.by) + " sends " + t.amount.toLocaleString("en-GB") + " " + ({ infantry_equipment: "rifles", artillery: "guns", light_tank: "tanks", truck: "lorries", anti_tank: "anti-tank guns", anti_air: "anti-air guns" }[t.family] || t.family) + (t.monthly ? " every month" + span(t.months) : "");
+      case "arms": return n(t.by) + " sends " + t.amount.toLocaleString("en-GB") + " " + ({ infantry_equipment: "rifles", artillery: "guns", light_tank: "tanks", truck: "lorries", anti_tank: "anti-tank guns", anti_air: "anti-air guns", fighter: "fighters", bomber: "bombers", cas: "dive bombers" }[t.family] || t.family) + (t.monthly ? " every month" + span(t.months) : "");
     }
     return t.type;
   }

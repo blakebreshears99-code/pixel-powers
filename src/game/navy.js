@@ -237,6 +237,13 @@
     const countOf = (side, c) => side.reduce((a, f) => a + Object.entries(f.ships).reduce((x, [id, n]) => x + (cls(id) === c ? n : 0), 0), 0);
     const battles = new Map();
     const battleOf = r => battles.get(r);
+    // aircraft strike the enemy's fleets in a sea (air.js naval missions): like a carrier's strike, at the capital ships
+    function airStrike(r, attacker, power) {
+      const side = at(r).filter(f => enemies(attacker, f.owner));
+      if (!side.length || power <= 0) return;
+      const b = battleOf(r) || { region: r, days: 0, start: { a: [], b: [] }, sunk: {} };
+      hit(side, { gun: 0, sub: 0, air: power, antiSub: 0 }, b);
+    }
     function retreat(f) { f.path = seaPath(f.region, f.home) || []; f.prog = 0; f.mission = "port"; }
 
     // ---- the day ----
@@ -357,7 +364,7 @@
 
     return {
       CLASSES, HULL, FLEETS_1936, fleets, battles, regions: R, deploy1936, launch, order, day, monthly, strength, shipStats, control, presence,
-      canLand, seaLane, raidLoss, seaPath, homeRegion, makeFleet, surrender, toSave, load, tradeLoss, shore,
+      canLand, seaLane, raidLoss, seaPath, homeRegion, makeFleet, surrender, toSave, load, tradeLoss, shore, airStrike,
       landingFor: nId => landing.get(nId) || 0,
       on(type, fn) { hooks[type].push(fn); },
       fleetsOf: nId => fleets.filter(f => f.owner === nId),

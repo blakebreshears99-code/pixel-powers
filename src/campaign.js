@@ -134,6 +134,11 @@
         telegram("Battle of the " + b.name + ": we lost " + ours + " ships, the enemy " + theirs);
       });
       game.navy.on("sunk", f => { if (f.owner === me) telegram("The " + f.name + " is lost"); });
+      if (game.air) game.air.on("bombed", e => {
+        const ours = e.hits.filter(([s]) => s.owner === me);
+        if (ours.length) telegram(game.nations[e.owner].name + "'s bombers wreck " + ours.length + " of our works in " + ours[0][0].name);
+        else if (e.owner === me) telegram("Our bombers wreck " + e.hits.length + " enemy works over " + game.air.zoneName(e.zone));
+      });
       game.army.on("battle", ev => { if (ev.type === "landing" && game.army.enemies(me, ev.owner)) telegram(game.nations[ev.owner].name + " is landing troops at " + pName(ev.prov)); });
     }
     game.onOwners((list, to, prev) => { map.setStateOwners(list.map((s, i) => [s.index, to, prev[i], ws0Owner.get(s.index), prev[i] >= 0 && !game.nations[prev[i]].states.length])); paintBuildMap(); });
@@ -218,7 +223,7 @@
     rafId = requestAnimationFrame(frame);
   }
   let uiDirty = false;
-  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); if (selected.size) renderUnitsPanel(); if (game.clock.now().day === 1 || diploOpen()) renderDiplo(); }
+  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir(); if (selected.size) renderUnitsPanel(); if (game.clock.now().day === 1 || diploOpen()) renderDiplo(); }
   function run() { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && game && !game.paused) run(); });
 
@@ -271,7 +276,7 @@
     if (open && lawsOpen()) setLawsTab(false);
     $("c-research").hidden = !open;
     $("c-research-tab").setAttribute("aria-pressed", String(open));
-    if (open) { closePanel(); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (diploOpen()) setDiploTab(false); renderResearch(); app.sfx.page?.(); }
+    if (open) { closePanel(); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false); renderResearch(); app.sfx.page?.(); }
   }
   const TAB_ICON = { infantry: "i-man", artillery: "i-mil", armor: "i-mil", doctrine: "i-flag", naval: "i-infra", air: "i-flask", industry: "i-civ", electronics: "i-hand" };
   const icn = id => '<svg class="ic" aria-hidden="true"><use href="#' + id + '"/></svg>';
@@ -482,7 +487,7 @@
     app.sfx.stamp?.(); renderProduction();
   });
   function setProdTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
     $("c-prod").hidden = !open;
     $("c-prod-tab").setAttribute("aria-pressed", String(open));
     if (open) { delete $("pd-lines").dataset.sig; renderProduction(); app.sfx.page?.(); }
@@ -569,7 +574,7 @@
   function setLawsTab(open) {
     hideLawTip();
     if (open && prodOpen()) setProdTab(false);
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
     $("c-laws").hidden = !open;
     $("c-laws-tab").setAttribute("aria-pressed", String(open));
     if (open) { renderLaws(); app.sfx.page?.(); }
@@ -861,7 +866,7 @@
   function setFocusTab(open) {
     hideLawTip();
     if (open && prodOpen()) setProdTab(false);
-    if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
+    if (open) { if (lawsOpen()) setLawsTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false); closePanel(); }
     $("c-focus").hidden = !open;
     $("c-focus-tab").setAttribute("aria-pressed", String(open));
     if (open) {
@@ -1116,6 +1121,19 @@
         units.push({ lon: c[0], lat: c[1] - 1.2, groups });
       }
     }
+    const AIR = game.air;
+    if (AIR) {
+      const byZone = new Map();
+      for (const w of AIR.wings) { if (w.mission === "rest" && w.owner !== me) continue; const k = w.zone; if (!byZone.has(k)) byZone.set(k, new Map()); const m = byZone.get(k); if (!m.has(w.owner)) m.set(w.owner, []); m.get(w.owner).push(w); }
+      for (const [z, owners] of byZone) {
+        const c = AIR.centreOf(z); if (!c) continue;
+        const ll = map.lonLatOf(c[0], c[1]);
+        const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me)).slice(0, 4).map(([o, ws]) => ({
+          key: "w:" + z + ":" + o, colour: colourOf(o), air: true, mine: o === me, sel: ws.some(w => selWings.has(w.id)),
+          n: Math.round(ws.reduce((a, w) => a + AIR.planes(w), 0)), org: avg(ws, w => w.org / 100), str: Math.max(0, Math.min(1, AIR.superiority(z, o))) }));
+        units.push({ lon: ll[0], lat: ll[1] + 1.4, groups });
+      }
+    }
     const sig = JSON.stringify(units);
     if (sig === unitsSig) return;
     unitsSig = sig; map.setUnits(units);
@@ -1267,7 +1285,7 @@
     if (!mine.length) ul.innerHTML = '<li class="pd-empty">No divisions. Train one above.</li>';
   }
   function setArmyTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (navyOpen()) setNavyTab(false); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); }
     $("c-army").hidden = !open;
     $("c-army-tab").setAttribute("aria-pressed", String(open));
     if (open) { delete $("ar-tpls").dataset.sig; delete $("ar-list").dataset.sig; $("ar-all").textContent = game.army.divisions.some(d => d.owner === game.player.id) && game.army.divisions.filter(d => d.owner === game.player.id).every(d => d.auto) ? "Take back command" : "All to the generals"; renderArmy(); app.sfx.page?.(); }
@@ -1328,7 +1346,7 @@
     $("nv-seas").innerHTML = held.length ? held.map(([r, c]) => '<span class="nv-sea ' + (c >= 0.6 ? "ok" : c <= 0.4 ? "no" : "maybe") + '">' + esc(seaName(r)) + " " + Math.round(c * 100) + "%</span>").join(" ") : "None";
   }
   function setNavyTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (armyOpen()) setArmyTab(false); closePanel(); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (armyOpen()) setArmyTab(false); if (airOpen()) setAirTab(false); closePanel(); }
     $("c-navy").hidden = !open;
     $("c-navy-tab").setAttribute("aria-pressed", String(open));
     if (open) { delete $("nv-list").dataset.sig; renderNavy(); app.sfx.page?.(); }
@@ -1351,6 +1369,69 @@
   }
   $("c-navy-tab").addEventListener("click", () => setNavyTab(!navyOpen()));
   $("nv-close").addEventListener("click", () => { setNavyTab(false); $("c-navy-tab").focus(); });
+
+  // ---------- the air force: wings over land zones and seas ----------
+  const airOpen = () => !$("c-air").hidden;
+  const selWings = new Set();
+  const AIRM = { superiority: "Superiority", cas: "Support", bomb: "Bomb", naval: "Naval", rest: "Rest" };
+  function renderAir() {
+    const A = game && game.air;
+    $("c-air-tab").hidden = !A;
+    if (!A || !airOpen()) return;
+    const me = game.player.id, mine = A.wingsOf(me);
+    $("aw-sum").textContent = mine.length ? mine.length + " wing" + (mine.length > 1 ? "s" : "") + " · " + Math.round(mine.reduce((a, w) => a + A.planes(w), 0)) + " aircraft" : "No aircraft";
+    const ul = $("aw-list"), sig = mine.map(w => w.id + ":" + w.zone + ":" + w.mission + ":" + Math.round(w.org) + ":" + Math.round(A.planes(w)) + ":" + selWings.has(w.id) + ":" + Math.round(A.superiority(w.zone, me) * 20)).join("|");
+    if (ul.dataset.sig === sig) return;
+    ul.dataset.sig = sig; ul.textContent = "";
+    if (!mine.length) { const li = document.createElement("li"); li.className = "pd-empty"; li.textContent = "No aircraft. Build fighters, dive bombers and bombers on the Production screen (E)."; ul.appendChild(li); }
+    for (const w of mine) {
+      const li = document.createElement("li"); li.className = "nv-fleet" + (selWings.has(w.id) ? " on" : "");
+      const models = Object.entries(w.planes).filter(([, n]) => n >= 0.5).map(([id, n]) => Math.round(n) + " " + ((game.equipById.get(id) || {}).name || id)).join(" · ");
+      const sky = A.superiority(w.zone, me);
+      li.innerHTML = '<div class="nv-top"><b></b><span class="nv-where"></span></div><p class="nv-ships"></p><div class="nv-row"><i class="dp-bar nv-org" title="Organisation"><b></b></i><span class="nv-str"></span><span class="nv-miss"></span><button type="button" class="ds-btn nv-pick">Send...</button></div>';
+      li.querySelector("b").textContent = w.name; li.querySelector(".nv-where").textContent = AIRM[w.mission] + " over " + A.zoneName(w.zone);
+      li.querySelector(".nv-ships").textContent = models || "no aircraft";
+      const ob = li.querySelector(".nv-org b"); ob.style.width = Math.round(w.org) + "%"; ob.style.background = "#4f9a3c";
+      li.querySelector(".nv-str").textContent = "Sky " + Math.round(sky * 100) + "%";
+      const box = li.querySelector(".nv-miss");
+      for (const m of A.MISSIONS[w.type]) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "ds-btn nv-m" + (w.mission === m ? " ds-ok" : ""); b.textContent = AIRM[m];
+        b.addEventListener("click", () => { const r = A.order(w, w.zone, m); if (!r.ok) telegram(r.why); delete ul.dataset.sig; renderAir(); paintUnits(); });
+        box.appendChild(b);
+      }
+      li.querySelector(".nv-pick").addEventListener("click", () => { selWings.clear(); selWings.add(w.id); telegram("Click a land zone or a sea for the " + w.name); delete ul.dataset.sig; renderAir(); paintUnits(); });
+      ul.appendChild(li);
+    }
+  }
+  function setAirTab(open) {
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (diploOpen()) setDiploTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); closePanel(); }
+    $("c-air").hidden = !open;
+    $("c-air-tab").setAttribute("aria-pressed", String(open));
+    if (open) { delete $("aw-list").dataset.sig; renderAir(); app.sfx.page?.(); }
+  }
+  function selectWings(z, add) {
+    const mine = game.air.wingsOf(game.player.id).filter(w => w.zone === z);
+    if (!add) { selWings.clear(); selFleets.clear(); selected.clear(); renderUnitsPanel(); }
+    for (const w of mine) selWings.add(w.id);
+    app.sfx.click?.();
+    if (!airOpen()) setAirTab(true); else { delete $("aw-list").dataset.sig; renderAir(); }
+    telegram(mine.length + (mine.length === 1 ? " wing" : " wings") + " selected - click a land zone or a sea");
+    paintUnits();
+  }
+  function flyTo(z) {
+    const A = game.air; let ok = 0, why = "";
+    for (const id of selWings) {
+      const w = A.wings.find(x => x.id === id); if (!w) continue;
+      // keep the mission if it suits the new zone, else the natural one there
+      const fits = m => (m === "bomb" ? z > 0 : m === "naval" ? z < 0 : m === "cas" ? z > 0 : true);
+      const m = w.mission !== "rest" && fits(w.mission) ? w.mission : w.type === "fighter" ? "superiority" : z < 0 ? "naval" : w.type === "bomber" ? "bomb" : "cas";
+      const r = A.order(w, z, m); if (r.ok) ok++; else why = r.why;
+    }
+    if (ok) { app.sfx.stamp?.(); telegram((ok === 1 ? "The wing flies" : ok + " wings fly") + " over " + A.zoneName(z)); } else if (why) telegram(why);
+    selWings.clear(); delete $("aw-list").dataset.sig; renderAir(); paintUnits();
+  }
+  $("c-air-tab").addEventListener("click", () => setAirTab(!airOpen()));
+  $("aw-close").addEventListener("click", () => { setAirTab(false); $("c-air-tab").focus(); });
 
   // ---------- diplomacy: talk to any government; proposals weighed by the rules, answered in character ----------
   const diploOpen = () => !$("c-diplo").hidden;
@@ -1560,7 +1641,7 @@
   }
   function renderDiplo() { if (!game || !diploOpen() || dpBusy) return; renderDiploList(); if (dpWith >= 0) { renderDiploMain(); } }
   function setDiploTab(open) {
-    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); closePanel(); }
+    if (open) { if (focusing()) setFocusTab(false); if (researching()) setResearchTab(false); if (building()) setBuildTab(false); if (lawsOpen()) setLawsTab(false); if (prodOpen()) setProdTab(false); if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); closePanel(); }
     $("c-diplo").hidden = !open;
     $("c-diplo-tab").setAttribute("aria-pressed", String(open));
     if (open) { dpListSig = ""; diploStatus(); window.PPDiplomat && window.PPDiplomat.check().then(diploStatus); renderDiploList(); renderDiploMain(); app.sfx.page?.(); }
@@ -1615,6 +1696,8 @@
     if (tap && e.type === "pointerup" && app.current === "campaign") {
       const index = map.stateAt(e.clientX, e.clientY);
       const unit = !building() && map.unitAt(e.clientX, e.clientY);
+      if (unit && unit.startsWith("w:")) { const [, z, o] = unit.split(":").map(Number); if (o === game.player.id) { selectWings(z, e.shiftKey); return; } }
+      if (selWings.size && game.air) { const p = map.provinceAt(e.clientX, e.clientY), sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph; const z = p && G.zoneOf ? G.zoneOf[p] : sp && G.regionOf ? -G.regionOf[sp] : 0; if (z) { flyTo(z); return; } }
       if (unit && unit.startsWith("f:")) { const [, r, o] = unit.split(":").map(Number); if (o === game.player.id) { selectFleets(r, e.shiftKey); return; } }
       else if (unit && Number(unit.split(":")[1]) === game.player.id) { selFleets.clear(); selectAt(Number(unit.split(":")[0]), e.shiftKey); return; }
       if (selFleets.size && game.navy) { const sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph; if (sp && G.regionOf) { sailTo(G.regionOf[sp]); return; } }
@@ -1672,6 +1755,8 @@
       else if (diploOpen()) setDiploTab(false);
       else if (selected.size) clearSelection();
       else if (selFleets.size) { selFleets.clear(); paintUnits(); renderNavy(); }
+      else if (selWings.size) { selWings.clear(); paintUnits(); renderAir(); }
+      else if (airOpen()) setAirTab(false);
       else if (armyOpen()) setArmyTab(false);
       else if (navyOpen()) setNavyTab(false);
       else if (prodOpen()) setProdTab(false);
@@ -1695,6 +1780,7 @@
     else if (e.key === "e" || e.key === "E") setProdTab(!prodOpen());
     else if (e.key === "a" || e.key === "A") setArmyTab(!armyOpen());
     else if ((e.key === "n" || e.key === "N") && game.navy) setNavyTab(!navyOpen());
+    else if ((e.key === "w" || e.key === "W") && game.air) setAirTab(!airOpen());
     else if (e.key === "d" || e.key === "D") setDiploTab(!diploOpen());
   });
 

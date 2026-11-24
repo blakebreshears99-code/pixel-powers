@@ -388,6 +388,23 @@ def provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D
                     elif not reg[b] and reg[a]: reg[b] = reg[a]
         sea_js = ",\n    seaRegion: \"%s\",\n    seaNames: %s" % (b64u16(reg), json.dumps(rnames, ensure_ascii=False))
         print(f"sea regions: {len(rnames)} (HOI4's strategic regions)")
+        # and the land ones: air zones
+        lreg = np.zeros(L, np.int64); lnames = []
+        for f in sorted(strat.glob("*.txt"), key=lambda f: int(f.stem.split("-")[0]) if f.stem.split("-")[0].isdigit() else 0):
+            body = block(strip_comments(read_text(f)), "provinces") or ""
+            land = [int(pidx[int(x)]) - 1 for x in body.split() if x.isdigit() and int(x) < pidx.size and 0 < pidx[int(x)] <= L]
+            if not land: continue
+            lnames.append(f.stem.split("-", 1)[1].strip() if "-" in f.stem else f.stem)
+            for i in land: lreg[i] = len(lnames)
+        for _ in range(4):
+            for k in keys.tolist():
+                a, b = int(k // 65536) - 1, int(k % 65536) - 1
+                if a < L and b < L:
+                    if not lreg[a] and lreg[b]: lreg[a] = lreg[b]
+                    elif not lreg[b] and lreg[a]: lreg[b] = lreg[a]
+        lreg[lreg == 0] = 1
+        sea_js += ",\n    landRegion: \"%s\",\n    landNames: %s" % (b64u16(lreg), json.dumps(lnames, ensure_ascii=False))
+        print(f"air zones over land: {len(lnames)}")
         marine = None
     if marine:
         import sea_regions

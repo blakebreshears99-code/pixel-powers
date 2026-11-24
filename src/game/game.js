@@ -15,6 +15,7 @@
   const FocusData = node ? require("./focusData.js") : root.PP_FOCUS;
   const Army = node ? require("./army.js") : root.PPArmy;
   const Navy = node ? require("./navy.js") : root.PPNavy;
+  const Air = node ? require("./air.js") : root.PPAir;
   const Graph = node ? require("./graph.js") : root.PPGraph;
   const OOB = node ? { "1936": require("./oob1936.js") } : root.PP_OOB;
   const Diplomacy = node ? require("./diplomacy.js") : root.PPDiplomacy;
@@ -693,6 +694,10 @@
       army.bindNavy(navy);
       army.on("capitulate", (nId, leader) => navy.surrender(nId, leader));
     }
+    // ---- the air war: wings over land zones and seas (air.js) ----
+    const air = Air && army && pgraph && pgraph.zones && pgraph.zones.length ? Air.createAir({ nations, G: pgraph, equipById, equipList, canMake, atWarWith, allies, clock, seed,
+      states: stateList, mapWidth: map.width, army, navy, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; }, provCtrl: p => army.provCtrl(p) }) : null;
+    if (air) { army.bindAir(air); army.on("capitulate", nId => air.surrender(nId)); }
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
     // ---- diplomacy: opinions, treaties, war goals, proposals (diplomacy.js) ----
     const diplo = Diplomacy ? Diplomacy.createDiplomacy({ nations, factions, wars, guarantees, claims, doAction, atWarWith, atWar, allies, factionOf, resources, army, clock,
@@ -725,6 +730,7 @@
       const sig = warSignature();
       if (sig !== warSig) { warSig = sig; army.tidyPeace(); }
       if (navy) { navy.day(); if (date.day === 1) navy.monthly(id => id === game.player.id && !aiPlayer); }
+      if (air) { if (date.day === 1) air.monthly(id => id === game.player.id && !aiPlayer); air.day(); }
       army.day();
       const dayNo = date.year * 372 + date.month * 31 + date.day;
       for (const n of nations) {
@@ -777,7 +783,7 @@
       // production
       equipmentList: equipList, equipById, canMake, addLine, setLineFactories, switchLine, freeMil, freeDock, isShip, coastalState,
       // armies
-      army, navy, graph, capitalOf, diplomacy: diplo,
+      army, navy, air, graph, capitalOf, diplomacy: diplo,
       get production() { return econ[game.player.id].production; },
       productionOf: id => econ[id].production,
       removeLine: lineId => { try { return econ[game.player.id].production.remove(lineId); } catch (e) { return false; } },
@@ -817,7 +823,7 @@
           researching: econ[game.player.id].research.active(),
           // computer nations: queue, researched (as tech indexes) and laboratories
           owners: stateList.map(s => s.owner),
-          army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0,
+          army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0,
           diplomacy: diplo ? diplo.toSave() : 0,
           diplo: {
             factions: factions.map(f => ({ ...f, members: [...f.members] })),
@@ -907,6 +913,7 @@
       if (save.speed) game.speed = save.speed;
       if (army && save.army) { army.load(save.army); warSig = warSignature(); }
       if (navy) { if (save.navy) navy.load(save.navy); else navy.deploy1936(); } // a save from before navies: the 1936 fleets
+      if (air) { if (save.air) air.load(save.air); else air.deploy1936(); }
       if (diplo && save.diplomacy) diplo.load(save.diplomacy);
     }
     ai = AI ? AI.createAI(game) : null;
@@ -914,6 +921,7 @@
     if (!save) for (const n of nations) if (n.states.length) aiProduction(n.id);
     if (army && !save) { army.deploy1936((start.oob && { nations: start.oob }) || (OOB && OOB[start.id] && { nations: OOB[start.id] })); warSig = warSignature(); }
     if (navy && !save) navy.deploy1936();
+    if (air && !save) air.deploy1936();
     if (ai && save && save.ai) save.ai.forEach((a, i) => { if (a && a.g) ai.setRngState(i, a.g); });
     return game;
   }

@@ -366,6 +366,7 @@
     let friendMemo = new Map();
     let accessCheck = () => false, planCheck = () => [];
     let navy = null; // navy.js, once there are seas: landings need a fleet holding the sea; supply crosses safe seas
+    let air = null;  // air.js: who holds the sky over a battle, and dive bombers joining it
     const friendOf = (a, c) => { if (c === a) return true; if (c < 0) return false; const k = a * 4096 + c; let v = friendMemo.get(k); if (v === undefined) { v = allies(a).has(c) || sameSide(a, c) || accessCheck(c, a); friendMemo.set(k, v); } return v; };
     const friendly = (nId, i) => friendOf(nId, ctrl[i]);
     function sameSide(a, b) { return wars.some(w => (w.attackers.has(a) && w.attackers.has(b)) || (w.defenders.has(a) && w.defenders.has(b))); }
@@ -546,8 +547,11 @@
       const rollA = 0.85 + rng() * 0.3, rollD = 0.85 + rng() * 0.3;
       const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * 0.9 * sea * terrainOf(i)[1] * rollA;
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1) * rollD;
-      const hitsOnD = 0.1 * Math.min(atkA, D.def) + 0.4 * Math.max(0, atkA - D.def);
-      const hitsOnA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
+      let hitsOnD = 0.1 * Math.min(atkA, D.def) + 0.4 * Math.max(0, atkA - D.def);
+      let hitsOnA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
+      // the air war above: the side holding the sky fights better, dive bombers add hits (anti-air blunts them)
+      const sky = air && air.battle(i, att[0].owner, def[0].owner, def.reduce((a, d) => a + stats(d).air, 0), att.reduce((a, d) => a + stats(d).air, 0));
+      if (sky) { hitsOnD = hitsOnD * sky.att + sky.casOnDef; hitsOnA = hitsOnA * sky.def + sky.casOnAtt; b.sky = sky; }
       hurt(def, hitsOnD, A.pierce >= D.armour ? 1 : 0.5);
       hurt(att, hitsOnA, D.pierce >= A.armour ? 1 : 0.5);
       b.days++; b.lastAtt = hitsOnD; b.lastDef = hitsOnA;
@@ -883,6 +887,7 @@
       place: (d, p) => relocate(d, p), // put a division somewhere outright (scenarios, tests)
       bindDiplomacy(access, plans) { accessCheck = access; planCheck = plans; friendMemo = new Map(); },
       bindNavy(n) { navy = n; supplyCache.clear(); },
+      bindAir(a) { air = a; },
       toSave, load,
       setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = o; supplyCache.clear(); ctrlVer++; },
     };

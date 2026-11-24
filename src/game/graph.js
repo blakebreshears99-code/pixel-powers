@@ -96,7 +96,8 @@
       return Math.max(15, Math.hypot(dx, p[1] - q[1]) * KM_PER_PX);
     }
     return { adj, sea, coast: seaOf.map(l => l.length > 0), centre, dist, size: L, state, provsOf, main, terrain, vp, seaOf, seaAdj, seaSize: P.sea,
-      rle: P.rle, scale: P.scale || 2, provinces: true, names: P.names || {}, ...seaRegions(P, L, centre, seaOf, seaAdj, W) };
+      rle: P.rle, scale: P.scale || 2, provinces: true, names: P.names || {}, ...seaRegions(P, L, centre, seaOf, seaAdj, W),
+      ...airZones(P, L, adj, sea, centre, state, vp, world.states, W) };
   }
   // the navies' map: named sea regions (each a group of sea provinces), which touch, and which a coast faces
   // regionOf[seaProvince 1..S], regions: [{ name, centre: [x, y], adj: [regions], provs }], coastRegions[landProvince]
@@ -121,6 +122,67 @@
     const coastRegions = seaOf.map(list => [...new Set(list.map(s => regionOf[s - L]).filter(Boolean))]);
     return { regions, regionOf, coastRegions };
   }
+  // the air war's map over land: zones of about 60 provinces (HOI4's own land regions on an imported map)
+  // zoneOf[landProvince] -> zone 1..Z; zones: [{ name, centre: [x, y], provs }]
+  function airZones(P, L, adj, sea, centre, state, vp, stateList, W) {
+    const zoneOf = new Uint16Array(L + 1);
+    let names = [];
+    if (P.landRegion && P.landNames) {
+      const lr = decode(P.landRegion); for (let i = 0; i < L; i++) zoneOf[i + 1] = lr[i];
+      names = P.landNames.slice();
+    } else {
+      // compact zones: from each unassigned province in reading order, gather the ~60 nearest connected ones
+      const SIZE = 60, cx = p => centre[p][0], cy = p => centre[p][1];
+      const d2 = (a, b) => { let dx = Math.abs(cx(a) - cx(b)); if (dx > W / 2) dx = W - dx; return dx * dx + (cy(a) - cy(b)) ** 2; };
+      const order = []; for (let p = 1; p <= L; p++) if (centre[p]) order.push(p);
+      order.sort((a, b) => Math.floor(cy(a) / 96) - Math.floor(cy(b) / 96) || cx(a) - cx(b)); // bands across the map
+      let Z = 0; const size = [0];
+      for (const seed of order) {
+        if (zoneOf[seed]) continue;
+        const z = ++Z; size.push(0);
+        const open = [seed], seen = new Set([seed]);
+        while (open.length && size[z] < SIZE) {
+          let bi = 0; for (let i = 1; i < open.length; i++) if (d2(open[i], seed) < d2(open[bi], seed)) bi = i; // nearest first: round zones
+          const p = open.splice(bi, 1)[0];
+          if (zoneOf[p]) continue;
+          zoneOf[p] = z; size[z]++;
+          for (const j of adj[p].concat(sea[p])) if (!zoneOf[j] && !seen.has(j)) { seen.add(j); open.push(j); }
+        }
+      }
+      // crumbs (under a third of a zone): join the neighbouring zone, or the nearest one for an island
+      const merged = new Uint16Array(Z + 1); for (let z = 1; z <= Z; z++) merged[z] = z;
+      const members = Array.from({ length: Z + 1 }, () => []); for (let p = 1; p <= L; p++) if (zoneOf[p]) members[zoneOf[p]].push(p);
+      for (let z = 1; z <= Z; z++) {
+        if (size[z] >= SIZE / 3) continue;
+        let to = 0;
+        for (const p of members[z]) for (const j of adj[p].concat(sea[p])) { const y = merged[zoneOf[j]]; if (y !== z && (!to || size[y] < size[to])) to = y; }
+        if (!to) { let bd = Infinity; for (let y = 1; y <= Z; y++) if (y !== z && size[y] >= SIZE / 3 && members[y].length) { const d = d2(members[z][0], members[y][0]); if (d < bd) { bd = d; to = y; } } }
+        if (!to) continue;
+        merged[z] = to; size[to] += size[z]; size[z] = 0;
+      }
+      const renum = new Uint16Array(Z + 1); let k = 0;
+      for (let z = 1; z <= Z; z++) { let r = z; while (merged[r] !== r) r = merged[r]; merged[z] = r; }
+      for (let z = 1; z <= Z; z++) if (merged[z] === z) renum[z] = ++k;
+      for (let p = 1; p <= L; p++) if (zoneOf[p]) zoneOf[p] = renum[merged[zoneOf[p]]];
+      for (let p = 1; p <= L; p++) if (!zoneOf[p]) zoneOf[p] = 1;
+      names = Array.from({ length: k }, () => "");
+    }
+    const Z = names.length, zones = names.map(name => ({ name, centre: [0, 0], provs: [] }));
+    const sx = new Float64Array(Z + 1), sxs = new Float64Array(Z + 1), sy = new Float64Array(Z + 1), n = new Uint32Array(Z + 1), weight = new Map();
+    for (let p = 1; p <= L; p++) {
+      const z = zoneOf[p]; if (!z || !centre[p]) continue;
+      zones[z - 1].provs.push(p);
+      const a = centre[p][0] / W * 2 * Math.PI; sx[z] += Math.cos(a); sxs[z] += Math.sin(a); sy[z] += centre[p][1]; n[z]++;
+      const k = z * 65536 + state[p]; weight.set(k, (weight.get(k) || 0) + 1 + vp[p]);
+    }
+    // a generated zone is named for the state that weighs most in it (its people and cities)
+    const top = new Map(); for (const [k, w] of weight) { const z = Math.floor(k / 65536); if (!top.has(z) || w > top.get(z)[1]) top.set(z, [k % 65536, w]); }
+    zones.forEach((g, k) => {
+      const z = k + 1; if (n[z]) g.centre = [((Math.atan2(sxs[z], sx[z]) / (2 * Math.PI)) * W + W) % W, sy[z] / n[z]];
+      if (!g.name) { const t = top.get(z); g.name = t && stateList[t[0] - 1] ? stateList[t[0] - 1].name : "Zone " + z; }
+    });
+    return { zones, zoneOf };
+  }
   // each state is its own single province (no province data)
   function identity(world, g) {
     const S = g.size, state = new Uint16Array(S + 1), provsOf = [[]], main = new Uint32Array(S + 1), vp = new Uint16Array(S + 1);
@@ -129,7 +191,7 @@
       const st = world && world.states ? world.states[s - 1] : null;
       vp[s] = st && st.vp ? st.vp.reduce((a, [, v]) => a + v, 0) : 0;
     }
-    return { ...g, state, provsOf, main, terrain: new Array(S + 1).fill("plains"), vp, seaOf: g.coast.map(() => []), seaAdj: [], seaSize: 0, provinces: false, regions: [], regionOf: null, coastRegions: [] };
+    return { ...g, state, provsOf, main, terrain: new Array(S + 1).fill("plains"), vp, seaOf: g.coast.map(() => []), seaAdj: [], seaSize: 0, provinces: false, regions: [], regionOf: null, coastRegions: [], zones: [], zoneOf: null };
   }
 
   const api = { buildGraph, provinceGraph, identity, KM_PER_PX };
