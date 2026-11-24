@@ -98,6 +98,19 @@
       if (game.historicalFocus?.has(f.id) || (game.historicalFocus?.size && f.year > year)) continue;
       if (f.path && path && f.path !== path) continue;
       if (avoid.has(f.id) && f.path !== path) continue; // "avoid" never blocks the path this nation is on
+      // a member of another nation's faction does not take a focus that walks out of it (the dominions stay Allied)
+      if ((f.actions || []).some(a => a.type === "leave_faction")) { const mine = game.factionOf(id); if (mine && mine.leader !== id) continue; }
+      // a democracy does not join a faction that is at war until it is attacked itself (the Low Countries, Norway, the
+      // USA kept out until invaded or attacked); dictatorships may sign up beforehand (Hungary, Romania, Bulgaria)
+      if (me.ideology === "democratic" && !game.atWar(id) && (f.actions || []).some(a => a.type === "faction_join" && (() => {
+        const t = game.nations.find(n => n.tag === a.target); const fl = t && game.factionOf(t.id); return t && (game.atWar(t.id) || (fl && game.atWar(fl.leader)));
+      })())) continue;
+      // a minor on the generic tree joins a faction only when war is at its door: it fights, or a neighbour does
+      // (HOI4's neutrals - Sweden, Switzerland, the Americas - stay out of the great powers' pacts)
+      if (f.id.startsWith("gen_") && (f.actions || []).some(a => a.type === "faction_join") && !game.atWar(id)) {
+        const nb = game.diplomacy && game.diplomacy.neighbours ? [...game.diplomacy.neighbours(id)] : [];
+        if (!nb.some(x => game.atWar(x))) continue;
+      }
       // never start a hopeless war: the enemy (with its friends) must not dwarf us, unless our side already fights it
       // (a great power on its historical path follows history: Germany still attacks guaranteed Poland)
       const wars = historical && MAJORS.has(me.tag) ? [] : (f.actions || []).filter(a => a.type === "war");

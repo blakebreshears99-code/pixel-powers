@@ -509,7 +509,21 @@
       if (moved.length) for (const fn of ownerHooks) fn(moved, toId, prev);
       return moved;
     }
-    function joinFaction(id, f) { alliesChanged(); const cur = factionOf(id); if (cur === f) return; if (cur) cur.members = cur.members.filter(m => m !== id); f.members.push(id); }
+    // HOI4: a minor that joins a faction at war joins the leader's wars (except against a nation it has a pact with);
+    // a great power signs a pact without going to war (Japan in 1940 fought nobody new until it chose to)
+    function joinFaction(id, f) {
+      alliesChanged(); const cur = factionOf(id); if (cur === f) return; if (cur) cur.members = cur.members.filter(m => m !== id); f.members.push(id);
+      if (MAJOR_TAGS.has(nations[id].tag)) return;
+      for (const w of wars) {
+        const side = w.attackers.has(f.leader) ? w.attackers : w.defenders.has(f.leader) ? w.defenders : null;
+        if (!side || w.attackers.has(id) || w.defenders.has(id)) continue;
+        const foes = side === w.attackers ? w.defenders : w.attackers;
+        if ([...foes].some(x => bound(id, x))) continue;
+        side.add(id);
+      }
+    }
+    // a non-aggression pact (or a neutrality treaty) keeps a nation out of its friends' wars on that country
+    const bound = (a, b) => { try { return !!(diplo && diplo.hasNap(a, b)); } catch (e) { return false; } };
     function declareWar(aId, dId, action) {
       if (aId === dId || atWarWith(aId, dId) || !alive(nations[dId])) return null;
       if (action.support) {
@@ -519,10 +533,13 @@
         if (w) (w.attackers.has(supporter.id) ? w.attackers : w.defenders).add(aId);
         return w;
       }
-      const attackers = new Set(action.separate ? [aId] : allies(aId)), defenders = new Set(action.separate ? [dId] : allies(dId));
+      // the call to arms (HOI4): a war that is not separate brings in both sides' factions, except where a pact binds
+      const attackers = new Set(action.separate ? [aId] : [...allies(aId)].filter(m => m === aId || !bound(m, dId)));
+      const defenders = new Set(action.separate ? [dId] : [...allies(dId)].filter(m => m === dId || !bound(m, aId)));
       for (const tag of action.with || []) { const n = tagged(tag); if (alive(n) && n.id !== dId) attackers.add(n.id); }
       for (const tag of action.defendWith || []) { const n = tagged(tag); if (alive(n) && n.id !== aId) defenders.add(n.id); }
-      if (!action.separate) for (const [g, set] of guarantees) if (set.has(dId) && !attackers.has(g)) defenders.add(g);
+      // a guarantee protects a small country; a great power fights its own wars
+      if (!action.separate && !MAJOR_TAGS.has(nations[dId].tag)) for (const [g, set] of guarantees) if (set.has(dId) && !attackers.has(g)) defenders.add(g);
       for (const d of [...defenders]) attackers.delete(d);
       if (!attackers.has(aId)) return null;
       const w = { id: Math.max(0, ...wars.map(w => w.id)) + 1, name: nations[aId].name + " - " + nations[dId].name + " war", attackers, defenders, start: clock.now() };
@@ -598,7 +615,8 @@
               { text: "Decline politely", ai: 100 - inviteWeight(actor, target) }] }, target, actor);
           break;
         }
-        case "leave_faction": { const f = factionOf(actor); if (f) f.members = f.members.filter(m => m !== actor); break; }
+        case "leave_faction": { // a leader does not walk out on its own members (HOI4); "found a pact" focuses then keep the faction
+          const f = factionOf(actor); if (f && !(f.leader === actor && f.members.length > 1)) f.members = f.members.filter(m => m !== actor); break; }
         case "guarantee":
           if (!T) return;
           if (!guarantees.has(actor)) guarantees.set(actor, new Set());
@@ -1647,6 +1665,12 @@
     }
     ai = AI ? AI.createAI(game) : null;
     // 1936: every nation's armament works are already producing (as in HOI4); the player can change it all
+    if (!save) for (const sf of start.factions || []) { // the factions standing at the start date
+      const lead = tagged(sf.leader); if (!alive(lead) || factionOf(lead.id)) continue;
+      const f = { id: factions.length + 1, name: sf.name, leader: lead.id, members: [lead.id] }; factions.push(f);
+      for (const t of sf.members || []) { const m = tagged(t); if (alive(m) && !factionOf(m.id)) f.members.push(m.id); }
+      alliesChanged();
+    }
     if (!save) for (const n of nations) if (n.states.length) aiProduction(n.id);
     if (army && !save) { army.deploy1936((start.oob && { nations: start.oob }) || (OOB && OOB[start.id] && { nations: OOB[start.id] })); warSig = warSignature(); }
     if (navy && !save) navy.deploy1936();

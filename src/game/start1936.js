@@ -23,6 +23,11 @@
     tags: { "British Raj": "RAJ", Chile: "CHL", China: "CHI", Ethiopia: "ETH", Manchukuo: "MAN",
       Netherlands: "HOL", Spain: "SPR", "South Africa": "SAF", "New Zealand": "NZL", "Dominican Rep.": "DOM" },
     // Dormant slots keep IDs stable across saves. Each activates only on a map with its parent.
+    // HOI4's factions on 1 January 1936: the British Commonwealth's Allies, and the Comintern
+    factions: [
+      { name: "Allies", leader: "ENG", members: ["CAN", "AST", "NZL", "SAF", "RAJ"] },
+      { name: "Comintern", leader: "SOV", members: ["MON", "TAN"] },
+    ],
     successors: [
       ["Nationalist Spain", "#a16b37", "XSP", "SPR"],
       ["East Germany", "#925a5e", "XDE", "GER"],
@@ -60,8 +65,8 @@
         terms: [{ type: "nap", by: "FROM", target: "ROOT" },
           { type: "dispatch", by: "FROM", target: "ROOT", text: "Germany and the Soviet Union sign the Molotov–Ribbentrop Pact" }] }] },
       { date: 19390901, actor: "GER", focus: "ger_polish_invasion", stage: ["POL"], actions: [{ type: "war", target: "POL", separate: true }] },
-      { date: 19390903, actor: "ENG", focus: "eng_balance_of_power", afterWar: ["GER", "POL"], actions: [{ type: "war", target: "GER", separate: true }] },
-      { date: 19390903, actor: "FRA", focus: "fra_franco_british_staff", afterWar: ["GER", "POL"], actions: [{ type: "faction_join", target: "ENG" }, { type: "war", target: "GER", separate: true }] },
+      { date: 19390903, actor: "ENG", focus: "eng_balance_of_power", afterWar: ["GER", "POL"], actions: [{ type: "war", target: "GER" }] }, // the Allies (dominions too) answer the call
+      { date: 19390903, actor: "FRA", focus: "fra_franco_british_staff", afterWar: ["GER", "POL"], actions: [{ type: "faction_join", target: "ENG" }, { type: "war", target: "GER" }] },
       { date: 19390917, actor: "SOV", focus: "sov_carve_poland", afterWar: ["GER", "POL"], actions: [{ type: "war", target: "POL", separate: true }] },
       { date: 19391130, actor: "SOV", focus: "sov_winter_campaign", actions: [{ type: "war", target: "FIN", separate: true }] },
       { date: 19400313, actor: "SOV", afterWar: ["SOV", "FIN"], actions: [{ type: "offer", target: "FIN", id: "moscow_peace", terms: [
@@ -80,10 +85,13 @@
       { date: 19400927, actor: "JAP", focus: "jap_tripartite_agreement", actions: [{ type: "offer", target: "GER", id: "tripartite",
         text: "Japan proposes a defensive pact with Germany and Italy.", terms: [{ type: "faction_join", by: "FROM", target: "ROOT" },
           { type: "dispatch", by: "FROM", target: "ROOT", text: "Germany, Italy and Japan sign the Tripartite Pact" }] }] },
+      { date: 19410301, actor: "BUL", actions: [{ type: "faction_join", target: "GER" }], text: "Bulgaria joins the Tripartite Pact" },
+      { date: 19410413, actor: "JAP", actions: [{ type: "nap", target: "SOV" }], text: "Japan and the Soviet Union sign a neutrality pact" },
       { date: 19410622, actor: "GER", focus: "ger_eastern_invasion", stage: ["SOV"], reserves: [{ front: "SOV", formations: [["medium_armor", 5], ["motorised", 6], ["infantry_art", 22]] }],
-        actions: [{ type: "end_nap", target: "SOV" }, { type: "war", target: "SOV", separate: true }] },
+        actions: [{ type: "end_nap", target: "SOV" }, { type: "war", target: "SOV" }] }, // the Axis answers the call (Japan is bound by its pact)
+      { date: 19410625, actor: "FIN", afterWar: ["GER", "SOV"], text: "Finland joins the war on the Soviet Union", actions: [{ type: "war", target: "SOV", support: "GER" }] },
       { date: 19411207, actor: "JAP", focus: "jap_break_with_washington", actions: [{ type: "war", target: "USA", separate: true }, { type: "war", target: "ENG", separate: true }] },
-      { date: 19411211, actor: "GER", afterWar: ["JAP", "USA"], actions: [{ type: "war", target: "USA", separate: true, with: ["ITA"] }] },
+      { date: 19411211, actor: "GER", afterWar: ["JAP", "USA"], actions: [{ type: "war", target: "USA" }] }, // with the whole Axis, as in December 1941
       { date: 19411212, actor: "USA", afterWar: ["GER", "USA"], actions: [{ type: "faction_join", target: "ENG" }] },
       { date: 19420101, actor: "USA", afterWar: ["GER", "USA"], aid: [{ target: "ENG", amount: 2000, months: 42 }, { target: "SOV", amount: 2200, months: 42 }] },
       { date: 19420801, actor: "USA", afterWar: ["GER", "USA"], mobilize: { mil: 26, conscription: "service", output: 0.25 } },
