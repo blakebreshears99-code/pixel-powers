@@ -270,43 +270,71 @@
       if (l && isShip(l.equipmentId) !== isShip(eqId)) return { ok: false, why: "Ships are built in dockyards, other equipment in armament works" };
       try { econ[who].production.setEquipment(lineId, eqId); return { ok: true }; } catch (e) { return { ok: false, why: "Already in production" }; }
     }
-    // what a computer nation wants out of its armament works (shares by kind), from its doctrine and the sea
+    // what a computer nation wants out of its works. Dockyards: shares by kind (naval powers build a battle fleet).
+    // Armament works: first whatever the army lacks - its divisions' shortfall, the recruits of the coming months and
+    // a reserve against losses - enough to close the gap in about three months; then the rest by doctrine shares,
+    // leaving out what already lies in store in plenty. Every factory is used; a line takes any number of them.
     const NAVAL = new Set(["ENG", "JAP", "USA"]);
+    const SHIPS = new Set(["destroyer", "submarine", "cruiser", "battleship", "carrier"]);
+    const famOf = id => id.replace(/_\d+$/, "");
+    // `total` whole factories split by weight (largest remainder, ties by name: the same every game)
+    function splitWhole(total, weight) {
+      const keys = Object.keys(weight).filter(k => weight[k] > 0).sort(), sum = keys.reduce((a, k) => a + weight[k], 0), out = {};
+      if (!sum || total <= 0) return out;
+      let used = 0; const rest = [];
+      for (const k of keys) { const x = total * weight[k] / sum, f = Math.floor(x); out[k] = f; used += f; rest.push([x - f, k]); }
+      rest.sort((a, b) => b[0] - a[0] || (a[1] < b[1] ? -1 : 1));
+      for (let i = 0; i < total - used; i++) out[rest[i % rest.length][1]]++;
+      return out;
+    }
     function aiProduction(who) {
       const n = nations[who], p = econ[who].production, mil = resources(who).mil, dock = resources(who).dock || 0;
       if (!mil && !dock) return;
-      const naval = NAVAL.has(n.tag), armour = econ[who].researched.has("doc_armour");
-      // shares by model family (infantry_equipment, light_tank, fighter, destroyer...)
+      const naval = NAVAL.has(n.tag), armour = econ[who].researched.has("doc_armour"), war = atWar(who);
+      // doctrine shares by model family (infantry_equipment, light_tank, fighter, destroyer...)
       const plan = { infantry_equipment: 0.3, artillery: 0.14, anti_tank: 0.05, anti_air: 0.05, truck: 0.04,
-        light_tank: armour ? 0.06 : 0.06, medium_tank: armour ? 0.12 : 0.05, fighter: 0.1, cas: armour ? 0.06 : 0.03, bomber: 0.02,
+        light_tank: 0.06, medium_tank: armour ? 0.12 : 0.05, fighter: 0.1, cas: armour ? 0.06 : 0.03, bomber: 0.02,
         destroyer: naval ? 0.3 : 0.5, submarine: naval ? 0.25 : 0.5, cruiser: naval ? 0.2 : 0, battleship: naval ? 0.15 : 0, carrier: naval ? 0.1 : 0 };
-      const SHIPS = new Set(["destroyer", "submarine", "cruiser", "battleship", "carrier"]);
-      const family = id => id.replace(/_\d+$/, "");
       const best = {};
-      for (const e of equipList) { const f = family(e.id); if (canMake(who, e.id) && (!best[f] || e.year > best[f].year)) best[f] = e; }
-      // a family is "made" by the line currently holding any model of it
-      const fam = l => family(l.equipmentId);
-      const kinds = Object.keys(plan).filter(k => best[k] && (SHIPS.has(k) ? dock > 0 : mil > 0));
-      // two budgets: ships share the dockyards, the rest share the armament works
-      const totalOf = k => kinds.filter(x => SHIPS.has(x) === SHIPS.has(k)).reduce((a, x) => a + plan[x], 0) || 1;
-      const capOf = k => (SHIPS.has(k) ? dock : mil);
-      const lines = p.toSave().lines;
+      for (const e of equipList) { const f = famOf(e.id); if (canMake(who, e.id) && (!best[f] || e.year > best[f].year)) best[f] = e; }
+      const stock = {};
+      for (const [id, v] of Object.entries(n.stockpile || {})) stock[famOf(id)] = (stock[famOf(id)] || 0) + v;
+      // the army's gap by family, in units: shortfall of the divisions + the coming recruits + a reserve - the store
+      const gap = {}, field = {};
+      if (army && mil > 0) {
+        const short = {}, mine = army.divisions.filter(d => d.owner === who);
+        for (const d of mine) for (const [f, e] of Object.entries(army.equipmentOf(d))) { short[f] = (short[f] || 0) + Math.max(0, e.need - e.have); field[f] = (field[f] || 0) + e.need; }
+        const target = Math.round((MAJOR_TAGS.has(n.tag) ? 8 : 2) + mil * (war ? 1.5 : 0.9)); // as army.aiRecruit aims
+        const recruits = Math.max(0, Math.min(war ? 12 : 6, target - mine.length)), T = army.TEMPLATES && army.TEMPLATES.infantry_art;
+        for (const f of new Set([...Object.keys(short), ...Object.keys(T ? T.need : {})])) {
+          const want = (short[f] || 0) + recruits * ((T && T.need[f]) || 0) + (war ? 0.15 : 0.05) * (field[f] || 0);
+          gap[f] = Math.max(0, want - (stock[f] || 0));
+        }
+      }
+      const kinds = [...new Set([...Object.keys(plan), ...Object.keys(gap)])].filter(k => best[k] && (SHIPS.has(k) ? dock > 0 : mil > 0));
+      // one line per kind, on its newest model (an older model's line is switched over), emptied before sharing out
+      const lines = p.toSave().lines, lineOf = {};
       for (const k of kinds) {
-        const want = Math.round(capOf(k) * plan[k] / totalOf(k));
         const eq = best[k];
-        // the line already making this kind (maybe an older model)
-        let line = lines.find(l => fam(l) === k);
-        if (line && line.equipmentId !== eq.id && !lines.some(l => l.equipmentId === eq.id)) { p.setEquipment(line.id, eq.id); }
-        if (!line && want > 0 && !lines.some(l => l.equipmentId === eq.id)) { try { const id = p.add(eq.id, 1); line = { id, factories: 1 }; lines.push({ id, equipmentId: eq.id, factories: 1 }); } catch (e) { continue; } }
-        if (line) p.setFactories(line.id, 0);
+        let line = lines.find(l => famOf(l.equipmentId) === k);
+        if (line && line.equipmentId !== eq.id && !lines.some(l => l.equipmentId === eq.id)) p.setEquipment(line.id, eq.id);
+        if (!line && !lines.some(l => l.equipmentId === eq.id)) { try { const id = p.add(eq.id, 1); line = { id, equipmentId: eq.id, factories: 1 }; lines.push(line); } catch (e) { continue; } }
+        if (line) { p.setFactories(line.id, 0); lineOf[k] = line.id; }
       }
-      // then hand out factories by share
-      for (const k of kinds) {
-        const line = p.toSave().lines.find(l => fam(l) === k);
-        if (!line) continue;
-        const want = Math.max(0, Math.round(capOf(k) * plan[k] / totalOf(k)));
-        p.setFactories(line.id, Math.min(want, line.factories + freeFor(who, line.equipmentId)));
-      }
+      // armament works: the gap first (factories that would close it in ~90 days), up to most of the works
+      const land = kinds.filter(k => !SHIPS.has(k) && lineOf[k]), weight = {};
+      let need = 0;
+      for (const k of land) if (gap[k] > 0) { weight[k] = gap[k] * (best[k].stats.cost || 1) / (90 * 0.8); need += weight[k]; }
+      const budget = mil * (war ? 0.85 : 0.6), scale = need > budget ? budget / need : 1;
+      for (const k in weight) weight[k] *= scale;
+      // the rest by doctrine; a kind already stored in plenty (half the field army's need in store) is left out
+      const left = Math.max(0, mil - need * scale);
+      const plenty = k => field[k] && (stock[k] || 0) >= 0.5 * field[k];
+      const doctrine = land.filter(k => plan[k] && !plenty(k)), dsum = doctrine.reduce((a, k) => a + plan[k], 0);
+      for (const k of doctrine) weight[k] = (weight[k] || 0) + left * plan[k] / dsum;
+      const landShare = splitWhole(mil, weight);
+      const shipShare = splitWhole(dock, Object.fromEntries(kinds.filter(k => SHIPS.has(k) && lineOf[k]).map(k => [k, plan[k]])));
+      for (const [k, f] of Object.entries({ ...landShare, ...shipShare })) if (f > 0) p.setFactories(lineOf[k], f);
     }
 
     // ---- national focus: every nation has its own tree (or the generic one) ----
