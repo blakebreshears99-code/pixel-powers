@@ -1562,3 +1562,11 @@ em.ok { color: #2f6b2a; } em.maybe { color: #9a6a10; } em.no { color: #a8382c; }
 .nv-miss { display: inline-flex; gap: 2px; } .nv-m { padding: 1px 6px; font-size: 11px; }
 .nv-seas { font-size: 11px; line-height: 1.8; }
 .nv-sea { display: inline-block; padding: 0 5px; border: 1px solid #b39364; margin: 0 2px 2px 0; } .nv-sea.ok { color: #2f6b2a; } .nv-sea.no { color: #a8382c; } .nv-sea.maybe { color: #9a6a10; }
+/* the peace conference */
+.cpeace { z-index: 30; }
+.pc-budget { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 4px 0; }
+.pc-bar { position: relative; display: inline-block; flex: 1; height: 8px; background: #2a2520; } .pc-bar b { position: absolute; left: 0; top: 0; bottom: 0; }
+.pc-list { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow: auto; display: grid; gap: 2px; font-size: 12px; }
+.pc-list label { display: flex; gap: 6px; align-items: baseline; cursor: pointer; } .pc-w { color: #6b5e48; font-size: 11px; margin-left: auto; }
+.pc-puppet { display: block; font-size: 12px; margin: 6px 0; }
+.pc-go { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }

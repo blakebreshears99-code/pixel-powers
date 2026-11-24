@@ -17,6 +17,7 @@
   const Navy = node ? require("./navy.js") : root.PPNavy;
   const Air = node ? require("./air.js") : root.PPAir;
   const Weather = node ? require("./weather.js") : root.PPWeather;
+  const Occupation = node ? require("./occupation.js") : root.PPOccupation;
   const Graph = node ? require("./graph.js") : root.PPGraph;
   const OOB = node ? { "1936": require("./oob1936.js") } : root.PP_OOB;
   const Diplomacy = node ? require("./diplomacy.js") : root.PPDiplomacy;
@@ -310,7 +311,7 @@
       let civ = 0, mil = 0, population = 0;
       // conquered (non-core) states give 40% of their factories and 20% of their people
       let dock = 0;
-      if (hasIndustry) { for (const s of n.states) { const k = s.core >= 0 && s.core !== id ? 1 : 0; civ += s.civ * (k ? 0.4 : 1); mil += s.mil * (k ? 0.4 : 1); dock += (s.dock || 0) * (k ? 0.4 : 1); population += s.manpower * (k ? 0.2 : 1); } civ = Math.round(civ); mil = Math.round(mil); dock = Math.round(dock); }
+      if (hasIndustry) { for (const s of n.states) { const k = s.core >= 0 && s.core !== id ? 1 : 0, r = k && occ ? occ.output(s) : 1; civ += s.civ * (k ? 0.4 * r : 1); mil += s.mil * (k ? 0.4 * r : 1); dock += (s.dock || 0) * (k ? 0.4 * r : 1); population += s.manpower * (k ? 0.2 : 1); } civ = Math.round(civ); mil = Math.round(mil); dock = Math.round(dock); }
       else if (estimate) {
         ({ civ, mil, population } = estimate(id));
         population = Math.round(population * (n.popFactor || 1)); // grown since 1936
@@ -396,7 +397,10 @@
     const tagged = t => nations.find(x => x.tag === t) || null;
     const alive = n => !!n && n.states.length > 0;
     const factionOf = id => factions.find(f => f.members.includes(id)) || null;
-    const allies = id => { const f = factionOf(id); const s = new Set(f ? f.members : [id]); for (const n of nations) if (n.overlord === id || n.id === nations[id].overlord) s.add(n.id); return s; };
+    // a nation's side: its alliance and its subjects (remembered until alliances change; asked very often)
+    let alliesMemo = new Map();
+    const alliesChanged = () => { alliesMemo = new Map(); };
+    const allies = id => { let s = alliesMemo.get(id); if (s) return s; const f = factionOf(id); s = new Set(f ? f.members : [id]); for (const n of nations) if (n.overlord === id || n.id === nations[id].overlord) s.add(n.id); alliesMemo.set(id, s); return s; };
     const atWarWith = (a, b) => wars.some(w => (w.attackers.has(a) && w.defenders.has(b)) || (w.attackers.has(b) && w.defenders.has(a)));
     const atWar = id => wars.some(w => w.attackers.has(id) || w.defenders.has(id));
     function announce(e) { for (const fn of diploHooks) fn(e); }
@@ -414,7 +418,7 @@
       if (moved.length) for (const fn of ownerHooks) fn(moved, toId, prev);
       return moved;
     }
-    function joinFaction(id, f) { const cur = factionOf(id); if (cur === f) return; if (cur) cur.members = cur.members.filter(m => m !== id); f.members.push(id); }
+    function joinFaction(id, f) { alliesChanged(); const cur = factionOf(id); if (cur === f) return; if (cur) cur.members = cur.members.filter(m => m !== id); f.members.push(id); }
     function declareWar(aId, dId) {
       if (aId === dId || atWarWith(aId, dId) || !alive(nations[dId])) return null;
       const attackers = allies(aId), defenders = allies(dId);
@@ -431,6 +435,7 @@
       const n = tagged(t); return n ? n.id : -1;
     }
     function doAction(a, ctx) {
+      alliesChanged();
       const actor = a.by !== undefined ? who(a.by, ctx) : ctx.root, target = who(a.target, ctx);
       const A = nations[actor], T = target >= 0 ? nations[target] : null;
       if (!A || !alive(A)) return;
@@ -673,12 +678,76 @@
       return best ? best.index : 0;
     }
     function removeFromWars(id) {
+      alliesChanged();
       for (const w of wars) { w.attackers.delete(id); w.defenders.delete(id); }
       for (const f of factions) f.members = f.members.filter(m => m !== id);
       nations[id].overlord = undefined;
     }
+    let occ = null; // occupation.js, below
     const army = Army ? Army.createArmy({ nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
-      capitalOf, canMake, removeFromWars, seed }) : null;
+      capitalOf, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a) }) : null;
+    if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }
+
+    // ---- a nation beaten: governments in exile, and a peace conference when the player is among the victors ----
+    let conference = null; // { loser, foes, leader, share, states: [index] } waiting for the player's terms
+    const stateWorth = s => 5 + (s.civ || 0) * 3 + (s.mil || 0) * 4 + (s.dock || 0) * 3 + (s.vp || []).reduce((a, [, v]) => a + v, 0) * 0.5;
+    function beforeCapitulation(nId, foes, byOcc, leader) {
+      const n = nations[nId], cap = capitalOf(nId);
+      // allies fighting on: the government goes abroad, to the alliance's leader
+      const f = factionOf(nId), host = f && f.leader !== nId && nations[f.leader] && nations[f.leader].states.length && [...foes].some(x => atWarWith(f.leader, x)) ? f.leader : -1;
+      const former = n.states.map(s => s.index);
+      const player = game.player.id;
+      const meet = !aiPlayer && foes.has(player) && nId !== player;
+      if (meet) {
+        // the player's share of the victory: how much of the beaten nation's worth its armies took
+        let mine = 0, all = 0; for (const [c, list] of byOcc) for (const s of list) { if (army.ctrlOf(s.index) !== c) continue; const w = stateWorth(s); all += w; if (c === player) mine += w; }
+        const share = Math.max(0.2, Math.min(1, all ? mine / all : 0.2));
+        conference = { loser: nId, foes: [...foes], leader, share, host, former, cap };
+      }
+      return { conference: meet, after: () => {
+        if (meet) { conference.states = n.states.map(s => s.index); conference.budget = Math.round(conference.share * conference.states.reduce((a, i) => a + stateWorth(stateList[i - 1]), 0)); announce({ type: "conference", actor: player, target: nId, text: "Peace conference: the terms for " + n.name }); }
+        else if (host >= 0 && !n.states.length) { n.exile = { host, states: former, cap }; announce({ type: "exile", actor: nId, target: host, text: "The " + n.name + " government flees to " + nations[host].name + " and fights on in exile" }); }
+      } };
+    }
+    // the player's terms: states to take (within the budget), whether the rump becomes our subject
+    function settlePeace({ take = [], puppet = false } = {}) {
+      const c = conference; if (!c) return { ok: false, why: "No peace to settle" };
+      const loser = nations[c.loser], me = game.player.id;
+      const picks = take.map(i => stateList[i - 1]).filter(s => s && s.owner === c.loser);
+      const cost = picks.reduce((a, s) => a + stateWorth(s), 0) + (puppet ? Math.round(c.budget * 0.3) : 0);
+      if (cost > c.budget + 0.5) return { ok: false, why: "Those terms are worth " + Math.round(cost) + "; your share of the victory is " + c.budget };
+      for (const s of picks) if (s.core === undefined) s.core = c.loser;
+      if (picks.length) transferStates(picks, me);
+      // the other victors take what they claim of the rest
+      for (const x of c.foes) { if (x === me || !nations[x].states.length) continue; const cl = claims.get(x); if (!cl) continue; const theirs = loser.states.filter(s => cl.has(s.index)); for (const s of theirs) if (s.core === undefined) s.core = c.loser; if (theirs.length) transferStates(theirs, x); }
+      if (loser.states.length && puppet) { alliesChanged(); loser.overlord = me; const f = factionOf(me); if (f) joinFaction(c.loser, f); }
+      else if (!loser.states.length && c.host >= 0 && nations[c.host].states.length) loser.exile = { host: c.host, states: c.former, cap: c.cap };
+      announce({ type: "peace", actor: me, target: c.loser, text: "The peace with " + loser.name + " is signed" + (picks.length ? ": " + picks.length + " states to " + nations[me].name : "") + (puppet && loser.states.length ? "; " + loser.name + " becomes our subject" : "") });
+      conference = null;
+      return { ok: true };
+    }
+    // each month: a government in exile comes home when its allies free its capital; it writes to its friends
+    let exileRoll = (seed ^ 0xe7e1e) >>> 0;
+    function exiles() {
+      for (const n of nations) {
+        const ex = n.exile; if (!ex) continue;
+        if (!nations[ex.host] || !nations[ex.host].states.length) { n.exile = undefined; continue; }
+        const side = allies(ex.host), cap = ex.cap || ex.states[0];
+        if (cap && side.has(army.ctrlOf(cap))) {
+          const back = ex.states.map(i => stateList[i - 1]).filter(s => s && side.has(army.ctrlOf(s.index)) && s.owner !== n.id && !side.has(s.owner) || (s && side.has(s.owner) && s.core === n.id));
+          if (back.length) transferStates(back, n.id);
+          const f = factionOf(ex.host); if (f) joinFaction(n.id, f);
+          for (const w of wars) { if (w.attackers.has(ex.host)) w.attackers.add(n.id); else if (w.defenders.has(ex.host)) w.defenders.add(n.id); }
+          n.exile = undefined;
+          announce({ type: "liberated", actor: n.id, target: ex.host, text: n.name + " is liberated: its government returns from exile" });
+          continue;
+        }
+        exileRoll = (Math.imul(exileRoll, 1664525) + 1013904223) >>> 0;
+        const me = game.player.id;
+        if (!aiPlayer && (allies(me).has(ex.host) || wars.some(w => (w.attackers.has(me) && [...w.defenders].some(x => ex.states.some(i => stateList[i - 1].owner === x))) || (w.defenders.has(me) && [...w.attackers].some(x => ex.states.some(i => stateList[i - 1].owner === x))))) && exileRoll / 0x100000000 < 0.2)
+          announce({ type: "letter", actor: n.id, target: me, purpose: "writing from exile in " + nations[ex.host].name + ", asking them to help free " + (stateList[cap - 1] || {}).name + " and your occupied homeland", text: n.name + "'s government in exile writes to us" });
+      }
+    }
     if (army) {
       // land changing hands by treaty: control follows; a nation that is gone takes its army with it
       ownerHooks.unshift((moved, toId, prev) => {
@@ -732,12 +801,16 @@
     }
     let warSig = "";
     const warSignature = () => wars.map(w => w.id + ":" + [...w.attackers].join(".") + "/" + [...w.defenders].join(".")).join("|");
+    const dayNo0 = d => d.year * 372 + d.month * 31 + d.day;
     function runArmies(date) {
+      alliesChanged(); // once a day, in case anything changed sides without saying
       if (!army) return;
       // wars where one side has no one left are over
       for (let i = wars.length - 1; i >= 0; i--) { const w = wars[i]; const live = s => [...s].some(x => nations[x].states.length); if (!live(w.attackers) || !live(w.defenders)) wars.splice(i, 1); }
       const sig = warSignature();
       if (sig !== warSig) { warSig = sig; army.tidyPeace(); }
+      if (occ && dayNo0(date) % 7 === 0) occ.weekly();
+      if (date.day === 1) exiles();
       if (navy) { navy.day(); if (date.day === 1) navy.monthly(id => id === game.player.id && !aiPlayer); }
       if (air) { if (date.day === 1) air.monthly(id => id === game.player.id && !aiPlayer); air.day(); }
       army.day();
@@ -792,7 +865,8 @@
       // production
       equipmentList: equipList, equipById, canMake, addLine, setLineFactories, switchLine, freeMil, freeDock, isShip, coastalState,
       // armies
-      army, navy, air, weather, graph, capitalOf, diplomacy: diplo,
+      army, navy, air, weather, graph, capitalOf, diplomacy: diplo, occupation: occ, settlePeace, stateWorth,
+      get conference() { return conference; },
       get production() { return econ[game.player.id].production; },
       productionOf: id => econ[id].production,
       removeLine: lineId => { try { return econ[game.player.id].production.remove(lineId); } catch (e) { return false; } },
@@ -832,7 +906,8 @@
           researching: econ[game.player.id].research.active(),
           // computer nations: queue, researched (as tech indexes) and laboratories
           owners: stateList.map(s => s.owner),
-          army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0,
+          army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, occ: occ ? occ.toSave() : 0, conference,
+          exiles: nations.map(n => n.exile || 0),
           diplomacy: diplo ? diplo.toSave() : 0,
           diplo: {
             factions: factions.map(f => ({ ...f, members: [...f.members] })),
@@ -917,12 +992,16 @@
         for (const [g, s] of d.guarantees || []) guarantees.set(g, new Set(s));
         for (const [c, s] of d.claims || []) claims.set(c, new Set(s));
         (d.overlords || []).forEach((o, i) => { if (o >= 0 && nations[i]) nations[i].overlord = o; });
+        alliesChanged();
         for (const p of d.pending || []) { const ev = p.ev || events[p.id]; if (ev) pendingEvents.push({ ev, from: p.from }); }
       }
       if (save.speed) game.speed = save.speed;
       if (army && save.army) { army.load(save.army); warSig = warSignature(); }
       if (navy) { if (save.navy) navy.load(save.navy); else navy.deploy1936(); } // a save from before navies: the 1936 fleets
       if (air) { if (save.air) air.load(save.air); else air.deploy1936(); }
+      if (occ && save.occ) occ.load(save.occ);
+      if (save.conference) conference = save.conference;
+      (save.exiles || []).forEach((e, i) => { if (e && nations[i]) nations[i].exile = e; });
       if (diplo && save.diplomacy) diplo.load(save.diplomacy);
     }
     ai = AI ? AI.createAI(game) : null;

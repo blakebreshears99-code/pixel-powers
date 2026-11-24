@@ -368,11 +368,13 @@
     let navy = null; // navy.js, once there are seas: landings need a fleet holding the sea; supply crosses safe seas
     let air = null;  // air.js: who holds the sky over a battle, and dive bombers joining it
     let weather = null; // weather.js: mud, snow and frost
+    let occupation = null; // occupation.js: resistance in held land
     const friendOf = (a, c) => { if (c === a) return true; if (c < 0) return false; const k = a * 4096 + c; let v = friendMemo.get(k); if (v === undefined) { v = allies(a).has(c) || sameSide(a, c) || accessCheck(c, a); friendMemo.set(k, v); } return v; };
     const friendly = (nId, i) => friendOf(nId, ctrl[i]);
     function sameSide(a, b) { return wars.some(w => (w.attackers.has(a) && w.attackers.has(b)) || (w.defenders.has(a) && w.defenders.has(b))); }
     const passable = (nId, i) => friendly(nId, i) || enemies(nId, ctrl[i]);
-    const neighbours = i => G ? G.adj[i].concat(G.sea[i]) : [];
+    const nbList = G ? Array.from({ length: P + 1 }, (_, i) => (G.adj[i] || []).concat(G.sea[i] || [])) : null; // built once
+    const neighbours = i => (nbList ? nbList[i] || [] : []);
     const isSea = (a, b) => G && G.sea[a].includes(b);
     // over water a division can only ship to friendly ports: landing on an enemy coast needs a navy (Phase 7)
     const canEnter = (nId, from, to) => {
@@ -509,6 +511,7 @@
       let here = 0; for (const x of divsInState(st)) if (!x.train && (x.owner === d.owner || (fr && friendOf(d.owner, x.owner)))) here++;
       let f = Math.min(1, cap / Math.max(1, here));
       f *= logistics(d.owner, d.prov);
+      if (occupation) f *= occupation.supply(d.owner, d.prov); // partisans on the supply lines
       if (cutOff(d)) f *= 0.25;
       else if (navy) { const c = supplyCache.get(d.owner), s = c && c.bySea && c.bySea.get(d.prov); if (s !== undefined) f *= s; }
       return f;
@@ -537,7 +540,7 @@
         for (const j of G.adj[i]) {
           if (!friendly(nId, j)) continue;
           const t = G.terrain && G.terrain[j], rough = t === "mountain" || t === "jungle" || t === "marsh" ? 1.5 : 1;
-          const w = c + (G.rail && G.rail[i] && G.rail[j] ? 0.3 : rough);
+          const w = c + (G.rail && G.rail[i] && G.rail[j] && !(occupation && (occupation.railCut(i) || occupation.railCut(j))) ? 0.3 : rough); // partisans blow the line
           if (w < best[j]) { best[j] = w; open.push(w, j); }
         }
       }
@@ -687,6 +690,7 @@
       const leader = [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? [...foes][0];
       const byOcc = new Map();
       for (const s of [...n.states]) { const c = foes.has(sctrl[s.index]) ? sctrl[s.index] : leader; if (!byOcc.has(c)) byOcc.set(c, []); byOcc.get(c).push(s); }
+      const plan = ctx.beforeCapitulation ? ctx.beforeCapitulation(nId, foes, byOcc, leader) : null;
       // its own troops lay down their arms
       for (const d of divisions.filter(x => x.owner === nId)) removeDivision(d, "surrender");
       // land it held of others goes back
@@ -695,9 +699,11 @@
       for (const s of back) recount(s);
       fire("capitulate", nId, leader);
       // conquered land is not core: its factories and people work for the new owner only in part (see resources)
-      for (const [c, list] of byOcc) { for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) { for (const p of provsOf(s.index)) setCtrl(p, c); sctrl[s.index] = c; } }
+      // a peace conference: only what the victors actually hold changes hands now; the rest waits for the terms
+      for (const [c, all] of byOcc) { const list = plan && plan.conference ? all.filter(s => sctrl[s.index] === c) : all; if (!list.length) continue; for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) { for (const p of provsOf(s.index)) setCtrl(p, c); sctrl[s.index] = c; } }
       ctx.removeFromWars(nId);
-      announce({ type: "capitulate", actor: leader, target: nId, text: n.name + " capitulates to " + nationName(leader) });
+      announce({ type: "capitulate", actor: leader, target: nId, text: n.name + " capitulates to " + nationName(leader) + (plan && plan.conference ? " - the victors meet to settle the peace" : "") });
+      if (plan && plan.after) plan.after();
       supplyCache.clear(); ctrlVer++;
     }
     // wars that ended (peace, or everyone on a side gone): occupied land goes back to its owner, troops go home
@@ -932,6 +938,7 @@
       bindNavy(n) { navy = n; supplyCache.clear(); },
       bindAir(a) { air = a; },
       bindWeather(w) { weather = w; },
+      bindOccupation(o) { occupation = o; },
       logistics,
       toSave, load,
       setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = o; supplyCache.clear(); ctrlVer++; },

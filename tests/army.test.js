@@ -92,6 +92,9 @@ w.onDiplomacy(e => { if (e.type === "capitulate") capitulated = e; });
 for (let day = 0; day < 240 && !capitulated; day++) { w.clock.advanceHours(24); if (WA.battles.size) battleSeen = true; }
 assert.ok(battleSeen, "a battle was fought");
 assert.ok(capitulated, "Poland capitulated");
+// the player won: a peace conference; Germany took all of it, so its share covers every state left
+assert.ok(w.conference && w.conference.loser === 1, "a peace conference for Poland");
+assert.ok(w.settlePeace({ take: w.conference.states }).ok);
 assert.strictEqual(w.nations[1].states.length, 0, "Poland is gone");
 assert.ok(w.states.slice(2, 5).every(s => s.owner === 0 && s.core === 1), "its land is German, but not core");
 assert.ok(!w.atWarWith(0, 1), "the war is over");

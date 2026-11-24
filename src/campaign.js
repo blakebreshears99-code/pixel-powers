@@ -104,6 +104,7 @@
     game.onDiplomacy(onDiplomacy);
     game.onDiplomacy(e => { if (e.type === "government") onGovernment(e); else if (e.type === "rename") onRename(e); });
     game.onEvent(() => showEvent());
+    if (game.conference) setTimeout(openPeace, 0);
     // borders: the 1936 map, then anything this campaign has already changed (a loaded save)
     map.setStateOwners(null);
     const changed = game.states.filter(s => { const o = ws0Owner.get(s.index); return o !== undefined && o !== s.owner; }).map(s => { const o = ws0Owner.get(s.index); return [s.index, s.owner, o, o, o >= 0 && !game.nations[o].states.length]; });
@@ -251,7 +252,8 @@
     $("sp-dock").textContent = game.hasIndustry ? (s.dock || 0) + (game.coastalState(s) ? "" : " (inland)") : "-";
     const G = game.army && game.army.graph, mainP = game.army ? game.army.mainOf(s.index) : 0;
     const railed = G && G.rail ? (game.army.provsOf(s.index) || []).filter(p => G.rail[p]).length : 0;
-    $("sp-infra").textContent = (s.infra ? s.infra + " / 5" : "-") + (G && G.rail ? " · " + (railed ? "railway" : "no railway") : "") + (game.weather && mainP && G.zoneOf ? " · " + game.weather.describe(game.weather.today(G.zoneOf[mainP])) : "");
+    const res = game.occupation ? game.occupation.of(s.index) : 0;
+    $("sp-infra").textContent = (res >= 1 ? "Resistance " + Math.round(res) + "% · " : "") + (s.infra ? s.infra + " / 5" : "-") + (G && G.rail ? " · " + (railed ? "railway" : "no railway") : "") + (game.weather && mainP && G.zoneOf ? " · " + game.weather.describe(game.weather.today(G.zoneOf[mainP])) : "");
     const vp = (s.vp || []).reduce((a, [, v]) => a + v, 0);
     $("sp-vp").textContent = vp || "-";
     const mine = !!owner && owner.id === game.player.id;
@@ -647,6 +649,7 @@
   }
   function onDiplomacy(e) {
     const me = game.player.id, mine = e.actor === me || e.target === me || e.from === me;
+    if (e.type === "conference") { openPeace(); }
     if (e.type === "letter" && e.target === me) { receiveLetter(e); return; }
     if (e.type === "leader" && e.actor !== me && (game.diplomacy.isMajor(e.actor) || game.diplomacy.neighbours(me).has(e.actor))) { telegram(e.text); recentNews.unshift(e.text.toUpperCase()); app.setHeadlines(recentNews, "World wire"); return; }
     const big = ["war", "annex", "puppet", "faction", "peace", "capitulate"].includes(e.type);
@@ -919,7 +922,7 @@
     map.setMarks(marks);
   }
   function paintBuildMap() {
-    if (!game || !building()) { if (mapMode !== "supply") map.setStateOverlay(null); return; } // the supply map keeps its colours
+    if (!game || !building()) { if (mapMode !== "supply" && mapMode !== "resistance") map.setStateOverlay(null); return; } // those map modes keep their colours
     const colours = new Map();
     for (const s of game.player.states) colours.set(s.index, ramp(fullness(s)));
     map.setStateOverlay(colours);
@@ -932,7 +935,7 @@
     $("c-build-tab").setAttribute("aria-pressed", String(open));
     if (open) closePanel();
     paintBuildMap();
-    if (!open && mapMode === "supply") paintMode(); // back to the supply colours
+    if (!open && (mapMode === "supply" || mapMode === "resistance")) paintMode(); // back to that map mode's colours
     renderQueue();
   }
   $("c-build-tab").addEventListener("click", () => setBuildTab(!building()));
@@ -1373,8 +1376,61 @@
   $("c-navy-tab").addEventListener("click", () => setNavyTab(!navyOpen()));
   $("nv-close").addEventListener("click", () => { setNavyTab(false); $("c-navy-tab").focus(); });
 
-  // ---------- map modes: political (the usual), weather (today's sky by zone), supply (your provinces) ----------
-  const MODES = ["political", "weather", "supply"];
+  // ---------- the peace conference: the player's terms for a beaten enemy ----------
+  const peacePicks = new Set();
+  function openPeace() {
+    const c = game.conference; if (!c) return;
+    peacePicks.clear(); $("pc-text").value = ""; $("pc-hint").textContent = ""; $("pc-puppet").checked = false;
+    const L = game.nations[c.loser];
+    $("pc-h").textContent = "The peace with " + L.name;
+    $("pc-sum").textContent = "Our share of the victory: " + Math.round(c.share * 100) + "% (" + c.budget + " points)";
+    $("pc-puppet-l").textContent = "Make what is left of " + L.name + " our subject (" + Math.round(c.budget * 0.3) + " points)";
+    const ul = $("pc-list"); ul.textContent = "";
+    for (const i of c.states.slice().sort((a, b) => game.stateWorth(game.states[b - 1]) - game.stateWorth(game.states[a - 1]))) {
+      const s = game.states[i - 1], w = Math.round(game.stateWorth(s)), li = document.createElement("li");
+      li.innerHTML = '<label><input type="checkbox"> <b></b> <span class="pc-w"></span></label>';
+      li.querySelector("b").textContent = s.name;
+      li.querySelector(".pc-w").textContent = w + " · " + (s.civ || 0) + " civ " + (s.mil || 0) + " mil" + ((s.vp || []).length ? " · " + s.vp.reduce((a, [, v]) => a + v, 0) + " VP" : "");
+      const box = li.querySelector("input"); box.dataset.state = i;
+      box.addEventListener("change", () => { if (box.checked) peacePicks.add(i); else peacePicks.delete(i); peaceTotal(); });
+      li.addEventListener("mouseenter", () => map.setStateHighlight(i));
+      ul.appendChild(li);
+    }
+    $("c-peace").hidden = false; if (!game.paused) setPaused(true);
+    peaceTotal();
+  }
+  function peaceTotal() {
+    const c = game.conference; if (!c) return;
+    const cost = [...peacePicks].reduce((a, i) => a + game.stateWorth(game.states[i - 1]), 0) + ($("pc-puppet").checked ? Math.round(c.budget * 0.3) : 0);
+    $("pc-total").textContent = Math.round(cost) + " / " + c.budget;
+    $("pc-fill").style.width = Math.min(100, cost / Math.max(1, c.budget) * 100) + "%";
+    $("pc-fill").style.background = cost > c.budget ? "#a8382c" : "#4f9a3c";
+    $("pc-sign").disabled = cost > c.budget + 0.5;
+  }
+  $("pc-puppet").addEventListener("change", peaceTotal);
+  // written terms: the same reader as treaties; the land named is ticked
+  $("pc-text").addEventListener("input", () => {
+    const c = game.conference; if (!c) return;
+    const r = game.diplomacy.readLetter(game.player.id, c.loser, $("pc-text").value);
+    const named = r.terms.filter(t => t.type === "cede" && t.by === c.loser).flatMap(t => t.states).filter(i => c.states.includes(i));
+    for (const box of $("pc-list").querySelectorAll("input")) { const i = Number(box.dataset.state); const on = named.includes(i) || (box.checked && !box.dataset.text); box.checked = on; if (named.includes(i)) box.dataset.text = 1; if (on) peacePicks.add(i); else peacePicks.delete(i); }
+    $("pc-hint").textContent = named.length ? "Terms read: " + named.map(i => game.states[i - 1].name).join(", ") : r.unread.length ? "No land named that " + game.nations[c.loser].name + " still holds" : "";
+    peaceTotal();
+  });
+  function signPeace(take) {
+    const c = game.conference; if (!c) return;
+    const r = game.settlePeace({ take, puppet: $("pc-puppet").checked && take !== null });
+    if (!r.ok) { telegram(r.why); return; }
+    $("c-peace").hidden = true; map.setStateHighlight(0); app.sfx.stamp?.();
+    // the beaten government answers, in its own words
+    if (window.PPDiplomat && window.PPDiplomat.state !== "offline") receiveLetter({ actor: c.loser, purpose: "accepting the harsh terms of the peace that ends your war with them - bitterly, with dignity, and with a warning that history is long", text: game.nations[c.loser].name + " signs the peace" });
+    renderBar(); paintUnits(); paintMode();
+  }
+  $("pc-sign").addEventListener("click", () => signPeace([...peacePicks]));
+  $("pc-none").addEventListener("click", () => signPeace([]));
+
+  // ---------- map modes: political (the usual), weather (today's sky by zone), supply (your provinces), resistance ----------
+  const MODES = ["political", "weather", "supply", "resistance"];
   let mapMode = "political";
   function setMapMode(m) {
     mapMode = m;
@@ -1399,6 +1455,11 @@
         if (Math.abs(a[0] - b[0]) < 30) rails.push([a[0], a[1], b[0], b[1]]);
       }
       map.setProvinceOverlay(colours); map.setRails(rails);
+    } else if (mapMode === "resistance" && game.occupation) {
+      // red where people resist whoever holds them
+      const colours = new Map();
+      for (const [i, v] of game.occupation.resistance) if (v > 1) colours.set(i, [200, 40, 30, Math.round(40 + v * 1.8)]);
+      map.setRails([]); map.setStateOverlay(colours);
     } else if (!building()) { map.setRails([]); map.setStateOverlay(null); }
     else map.setRails([]);
   }

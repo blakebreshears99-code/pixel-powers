@@ -263,6 +263,20 @@
       <ol class="nv-list" id="aw-list"></ol>
       <p class="lw-foot">Pick a wing, then click the map: a land zone or a sea. <b>Superiority</b> (fighters) contests the sky - whoever holds it fights up to 12% better below. <b>Support</b> sends dive bombers into the land battles there (anti-air blunts them). <b>Bomb</b> wrecks the enemy's factories and dockyards in the zone. <b>Naval</b> strikes enemy fleets at sea. <b>Rest</b> grounds a wing to recover. Fighters reach 900 km from friendly ground, dive bombers 700, bombers 1,600. New planes come from the Production screen (E) each month.</p>
     </aside>
+    <aside class="claws carmy cpeace" id="c-peace" aria-labelledby="pc-h" hidden>
+      <header class="lw-head">
+        <p class="lw-kicker">Peace conference</p>
+        <h3 class="lw-h" id="pc-h">The peace</h3>
+        <p class="lw-pp" id="pc-sum"></p>
+      </header>
+      <p class="pc-budget"><i class="dp-bar pc-bar"><b id="pc-fill"></b></i> <span id="pc-total"></span></p>
+      <ol class="pc-list" id="pc-list"></ol>
+      <label class="pc-puppet"><input type="checkbox" id="pc-puppet"> <span id="pc-puppet-l">Make what is left our subject</span></label>
+      <div class="dp-compose"><textarea id="pc-text" rows="2" maxlength="400" placeholder="Or write your terms: &quot;Hand over Danzig and Posen&quot;" aria-label="Your terms"></textarea></div>
+      <p class="dp-hint" id="pc-hint"></p>
+      <div class="pc-go"><button type="button" class="ds-btn" id="pc-none">Take nothing</button><button type="button" class="ds-btn ds-ok" id="pc-sign">Sign the peace</button></div>
+      <p class="lw-foot">Your share of the victory comes from the land your armies took; what they hold is already yours. Pick what else to take within it; the other victors take what they claim, and the rest stays with the beaten government (or, made our subject, follows us).</p>
+    </aside>
     <aside class="cunits" id="c-units" aria-labelledby="un-h" hidden>
       <header><b id="un-h">Division</b><button type="button" class="ds-btn un-stop" id="un-auto" aria-pressed="false" title="Generals: at war they man the fronts, fall back and attack where they are stronger">Generals</button><button type="button" class="ds-btn un-stop" id="un-stop" title="Cancel their orders">Halt</button><button type="button" class="rn-close" id="un-close" aria-label="Deselect" title="Deselect (Esc)">&times;</button></header>
       <p class="un-hint">Click a state to move there - right-click works too. Esc deselects.</p>
@@ -488,6 +502,7 @@
   <script src="src/game/navy.js?v=p8" defer></script>
   <script src="src/game/weather.js?v=p8" defer></script>
   <script src="src/game/air.js?v=p8" defer></script>
+  <script src="src/game/occupation.js?v=p8" defer></script>
   <script src="src/game/oob1936.js?v=p8" defer></script>
   <script src="src/game/treaty.js?v=p8" defer></script>
   <script src="src/game/diplomacy.js?v=p8" defer></script>
