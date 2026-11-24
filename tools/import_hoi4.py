@@ -14,6 +14,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import build_worldmap as bw  # noqa: E402  (shared painter, tiles and RLE)
+from pixel_flag import pixelate  # noqa: E402  (solid-colour pixel flags)
 
 OUT = Path("local/hoi4")
 
@@ -206,7 +207,7 @@ def main(hoi4):
         })
 
     # ---- flags: one sprite sheet, a row per nation, a column per ideology (from gfx/flags, your install) ----
-    # pixelated: shrunk to 22x14 (box filter keeps the colours honest) and reduced to 12 colours each,
+    # pixel art: shrunk to 22x14 in solid colours, the shading taken out (tools/pixel_flag.py),
     # then shown scaled up with crisp pixels like the rest of the game
     FLAG_W, FLAG_H, FLAG_IDEO = 22, 14, [("fascist", "fascism"), ("democratic", "democratic"), ("communist", "communism"), ("nonaligned", "neutrality")]
     sheet = Image.new("RGBA", (FLAG_W * len(FLAG_IDEO), FLAG_H * len(nations)), (0, 0, 0, 0))
@@ -217,8 +218,7 @@ def main(hoi4):
             if not f.exists(): f = D / "gfx/flags" / f"{tag}.tga"
             if not f.exists(): continue
             try:
-                im = Image.open(f).convert("RGB").resize((FLAG_W, FLAG_H), Image.BOX)
-                im = im.quantize(colors=12, method=Image.Quantize.MEDIANCUT).convert("RGBA")
+                im = pixelate(Image.open(f), FLAG_W, FLAG_H).convert("RGBA")
             except OSError:
                 continue
             sheet.paste(im, (c * FLAG_W, row * FLAG_H)); found += 1
