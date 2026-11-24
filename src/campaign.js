@@ -2065,6 +2065,7 @@
   };
   app.focusTarget.campaign = () => $("c-name"); // no focus ring on Play until someone tabs to it
   app.onLeave.campaign = () => {
+    resumeSet(null); // back at the menu: a reload stays there
     if (game) game.setPaused(true);
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
@@ -2091,8 +2092,20 @@
 
   window.PPCampaign = { begin, loadSlot, save: saveNow, get game() { return game; } };
 
+  // ---------- refresh: carry on where you were ----------
+  // closing or reloading the page files the campaign quietly and notes its slot for this tab;
+  // the next load of the page (same tab) opens it again instead of the menu. Quitting to the menu forgets it.
+  const RESUME = "pp.resume";
+  const resumeSet = v => { try { if (v == null) sessionStorage.removeItem(RESUME); else sessionStorage.setItem(RESUME, String(v)); } catch (e) { /* private mode */ } };
+  window.addEventListener("pagehide", () => {
+    if (app.current !== "campaign" || !game) return;
+    if (saveNow(true)) resumeSet(slot);
+  });
+
   // dev shortcut for screenshots/tests: index.html?campaign=Germany starts that nation's campaign directly
   const dev = new URLSearchParams(location.search).get("campaign");
+  let resumeAt = null; try { resumeAt = sessionStorage.getItem(RESUME); } catch (e) { /* private mode */ }
+  if (!dev && resumeAt != null && readSlots()[Number(resumeAt)]) loadSlot(Number(resumeAt));
   if (dev) {
     const id = WM.nations.findIndex(n => n[0].toLowerCase() === dev.toLowerCase() || (n[2] || "").toLowerCase() === dev.toLowerCase());
     if (id >= 0) begin(id).then(() => {
