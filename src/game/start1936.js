@@ -186,7 +186,7 @@
         spirits: [{ id: "sov_great_purge", name: "The Great Purge", modifiers: { milBuild: -0.8, stability: -0.05 }, until: 19400101, text: "Arrests empty the design bureaus and plant offices; new arms works stall." }],
         ai: { prefer: ["doc_mass", "air_superiority", "dispersed_1"], rearm: 1937 } },
       ITA: { name: "Italy", popGrowth: 0.008, laws: { conscription: "limited", economy: "partial" },
-        spirits: [{ id: "ita_autarky_strain", name: "Autarky Strain", modifiers: { civOutput: -0.8, civBuild: -0.6, milBuild: -0.6 }, until: 19400101, text: "Sanctions and the drive for self-sufficiency leave little coal, steel or credit for new plant." }],
+        spirits: [{ id: "ita_autarky_strain", name: "Autarky Strain", modifiers: { civOutput: -0.8, civBuild: -0.85, milBuild: -0.6 }, until: 19400101, text: "Sanctions and the drive for self-sufficiency leave little coal, steel or credit for new plant." }],
         ai: { prefer: ["doc_fire", "air_superiority", "concentrated_1"], rearm: 1938 } },
       JAP: { name: "Japan", popGrowth: 0.012, laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "jap_budget_feud", name: "Army-Navy Budget Feud", modifiers: { civOutput: -0.3, milBuild: -0.7 }, until: 19400101, text: "The services fight over every yen of steel; arms works are planned twice and built once." }],
