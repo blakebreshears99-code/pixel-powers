@@ -762,6 +762,7 @@
       if (army) army.splitArmy(republic, nationalist, territory, 0.55);
       for (const s of rising) s.core = nationalist;
       transferStates(rising, nationalist);
+      applyReward(nationalist, { rename: { name: rebel.fullName, short: "Nationalists" } }, { quiet: true });
       applyReward(republic, { ideology: "democratic", rename: { name: "Spanish Republic", short: "Republican Spain" } }, { quiet: true });
       refreshEffects(republic);
       doAction({ type: "war", target: "SPR", separate: true, id: "spanish_civil_war",
