@@ -933,6 +933,9 @@
     function aiLaws(who, year) {
       const n = nations[who], t = lawTargets(n, year);
       if (atWar(who)) { t.economy = t.economy === "total" ? "total" : "war"; t.conscription = t.conscription === "service" ? "service" : "extensive"; }
+      // a long war that has used up the draft: every able man is called (without it Germany's army bled out by 1944)
+      // (and once called, they stay called while the war lasts)
+      if (atWar(who) && army && (n.laws.conscription === "service" || (n.laws.conscription === "extensive" && army.manpowerFree(who) < 0.1 * resources(who).manpower))) t.conscription = "service";
       // Historical AI: no faster mobilisation than the real country managed (HOI4's 1939 laws), until its date
       if (history.length) for (const cap of (start.lawCaps || {})[n.tag] || []) {
         if (dateKey(clock.now()) >= cap.until) continue;
