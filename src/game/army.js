@@ -637,9 +637,18 @@
     }
     const approaches = list => Math.min(4, new Set(list.map(d => d.prov)).size);
     const attackWidth = list => COMBAT_WIDTH + 30 * Math.max(0, approaches(list) - 1);
-    function frontline(list, width = COMBAT_WIDTH) {
+    function frontline(list, width = COMBAT_WIDTH, spread = false) {
       const out = []; let w = 0;
-      for (const d of [...list].sort((a, b) => (b.org / (stats(b).maxOrg || 1)) - (a.org / (stats(a).maxOrg || 1)))) {
+      let ready = [...list].sort((a, b) => (b.org / (stats(b).maxOrg || 1)) - (a.org / (stats(a).maxOrg || 1)));
+      if (spread && width > COMBAT_WIDTH) {
+        const origins = new Set(), first = [], rest = [];
+        for (const d of ready) {
+          (origins.has(d.prov) ? rest : first).push(d);
+          origins.add(d.prov);
+        }
+        ready = first.concat(rest);
+      }
+      for (const d of ready) {
         const dw = stats(d).width; if (out.length && w + dw > width) continue; out.push(d); w += dw;
       }
       return out;
@@ -650,7 +659,7 @@
       if (!att.length || !def.length) return false;
       b.defenders = def.map(d => d.id); // reserves under fire cannot rest or redeploy out of the battle
       const flanks = approaches(att) - 1;
-      att = frontline(att, COMBAT_WIDTH + 30 * flanks); def = frontline(def);
+      att = frontline(att, COMBAT_WIDTH + 30 * flanks, true); def = frontline(def);
       const A = sideNumbers(att), D = sideNumbers(def);
       const sea = att.every(d => !G || !G.adj[d.prov].includes(i)) ? 0.5 : 1; // crossing water (a strait or a landing): -50%
       const rollA = 0.85 + rng() * 0.3, rollD = 0.85 + rng() * 0.3;
@@ -1077,7 +1086,7 @@
         const ratio = extra => {
           if (!defenders) return 4;
           const force = engaged.concat(extra);
-          return estimate(frontline(force, attackWidth(force)), defenders, j);
+          return estimate(frontline(force, attackWidth(force), true), defenders, j);
         };
         const needed = a.planned || ownerOfProv(j) === nId ? boldness * 0.85 : boldness;
         const advantage = ratio(units);
@@ -1089,7 +1098,7 @@
       for (const a of options) {
         const available = a.units.filter(d => !usedOrigins.has(d.prov) && !d.path.length);
         if (available.length < a.minimum || a.ratio(available) < a.needed || (a.defenders && a.ratio([]) >= a.needed)) continue;
-        const force = a.defenders ? frontline(available, attackWidth(available)) : available.slice(0, a.support < 2 ? 2 : a.minimum);
+        const force = a.defenders ? frontline(available, attackWidth(available), true) : available.slice(0, a.support < 2 ? 2 : a.minimum);
         for (const d of force) { d.path = [a.j]; d.prog = 0; usedOrigins.add(d.prov); }
       }
     }
