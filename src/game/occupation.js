@@ -6,8 +6,11 @@
 // (above 50), costs output in conquered states, and above 70 with no garrison can rise up: the province goes back
 // to its people (if their nation still fights) or the occupier's stability suffers.
 (function (root) {
+  // a seeded generator whose state a save can carry (state() reads it, state(s) sets it)
   function mulberry32(a) {
-    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const next = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    next.state = s => { if (s !== undefined) a = s | 0; return a | 0; };
+    return next;
   }
   const ROUGH = new Set(["mountain", "forest", "jungle", "marsh", "hills"]);
 
@@ -60,8 +63,11 @@
     const supply = (nId, p) => { const st = army.stateOf(p), v = of(st); if (!v) return 1; const h = held(states[st - 1]); return h && h.occupier === nId ? 1 - v / 200 : 1; };
     const railCut = p => of(army.stateOf(p)) >= 50;
     const output = s => 1 - of(s.index) / 150;
-    function toSave() { return [...resistance].map(([k, v]) => [k, Math.round(v * 10) / 10]); }
-    function load(s) { resistance.clear(); for (const [k, v] of s || []) resistance.set(k, v); }
+    function toSave() { return { r: [...resistance], rng: rng.state() }; }
+    function load(s) { // older saves: just the [state, resistance] list
+      resistance.clear(); for (const [k, v] of (Array.isArray(s) ? s : s && s.r) || []) resistance.set(k, v);
+      if (s && !Array.isArray(s) && s.rng) rng.state(s.rng);
+    }
     return { weekly, of, held, supply, railCut, output, toSave, load, resistance, on(t, fn) { hooks[t].push(fn); } };
   }
 

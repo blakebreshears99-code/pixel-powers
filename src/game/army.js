@@ -54,8 +54,11 @@
       return top;
     }
   }
+  // a seeded generator whose state a save can carry (state() reads it, state(s) sets it)
   function mulberry32(a) {
-    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const next = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    next.state = s => { if (s !== undefined) a = s | 0; return a | 0; };
+    return next;
   }
 
   // what a template needs and is: equipment by family, men, hp, organisation, width
@@ -1221,11 +1224,19 @@
     }
 
     // ---- save ----
+    // supply, side and logistics answers are kept for days at a time; a loaded game has none.  Saving drops them in
+    // the running game too, so playing on after a save and loading that save go on exactly alike.
+    function dropCaches() {
+      supplyCache.clear(); sideCache.clear(); logiCache.clear(); pfCache = null; ctrlVer++;
+      for (const d of divisions) { d._statsDay = -1; d._fillVer = -1; } // a division's stats and fill, worked out again
+    }
     function toSave() {
       return {
-        next: nextId, rng: 0, ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost].map(Math.round),
-        divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, Math.round(d.men), Math.round(d.org * 10) / 10, d.train, d.retreat || 0, d.path, Math.round(d.prog * 1000) / 1000, d.name,
-          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h).map(([id, n]) => [id, Math.round(n * 10) / 10])]), d.auto ? 1 : 0]),
+        // exact values, the dice and the battles under way, so a loaded game plays on exactly as it would have
+        next: nextId, rng: rng.state(), ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost],
+        divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, d.men, d.org, d.train, d.retreat || 0, d.path, d.prog, d.name,
+          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0]),
+        battles: [...battles].map(([i, b]) => [i, b]), landed: [...lastLanding],
       };
     }
     function load(s) {
@@ -1242,14 +1253,19 @@
       for (const st of states) recount(st.index);
       supplyCache.clear(); ctrlVer++;
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
-      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto] of s.divs || []) {
+      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo] of s.divs || []) {
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
         if (!(prov >= 1 && prov <= P)) continue; // a position this map doesn't have
-        const d = { id, owner, tpl, prov, men, org, train, retreat, path: same ? path || [] : [], prog: same ? prog || 0 : 0, attack: 0, name, auto: !!auto,
+        const d = { id, owner, tpl, prov, men, org, train, retreat, path: same ? path || [] : [], prog: same ? prog || 0 : 0, attack: same ? attack || 0 : 0, name, auto: !!auto,
           eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 };
+        if (deployTo) d.deployTo = deployTo;
         divisions.push(d); idIndex.set(id, d);
       }
+      // older saves carry no dice (0) and no battles: those start afresh, as they always did
+      if (s.rng) rng.state(s.rng);
+      if (same) for (const [i, b] of s.battles || []) battles.set(i, b);
+      lastLanding.clear(); for (const [n, day] of s.landed || []) lastLanding.set(n, day);
     }
 
     return {
@@ -1268,7 +1284,7 @@
       bindOccupation(o) { occupation = o; },
       beginTick() { warMemo = new Map(); }, endTick() { warMemo = null; },
       logistics,
-      toSave, load,
+      toSave, load, dropCaches,
       setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = o; supplyCache.clear(); ctrlVer++; },
     };
   }

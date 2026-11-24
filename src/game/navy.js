@@ -24,8 +24,11 @@
     EST: [2, 0, 0, 0, 2], LAT: [0, 0, 0, 0, 2], BUL: [2, 0, 0, 0, 0], IRE: [0, 0, 0, 0, 0], NZL: [0, 2, 0, 0, 0], SAF: [1, 0, 0, 0, 0],
   };
 
+  // a seeded generator whose state a save can carry (state() reads it, state(s) sets it)
   function mulberry32(a) {
-    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const next = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    next.state = s => { if (s !== undefined) a = s | 0; return a | 0; };
+    return next;
   }
 
   function createNavy(ctx) {
@@ -350,12 +353,16 @@
     }
 
     // ---- save ----
-    function toSave() { return { next: nextId, fleets: fleets.map(f => [f.id, f.owner, f.name, f.region, f.ships, Math.round(f.org), f.mission, f.path, Math.round(f.prog * 100) / 100, f.home]) }; }
+    function toSave() { return { next: nextId, rng: rng.state(), battles: [...battles], landing: [...landing], trade: [...trade], fleets: fleets.map(f => [f.id, f.owner, f.name, f.region, f.ships, f.org, f.mission, f.path, f.prog, f.home]) }; }
     function load(s) {
       fleets.length = 0; battles.clear();
       if (!s) return;
       nextId = s.next || 1;
       for (const [id, owner, name, region, ships, org, mission, path, prog, home] of s.fleets || []) if (R[region - 1]) fleets.push({ id, owner, name, region, ships, org, mission, path: path || [], prog: prog || 0, home: home || region });
+      if (s.rng) rng.state(s.rng);
+      for (const [r, b] of s.battles || []) battles.set(r, b);
+      landing.clear(); for (const [n, r] of s.landing || []) landing.set(n, r);
+      trade.clear(); for (const [n, v] of s.trade || []) trade.set(n, v);
     }
     // a nation gone: its fleets surrender to the victor (or sink); land changing hands doesn't move fleets
     function surrender(nId, to) {

@@ -21,8 +21,11 @@
     SWE: [60, 0, 20], HOL: [60, 0, 20], BEL: [60, 0, 20], GRE: [40, 0, 10], AST: [40, 0, 20], CAN: [30, 0, 10], ARG: [60, 0, 20], BRA: [60, 0, 20],
     FIN: [40, 0, 10], NOR: [20, 0, 10], DEN: [20, 0, 5], POR: [30, 0, 10], RAJ: [40, 0, 20], MAN: [30, 0, 10], SIA: [30, 0, 10], MEX: [30, 0, 10],
   };
+  // a seeded generator whose state a save can carry (state() reads it, state(s) sets it)
   function mulberry32(a) {
-    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const next = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    next.state = s => { if (s !== undefined) a = s | 0; return a | 0; };
+    return next;
   }
 
   function createAir(ctx) {
@@ -222,12 +225,13 @@
     const MISSIONS = { fighter: ["superiority", "rest"], cas: ["cas", "naval", "rest"], bomber: ["bomb", "cas", "naval", "rest"] };
 
     // ---- save ----
-    function toSave() { return { next: nextId, wings: wings.map(w => [w.id, w.owner, w.type, w.name, w.planes, w.zone, w.mission, Math.round(w.org)]) }; }
+    function toSave() { return { next: nextId, rng: rng.state(), wings: wings.map(w => [w.id, w.owner, w.type, w.name, w.planes, w.zone, w.mission, w.org, w._carry || 0]) }; }
     function load(s) {
       wings.length = 0;
       if (!s) return;
       nextId = s.next || 1;
-      for (const [id, owner, type, name, pl, zone, mission, org] of s.wings || []) if (centreOf(zone)) wings.push({ id, owner, type, name, planes: pl, zone, mission, org });
+      for (const [id, owner, type, name, pl, zone, mission, org, carry] of s.wings || []) if (centreOf(zone)) wings.push({ id, owner, type, name, planes: pl, zone, mission, org, ...(carry ? { _carry: carry } : {}) });
+      if (s.rng) rng.state(s.rng);
       refreshBases();
     }
     // a nation gone: its planes are lost

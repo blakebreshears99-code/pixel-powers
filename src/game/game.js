@@ -652,7 +652,7 @@
       }
     }
     // an event arrives: the computer answers at once (weighted), the player gets it on screen
-    let eventRoll = seed >>> 0;
+    let eventRoll = save && save.rolls ? save.rolls[0] >>> 0 : seed >>> 0;
     function fireEvent(ev, receiver, from, fixed, unscheduled) {
       if (receiver === game.player.id && !aiPlayer) {
         pendingEvents.push({ ev, from });
@@ -1144,7 +1144,7 @@
       return { ok: true };
     }
     // each month: a government in exile comes home when its allies free its capital; it writes to its friends
-    let exileRoll = (seed ^ 0xe7e1e) >>> 0;
+    let exileRoll = save && save.rolls ? save.rolls[1] >>> 0 : (seed ^ 0xe7e1e) >>> 0;
     function exiles() {
       for (const n of nations) {
         const ex = n.exile; if (!ex) continue;
@@ -1199,7 +1199,7 @@
       announce, transferStates, graph, states: stateList, seed, playerId: () => (aiPlayer ? -1 : game.player.id) }) : null;
     if (army && diplo) army.bindDiplomacy((owner, guest) => diplo.access(owner, guest), id => diplo.planTargets(id));
     // once a month a computer government may write to the player: an offer, or an ultimatum
-    let letterRoll = (seed ^ 0x1e77e5) >>> 0;
+    let letterRoll = save && save.rolls ? save.rolls[2] >>> 0 : (seed ^ 0x1e77e5) >>> 0;
     const LETTER = {
       alliance: (F, P) => ({ title: F.name + " offers an alliance", text: "The government of " + F.fullName + " proposes that " + P.name + " join it as an ally.", picture: "f-handshake", yes: "Accept the alliance", no: "Decline" }),
       nap: (F, P) => ({ title: F.name + " proposes a pact", text: "The government of " + F.fullName + " proposes a non-aggression pact for two years.", picture: "f-dove", yes: "Sign the pact", no: "Decline" }),
@@ -1339,8 +1339,9 @@
       onBuilt(fn) { builtHooks.push(fn); },
       // everything that changes during play, as plain data for PPSave
       toSave() {
+        if (army) army.dropCaches(); // see army.dropCaches: the game after a save plays on as its loaded copy would
         return {
-          start: start.id, mapId, difficulty, historicalAI, historyDone: [...historyDone], seed, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
+          start: start.id, mapId, difficulty, historicalAI, historyDone: [...historyDone], seed, aiPlayer: aiPlayer ? 1 : 0, rolls: [eventRoll, exileRoll, letterRoll], custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
@@ -1349,7 +1350,7 @@
           researched: [...econ[game.player.id].researched],
           researching: econ[game.player.id].research.active(),
           // computer nations: queue, researched (as tech indexes) and laboratories
-          owners: stateList.map(s => s.owner),
+          owners: stateList.map(s => s.owner), stateOrder: nations.map(n => n.states.map(s => s.index)), // the order matters: sums and ties
           army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, focusQueue, occ: occ ? occ.toSave() : 0, conference,
           exiles: nations.map(n => n.exile || 0),
           diplomacy: diplo ? diplo.toSave() : 0,
@@ -1428,6 +1429,11 @@
       if (save.owners) {
         for (const n of nations) n.states = [];
         save.owners.forEach((o, i) => { const st = stateList[i]; if (!st) return; st.owner = o; if (nations[o]) nations[o].states.push(st); });
+        (save.stateOrder || []).forEach((order, id) => { // each nation's states in the order it gained them
+          const n = nations[id]; if (!n || !Array.isArray(order) || order.length !== n.states.length) return;
+          const at = new Map(order.map((index, k) => [index, k]));
+          if (n.states.every(s => at.has(s.index))) n.states.sort((a, b) => at.get(a.index) - at.get(b.index));
+        });
       }
       if (save.diplo) {
         const d = save.diplo;
@@ -1465,7 +1471,7 @@
     const start = starts[state.start];
     if (!start) throw new Error("This save needs start date " + state.start + ", which this version doesn't have.");
     const game = createGame({ map, states, start: { ...start, date: state.date }, player: state.player, estimate, save: state, difficulty: state.difficulty, custom: state.custom || null,
-      historicalAI: state.historicalAI !== false, seed: state.seed || 1, world, graph, pgraph, ...(focusData ? { focusData } : {}) });
+      historicalAI: state.historicalAI !== false, seed: state.seed || 1, aiPlayer: !!state.aiPlayer, world, graph, pgraph, ...(focusData ? { focusData } : {}) });
     return { game, meta };
   }
 
