@@ -121,7 +121,7 @@
     for (const [t, v] of Object.entries(start.nations || {})) if (v.name) tagByName[v.name] = t;
     const nations = map.nations.map(([name, color, tag], i) => {
       const info = (map.info && map.info[i]) || {};
-      const key = tag || info.tag || tagByName[name] || name;
+      const key = tag || info.tag || tagByName[name] || start.tags?.[name] || name;
       const s = (start.nations && (start.nations[key] || start.nations[name])) || {};
       return {
         id: i, name, color, tag: key.length === 3 ? key : name.slice(0, 3).toUpperCase(),
@@ -423,6 +423,25 @@
     const diploHooks = [];        // fn({ type, actor, target, faction, war, text })
     const tagged = t => nations.find(x => x.tag === t) || null;
     const alive = n => !!n && n.states.length > 0;
+    const computer = id => aiPlayer || id !== player;
+    const dateKey = d => d.year * 10000 + d.month * 100 + d.day;
+    const dayStamp = n => Date.UTC(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100) / 86400000;
+    const stepKey = step => step.actor + ":" + step.date;
+    const history = historicalAI && focusData === FocusData ? start.history || [] : [];
+    const assemblies = history.filter(step => step.stage).map(step => ({ ...step, due: dayStamp(step.date) }));
+    const historicalFocus = new Set();
+    if (history.length) {
+      for (const id of start.historicalSkip || []) historicalFocus.add(id);
+      for (const step of history) {
+        if (!step.focus) continue;
+        historicalFocus.add(step.focus);
+        for (const f of trees[step.actor] || []) {
+          if ((f.excludes || []).includes(step.focus)) historicalFocus.add(f.id);
+          if (f.id === step.focus) for (const id of f.excludes || []) historicalFocus.add(id);
+        }
+      }
+    }
+    const historyDone = new Set(save ? save.historyDone || history.filter(h => h.date <= dateKey(save.date)).map(stepKey) : []);
     const factionOf = id => factions.find(f => f.members.includes(id)) || null;
     // a nation's side: its alliance and its subjects (remembered until alliances change; asked very often)
     let alliesMemo = new Map();
@@ -446,12 +465,21 @@
       return moved;
     }
     function joinFaction(id, f) { alliesChanged(); const cur = factionOf(id); if (cur === f) return; if (cur) cur.members = cur.members.filter(m => m !== id); f.members.push(id); }
-    function declareWar(aId, dId) {
+    function declareWar(aId, dId, action) {
       if (aId === dId || atWarWith(aId, dId) || !alive(nations[dId])) return null;
-      const attackers = allies(aId), defenders = allies(dId);
-      for (const [g, set] of guarantees) if (set.has(dId) && !attackers.has(g)) defenders.add(g); // guarantors honour their word
+      if (action.support) {
+        const supporter = tagged(action.support);
+        if (!alive(supporter)) return null;
+        const w = wars.find(w => w.attackers.has(supporter.id) && w.defenders.has(dId) || w.defenders.has(supporter.id) && w.attackers.has(dId));
+        if (w) (w.attackers.has(supporter.id) ? w.attackers : w.defenders).add(aId);
+        return w;
+      }
+      const attackers = new Set(action.separate ? [aId] : allies(aId)), defenders = new Set(action.separate ? [dId] : allies(dId));
+      for (const tag of action.with || []) { const n = tagged(tag); if (alive(n) && n.id !== dId) attackers.add(n.id); }
+      if (!action.separate) for (const [g, set] of guarantees) if (set.has(dId) && !attackers.has(g)) defenders.add(g);
       for (const d of [...defenders]) attackers.delete(d);
-      const w = { id: wars.length + 1, name: nations[aId].name + " - " + nations[dId].name + " war", attackers, defenders, start: clock.now() };
+      if (!attackers.has(aId)) return null;
+      const w = { id: Math.max(0, ...wars.map(w => w.id)) + 1, name: nations[aId].name + " - " + nations[dId].name + " war", attackers, defenders, start: clock.now() };
       wars.push(w);
       return w;
     }
@@ -466,6 +494,7 @@
       const actor = a.by !== undefined ? who(a.by, ctx) : ctx.root, target = who(a.target, ctx);
       const A = nations[actor], T = target >= 0 ? nations[target] : null;
       if (!A || !alive(A)) return;
+      if (ctx.unscheduled && T && computer(T.id) && ["war", "annex", "puppet", "peace"].includes(a.type)) return;
       switch (a.type) {
         case "annex": {
           if (!T || T === A || !alive(T)) return;
@@ -476,6 +505,24 @@
           announce({ type: "annex", actor, target, text: A.name + " annexes " + T.name });
           break;
         }
+        case "cede": {
+          if (!T || T === A) return;
+          const list = A.states.filter(s => a.states.includes(s.name));
+          for (const s of list) if (s.core === undefined) s.core = actor;
+          if (list.length) {
+            transferStates(list, target);
+            announce({ type: "cede", actor, target, id: a.id, text: A.name + " cedes " + list.map(s => s.name).join(", ") + " to " + T.name });
+          }
+          break;
+        }
+        case "offer": {
+          if (!alive(T)) return;
+          fireEvent({ id: "_history_" + (a.id || A.tag + "_" + T.tag), title: "Terms from " + A.name, picture: "f-handshake",
+            text: a.text || A.name + (a.terms.some(x => x.type === "annex") ? " demands annexation." : " demands territorial concessions."),
+            options: [{ text: "Accept the terms", actions: a.id ? a.terms.map(x => ({ ...x, id: a.id })) : a.terms }, { text: "Refuse the terms" }] }, target, actor, 0);
+          break;
+        }
+        case "dispatch": announce({ type: "history", id: a.id, actor, target, text: a.text }); break;
         case "puppet":
           if (!T || T === A || !alive(T)) return;
           T.overlord = actor; { const f = factionOf(actor); if (f) joinFaction(target, f); }
@@ -525,25 +572,33 @@
             if (actor !== game.player.id || aiPlayer) return; // the computer keeps its word
             diplo.breach(actor, diplo.promiseNotToAttack(actor, target), "attacked " + T.name);
           }
-          const w = declareWar(actor, target);
+          const w = declareWar(actor, target, a);
           if (w) announce({ type: "war", actor, target, war: w.name, text: A.name + " declares war on " + T.name });
           break;
         }
         case "peace":
           if (!T) return;
-          for (let i = wars.length - 1; i >= 0; i--) { const w = wars[i]; if ((w.attackers.has(actor) && w.defenders.has(target)) || (w.attackers.has(target) && w.defenders.has(actor))) wars.splice(i, 1); }
+          for (let i = wars.length - 1; i >= 0; i--) {
+            const w = wars[i], side = w.attackers.has(actor) && w.defenders.has(target) ? w.attackers :
+              w.defenders.has(actor) && w.attackers.has(target) ? w.defenders : null;
+            if (!side) continue;
+            if (army) army.reconcileEnclaves(target, side, () => true);
+            wars.splice(i, 1);
+          }
           announce({ type: "peace", actor, target, text: A.name + " and " + T.name + " make peace" });
           break;
         case "treaty": // a letter from a computer nation, answered by the player
           if (diplo && T) diplo.answer(a.treaty, actor, target, a.yes !== false, a.extra || {});
           break;
+        case "nap": if (diplo && T) diplo.carryOut({ type: "nap", from: actor, to: target, cost: 0 }); break;
+        case "end_nap": if (diplo && T) diplo.endNap(actor, target); break;
         case "government": // a change of government (revolution, coup, election)
           if (["fascist", "democratic", "communist", "nonaligned"].includes(a.ideology)) { applyReward(actor, { ideology: a.ideology }); refreshEffects(actor); }
           break;
         case "event": {
           const ev = events[a.event]; if (!ev) return;
           const r = a.target === undefined || a.target === "self" ? actor : target;
-          if (r >= 0 && alive(nations[r])) fireEvent(ev, r, actor);
+          if (r >= 0 && alive(nations[r])) fireEvent(ev, r, actor, a.option, ctx.unscheduled);
           break;
         }
       }
@@ -584,22 +639,23 @@
     }
     // an event arrives: the computer answers at once (weighted), the player gets it on screen
     let eventRoll = seed >>> 0;
-    function fireEvent(ev, receiver, from) {
+    function fireEvent(ev, receiver, from, fixed, unscheduled) {
       if (receiver === game.player.id && !aiPlayer) {
         pendingEvents.push({ ev, from });
         for (const fn of eventHooks) fn(ev, from);
         return;
       }
+      if (fixed !== undefined) { chooseOption(ev, receiver, from, fixed, unscheduled); return; }
       const opts = ev.options || [], total = opts.reduce((a, o) => a + Math.max(0, o.ai ?? 50), 0);
       eventRoll = (Math.imul(eventRoll ^ (receiver + 1), 1664525) + 1013904223) >>> 0;
       let r = (eventRoll / 0x100000000) * (total || 1), pick = 0;
       for (let i = 0; i < opts.length; i++) { r -= Math.max(0, opts[i].ai ?? 50); if (r < 0) { pick = i; break; } }
-      chooseOption(ev, receiver, from, pick);
+      chooseOption(ev, receiver, from, pick, unscheduled);
     }
-    function chooseOption(ev, receiver, from, i) {
+    function chooseOption(ev, receiver, from, i, unscheduled) {
       const o = (ev.options || [])[i];
       if (!o) return;
-      const ctx = { root: receiver, from };
+      const ctx = { root: receiver, from, unscheduled };
       applyReward(receiver, o.reward, ctx);
       if (o.modifiers && Object.keys(o.modifiers).length) nations[receiver].spirits.push({ id: ev.id + "_" + i, name: ev.title, modifiers: o.modifiers, text: o.text });
       for (const a of o.actions || []) doAction(a, ctx);
@@ -608,14 +664,45 @@
     }
     const eventHooks = [];
 
-    function applyFocus(whoId, f) {
+    function applyFocus(whoId, f, scheduled = false) {
       const n = nations[whoId];
       applyReward(whoId, f.reward, { root: whoId });
       refreshEffects(whoId);
       for (const fn of focusHooks) fn(n, f);
-      for (const a of f.actions || []) doAction(a, { root: whoId });
+      const unscheduled = !scheduled && history.length && computer(whoId) && dateKey(clock.now()) <= history[history.length - 1].date;
+      for (const a of f.actions || []) doAction(a, { root: whoId, unscheduled });
       refreshEffects(whoId);
     }
+    function runHistory(date) {
+      if (!history.length) return;
+      const today = dateKey(date);
+      const stamp = dayStamp(today);
+      for (const step of assemblies) {
+        const daysLeft = step.due - stamp;
+        if (daysLeft <= 0 || daysLeft > 42 || daysLeft % 7) continue;
+        const actor = tagged(step.actor);
+        if (alive(actor) && computer(actor.id) && army) army.stageBorder(actor.id, new Set(step.stage.map(tag => tagged(tag)?.id)));
+      }
+      for (const step of history) {
+        if (step.date > today) break;
+        const key = stepKey(step);
+        if (historyDone.has(key)) continue;
+        const n = tagged(step.actor);
+        if (!alive(n) || !computer(n.id)) { historyDone.add(key); continue; }
+        if (step.afterWar) {
+          const [a, b] = step.afterWar.map(tagged);
+          if (!alive(a) || !alive(b)) { historyDone.add(key); continue; }
+          if (!atWarWith(a.id, b.id)) continue;
+        }
+        historyDone.add(key);
+        const fs = econ[n.id].focus, f = step.focus && fs.byId.get(step.focus);
+        if (f && !fs.isDone(f.id)) { fs.complete(f.id); applyFocus(n.id, { ...f, actions: step.actions ?? f.actions }, true); }
+        else for (const action of step.actions || []) doAction(action, { root: n.id });
+        if (step.id) announce({ type: "history", id: step.id, actor: n.id, text: step.text });
+      }
+    }
+    const holdFront = (a, b) => history.length && computer(a) && computer(b) && (start.historicalHold || []).some(rule =>
+      dateKey(clock.now()) < rule.before && rule.pair.includes(nations[a].tag) && rule.pair.includes(nations[b].tag));
     function runFocus(who, year) {
       const fs = econ[who].focus;
       if (who === game.player.id && !fs.current) startQueued();
@@ -751,9 +838,20 @@
       for (const f of factions) f.members = f.members.filter(m => m !== id);
       nations[id].overlord = undefined;
     }
+    function frenchArmistice(id, lost) {
+      const n = nations[id];
+      if (!history.length || n.tag !== "FRA" || !computer(id) || lost < 0.32 || dateKey(clock.now()) < 19400622) return null;
+      const ger = tagged("GER");
+      if (!alive(ger) || !computer(ger.id) || !atWarWith(id, ger.id) ||
+          army.provCtrl(army.mainOf(capitalOf(id))) !== ger.id) return null;
+      return () => {
+        applyReward(id, { rename: { name: "French State", short: "Vichy France" } });
+        announce({ type: "history", id: "france_armistice", actor: id, target: ger.id, text: "France signs an armistice with Germany" });
+      };
+    }
     let occ = null; // occupation.js, below
-    const army = Army ? Army.createArmy({ nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
-      capitalOf, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a) }) : null;
+    const army = Army ? Army.createArmy({ nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock, holdFront,
+      capitalOf, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: frenchArmistice }) : null;
     if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }
 
     // ---- a nation beaten: governments in exile, and a peace conference when the player is among the victors ----
@@ -898,6 +996,7 @@
     const dayHooks = [];
     let ai = null;
     clock.onDay(date => {
+      runHistory(date);
       for (const n of nations) {
         if (ai && (n !== game.player || aiPlayer)) ai.day(n.id, date);
         runConstruction(n.id);
@@ -917,14 +1016,18 @@
     });
 
     // which map a save belongs to: saves refer to nations and states by position
-    const mapId = (() => {
+    function mapIdentity(legacy = false) {
       let h = 2166136261;
       const add = str => { for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); };
-      for (const n of nations) add(n.name + "|" + n.tag + ";");
+      for (const n of nations) {
+        const old = map.nations[n.id][2] || map.info?.[n.id]?.tag || tagByName[n.name] || n.name;
+        add(n.name + "|" + (legacy ? (old.length === 3 ? old : n.name.slice(0, 3).toUpperCase()) : n.tag) + ";");
+      }
       for (const s of stateList) add(s.id + ":" + s.name + ";");
       return (h >>> 0).toString(36) + "-" + nations.length + "-" + stateList.length;
-    })();
-    if (save && save.mapId && save.mapId !== mapId)
+    }
+    const mapId = mapIdentity();
+    if (save && save.mapId && save.mapId !== mapId && save.mapId !== mapIdentity(true))
       throw new Error("This save was made on a different map (" + (save.mapId.includes("-") ? save.mapId.split("-").slice(1).join(" nations, ") + " states" : "?") + "), so it can't be loaded on this one.");
 
     let carry = 0; // fractional game hours between frames
@@ -950,7 +1053,7 @@
       get pendingEvents() { return pendingEvents; },
       answerEvent(i = 0) { const p = pendingEvents.shift(); if (p) chooseOption(p.ev, game.player.id, p.from, i); return !!p; },
       onDiplomacy(fn) { diploHooks.push(fn); }, onEvent(fn) { eventHooks.push(fn); }, onOwners(fn) { ownerHooks.push(fn); },
-      events, pathOf: id => paths[id], historicalAI, seed,
+      events, pathOf: id => paths[id], historicalAI, historicalFocus, seed,
       cancelFocus: () => econ[game.player.id].focus.cancel(),
       stockReport, queueFocus, unqueueFocus, get focusQueue() { return focusQueue.slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
       onFocus(fn) { focusHooks.push(fn); },
@@ -971,7 +1074,7 @@
       // everything that changes during play, as plain data for PPSave
       toSave() {
         return {
-          start: start.id, mapId, difficulty, historicalAI, seed, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
+          start: start.id, mapId, difficulty, historicalAI, historyDone: [...historyDone], seed, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),

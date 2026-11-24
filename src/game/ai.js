@@ -95,6 +95,7 @@
     const strength = n => { const r = game.resources(n.id); return r.civ + r.mil * 2; };
     let best = null, bestScore = Infinity;
     for (const f of fs.available()) {
+      if (game.historicalFocus?.has(f.id) || (game.historicalFocus?.size && f.year > year)) continue;
       if (f.path && path && f.path !== path) continue;
       if (avoid.has(f.id) && f.path !== path) continue; // "avoid" never blocks the path this nation is on
       // never start a hopeless war: the enemy (with its friends) must not dwarf us, unless our side already fights it

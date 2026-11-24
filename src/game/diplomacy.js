@@ -683,6 +683,7 @@
     return {
       FIRM, COST, label, opinion, opinionParts, addOpinion, power, neighbours, isMajor, claimsOn, hasNap, enemiesOf,
       assess, carryOut, refused, persuade, interests, proposalFor, answer, improve, guarantee, justify, goalOn, canDeclare, declare, planTargets, monthly,
+      endNap: (a, b) => naps.delete(pair(a, b)),
       talk, log, talkMood, access: (a, b) => access.has(key(a, b)), toSave, load,
       readLetter, assessTreaty, signTreaty, describeTerm, treatiesOf, bound, promiseNotToAttack, breach, treaties, lawChanged, leaderOf, setLeader,
     };
