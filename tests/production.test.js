@@ -32,14 +32,14 @@ assert(p.toSave().lines[0].factories === 2, 'factories recorded (2)');
 assert(p.stockpile().artillery_0 === 0, 'stockpile reports 0 for a fresh line');
 
 expectThrow(() => p.add('nonexistent_equipment', 2), 'add: unknown equipment', 'unknown equipment');
-expectThrow(() => p.add('artillery_0', 0), 'add: factories >= 1', 'integer 1..15');
-expectThrow(() => p.add('artillery_0', 16), 'add: factories <= 15', 'integer 1..15');
+expectThrow(() => p.add('artillery_0', 0), 'add: factories >= 1', 'integer 1..');
+{ const big = p.add('anti_tank_1', 400); assert(p.toSave().lines.find(l => l.id === big).factories === 400, 'add: no cap on factories per line'); p.remove(big); }
 
 // --- setFactories ---
 assert(p.setFactories(idArt, 3).factories === 3, 'setFactories updates the line');
 expectThrow(() => p.setFactories('line-99', 3), 'setFactories: unknown line id', 'unknown line');
-expectThrow(() => p.setFactories(idArt, 16), 'setFactories: factories <= 15', 'integer 0..15');
-expectThrow(() => p.setFactories(idArt, -1), 'setFactories: factories >= 0', 'integer 0..15');
+assert(p.setFactories(idArt, 300).factories === 300, 'setFactories: no cap per line'); p.setFactories(idArt, 3);
+expectThrow(() => p.setFactories(idArt, -1), 'setFactories: factories >= 0', 'integer 0..');
 
 // --- dailyTick: units = factories * efficiency * (1+bonus) / cost ---
 const r1 = p.dailyTick(0.5, 10);

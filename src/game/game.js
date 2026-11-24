@@ -253,14 +253,14 @@
       if (!canMake(who, eqId)) return { ok: false, why: "Not researched yet" };
       const p = econ[who].production;
       if (p.toSave().lines.some(l => l.equipmentId === eqId)) return { ok: false, why: "Already in production" };
-      const f = Math.max(1, Math.min(Production.MAX_FACTORIES, factories, freeFor(who, eqId)));
+      const f = Math.max(1, Math.min(factories, freeFor(who, eqId))) // no cap per line: a line takes every factory given it;
       if (freeFor(who, eqId) < 1) return { ok: false, why: isShip(eqId) ? ((resources(who).dock || 0) ? "Every dockyard is busy" : "You have no dockyards - build them in a coastal state") : "Every armament works is busy" };
       return { ok: true, line: p.add(eqId, f) };
     }
     function setLineFactories(lineId, n, who = game.player.id) {
       const p = econ[who].production, l = p.toSave().lines.find(x => x.id === lineId);
       if (!l) return { ok: false, why: "No such line" };
-      const max = Math.min(Production.MAX_FACTORIES, l.factories + freeFor(who, l.equipmentId));
+      const max = l.factories + freeFor(who, l.equipmentId);
       p.setFactories(lineId, Math.max(0, Math.min(max, n | 0)));
       return { ok: true };
     }
@@ -292,7 +292,7 @@
       const capOf = k => (SHIPS.has(k) ? dock : mil);
       const lines = p.toSave().lines;
       for (const k of kinds) {
-        const want = Math.min(Production.MAX_FACTORIES, Math.round(capOf(k) * plan[k] / totalOf(k)));
+        const want = Math.round(capOf(k) * plan[k] / totalOf(k));
         const eq = best[k];
         // the line already making this kind (maybe an older model)
         let line = lines.find(l => fam(l) === k);
@@ -304,7 +304,7 @@
       for (const k of kinds) {
         const line = p.toSave().lines.find(l => fam(l) === k);
         if (!line) continue;
-        const want = Math.min(Production.MAX_FACTORIES, Math.max(0, Math.round(capOf(k) * plan[k] / totalOf(k))));
+        const want = Math.max(0, Math.round(capOf(k) * plan[k] / totalOf(k)));
         p.setFactories(line.id, Math.min(want, line.factories + freeFor(who, line.equipmentId)));
       }
     }

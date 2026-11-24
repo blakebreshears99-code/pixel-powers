@@ -29,7 +29,7 @@
 (function (root) {
 "use strict";
 
-const MAX_FACTORIES = 15;
+const MAX_FACTORIES = Infinity; // no cap: a line takes as many factories as the nation gives it
 const INIT_EFFICIENCY = 0.1;
 const INCREMENT = 0.01;
 const MAX_EFFICIENCY = 1.0;

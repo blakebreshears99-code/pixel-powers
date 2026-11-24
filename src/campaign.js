@@ -503,8 +503,11 @@
         }
         sel.title = "Switch model (efficiency starts over)";
         sel.addEventListener("change", () => { const r = game.switchLine(l.id, sel.value); if (!r.ok) telegram(r.why); app.sfx.click?.(); renderProduction(); });
-        li.querySelector(".pd-minus").addEventListener("click", () => { const cur = game.production.toSave().lines.find(x => x.id === l.id); game.setLineFactories(l.id, cur.factories - 1); renderProduction(); });
-        li.querySelector(".pd-plus").addEventListener("click", () => { const cur = game.production.toSave().lines.find(x => x.id === l.id); game.setLineFactories(l.id, cur.factories + 1); renderProduction(); });
+        // a line takes up to 150 armament works (HOI4's cap): shift-click moves ten at a time
+        const step = (ev, sign) => { const cur = game.production.toSave().lines.find(x => x.id === l.id); game.setLineFactories(l.id, cur.factories + sign * (ev.shiftKey ? 10 : 1)); renderProduction(); };
+        li.querySelector(".pd-minus").addEventListener("click", ev => step(ev, -1));
+        li.querySelector(".pd-plus").addEventListener("click", ev => step(ev, 1));
+        li.querySelector(".pd-minus").title = "One works fewer (shift: ten)"; li.querySelector(".pd-plus").title = "One works more (shift: ten)";
         li.querySelector(".pd-x").addEventListener("click", () => { game.removeLine(l.id); app.sfx.click?.(); renderProduction(); });
         box.appendChild(li);
       }
