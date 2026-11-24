@@ -770,7 +770,8 @@
         // the player's share of the victory: how much of the beaten nation's worth its armies took
         let mine = 0, all = 0; for (const [c, list] of byOcc) for (const s of list) { if (army.ctrlOf(s.index) !== c) continue; const w = stateWorth(s); all += w; if (c === player) mine += w; }
         const share = Math.max(0.2, Math.min(1, all ? mine / all : 0.2));
-        conference = { loser: nId, foes: [...foes], leader, share, host, former, cap };
+        const coalitions = wars.flatMap(w => w.attackers.has(nId) ? [[...w.defenders]] : w.defenders.has(nId) ? [[...w.attackers]] : []);
+        conference = { loser: nId, foes: [...foes], coalitions, leader, share, host, former, cap };
       }
       return { conference: meet, after: () => {
         if (meet) { conference.states = n.states.map(s => s.index); conference.budget = Math.round(conference.share * conference.states.reduce((a, i) => a + stateWorth(stateList[i - 1]), 0)); announce({ type: "conference", actor: player, target: nId, text: "Peace conference: the terms for " + n.name }); }
@@ -788,6 +789,7 @@
       if (picks.length) transferStates(picks, me);
       // the other victors take what they claim of the rest
       for (const x of c.foes) { if (x === me || !nations[x].states.length) continue; const cl = claims.get(x); if (!cl) continue; const theirs = loser.states.filter(s => cl.has(s.index)); for (const s of theirs) if (s.core === undefined) s.core = c.loser; if (theirs.length) transferStates(theirs, x); }
+      army.reconcileEnclaves(c.loser, new Set(c.foes), (a, b) => c.coalitions ? c.coalitions.some(side => side.includes(a) && side.includes(b)) : allies(a).has(b));
       if (loser.states.length && puppet) { alliesChanged(); loser.overlord = me; const f = factionOf(me); if (f) joinFaction(c.loser, f); }
       else if (!loser.states.length && c.host >= 0 && nations[c.host].states.length) loser.exile = { host: c.host, states: c.former, cap: c.cap };
       announce({ type: "peace", actor: me, target: c.loser, text: "The peace with " + loser.name + " is signed" + (picks.length ? ": " + picks.length + " states to " + nations[me].name : "") + (puppet && loser.states.length ? "; " + loser.name + " becomes our subject" : "") });

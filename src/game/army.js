@@ -379,6 +379,7 @@
     const friendOf = (a, c) => { if (c === a) return true; if (c < 0) return false; const k = a * 4096 + c; let v = friendMemo.get(k); if (v === undefined) { v = allies(a).has(c) || sameSide(a, c) || accessCheck(c, a); friendMemo.set(k, v); } return v; };
     const friendly = (nId, i) => friendOf(nId, ctrl[i]);
     function sameSide(a, b) { return wars.some(w => (w.attackers.has(a) && w.attackers.has(b)) || (w.defenders.has(a) && w.defenders.has(b))); }
+    const sidesAgainst = (a, foe) => wars.flatMap(w => w.attackers.has(a) && w.defenders.has(foe) ? [w.attackers] : w.defenders.has(a) && w.attackers.has(foe) ? [w.defenders] : []);
     const passable = (nId, i) => friendly(nId, i) || enemies(nId, ctrl[i]);
     const nbList = G ? Array.from({ length: P + 1 }, (_, i) => (G.adj[i] || []).concat(G.sea[i] || [])) : null; // built once
     const neighbours = i => (nbList ? nbList[i] || [] : []);
@@ -703,7 +704,17 @@
       const prev = ctrl[p];
       if (prev === by) return;
       const owner = ownerOfProv(p);
-      ctrl[p] = owner >= 0 && (owner === by || friendly(by, p) || sameSide(by, owner) || allies(by).has(owner)) && !enemies(by, owner) ? owner : by;
+      let receiver = by;
+      if (owner >= 0 && friendOf(by, owner) && !enemies(by, owner)) receiver = owner;
+      else if (G && !G.adj[p].some(j => ctrl[j] === by)) {
+        const sides = sidesAgainst(by, prev), border = new Map();
+        for (const j of G.adj[p]) {
+          const c = ctrl[j];
+          if (c >= 0 && !enemies(by, c) && sides.some(side => side.has(c))) border.set(c, (border.get(c) || 0) + 1);
+        }
+        receiver = [...border].sort(([a, an], [b, bn]) => bn - an || a - b)[0]?.[0] ?? by;
+      }
+      ctrl[p] = receiver;
       if (ctrl[p] === prev) return;
       ctrlVer++; // supply lines notice within a few days (connected); clearing every cache on each capture was ruinous
       fire("province", p, ctrl[p], prev);
@@ -735,6 +746,31 @@
         }
       }
     }
+    // Only small, landlocked components of the defeated country's states can change hands.
+    function reconcileEnclaves(loser, victors, together = sameSide) {
+      if (!graph || victors.size < 2) return;
+      const seen = new Set(), moves = new Map();
+      for (const s of states) {
+        if (s.core !== loser || !victors.has(s.owner) || seen.has(s.index)) continue;
+        const owner = s.owner, group = [s], border = new Set();
+        let anchored = false;
+        seen.add(s.index);
+        for (const x of group) {
+          if (graph.coast[x.index]) anchored = true;
+          for (const j of graph.adj[x.index]) {
+            const q = states[j - 1];
+            if (q.owner !== owner) { border.add(q.owner); continue; }
+            if (q.core !== loser) { anchored = true; continue; }
+            if (!seen.has(j)) { seen.add(j); group.push(q); }
+          }
+        }
+        const receiver = border.values().next().value;
+        if (anchored || group.length > 3 || border.size !== 1 || !victors.has(receiver) || !together(owner, receiver)) continue;
+        if (!moves.has(receiver)) moves.set(receiver, []);
+        moves.get(receiver).push(...group);
+      }
+      for (const [owner, list] of moves) transferStates(list, owner);
+    }
     function capitulate(nId, w) {
       const n = nations[nId];
       // everyone at war with it (it may be in several wars at once)
@@ -757,6 +793,7 @@
       // conquered land is not core: its factories and people work for the new owner only in part (see resources)
       // a peace conference: only what the victors actually hold changes hands now; the rest waits for the terms
       for (const [c, all] of byOcc) { const list = plan && plan.conference ? all.filter(s => sctrl[s.index] === c) : all; if (!list.length) continue; for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) { for (const p of provsOf(s.index)) setCtrl(p, c); sctrl[s.index] = c; } }
+      reconcileEnclaves(nId, foes);
       ctx.removeFromWars(nId);
       announce({ type: "capitulate", actor: leader, target: nId, text: n.name + " capitulates to " + nationName(leader) + (plan && plan.conference ? " - the victors meet to settle the peace" : "") });
       if (plan && plan.after) plan.after();
@@ -990,7 +1027,7 @@
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
-      aiWar, aiRecruit, estimate,
+      aiWar, aiRecruit, estimate, reconcileEnclaves,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
       on(type, fn) { hooks[type].push(fn); },
