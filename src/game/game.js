@@ -834,20 +834,23 @@
       if (!navy || !landings.length) return;
       const stamp = dayStamp(today), G = army.graph;
       for (const o of landings) {
-        const days = stamp - o.stamp, key = "landing:" + o.id;
-        if (days < -21 || days > 28 || historyDone.has(key)) continue;
+        const days = stamp - o.stamp, key = "landing:" + o.id, launched = historyDone.has(key);
+        if (days < -21 || days > 28 || (launched && (days <= 0 || days % 7))) continue;
         const a = tagged(o.actor), b = tagged(o.enemy);
         if (!alive(a) || !alive(b) || !computer(a.id) || !atWarWith(a.id, b.id)) continue;
-        const targets = stateList.filter(s => o.states.has(s.name)).flatMap(s => army.provsOf(s.index))
-          .filter(p => G.coastRegions[p]?.length && army.provCtrl(p) === b.id);
+        const beaches = stateList.filter(s => o.states.has(s.name)).flatMap(s => army.provsOf(s.index)).filter(p => G.coastRegions[p]?.length);
+        if (launched && beaches.some(p => allies(a.id).has(army.provCtrl(p)))) continue;
+        const targets = beaches.filter(p => army.provCtrl(p) === b.id);
         if (!targets.length) continue;
         const fleets = navy.fleets.filter(f => f.owner === a.id && f.mission !== "raid").sort((a, b) => navy.strength(b) - navy.strength(a));
         if (!fleets.length) continue;
-        const target = targets.sort((x, y) => G.dist(army.mainOf(capitalOf(a.id)), x) - G.dist(army.mainOf(capitalOf(a.id)), y))[0];
+        const defenders = new Map(), port = army.mainOf(capitalOf(a.id));
+        for (const d of army.divisions) if (!d.train && atWarWith(a.id, d.owner)) defenders.set(d.prov, (defenders.get(d.prov) || 0) + 1);
+        const target = targets.sort((x, y) => (defenders.get(x) || 0) - (defenders.get(y) || 0) || G.dist(port, x) - G.dist(port, y))[0];
         const sea = G.coastRegions[target][0];
         for (const f of fleets.slice(0, 3)) if ((f.path.at(-1) || f.region) !== sea || f.mission !== "patrol") navy.order(f, sea, "patrol");
         if (days < 0 || navy.control(sea, a.id) < 0.6) continue;
-        if (army.orderLanding(a.id, target, o.count)) {
+        if (army.orderLanding(a.id, target, o.count) && !launched) {
           historyDone.add(key);
           announce({ type: "history", id: o.id, actor: a.id, target: b.id, text: o.text });
         }
