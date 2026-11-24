@@ -41,6 +41,7 @@ const milestones = [
   ["Sicily landing orders", "1943-07-10", "sicily"],
   ["Italy surrenders", "1943-09-08", "surrender:ITA"],
   ["Normandy landing orders", "1944-06-06", "d_day"],
+  ["Normandy beachhead", "1944-06-06", "d_day_beachhead"],
   ["Germany capitulates", "1945-05-08", "surrender:GER"],
   ["Soviet–Japan war", "1945-08-09", "war:SOV:JAP"],
   ["Japan capitulates", "1945-09-02", "surrender:JAP"],
@@ -73,7 +74,11 @@ const runs = seeds.map(seed => {
   const eastern = {};
   let moscowLost = false, nearest = Infinity, bridgehead = null, manchurianWar = false;
   a.on("province", (p, to, prev) => {
-    if (seen.has("d_day") && prev === ger && (to === eng || to === usa) && normandy.has(a.stateOf(p)) && !bridgehead) bridgehead = date(g.clock.now());
+    if (!seen.has("d_day") || bridgehead || prev !== ger || (to !== eng && to !== usa) || !normandy.has(a.stateOf(p))) return;
+    const when = date(g.clock.now());
+    if (when > "1944-07-31") return;
+    bridgehead = when;
+    seen.set("d_day_beachhead", when);
   });
   g.onDiplomacy(e => {
     const key = e.id || [e.type, g.nations[e.actor]?.tag, g.nations[e.target]?.tag].join(":");
