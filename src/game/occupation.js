@@ -48,10 +48,10 @@
         const v = Math.max(0, Math.min(gone ? 60 : 100, (resistance.get(s.index) || 0) + grow));
         if (v > 0) resistance.set(s.index, v); else resistance.delete(s.index);
         // an uprising: strong resistance, no garrison. As in HOI4, partisans never take land back - only troops do;
-        // they cost the occupier stability, and the state's supply and output suffer while resistance stays high
+        // while resistance stays high the state's supply and output suffer
         if (v >= 70 && !(gar.get(s.index * 4096 + h.occupier)) && rng() < 0.08) {
           resistance.set(s.index, v - 35);
-          if (O) O.stability = Math.max(0, O.stability - 0.01);
+          // (HOI4: no stability cost - the occupied state's output and the occupier's supply there already suffer)
           announce({ type: "uprising", actor: h.people, target: h.occupier, state: s.index, text: "Uprising in " + s.name + " against " + O.name + " rule" });
           fire("uprising", { state: s, occupier: h.occupier, people: h.people, freed: false });
         }
