@@ -930,6 +930,7 @@
     const queue = game.focusQueue, qbox = $("fo-queue"), qSig = queue.join();
     for (const [id, card] of focusCards) {
       const k = queue.indexOf(id); let badge = card.querySelector(".fo-qn");
+      card.classList.toggle("queued", k >= 0);
       if (k < 0) { if (badge) badge.remove(); continue; }
       if (!badge) { badge = document.createElement("b"); badge.className = "fo-qn"; card.appendChild(badge); }
       badge.textContent = k + 1;
@@ -965,7 +966,7 @@
     const lit = new Set(fs.doneList());
     for (const f of fs.focuses) {
       const c = focusCards.get(f.id), st = fs.status(f.id);
-      const cls = "rt-card fo-card " + f.branch + " " + (st === "current" ? "on" : st) + (f.excludes ? " choice" : "") + (f.path ? " path" : "");
+      const cls = "rt-card fo-card " + f.branch + " " + (st === "current" ? "on" : st) + (f.excludes ? " choice" : "") + (f.path ? " path" : "") + (game.focusQueue.includes(f.id) ? " queued" : "");
       if (c.className !== cls) c.className = cls;
       // open and locked focuses stay clickable: started now if nothing is running, otherwise queued
       const dead = st === "done" || st === "current" || st === "excluded";
