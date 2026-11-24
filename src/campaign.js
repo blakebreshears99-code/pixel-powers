@@ -313,9 +313,9 @@
   }
   // ---------- research: a laboratory notebook ----------
   const researching = () => !$("c-research").hidden;
-  const EFFECT = { civOutput: ["civil works output", 100, "%"], milOutput: ["armament output", 100, "%"], manpowerRate: ["recruitable population", 100, " pts"],
+  const EFFECT = { civOutput: ["construction speed", 100, "%"], milOutput: ["armament output", 100, "%"], manpowerRate: ["recruitable population", 100, " pts"],
     ppPerDay: ["political power a day", 1, ""], stability: ["stability", 100, "%"], researchSpeed: ["research speed", 100, "%"],
-    civBuild: ["civil works construction", 100, "%"], milBuild: ["armament works construction", 100, "%"], popGrowth: ["population growth a year", 100, "%"] };
+    civBuild: ["building civilian factories", 100, "%"], milBuild: ["building military factories", 100, "%"], popGrowth: ["population growth a year", 100, "%"] };
   const effectText = t => {
     if (t.unlocks) return "Unlocks " + t.unlocks.replace(/_/g, " ");
     return Object.entries(t.modifiers || {}).map(([k, v]) => { const e = EFFECT[k]; if (!e) return k; const n = +(v * e[1]).toFixed(2); return (n > 0 ? "+" : "") + n + e[2] + " " + e[0]; }).join(", ") || "-";
