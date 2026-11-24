@@ -144,6 +144,7 @@
         laws: { research: "academic", ...start.defaultLaws, ...(s.laws || {}) },
         ai: s.ai || null,
         popGrowth: s.popGrowth ?? start.popGrowth ?? 0.011, popFactor: 1,
+        surrender: s.surrender ?? null, // a fixed share of the homeland's worth it must lose to give up (vast countries: high)
         // the focus data's flavour spirits plus the start date's own (historical penalties); the start's win on a shared id
         spirits: [...((focusData && focusData.spirits && focusData.spirits[key]) || []).filter(f => !(s.spirits || []).some(x => x.id === f.id)), ...(s.spirits || [])],
         states: [],

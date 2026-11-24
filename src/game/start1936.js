@@ -104,24 +104,8 @@
       { date: 19450809, actor: "SOV", afterWar: ["JAP", "USA"], stage: ["MAN", "JAP"], actions: [
         { type: "war", target: "JAP", separate: true, defendWith: ["MAN"] }, { type: "dispatch", id: "soviet_japan", target: "MAN", text: "The Soviet Union attacks Manchukuo" }] },
     ],
-    offensives: [
-      { from: 19390901, until: 19391020, actor: "GER", targets: ["POL"], power: 2.15 },
-      { from: 19400510, until: 19400831, actor: "GER", targets: ["HOL", "BEL", "LUX", "FRA"], power: 4,
-        goals: [["Ile de France", "Val-de-Marne"], ["Normandy", "Calvados"]] },
-      // the British Expeditionary Force fought beside the French, and was driven out with them (Dunkirk)
-      { from: 19400510, until: 19400625, actor: "GER", targets: ["ENG"], power: 4 },
-      { from: 19410622, until: 19411115, actor: "GER", targets: ["SOV"], power: 3.6,
-        goals: [["Minsk"], ["Smolensk"], ["Kaluga"]] },
-      { from: 19410622, until: 19411205, actor: "SOV", targets: ["GER"], power: 0.45 },
-      { from: 19411115, until: 19420301, actor: "GER", targets: ["SOV"], power: 0.65 },
-      { from: 19421119, until: 19430301, actor: "SOV", targets: ["GER"], power: 1.8 },
-      { from: 19430705, until: 19450531, actor: "SOV", targets: ["GER"], power: 1.55,
-        goals: [["Warsaw", "Masovian"], ["Brandenburg", "Berlin"]] },
-      { from: 19430710, until: 19430930, actor: "ENG", targets: ["ITA"], power: 1.6 },
-      { from: 19440606, until: 19450531, actor: "ENG", targets: ["GER"], power: 1.65 },
-      { from: 19440606, until: 19450531, actor: "USA", targets: ["GER"], power: 1.65 },
-      { from: 19450809, until: 19450902, actor: "SOV", targets: ["JAP", "MAN"], power: 2.6 },
-    ],
+    // no scripted offensive bonuses: fronts move by armies, supply and terrain alone (HOI4 has none)
+    offensives: [],
     landings: [
       { id: "sicily", date: 19430710, actor: "ENG", enemy: "ITA", states: ["Sicily", "Palermo", "Trapani", "Syracuse", "Siracusa"], count: 10, text: "Allied forces launch the Sicily landings" },
       { id: "d_day", date: 19440606, actor: "ENG", enemy: "GER", states: ["Normandy", "Calvados", "Manche", "Seine-Maritime"], count: 18, text: "Allied forces launch the Normandy landings" },
@@ -192,7 +176,7 @@
       XDE: { ideology: "communist" },
       GER: { name: "Germany", popGrowth: 0.006, laws: { conscription: "limited", economy: "partial" },
         ai: { prefer: ["doc_armour", "air_support", "concentrated_1"], rearm: 1936 } },
-      SOV: { name: "Soviet Union", popGrowth: 0.017, laws: { conscription: "limited", economy: "partial" },
+      SOV: { name: "Soviet Union", surrender: 0.9, popGrowth: 0.017, laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "sov_great_purge", name: "The Great Purge", modifiers: { milBuild: -0.8, stability: -0.05 }, until: 19400101, text: "Arrests empty the design bureaus and plant offices; new arms works stall." }],
         ai: { prefer: ["doc_mass", "air_superiority", "dispersed_1"], rearm: 1937 } },
       ITA: { name: "Italy", popGrowth: 0.008, laws: { conscription: "limited", economy: "partial" },

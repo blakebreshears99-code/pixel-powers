@@ -815,6 +815,7 @@
     }
     function surrenderLimit(nId) {
       const n = nations[nId];
+      if (n.surrender) return n.surrender; // the start data's own (the USSR and China fight on far longer: HOI4's vast-country resilience)
       return 0.5 + 0.3 * Math.max(0, Math.min(1, n.stability)); // steadier nations hold out longer
     }
     function checkSurrender() {
