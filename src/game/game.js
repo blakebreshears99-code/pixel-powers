@@ -139,7 +139,8 @@
         laws: { research: "academic", ...start.defaultLaws, ...(s.laws || {}) },
         ai: s.ai || null,
         popGrowth: s.popGrowth ?? start.popGrowth ?? 0.011, popFactor: 1,
-        spirits: [...(s.spirits || (focusData && focusData.spirits && focusData.spirits[key]) || [])],
+        // the focus data's flavour spirits plus the start date's own (historical penalties); the start's win on a shared id
+        spirits: [...((focusData && focusData.spirits && focusData.spirits[key]) || []).filter(f => !(s.spirits || []).some(x => x.id === f.id)), ...(s.spirits || [])],
         states: [],
       };
     });
@@ -932,6 +933,15 @@
     function aiLaws(who, year) {
       const n = nations[who], t = lawTargets(n, year);
       if (atWar(who)) { t.economy = t.economy === "total" ? "total" : "war"; t.conscription = t.conscription === "service" ? "service" : "extensive"; }
+      // Historical AI: no faster mobilisation than the real country managed (HOI4's 1939 laws), until its date
+      if (history.length) for (const cap of (start.lawCaps || {})[n.tag] || []) {
+        if (dateKey(clock.now()) >= cap.until) continue;
+        for (const cat of ["economy", "conscription"]) {
+          const ladder = LAWS[cat].laws.map(l => l.key), lim = ladder.indexOf(cap[cat]);
+          if (lim >= 0 && ladder.indexOf(t[cat]) > lim) t[cat] = cap[cat];
+        }
+        break;
+      }
       for (const cat of ["economy", "conscription", "research", "trade"]) {
         const ladder = LAWS[cat].laws.map(l => l.key), cur = ladder.indexOf(n.laws[cat]), want = ladder.indexOf(t[cat]);
         if (cur < 0 || want < 0 || cur === want) continue;
@@ -1258,6 +1268,11 @@
         if (chores && ai && (n !== game.player || aiPlayer)) aiProduction(n.id);
         if (chores && ai && (n !== game.player || aiPlayer)) aiLaws(n.id, date.year);
         if (date.day === 1) growPopulation(n);
+        if (date.day === 1 && n.spirits.some(sp => sp.until && sp.until <= dateKey(date))) { // historical spirits run out
+          for (const sp of n.spirits.filter(sp => sp.until && sp.until <= dateKey(date)))
+            if (n === game.player) announce({ type: "spirit", actor: n.id, text: sp.name + " is over" });
+          n.spirits = n.spirits.filter(sp => !sp.until || sp.until > dateKey(date)); refreshEffects(n.id);
+        }
         n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
       }
       if (diplo && date.day === 1) { diplo.monthly(); if (!aiPlayer) letterToPlayer(); }

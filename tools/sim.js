@@ -8,8 +8,8 @@ const arg = k => (process.argv.find(a => a.startsWith("--" + k + "=")) || "").sp
 const [uy, um] = (arg("until") || "1939-09").split("-").map(Number);
 const difficulty = arg("difficulty") || "regular";
 
-// what HOI4's own AI typically has in September 1939 (civil, military), rounded from many runs
-const HOI4_1939 = { GER: [55, 60], SOV: [70, 55], ENG: [45, 30], FRA: [40, 30], ITA: [25, 25], JAP: [40, 30], USA: [120, 20] };
+// HOI4's own 1 Sept 1939 start (civil, military): its history/states files with every dated change up to then applied
+const HOI4_1939 = { GER: [75, 67], SOV: [65, 47], ENG: [40, 18], FRA: [45, 9], ITA: [31, 30], JAP: [31, 20], USA: [137, 11] };
 
 const { make, map, start, imported } = setup(undefined, process.argv.includes("--bundled"));
 const germany = map.nations.findIndex(n => n[2] === "GER" || n[0] === start.nations.GER.name);

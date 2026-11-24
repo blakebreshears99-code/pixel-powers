@@ -2,7 +2,7 @@
 // Everything a start date changes is data in this shape, so a 1930 start later is another file like this:
 //   nations[TAG or name] = { researched: [tech ids], focuses: [focus ids], laws: {...}, politicalPower,
 //                            stability, warSupport, ideology, fullName,
-//                            spirits: [{ id, name, modifiers }]   national spirits in force at the start
+//                            spirits: [{ id, name, modifiers, until? }]   national spirits in force at the start (until: yyyymmdd it ends)
 //                            ai: { prefer: [tech ids], rearm: year } how the computer plays this nation }
 // Values left out come from the map import (HOI4 history) or the defaults below.
 // ai.prefer picks a side in exclusive research (doctrines, air doctrine, industry);
@@ -119,6 +119,9 @@
     // Late wars do not have a joint-victory or political-collapse model. These deadlines
     // end the AI wars when losses and the field armies have not already done so.
     surrenders: [
+      // the Low Countries gave up with most of their land unoccupied (Rotterdam bombed; the Belgian army trapped at the Lys)
+      { loser: "HOL", foes: ["GER"], from: 19400510, deadline: 19400515 },
+      { loser: "BEL", foes: ["GER"], from: 19400510, deadline: 19400528 },
       { loser: "ITA", foes: ["ENG", "USA"], from: 19430710, deadline: 19430908 },
       { loser: "GER", foes: ["SOV", "ENG", "USA"], from: 19450424, deadline: 19450508 },
       { loser: "JAP", foes: ["USA", "SOV", "ENG", "CHI"], from: 19450815, deadline: 19450902 },
@@ -159,6 +162,13 @@
         ],
       },
     },
+    // Historical AI: the most mobilised laws a nation may adopt before a date (HOI4's 1939 bookmark laws), first match wins
+    lawCaps: {
+      ENG: [{ until: 19390903, economy: "partial", conscription: "limited" }],
+      FRA: [{ until: 19390903, economy: "partial", conscription: "limited" }],
+      ITA: [{ until: 19400610, economy: "partial" }],
+      USA: [{ until: 19400601, economy: "civilian", conscription: "volunteer" }, { until: 19411207, economy: "partial", conscription: "limited" }],
+    },
     historicalHold: [
       { before: 19400510, pair: ["GER", "FRA"] },
       // The Soviet front advances into Germany. The Western Allies have responsibility for France and the Low Countries.
@@ -173,16 +183,21 @@
       GER: { name: "Germany", popGrowth: 0.006, laws: { conscription: "limited", economy: "partial" },
         ai: { prefer: ["doc_armour", "air_support", "concentrated_1"], rearm: 1936 } },
       SOV: { name: "Soviet Union", popGrowth: 0.017, laws: { conscription: "limited", economy: "partial" },
+        spirits: [{ id: "sov_great_purge", name: "The Great Purge", modifiers: { milBuild: -0.8, stability: -0.05 }, until: 19400101, text: "Arrests empty the design bureaus and plant offices; new arms works stall." }],
         ai: { prefer: ["doc_mass", "air_superiority", "dispersed_1"], rearm: 1937 } },
       ITA: { name: "Italy", popGrowth: 0.008, laws: { conscription: "limited", economy: "partial" },
+        spirits: [{ id: "ita_autarky_strain", name: "Autarky Strain", modifiers: { civOutput: -0.8, civBuild: -0.6, milBuild: -0.6 }, until: 19400101, text: "Sanctions and the drive for self-sufficiency leave little coal, steel or credit for new plant." }],
         ai: { prefer: ["doc_fire", "air_superiority", "concentrated_1"], rearm: 1938 } },
       JAP: { name: "Japan", popGrowth: 0.012, laws: { conscription: "limited", economy: "partial" },
+        spirits: [{ id: "jap_budget_feud", name: "Army-Navy Budget Feud", modifiers: { civOutput: -0.3, milBuild: -0.7 }, until: 19400101, text: "The services fight over every yen of steel; arms works are planned twice and built once." }],
         ai: { prefer: ["doc_plan", "air_support", "concentrated_1"], rearm: 1937 } },
       FRA: { name: "France", popGrowth: 0.001, laws: { conscription: "limited" },
+        spirits: [{ id: "fra_inefficient_economy", name: "Inefficient Economy", modifiers: { civOutput: -0.3, civBuild: -0.8, milBuild: -0.2 }, until: 19400101, text: "Strikes, the forty-hour week and a falling franc slow every new works." }],
         ai: { prefer: ["doc_plan", "air_superiority", "dispersed_1"], rearm: 1938 } },
-      ENG: { name: "United Kingdom", popGrowth: 0.004, ai: { prefer: ["doc_fire", "air_strategic", "dispersed_1"], rearm: 1938 } },
+      ENG: { name: "United Kingdom", popGrowth: 0.004, spirits: [{ id: "eng_ten_year_rule", name: "Ten Year Rule Hangover", modifiers: { civOutput: -0.4, milBuild: -0.3 }, until: 19390901, text: "Treasury control and years of assuming no great war keep rearmament slow." }],
+        ai: { prefer: ["doc_fire", "air_strategic", "dispersed_1"], rearm: 1938 } },
       USA: { name: "United States", popGrowth: 0.007, laws: { trade: "free" },
-        spirits: [{ id: "great_depression", name: "Great Depression", modifiers: { civOutput: -0.3, civBuild: -0.3, stability: -0.1 }, text: "A quarter of the country is out of work and new plants are hard to finance." }],
+        spirits: [{ id: "great_depression", name: "Great Depression", modifiers: { civOutput: -0.55, civBuild: -0.4, milBuild: -0.5, stability: -0.1 }, until: 19400601, text: "A quarter of the country is out of work and new plants are hard to finance." }],
         ai: { prefer: ["doc_fire", "air_strategic", "dispersed_1"], rearm: 1940 } },
     },
   };
