@@ -1328,7 +1328,14 @@
       return c.hops.get(key).get(i) ?? 9;
     }
     // whose home a state is: its core nation, or the beaten nation's own
-    const coreNation = (c, s) => (s.core >= 0 ? s.core : c.loser);
+    // (land the beaten nation took during the war - France's north after the armistice - is still its first owner's)
+    const coreNation = (c, s) => {
+      if (s.core >= 0) return s.core;
+      const first = originalOwners[s.index - 1];
+      return first >= 0 && first !== c.loser && nations[first] ? first : c.loser;
+    };
+    // a democracy does not annex other peoples' homes: it frees them (or leaves them alone)
+    const democraticVictor = v => nations[v]?.ideology === "democratic";
     const isMajor = id => !!nations[id] && MAJOR_TAGS.has(nations[id].tag);
     // a demand's price before the conference's own surcharges (HOI4's static modifiers, simplified)
     function peaceCost(c, v, i, type) {
@@ -1354,6 +1361,7 @@
     function peaceWant(c, v, i) {
       const s = stateList[i - 1], core = coreNation(c, s);
       if (core === v) return 4;
+      if (democraticVictor(v) && core !== c.loser) return peaceCost(c, v, i, "liberate") !== null ? 2.5 : 0;
       if (claims.get(v)?.has(i)) return 3;
       if (core !== c.loser && canSponsor(v, core)) return 2.5;
       if (army && army.ctrlOf(i) === v) return 2;
@@ -1362,7 +1370,7 @@
     }
     function peacePrefer(c, v, i) {
       const s = stateList[i - 1], core = coreNation(c, s);
-      if (core !== c.loser && core !== v && canSponsor(v, core)) return "liberate";
+      if (core !== c.loser && core !== v && (canSponsor(v, core) || democraticVictor(v))) return "liberate";
       if (core === c.loser && isMajor(v) && !claims.get(v)?.has(i) &&
           (isMajor(c.loser) || nations[c.loser].ideology !== nations[v].ideology) && peaceHops(c, v, i, true) >= 2)
         return "puppet";
