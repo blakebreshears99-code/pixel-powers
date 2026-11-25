@@ -4,7 +4,8 @@
   // local/drafts/construction.js
   // Plain JS, no imports. Construction queue for "Pixel Powers".
 
-  const COST = { civ: 10800, mil: 7200, infra: 3000, dock: 5400 };
+  const COST = { civ: 10800, mil: 7200, infra: 3000, dock: 5400, fort: 1500, coastalFort: 1800 };
+  const MAX_LEVEL = { infra: 5, fort: 10, coastalFort: 10 };
   const FACTORY_POINTS = 5;
   const MAX_FACTORIES_PER_PROJECT = 15;
 
@@ -69,7 +70,7 @@
     return { add, remove, moveUp, list, dailyTick, load, size, count };
   }
 
-  const api = { createQueue, COST };
+  const api = { createQueue, COST, MAX_LEVEL };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PPConstruction = api;
 })(typeof window !== "undefined" ? window : globalThis);

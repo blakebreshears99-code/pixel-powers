@@ -19,6 +19,33 @@
     politicalPower: 50,
     defaultLaws: { conscription: "volunteer", economy: "civilian", trade: "export" },
     researched: [], // techs every nation starts with (filled in when research lands)
+    // State names for both map editions. The named lines cover the frontier and its immediate approaches.
+    fortifications: {
+      FRA: { fort: {
+        "Alsace-Lorraine": 8, Moselle: 8, "Bas-Rhin": 8, "Haute-Rhin": 8,
+        "Meurthe-et-Moselle": 3, "Territoire de Belfort": 4, "Franche-Comte": 2, Doubs: 2, Ain: 1, Jura: 1,
+        Savoy: 4, Savoie: 4, "Haute-Savoie": 3, "Hautes-Alpes": 3, "Alpes-Maritimes": 3, "Alpes-de-Haute-Provence": 2, Rhone: 1,
+        Champagne: 2, "Nord-Pas-de-Calais": 2, Picardy: 1, Nord: 2, "Pas-de-Calais": 1, Ardennes: 1, Aisne: 1, Meuse: 1,
+      } },
+      GER: { fort: {
+        Moselland: 5, Baden: 5, Rhineland: 5, "Weser-Ems": 4, Westfalen: 4,
+        "Rheinland-Pfalz": 5, Saarland: 5, "Baden-Württemberg": 5, "Nordrhein-Westfalen": 4, Niedersachsen: 4,
+      } },
+      CZE: { fort: {
+        Sudetenland: 6, "Eastern Sudetenland": 6, Bohemia: 4, Moravia: 4, "Southern Slovakia": 4,
+        Ústecký: 6, Liberecký: 6, Karlovarský: 5, Plzeňský: 5, Jihočeský: 4, Královéhradecký: 5,
+        Olomoucký: 5, Pardubický: 4, Moravskoslezský: 6, Jihomoravský: 4, Bratislavský: 4, Trnavský: 4, Vysočina: 4,
+      } },
+      FIN: { fort: { Karjala: 5, "South Karelia": 5, "North Karelia": 2, Kymenlaakso: 3 } },
+      GRE: { fort: { "Central Macedonia": 4, Thrace: 3, "Kentriki Makedonia": 4, "Anatoliki Makedonia kai Thraki": 4 } },
+      ENG: { coastalFort: {
+        Gibraltar: 5, Malta: 4, Singapore: 4, "Central Singapore": 4, Kent: 3, Portsmouth: 3, Plymouth: 3, Devon: 3,
+      } },
+      SPR: { coastalFort: { Gibraltar: 5 } },
+      USA: { coastalFort: { Hawaii: 4, Honolulu: 4 } },
+      JAP: { coastalFort: { Kanto: 4, Tokyo: 4, Kanagawa: 4, Nagasaki: 3, Hiroshima: 3, Kansai: 2, Hyōgo: 2 } },
+      SOV: { coastalFort: { Sevastopol: 4, Crimea: 3 } },
+    },
     // Canonical tags for untagged maps where the country's first three letters differ.
     tags: { "British Raj": "RAJ", Chile: "CHL", China: "CHI", Ethiopia: "ETH", Manchukuo: "MAN",
       Netherlands: "HOL", Spain: "SPR", "South Africa": "SAF", "New Zealand": "NZL", "Dominican Rep.": "DOM" },

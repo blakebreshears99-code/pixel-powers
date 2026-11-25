@@ -703,8 +703,7 @@
       const rollA = 0.85 + rng() * 0.3, rollD = 0.85 + rng() * 0.3;
       const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, flanks) * sea * terrainOf(i)[1] * riverAt(att, i) * (weather ? weather.attack(i) : 1) * rollA;
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1) * rollD;
-      const covered = D.def / (1 + 0.4 * flanks);
-      let hitsOnD = 0.1 * Math.min(atkA, covered) + 0.4 * Math.max(0, atkA - covered);
+      let hitsOnD = defendedHits(atkA, D.def, att, i, flanks);
       let hitsOnA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
       // the air war above: the side holding the sky fights better, dive bombers add hits (anti-air blunts them)
       const sky = air && air.battle(i, att[0].owner, def[0].owner, def.reduce((a, d) => a + stats(d).air, 0), att.reduce((a, d) => a + stats(d).air, 0));
@@ -725,6 +724,15 @@
     }
     const sumOrg = list => list.reduce((a, d) => a + d.org / (stats(d).maxOrg || 1), 0);
     const assaultPower = (a, d, flanks) => 1.2 + 0.5 * flanks + (a.armour > d.pierce ? 0.65 : 0);
+    function fortLevel(p, landing) {
+      return states[stOf(p) - 1]?.[landing ? "coastalFort" : "fort"] || 0;
+    }
+    function defendedHits(attack, defense, attackers, p, flanks) {
+      const landing = G && attackers.every(d => !G.adj[d.prov].includes(p));
+      const multiplier = 1 + (landing ? 0.25 : 0.15) * Math.max(0, fortLevel(p, landing) - flanks);
+      const covered = defense / (1 + 0.4 * flanks);
+      return (0.1 * Math.min(attack, covered) + 0.4 * Math.max(0, attack - covered)) / multiplier;
+    }
     // attacking over a river: -20% (a great river -40%), unless some attackers come from a dry side
     function riverAt(att, i) {
       if (!G || !G.river) return 1;
@@ -984,8 +992,8 @@
       const sea = att.every(d => !G || !G.adj[d.prov].includes(j)) ? 0.5 : 1;
       const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, Math.max(0, approaches(att) - 1)) * sea * terrainOf(j)[1] * riverAt(att, j) * (weather ? weather.attack(j) : 1);
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1);
-      const covered = D.def / (1 + 0.4 * Math.max(0, approaches(att) - 1));
-      const onD = 0.1 * Math.min(atkA, covered) + 0.4 * Math.max(0, atkA - covered), onA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
+      const onD = defendedHits(atkA, D.def, att, j, Math.max(0, approaches(att) - 1));
+      const onA = 0.1 * Math.min(atkD, A.bt) + 0.4 * Math.max(0, atkD - A.bt);
       // in organisation per division-width terms: how fast each side breaks
       const orgD = def.reduce((a, d) => a + d.org, 0) || 1, orgA = att.reduce((a, d) => a + d.org, 0) || 1;
       return (onD / orgD) / ((onA / orgA) || 0.001);
@@ -1059,7 +1067,8 @@
         const planned = foeNb.some(j => targets.has(ctrl[j]));
         if (foeNb.length) {
           const pressure = Math.min(...foeNb.map(j => foesAt(j).length));
-          const opportunity = Math.max(...foeNb.map(j => (1 + Math.min(1, vpOf(j) / 12)) / (1 + Math.abs(foesAt(j).length - 1))));
+          const opportunity = Math.max(...foeNb.map(j => (1 + Math.min(1, vpOf(j) / 12)) /
+            (1 + Math.abs(foesAt(j).length - 1) + 0.3 * fortLevel(j, isSea(i, j)))));
           fronts.push({ i, foeNb, threat: (threat + 20) * (own ? 1 : 0.5) * (planned ? 1.5 : 1),
             opportunity: opportunity + Math.min(threat / 300, 1) + (home ? 2 : 0), capacity: 5 + Math.min(3, pressure), quota: 0, has: 0, planned, home });
         }
@@ -1155,7 +1164,8 @@
         const danger = G.adj[j].some(k => enemies(nId, ctrl[k]) && foesAt(k).length);
         const closesPocket = G.adj[j].some(k => enemies(nId, ctrl[k]) && foesAt(k).length && !G.coast?.[k] &&
           neighbours(k).every(p => p === j || !friendly(ctrl[k], p)));
-        const minimum = danger && support < 2 ? 2 : 1;
+        const fort = fortLevel(j, units.every(d => !G.adj[d.prov].includes(j)));
+        const minimum = Math.max(danger && support < 2 ? 2 : 1, 1 + Math.ceil(fort / 3) - support);
         if (units.length < minimum) continue;
         const engaged = (battles.get(j)?.attackers || []).map(byId).filter(d => d && enemies(d.owner, ctrl[j]) && !enemies(nId, d.owner));
         const defenders = def.length ? frontline(def) : null;
@@ -1167,7 +1177,7 @@
         const needed = a.planned || ownerOfProv(j) === nId ? boldness * 0.85 : boldness;
         const advantage = ratio(units);
         if (advantage >= needed) options.push({ ...a, ratio, needed, minimum, defenders, support,
-          score: Math.min(4, advantage) + Math.min(2, vpOf(j) / 12) + Math.min(1, support / 4) + (closesPocket ? 1.5 : 0) });
+          score: Math.min(4, advantage) + Math.min(2, vpOf(j) / 12) + Math.min(1, support / 4) + (closesPocket ? 1.5 : 0) - fort * 0.15 });
       }
       options.sort((a, b) => b.score - a.score || a.j - b.j);
       for (const a of options) {
@@ -1209,7 +1219,7 @@
           if (distance > 1000 || labels[p] === labels[base]) continue;
           const defenders = enemyDivsIn(nId, p).length;
           const inland = G.adj[p].filter(q => enemies(nId, ctrl[q])).length;
-          const score = 8 + Math.min(15, vpOf(p)) / 2 + Math.min(4, inland) - distance / 125 - defenders * 3;
+          const score = 8 + Math.min(15, vpOf(p)) / 2 + Math.min(4, inland) - distance / 125 - defenders * 3 - fortLevel(p, true) * 1.2;
           if (score > high && navy.seaLane(nId, base, p) && navy.seaPath(escort.region, r)) {
             best = { base, target: p, region: r, started: today }; high = score;
           }

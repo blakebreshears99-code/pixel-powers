@@ -155,6 +155,10 @@
     const stateList = states.map((st, i) => {
       const owner = byKey.get(st.owner);
       const out = { ...st, index: i + 1, owner: owner ? owner.id : -1 };
+      const coastal = pgraph?.provsOf?.[i + 1]?.some(p => pgraph.coast?.[p]) ?? graph?.coast?.[i + 1];
+      const forts = start.fortifications?.[owner?.tag];
+      out.fort = Math.max(0, Math.min(10, Math.floor(st.fort ?? forts?.fort?.[st.name] ?? 0)));
+      out.coastalFort = coastal ? Math.max(0, Math.min(10, Math.floor(st.coastalFort ?? forts?.coastalFort?.[st.name] ?? 0))) : 0;
       if (owner) owner.states.push(out);
       return out;
     });
@@ -400,7 +404,7 @@
     const slotsOf = s => (s.category in SLOTS ? SLOTS[s.category] : 4) + (s.extraSlots || 0);
     // factories and dockyards share a state's building slots
     const slotsUsed = s => s.civ + s.mil + (s.dock || 0) + queued(s, "civ") + queued(s, "mil") + queued(s, "dock");
-    const coastalState = s => !!(graph && graph.coast && graph.coast[s.index]);
+    const coastalState = s => pgraph?.provsOf?.[s.index]?.some(p => pgraph.coast?.[p]) ?? !!graph?.coast?.[s.index];
     const queued = (s, type) => s.owner < 0 ? 0 : econ[s.owner].construction.count(s.index, type);
     // civil factories free for construction: minus consumer goods (economy law), plus research bonuses
     function constructionFactories(id) {
@@ -417,7 +421,12 @@
     function canBuild(type, index, who = game.player.id) {
       const s = stateList[index - 1];
       if (!s || s.owner !== who) return "Not your territory";
-      if (type === "infra") return s.infra + queued(s, "infra") >= MAX_INFRA ? "Infrastructure is at maximum" : null;
+      const max = Object.hasOwn(Construction.MAX_LEVEL, type) ? Construction.MAX_LEVEL[type] : 0;
+      if (max) {
+        if (type === "coastalFort" && !coastalState(s)) return "Coastal forts need a coast";
+        if (type !== "infra" && army && army.ctrlOf(index) !== who) return "Forts need territory you control";
+        return (s[type] || 0) + queued(s, type) >= max ? (type === "infra" ? "Infrastructure is at maximum" : "Maximum level reached") : null;
+      }
       if (type !== "civ" && type !== "mil" && type !== "dock") return "Unknown building";
       if (type === "dock" && !coastalState(s)) return "Dockyards need a coast";
       return slotsUsed(s) >= slotsOf(s) ? "No free building slots" : null;
@@ -435,7 +444,9 @@
       for (const d of done) {
         const s = stateList[d.stateId - 1];
         if (!s || s.owner !== who) continue;
-        if (d.type === "infra") s.infra = Math.min(MAX_INFRA, (s.infra || 0) + 1); else s[d.type] = (s[d.type] || 0) + 1;
+        const max = Construction.MAX_LEVEL[d.type] || Infinity;
+        if ((d.type === "fort" || d.type === "coastalFort") && army && army.ctrlOf(s.index) !== who) continue;
+        s[d.type] = Math.min(max, (s[d.type] || 0) + 1);
         if (who === game.player.id) for (const fn of builtHooks) fn(d, s);
       }
     }
@@ -1384,7 +1395,7 @@
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
-          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0]), shared: shared ? 1 : 0,
+          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0, s.fort, s.coastalFort]), shared: shared ? 1 : 0,
           construction: econ[game.player.id].construction.list(),
           researched: [...econ[game.player.id].researched],
           researching: econ[game.player.id].research.active(),
@@ -1449,7 +1460,16 @@
       });
       // a save from before factories were shared out holds only what was built in play: add it to the shares
       const add = shared && !save.shared;
-      save.states.forEach(([c, m, inf, extra, pop, core, dock], i) => { const st = stateList[i]; if (!st) return; st.civ = add ? st.civ + c : c; st.mil = add ? st.mil + m : m; st.infra = add ? Math.max(st.infra, inf) : inf; if (extra) st.extraSlots = extra; if (pop && !add) st.manpower = pop; if (core >= 0) st.core = core; if (dock !== undefined) st.dock = dock; });
+      save.states.forEach(([c, m, inf, extra, pop, core, dock, fort, coastalFort], i) => {
+        const st = stateList[i]; if (!st) return;
+        st.civ = add ? st.civ + c : c; st.mil = add ? st.mil + m : m; st.infra = add ? Math.max(st.infra, inf) : inf;
+        if (extra) st.extraSlots = extra;
+        if (pop && !add) st.manpower = pop;
+        if (core >= 0) st.core = core;
+        if (dock !== undefined) st.dock = dock;
+        if (fort !== undefined) st.fort = fort;
+        if (coastalFort !== undefined) st.coastalFort = coastalFort;
+      });
       const restore = (who, researched, active) => {
         const e = econ[who];
         e.researched = new Set(researched);

@@ -310,6 +310,9 @@
     if (occ !== s.owner && occ >= 0) $("sp-occ").textContent = "Occupied by " + game.nations[occ].name;
     const used = s.civ + s.mil, slots = game.slotsOf(s);
     $("sp-slots").textContent = used + " / " + slots;
+    const forts = [s.fort && "Land " + s.fort, s.coastalFort && "Coastal " + s.coastalFort].filter(Boolean);
+    $("sp-forts").textContent = forts.join(" · ");
+    $("sp-forts-label").hidden = $("sp-forts").hidden = !forts.length;
   }
   // ---------- research: a laboratory notebook ----------
   const researching = () => !$("c-research").hidden;
@@ -1010,14 +1013,16 @@
   }
 
   // ---------- construction queue ----------
-  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads", dock: "Dockyard" };
+  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads", dock: "Dockyard", fort: "Land fort", coastalFort: "Coastal fort" };
+  const BUILD_ICONS = { dock: "f-anchor", fort: "f-fort", coastalFort: "f-shield" };
   // ---------- construction tab: pick a building, click a state; states coloured by how full they are ----------
   let buildType = "civ";
   const building = () => !$("c-build").hidden;
   // light green (empty) -> blue (full), HOI4-style
   const ramp = f => { f = Math.max(0, Math.min(1, f)); return [Math.round(140 - 90 * f), Math.round(225 - 115 * f), Math.round(110 + 100 * f), 190]; };
   function fullness(s) {
-    if (buildType === "infra") return (s.infra + game.queued(s, "infra")) / 5;
+    const max = window.PPConstruction.MAX_LEVEL[buildType];
+    if (max) return ((s[buildType] || 0) + game.queued(s, buildType)) / max;
     const slots = game.slotsOf(s);
     if (buildType === "dock" && !game.coastalState(s)) return 1; // inland: no dockyards
     return slots ? (s.civ + s.mil + (s.dock || 0) + game.queued(s, "civ") + game.queued(s, "mil") + game.queued(s, "dock")) / slots : 1;
@@ -1030,7 +1035,10 @@
   function paintBuildMap() {
     if (!game || !building()) { if (mapMode !== "supply" && mapMode !== "resistance") map.setStateOverlay(null); return; } // those map modes keep their colours
     const colours = new Map();
-    for (const s of game.player.states) colours.set(s.index, ramp(fullness(s)));
+    for (const s of game.player.states) {
+      if (buildType === "coastalFort" && !game.coastalState(s)) continue;
+      colours.set(s.index, ramp(fullness(s)));
+    }
     map.setStateOverlay(colours);
   }
   function setBuildTab(open) {
@@ -1047,10 +1055,10 @@
   document.querySelectorAll("#c-build [data-build]").forEach(b => b.addEventListener("click", () => {
     buildType = b.dataset.build;
     document.querySelectorAll("#c-build [data-build]").forEach(x => x.setAttribute("aria-checked", String(x === b)));
-    const infra = buildType === "infra";
-    $("cb-key").textContent = infra ? "Rail & roads level" : "State factory slots used";
-    $("cb-lo").textContent = infra ? "0" : "Room to build";
-    $("cb-hi").textContent = infra ? "5" : "Full";
+    const max = window.PPConstruction.MAX_LEVEL[buildType];
+    $("cb-key").textContent = max ? NAMES[buildType] + " level" : "State factory slots used";
+    $("cb-lo").textContent = max ? "0" : "Room to build";
+    $("cb-hi").textContent = max || "Full";
     paintBuildMap();
   }));
   function buildAt(index) {
@@ -1092,9 +1100,10 @@
       const li = document.createElement("li");
       li.className = "cq-item " + p.type; li.dataset.id = p.id;
       const days = share ? Math.ceil((cost - p.progress) / (share * 5 * (game.buildSpeed(game.player.id)[p.type] || 1))) : null;
-      li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-' + p.type + '"/></svg>'
+      li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#' + (BUILD_ICONS[p.type] || "i-" + p.type) + '"/></svg>'
         + '<span class="cq-what"></span><span class="cq-days"></span><i class="cq-bar"><b style="width:' + Math.floor(100 * p.progress / cost) + '%"></b></i>';
-      li.querySelector(".cq-what").textContent = s ? s.name : "?"; // the icon says what; the room goes to where
+      const fort = p.type === "fort" || p.type === "coastalFort";
+      li.querySelector(".cq-what").textContent = (fort ? NAMES[p.type] + " · " : "") + (s ? s.name : "?");
       li.title = NAMES[p.type] + " \u2014 " + (s ? s.name : "?") + (share ? " (" + share + " civ \u00b7 " + days + "d)" : " (waiting: every civil works is on an earlier order)");
       li.querySelector(".ic").setAttribute("aria-label", NAMES[p.type]); li.querySelector(".ic").removeAttribute("aria-hidden");
       li.querySelector(".cq-days").textContent = share ? share + " civ \u00b7 " + days + "d" : "waiting";

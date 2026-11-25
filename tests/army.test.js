@@ -94,6 +94,37 @@ assert.ok(!A.order(r.division, 2).ok, "a division in training can't move");
 }
 
 // ---- movement: own land yes, neutral land no ----
+{
+  const game = make(), army = game.army;
+  const attacker = army.divisions.find(d => d.owner === 1), defender = army.divisions.find(d => d.owner === 0);
+  army.place(attacker, 2);
+  army.place(defender, 1);
+  const open = army.estimate([attacker], [defender], 1);
+  game.states[0].fort = 8;
+  assert.ok(Math.abs(army.estimate([attacker], [defender], 1) * 2.2 - open) < 1e-9, "land forts add 15% defence per level");
+  const marine = army.divisions.find(d => d.owner === 2);
+  army.place(marine, 6);
+  const beach = army.estimate([marine], [defender], 1);
+  game.states[0].fort = 0;
+  assert.strictEqual(army.estimate([marine], [defender], 1), beach, "the land fort does not cover an amphibious approach");
+  game.states[0].coastalFort = 2;
+  assert.ok(Math.abs(army.estimate([marine], [defender], 1) * 1.5 - beach) < 1e-9, "coastal forts cover the landing");
+  assert.strictEqual(army.estimate([attacker], [defender], 1), open, "the coastal fort does not cover a land approach");
+
+  game.states[0].fort = 9;
+  assert.ok(game.build("fort", 1).ok);
+  assert.ok(!game.build("fort", 1).ok, "pending levels count against the limit");
+  assert.ok(!game.build("coastalFort", 2).ok, "coastal forts cannot be queued inland");
+  assert.ok(game.build("coastalFort", 1).ok);
+  const restored = loadGame(game.serialize(), { map, states, graph, starts: { "1936": { ...START, oob } } }).game;
+  assert.deepStrictEqual(restored.construction.list().map(p => p.type), ["fort", "coastalFort"]);
+  assert.strictEqual(restored.states[0].fort, 9);
+  assert.strictEqual(restored.states[0].coastalFort, 2);
+  restored.clock.advanceHours(250 * 24);
+  assert.strictEqual(restored.states[0].fort, 10);
+  assert.strictEqual(restored.states[0].coastalFort, 3);
+}
+
 const mover = ger.find(d => d.prov === 1);
 assert.ok(A.order(mover, 2).ok);
 assert.ok(!A.order(ger[1], 3).ok, "Poland is neutral: no way in");
