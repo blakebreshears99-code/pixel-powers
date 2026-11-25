@@ -458,5 +458,97 @@ module.exports = {
       actions: [{ type: "faction_create", name: "Black Sea Labour Union" }],
       text: "The congress establishes an independent bloc for workers' governments around the Black Sea.",
     },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "tur_marshall_aid", name: "Truman Doctrine Aid", days: 70, x: 1, y: 10, branch: "economy",
+      icon: "f-bank", requiresAny: ["tur_economy_wartime_plan","tur_west_coast_tinplate","tur_anchorage_program","tur_village_training"], year: 1946,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "Washington extends its Truman Doctrine to Anatolia, and American loans and equipment arrive in the ports of Izmir and Trabzon, steadying a treasury that had been bled dry by the war.",
+    },
+    {
+      id: "tur_investment_reform", name: "Investment Reforms", days: 70, x: 1, y: 11, branch: "economy",
+      icon: "f-gears", requires: ["tur_marshall_aid"], year: 1947,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The new government opens its banks to American capital, and foreign engineers begin surveying the copper and oil regions of the east, promising a decade of steady investment.",
+    },
+    {
+      id: "tur_five_year_industrial_plan", name: "Five-Year Industrial Plan", days: 70, x: 1, y: 12, branch: "economy",
+      icon: "f-factory", requires: ["tur_investment_reform"], year: 1948,
+      modifiers: {"civOutput":0.02,"milOutput":0.01},
+      text: "The planners lay out a five-year programme for steel, cement and railways, and the new factories of the west begin to hum, cutting the country's dependence on foreign imports.",
+    },
+    {
+      id: "tur_export_earnings", name: "Export Earnings", days: 70, x: 1, y: 13, branch: "economy",
+      icon: "f-coin", requires: ["tur_five_year_industrial_plan"], year: 1949,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The new ports and rail spurs move copper, oil and grain to world markets, and the state treasury fills with foreign currency, freeing the treasury to fund new programmes.",
+    },
+    {
+      id: "tur_army_modernization", name: "Army Modernization", days: 70, x: 5, y: 10, branch: "army",
+      icon: "f-soldier", requiresAny: ["tur_last_stand","tur_general_staff","tur_annihilation_regiment","tur_field_groups"], year: 1946,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "American arms and training teams arrive in Ankara, and the army is equipped with modern rifles, jeeps and radio sets, replacing the war-worn weapons of the republic's early years.",
+    },
+    {
+      id: "tur_korean_division", name: "Korean Division", days: 70, x: 5, y: 11, branch: "army",
+      icon: "f-soldier", requires: ["tur_army_modernization"], year: 1947,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The republic commits one of its best divisions to the United Nations force in Korea, and the soldiers of Turkey fight in the far north, earning a place at the table of the great powers.",
+    },
+    {
+      id: "tur_greece_defence_pact", name: "Greece Defence Pact", days: 70, x: 5, y: 12, branch: "army",
+      icon: "f-flag", requires: ["tur_korean_division"], year: 1948,
+      modifiers: {"milBuild":0.01,"stability":0.01},
+      text: "Ankara and Athens sign a mutual defence treaty, and the two small armies, which have guarded the same straits for a generation, agree to stand together against any threat to the eastern Mediterranean.",
+    },
+    {
+      id: "tur_multi_party_transition", name: "Multi-Party Transition", days: 70, x: 17, y: 10, branch: "political",
+      icon: "f-ballot", requiresAny: ["tur_renewed_constitution","tur_general_mobilization","tur_wartime_cabinet","tur_defend_straits_neutrality"], year: 1946,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "The single-party era ends, and the first multi-party elections are held in 1946, opening a new era in which rival parties, from the left to the right, compete for the country's future.",
+    },
+    {
+      id: "tur_election_1950", name: "Election of 1950", days: 70, x: 17, y: 11, branch: "political",
+      icon: "f-ballot", requires: ["tur_multi_party_transition"], year: 1948,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The opposition parties, led by Demirel's Democratic Party, win a landslide in 1950, and a new government takes office, promising to curb the power of the old party machine and open up the economy.",
+    },
+    {
+      id: "tur_nato_admission", name: "NATO Admission", days: 70, x: 17, y: 12, branch: "diplomacy",
+      icon: "f-flag", requires: ["tur_election_1950"], year: 1949,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "Ankara signs the North Atlantic Treaty, and Turkey becomes a founding member of the western alliance, bringing the straits, the Aegean and the eastern flank under the umbrella of collective defence.",
+    },
+    {
+      id: "tur_black_sea_fleet", name: "Black Sea Fleet", days: 70, x: 9, y: 10, branch: "navy",
+      icon: "f-ship", requiresAny: ["tur_black_sea_patrol","tur_straits_command","tur_coastal_patrols","tur_sea_dispatch"], year: 1946,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The naval yards at Istanbul and Trabzon rebuild a modern patrol fleet for the Black Sea, and the strait commands, which guarded the Dardanelles through the war, again control the waters between the Bosphorus and the Caucasus.",
+    },
+    {
+      id: "tur_mediterranean_trader", name: "Mediterranean Trade Line", days: 70, x: 9, y: 11, branch: "navy",
+      icon: "f-ship", requires: ["tur_black_sea_fleet"], year: 1947,
+      modifiers: {"milBuild":0.01,"civOutput":0.01},
+      text: "The merchant fleet takes up its regular service on the Mediterranean, and the ships of the republic, which had been idle for so long, again carry grain, olive oil and textiles to the ports of Europe and the Levant.",
+    },
+    {
+      id: "tur_air_force_rebuild", name: "Air Force Rebuild", days: 70, x: 13, y: 10, branch: "air",
+      icon: "f-plane", requiresAny: ["tur_capital_airshield","tur_reserve_air_force","tur_fighter_replacement","tur_home_fighter_control"], year: 1946,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The air force rebuilds its squadrons with American trainers and fighters, and the new pilots take to the skies to guard the republic's skies against any attack from the air.",
+    },
+    {
+      id: "tur_jet_program", name: "Jet Training Program", days: 70, x: 13, y: 11, branch: "air",
+      icon: "f-rocket", requires: ["tur_air_force_rebuild"], year: 1948,
+      modifiers: {"milBuild":0.01,"researchSpeed":0.02},
+      text: "The air force sends its best pilots to the United States to learn to fly jets, and the first jet aircraft arrive in Turkey, bringing the republic's air force into the age of supersonic flight.",
+    },
+    {
+      id: "tur_airbase_network", name: "Airbase Network", days: 70, x: 13, y: 12, branch: "air",
+      icon: "f-plane", requires: ["tur_jet_program"], year: 1949,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The republic spreads a network of airfields across the Anatolian plateau and the Aegean islands, so that the new jets can be positioned anywhere in the country within the hour, and the coasts are covered from the straits to the Mediterranean.",
+    },
   ],
 };

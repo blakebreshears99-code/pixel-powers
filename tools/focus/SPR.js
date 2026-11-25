@@ -410,5 +410,97 @@ module.exports = {
       actions: [{ type: "faction_create", name: "Peninsula Defence Accord" }, { type: "guarantee", target: "POR" }],
       text: "Madrid charters a regional defence pact and offers Portugal a guarantee.",
     },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "spr_autarky", name: "Autarky", days: 70, x: 1, y: 10, branch: "economy",
+      icon: "f-gears", requiresAny: ["spr_postwar_economy","spr_factory_recovery","spr_reconstruction_works","spr_iberian_neutrality"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "With the ports closed and the old trade routes broken, the regime turns inward, urging every factory to produce for the home market and the army, and Spain begins its long experiment in self-sufficiency.",
+    },
+    {
+      id: "spr_import_substitution", name: "Import Substitution", days: 70, x: 1, y: 11, branch: "economy",
+      icon: "f-factory", requires: ["spr_autarky"], year: 1947,
+      modifiers: {"civOutput":0.02},
+      text: "Domestic industry is pushed to replace foreign goods, from shoes to machinery, and the workshops of Catalonia and Basque Country begin to supply the army with what used to arrive on foreign ships.",
+    },
+    {
+      id: "spr_steel_and_cement", name: "Steel and Cement", days: 70, x: 1, y: 12, branch: "economy",
+      icon: "f-factory", requires: ["spr_import_substitution"], year: 1948,
+      modifiers: {"civOutput":0.01,"milOutput":0.01},
+      text: "New blast furnaces and cement plants rise in the asturian hills, and the foundations are laid for a country that can build its own roads, ports and bunkers without waiting on foreign engineers.",
+    },
+    {
+      id: "spr_postwar_isolation", name: "Post-War Isolation", days: 70, x: 17, y: 10, branch: "diplomacy",
+      icon: "f-flag", requiresAny: ["spr_return_neutrality","spr_strict_neutrality","spr_hendaye_meeting","spr_iberian_neutrality"], year: 1946,
+      modifiers: {"stability":0.02},
+      text: "The world still treats Spain as an enemy state, and the regime accepts the isolation, building its identity around the closed borders and the old Catholic and royal order that the war had broken.",
+    },
+    {
+      id: "spr_pact_of_madrid", name: "Pact of Madrid", days: 70, x: 17, y: 11, branch: "diplomacy",
+      icon: "f-flag", requires: ["spr_postwar_isolation"], year: 1948,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "In 1953 the president meets the president of the United States in Madrid, and the great power takes Spain's hand, opening the door to American loans, weapons and a seat at the table of the West.",
+    },
+    {
+      id: "spr_concordat", name: "The Concordat", days: 70, x: 17, y: 12, branch: "diplomacy",
+      icon: "f-flag", requires: ["spr_pact_of_madrid"], year: 1949,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The Concordat settles the terms of the new alliance, American arms and engineers take up residence in the peninsular bases, and Spain's isolated decades finally come to an end.",
+    },
+    {
+      id: "spr_army_reform", name: "Army Reform", days: 70, x: 5, y: 10, branch: "army",
+      icon: "f-soldier", requiresAny: ["spr_last_defense","spr_home_defense","spr_blue_division","spr_iberian_neutrality"], year: 1946,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "The officer corps is reformed and the barracks put in order, and the army, which had guarded the borders for a generation, begins to train for the modern war of the atomic age.",
+    },
+    {
+      id: "spr_modern_army", name: "Modern Army", days: 70, x: 5, y: 11, branch: "army",
+      icon: "f-soldier", requires: ["spr_army_reform"], year: 1947,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "New rifles, jeeps and artillery roll into the depots of Madrid and Seville, and the army becomes the modern force that the Concordat will rely on for the bases on the peninsula.",
+    },
+    {
+      id: "spr_coastal_fleet", name: "Coastal Guard", days: 70, x: 9, y: 10, branch: "navy",
+      icon: "f-ship", requiresAny: ["spr_neutral_shipping","spr_mediterranean_patrol","spr_wolfram_shipping","spr_iberian_neutrality"], year: 1946,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The patrol fleet that guarded the Mediterranean through the war is refit, and the ships of the coast again watch the ports of the peninsula against any threat from the sea.",
+    },
+    {
+      id: "spr_mediterranean_escort", name: "Mediterranean Escort", days: 70, x: 9, y: 11, branch: "navy",
+      icon: "f-ship", requires: ["spr_coastal_fleet"], year: 1947,
+      modifiers: {"milBuild":0.01,"civOutput":0.01},
+      text: "The escort group takes up its stations in the strait and the bay of Algeciras, and the merchant ships that carried wolfram and oil again sail under the protection of their own fleet.",
+    },
+    {
+      id: "spr_anti_air_defence", name: "Anti-Air Defence", days: 70, x: 13, y: 10, branch: "air",
+      icon: "f-plane", requiresAny: ["spr_sky_neutrality","spr_rescue_flight","spr_anti_air_network","spr_iberian_neutrality"], year: 1946,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The radar stations and anti-air batteries that guarded the sky during the war are extended to the new bases, and the peninsula becomes a fortress against the jets of the coming decade.",
+    },
+    {
+      id: "spr_jet_escort", name: "Jet Escort", days: 70, x: 13, y: 11, branch: "air",
+      icon: "f-rocket", requires: ["spr_anti_air_defence"], year: 1948,
+      modifiers: {"milBuild":0.01,"researchSpeed":0.02},
+      text: "The first jets arrive in the republic's squadrons, and the pilots who flew the old fighters in the war now fly the new aircraft over the coasts of the peninsula.",
+    },
+    {
+      id: "spr_republican_economy", name: "Republican Economy", days: 70, x: 23, y: 10, branch: "economy",
+      icon: "f-gears", requiresAny: ["spr_iberian_defence_compact","spr_return_neutrality","spr_postwar_economy","spr_iberian_neutrality"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The republic that was driven from power in the north begins again in the provinces, pooling the resources of the communes and building an economy that belongs to the workers and the land.",
+    },
+    {
+      id: "spr_republican_cooperation", name: "Cooperation with London", days: 70, x: 23, y: 11, branch: "diplomacy",
+      icon: "f-flag", requires: ["spr_republican_economy"], year: 1947,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The republic extends its hand to the western powers, and with their help the republic opens its ports and markets, preparing the way for a Europe that is free and independent.",
+    },
+    {
+      id: "spr_republican_militia", name: "Republican Militia", days: 70, x: 23, y: 12, branch: "army",
+      icon: "f-soldier", requires: ["spr_republican_economy"], year: 1948,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The militias of the revolution are trained as a regular army, and the republic builds its own forces to defend the borders of a free Spain.",
+    },
   ],
 };
