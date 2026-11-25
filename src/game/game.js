@@ -1396,7 +1396,7 @@
       mapWidth: map.width, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; }, provCtrl: p => army.provCtrl(p) }) : null;
     if (navy) {
       army.bindNavy(navy);
-      army.on("capitulate", (nId, leader) => navy.surrender(nId, leader));
+      army.on("capitulate", (nId, leader, armistice) => { if (!armistice) navy.surrender(nId, leader); }); // Vichy kept the French fleet (scuttled at Toulon, 1942)
     }
     // ---- weather (weather.js): mud, snow, frost and storms by zone and season ----
     const lonLat = (x, y) => {
@@ -1409,7 +1409,7 @@
     // ---- the air war: wings over land zones and seas (air.js) ----
     const air = Air && army && pgraph && pgraph.zones && pgraph.zones.length ? Air.createAir({ nations, G: pgraph, equipById, equipList, canMake, atWarWith, allies, clock, seed,
       states: stateList, mapWidth: map.width, army, navy, weather, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; }, provCtrl: p => army.provCtrl(p) }) : null;
-    if (air) { army.bindAir(air); army.on("capitulate", nId => air.surrender(nId)); }
+    if (air) { army.bindAir(air); army.on("capitulate", (nId, leader, armistice) => { if (!armistice) air.surrender(nId); }); }
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
     // ---- diplomacy: opinions, treaties, war goals, proposals (diplomacy.js) ----
     const diplo = Diplomacy ? Diplomacy.createDiplomacy({ nations, factions, wars, guarantees, claims, doAction, atWarWith, atWar, allies, factionOf, resources, army, clock,

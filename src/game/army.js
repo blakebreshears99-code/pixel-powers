@@ -878,7 +878,7 @@
       const back = new Set();
       for (let p = 1; p <= P; p++) if (ctrl[p] === nId && ownerOfProv(p) !== nId) { setCtrl(p, ownerOfProv(p)); back.add(stOf(p)); }
       for (const s of back) recount(s);
-      fire("capitulate", nId, leader);
+      fire("capitulate", nId, leader, !!armistice); // an armistice leaves the nation standing (Vichy keeps its fleet)
       // conquered land is not core: its factories and people work for the new owner only in part (see resources)
       // a peace conference: nothing changes hands now; every state waits for the terms
       for (const [c, all] of byOcc) { const list = plan && plan.conference ? [] : all; if (!list.length) continue; for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) { for (const p of provsOf(s.index)) setCtrl(p, c); sctrl[s.index] = c; } }
