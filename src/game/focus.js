@@ -36,13 +36,16 @@
       current = { id, daysLeft: byId.get(id).days };
       return true;
     }
+    // a bookmark start: the focus already under way, this many days from done
+    function resume(id, daysLeft) { if (!byId.has(id) || done.has(id)) return false; current = { id, daysLeft: Math.max(1, daysLeft | 0) }; return true; }
     function cancel() { const had = !!current; current = null; return had; }
-    // one day of work; returns the completed focus or null. A focus can't finish before its year.
-    function dailyTick(year) {
+    // one day of work; returns the completed focus or null. A focus can't finish before its year (or its date, yyyymmdd).
+    function dailyTick(year, today) {
       if (!current) return null;
       const f = byId.get(current.id);
       if (current.daysLeft > 1) { current.daysLeft--; return null; }
       if (f.year && year < f.year) return null; // ready, waiting for its year
+      if (f.date && today && today < f.date) return null; // ready, waiting for its day (HOI4: date > ... in available)
       done.add(f.id);
       current = null;
       return f;
@@ -57,7 +60,7 @@
     }
 
     return {
-      focuses, byId, status, canStart, start, cancel, dailyTick, complete, available, excludedBy, missing,
+      focuses, byId, status, canStart, start, resume, cancel, dailyTick, complete, available, excludedBy, missing,
       isDone: id => done.has(id), doneList: () => [...done], get current() { return current && { ...current }; },
       toSave, load,
     };

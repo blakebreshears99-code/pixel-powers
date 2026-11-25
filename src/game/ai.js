@@ -122,8 +122,25 @@
     const year = game.clock.now().year, me = game.nations[id];
     const strength = n => { const r = game.resources(n.id); return r.civ + r.mil * 2; };
     let best = null, bestScore = Infinity;
+    // HOI4's ai_focuses: the focuses that lead to a dated (historical) focus due within ~18 months are worked on ahead of it
+    const now = game.clock.now(), horizon = (now.year + 1) * 10000 + now.month * 100 + 100 + 600;
+    const toward = new Set();
+    for (const f of fs.focuses) if (f.historical && f.date && f.date <= horizon && !fs.isDone(f.id)) {
+      const stack = [...(f.requires || []), ...(f.requiresAny || []).slice(0, 1)];
+      while (stack.length) { const r = stack.pop(); if (toward.has(r) || fs.isDone(r)) continue; toward.add(r); const q = fs.byId.get(r); if (q) stack.push(...(q.requires || []), ...(q.requiresAny || []).slice(0, 1)); }
+    }
+    // the day the next historical focus opens: a side focus that would still be running then is left for later
+    const stampOf = k => Date.UTC(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100) / 86400000;
+    const today = Date.UTC(now.year, now.month - 1, now.day) / 86400000;
+    let nextOpen = Infinity;
+    for (const f of fs.focuses) if (f.historical && f.date && !fs.isDone(f.id) && (fs.status(f.id) === "open" || toward.size)) {
+      const opens = stampOf(f.date) - (f.days || 0);
+      if (opens > today) nextOpen = Math.min(nextOpen, opens);
+    }
     for (const f of fs.available()) {
       if (game.historicalFocus?.has(f.id) || (game.historicalFocus?.size && f.year > year)) continue;
+      if (!f.historical && !toward.has(f.id) && today + (f.days || 0) > nextOpen) continue;
+      if (game.focusTimely && !game.focusTimely(id, f)) continue; // not yet (its date), or its conditions do not hold
       if (f.path && path && f.path !== path) continue;
       if (avoid.has(f.id) && f.path !== path) continue; // "avoid" never blocks the path this nation is on
       // a member of another nation's faction does not take a focus that walks out of it (the dominions stay Allied)
@@ -155,7 +172,7 @@
       const story = (f.branch === "political" || f.branch === "diplomacy") && (!f.year || f.year <= year + 1);
       const b = story ? -2 : order.indexOf(f.branch);
       // story first: an available political/diplomatic focus beats any economy or army focus
-      const score = (story ? -1000 - (f.actions ? 50 : 0) : 0) + f.y * 10 + (story ? 0 : (b < 0 ? order.length : b)) * 2 + f.x / 100;
+      const score = (f.historical ? -3000 : toward.has(f.id) ? -1500 : 0) + (story ? -1000 - (f.actions ? 50 : 0) : 0) + f.y * 10 + (story ? 0 : (b < 0 ? order.length : b)) * 2 + f.x / 100;
       if (score < bestScore) { bestScore = score; best = f; }
     }
     return best;

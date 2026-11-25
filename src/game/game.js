@@ -367,8 +367,45 @@
 
     // ---- national focus: every nation has its own tree (or the generic one) ----
     const trees = (focusData && focusData.trees) || {};
-    const treeOf = n => trees[n.tag] || trees.GENERIC || [];
+    // HOI4's way with history: the political events of 1936-45 are focuses the historical AI takes, each with an earliest
+    // date and conditions, finishing near the real date when the world allows it. Every dated history step that does
+    // something (war, pact, annexation, faction) becomes a focus in its nation's tree: an existing focus it names is given
+    // the step's actions, date and conditions; a step without one gets a new focus. Only world events stay dated
+    // (the Spanish rising, troop staging, lend-lease).
+    const historySteps = historicalAI && focusData === FocusData ? start.history || [] : [];
+    const convertedSteps = new Set(), histTrees = new Map();
+    const stepName = step => step.name || (step.text ? step.text.slice(0, 48) :
+      step.actions.map(a => (a.id || a.type).replace(/_/g, " ") + (a.target ? " " + a.target : "")).join(", "));
+    for (const step of historySteps) {
+      if (step.civilWar || step.afterWar || !Array.isArray(step.actions) || !step.actions.length) continue; // a reaction to a war stays an event
+      let t = histTrees.get(step.actor);
+      if (!t) { t = (trees[step.actor] || trees.GENERIC || []).map(f => ({ ...f })); histTrees.set(step.actor, t); }
+      const f = step.focus && t.find(x => x.id === step.focus);
+      // a step with no focus of its own (a pact, a demand) stays an event for now, like HOI4's decisions beside the focus
+      if (!f) continue;
+      Object.assign(f, { actions: step.actions, date: step.date, historical: true, text: step.text || f.text });
+      convertedSteps.add(step);
+    }
+    const treeOf = n => histTrees.get(n.tag) || trees[n.tag] || trees.GENERIC || [];
+    // a game that starts after 1936 (a bookmark) begins with its nations' historical focuses that fall before the start
+    // done, and the ones due within their length already under way (HOI4's 1939 start does the same)
+    function bookmarkFocuses() {
+      const startKey = start.date.year * 10000 + start.date.month * 100 + start.date.day, startStamp = Date.UTC(start.date.year, start.date.month - 1, start.date.day) / 86400000;
+      if (save || startKey <= 19360101 || !histTrees.size) return;
+      const stampOf = k => Date.UTC(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100) / 86400000;
+      nations.forEach((n, i) => {
+        const fs = econ[i].focus, ahead = [];
+        const finish = id => { const stack = [id]; while (stack.length) { const x = stack.pop(); const q = fs.byId.get(x); if (!q || fs.isDone(x) || (q.historical && q.date >= startKey)) continue; fs.complete(x); stack.push(...(q.requires || []), ...(q.requiresAny || []).slice(0, 1)); } };
+        for (const f of fs.focuses) if (f.historical && f.date && f.date < startKey) finish(f.id);
+        for (const f of fs.focuses) if (f.historical && f.date && f.date >= startKey) ahead.push(f);
+        ahead.sort((a, b) => a.date - b.date);
+        for (const f of ahead) for (const r of [...(f.requires || []), ...(f.requiresAny || []).slice(0, 1)]) finish(r);
+        const next = ahead[0];
+        if (next && (i !== player || aiPlayer) && stampOf(next.date) - (next.days || 0) <= startStamp) fs.resume(next.id, stampOf(next.date) - startStamp);
+      });
+    }
     econ.forEach((e, i) => { e.focus = Focus.createFocus(treeOf(nations[i])); });
+    bookmarkFocuses();
     function refreshEffects(id) {
       const e = econ[id];
       const d = level, human = id === player && !aiPlayer;
@@ -511,14 +548,23 @@
     const dateKey = d => d.year * 10000 + d.month * 100 + d.day;
     const dayStamp = n => Date.UTC(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100) / 86400000;
     const stepKey = step => step.actor + ":" + step.date;
-    const history = historicalAI && focusData === FocusData ? start.history || [] : [];
-    const assemblies = history.filter(step => step.stage).map(step => ({ ...step, due: dayStamp(step.date) }));
+    const history = historySteps.filter(step => !convertedSteps.has(step)); // the world events still dated
+    // a reaction (afterWar) keeps its historical delay after the war that sets it off: Britain 2 days after Poland is
+    // attacked, the USSR 16; when that war comes early or late, so does the reaction
+    const reactionLag = new Map();
+    for (const step of history) {
+      if (!step.afterWar) continue;
+      const [a, b] = step.afterWar;
+      const trigger = historySteps.find(h => (h.actions || []).some(x => x.type === "war" && ((h.actor === a && x.target === b) || (h.actor === b && x.target === a))));
+      reactionLag.set(step, trigger && trigger.date <= step.date ? Math.round(dayStamp(step.date) - dayStamp(trigger.date)) : null);
+    }
+    const assemblies = historySteps.filter(step => step.stage).map(step => ({ ...step, due: dayStamp(step.date) })); // armies gather for focuses too
     const historicalFocus = new Set();
     if (history.length) {
       for (const id of start.historicalSkip || []) historicalFocus.add(id);
-      for (const step of history) {
+      for (const step of historySteps) {
         if (!step.focus) continue;
-        historicalFocus.add(step.focus);
+        if (!convertedSteps.has(step)) historicalFocus.add(step.focus); // a converted one the AI takes itself; its rivals stay closed
         for (const f of trees[step.actor] || []) {
           if ((f.excludes || []).includes(step.focus)) historicalFocus.add(f.id);
           if (f.id === step.focus) for (const id of f.excludes || []) historicalFocus.add(id);
@@ -788,7 +834,8 @@
         if (alive(actor) && computer(actor.id) && army) army.stageBorder(actor.id, new Set(step.stage.map(tag => tagged(tag)?.id)));
       }
       for (const step of history) {
-        if (step.date > today) break;
+        if (!step.afterWar && step.date > today) continue;
+        if (step.afterWar && reactionLag.get(step) === null && step.date > today) continue; // no known trigger: its date
         const key = stepKey(step);
         if (historyDone.has(key)) continue;
         const n = tagged(step.actor);
@@ -798,6 +845,8 @@
           const [a, b] = step.afterWar.map(tagged);
           if (!alive(a) || !alive(b)) { historyDone.add(key); continue; }
           if (!atWarWith(a.id, b.id)) continue;
+          const lag = reactionLag.get(step), w = lag !== null && lag !== undefined ? wars.find(x => (x.attackers.has(a.id) && x.defenders.has(b.id)) || (x.attackers.has(b.id) && x.defenders.has(a.id))) : null;
+          if (w && w.start && stamp - Date.UTC(w.start.year, w.start.month - 1, w.start.day) / 86400000 < lag) continue; // its delay after the war began
         }
         historyDone.add(key);
         const fs = econ[n.id].focus, f = step.focus && fs.byId.get(step.focus);
@@ -870,11 +919,25 @@
       const sides = spanishSides();
       if (today >= 19390401 && sides.length && sides.every(n => computer(n.id))) army.capitulate(sides[0].id);
     }
+    // may a focus be started now? HOI4's available: its date minus its length has come, and its conditions hold
+    function focusTimely(who, f) {
+      if (!f) return false;
+      const today = dateKey(clock.now());
+      if (f.date && dayStamp(today) < dayStamp(f.date) - (f.days || 0)) return false;
+      if (f.when && f.when.atWar) { const [a, b] = f.when.atWar.map(tagged); if (!alive(a) || !alive(b) || !atWarWith(a.id, b.id)) return false; }
+      for (const a of f.actions || []) {
+        if (!["war", "offer", "event"].includes(a.type) || !a.target || ["FROM", "ROOT", "self"].includes(a.target)) continue;
+        const t = tagged(a.target);
+        if (!alive(t)) return false; // the country it is about is gone
+        if (a.type === "war" && atWarWith(who, t.id)) return false;
+      }
+      return true;
+    }
     function runFocus(who, year) {
       const fs = econ[who].focus;
       if (who === game.player.id && !fs.current) startQueued();
-      const f = fs.dailyTick(year);
-      if (f) { applyFocus(who, f); if (who === game.player.id) startQueued(); }
+      const f = fs.dailyTick(year, dateKey(clock.now()));
+      if (f) { applyFocus(who, f, !!f.historical); if (who === game.player.id) startQueued(); } // a historical focus carries out history (wars on computer nations too)
     }
     // ---- the player's focus queue: what to work on next, in order ----
     let focusQueue = [];
@@ -983,6 +1046,10 @@
       const fs = econ[who].focus;
       if (fs.current) return { ok: false, why: "Already working on " + fs.byId.get(fs.current.id).name };
       const st = fs.byId.has(id) ? fs.status(id) : "missing";
+      if (st === "open" && !focusTimely(who, fs.byId.get(id))) {
+        const f = fs.byId.get(id), ready = dayStamp(dateKey(clock.now())) >= dayStamp(f.date || 0) - (f.days || 0);
+        return { ok: false, why: ready && f.when && f.when.atWar ? "Needs " + f.when.atWar.join(" and ") + " at war" : ready ? "Its target is gone or already at war" : "Available from " + String(f.date).replace(/(\d{4})(\d\d)(\d\d)/, "$1-$2-$3") };
+      }
       if (st !== "open") return { ok: false, why: st === "excluded" ? "Ruled out by " + fs.byId.get(fs.excludedBy(id)).name : st === "locked" ? "Needs " + fs.missing(id).map(x => fs.byId.get(x).name).join(" / ") : "Not available" };
       fs.start(id);
       return { ok: true };
@@ -1466,7 +1533,7 @@
       get pendingEvents() { return pendingEvents; },
       answerEvent(i = 0) { const p = pendingEvents.shift(); if (p) chooseOption(p.ev, game.player.id, p.from, i); return !!p; },
       onDiplomacy(fn) { diploHooks.push(fn); }, onEvent(fn) { eventHooks.push(fn); }, onOwners(fn) { ownerHooks.push(fn); },
-      events, pathOf: id => paths[id], historicalAI, historicalFocus, seed,
+      events, pathOf: id => paths[id], historicalAI, historicalFocus, focusTimely, seed,
       cancelFocus: () => econ[game.player.id].focus.cancel(),
       stockReport, queueFocus, unqueueFocus, get focusQueue() { return focusQueue.slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
       onFocus(fn) { focusHooks.push(fn); },
