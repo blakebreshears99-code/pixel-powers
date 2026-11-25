@@ -74,6 +74,7 @@
     entries.map(([key]) => [key, role])).concat([["motorised", "motorized"], ["air_defense", "garrison"]]));
   const COMBAT_WIDTH = 80;       // frontage of one battle, per side
   const RESERVE_RATIO = 0.15;
+  const PARITY_AT_WAR = 1.0, PARITY_PLANNED = 0.7; // divisions raised per enemy division on a land front (at war, war planned)
   const RELIEF_ORG = 0.30, RELIEF_EQUIPMENT = 0.50, READY_ORG = 0.85;
   const LANDING_ASSEMBLY_DAYS = 65, COORDINATION_LEAD_DAYS = 45, OFFENSIVE_DAYS = 21;
   const TRAIN_DAYS = 60;         // a new division trains this long
@@ -2003,7 +2004,7 @@
           }
         }
       }
-      let line = 0, planned = false;
+      let line = 0, planned = false, parity = 0;
       for (const [foe, front] of fronts) {
         const fighting = enemies(nId, foe), preparing = plans.has(foe);
         planned ||= preparing && !fighting;
@@ -2011,16 +2012,22 @@
         for (const p of front.nearby) strength += power(divsAt(p).filter(d => d.owner === foe && !d.train));
         const threat = Math.min(0.9, strength / (320 * front.tiles) + front.value / (50 * front.tiles));
         line += front.demand * (fighting ? 1.4 + threat : preparing ? 1.1 + threat * 0.7 : 0.35);
+        // an army sized against the enemy's, not only the length of the border (HOI4's AI matches the enemy's field
+        // army on a land front): Germany did not face France's 100 divisions with 70
+        if ((fighting || preparing) && !friendOf(nId, foe) && front.tiles >= 2) {
+          const theirs = divsOf(foe).filter(d => !d.train).length;
+          parity += theirs * (fighting ? PARITY_AT_WAR : PARITY_PLANNED);
+        }
       }
-      return { line, guards: (major ? 2 : 1) + Math.min(ports, major ? 24 : 8), planned };
+      return { line, parity, guards: (major ? 2 : 1) + Math.min(ports, major ? 24 : 8), planned };
     }
     function recruitmentNeeds(nId, major, mil, war) {
-      const { line, guards, planned } = frontDemand(nId, major, war);
+      const { line, parity, guards, planned } = frontDemand(nId, major, war);
       const capacity = Math.round((major ? 8 : 2) + mil * (war || planned ? 1.85 : 1.4));
       // Large navies need troops for overseas operations even when the homeland has no land front.
       const expedition = ctx.navalPower?.(nId) ? Math.min(war ? 90 : 45, Math.round(mil * (war ? 1 : 0.65))) : 0;
       const reserve = Math.round(line * RESERVE_RATIO);
-      const target = Math.min(capacity, Math.round(line + guards + reserve + expedition));
+      const target = Math.min(capacity, Math.round(Math.max(line + reserve, parity) + guards + expedition));
       return { target, guards: Math.min(guards, target), reserve: Math.min(reserve, Math.round(target * RESERVE_RATIO)), planned };
     }
     function recruitTarget(nId, major, mil = resources(nId).mil, war = atWarAny(nId)) {
