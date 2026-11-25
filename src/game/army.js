@@ -1180,7 +1180,7 @@
     }
 
     // ---- the computer at war: man the fronts by threat, attack where it is stronger, take empty land ----
-    const FRONT_PREP_DAYS = 7, FORT_PREP_DAYS_PER_LEVEL = 25;
+    const FRONT_PREP_DAYS = 7, FORT_PREP_DAYS_PER_LEVEL = 23;
     const FRONT_EXPERIENCE_DAYS = 540;
     const frontContact = new Map();
     const battlePlans = new Map();
