@@ -605,7 +605,8 @@ body.screen-campaign #pause { display: none; } /* the campaign has its own pause
 .cb-h { display: flex; align-items: center; gap: 8px; margin: 0; font: 12px "Press Start 2P", monospace; color: var(--steel-hi); }
 .cb-h .ic { color: #e0a64a; }
 .cb-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.cb-pick button { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 10px; font: 600 12px var(--mono);
+.cb-pick button[data-build="stronghold"] { grid-column: span 2; }
+.cb-pick button { min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 10px; font: 600 12px var(--mono);
   text-transform: uppercase; letter-spacing: 0.04em; color: var(--steel); background: var(--steel-deep);
   border: 2px solid var(--ink); cursor: pointer; text-align: left; }
 .cb-pick button[aria-checked="true"] { color: var(--ink); background: var(--brass); }
@@ -746,13 +747,6 @@ body.screen-campaign #scrim { background: none; }
 .cbuild .cq-bar { background: rgba(0,0,0,0.3); border-color: #e8f1ff; }
 .cbuild .cq-bar b { background: #ffe7a8; }
 .cbuild .cq-x { color: #e8f1ff; background: transparent; border-color: #e8f1ff; }
-/* FILED stamp when something is queued */
-.cb-stamp { position: absolute; right: 14px; top: 10px; z-index: 2; pointer-events: none; opacity: 0;
-  font: 700 14px "Courier New", Courier, var(--mono); letter-spacing: 0.18em; text-transform: uppercase;
-  color: rgba(255, 120, 100, 0.95); border: 3px solid rgba(255, 120, 100, 0.85); padding: 2px 8px; transform: rotate(-8deg); }
-.cb-stamp.hit { animation: stampHit 0.9s both; }
-@keyframes stampHit { 0% { opacity: 0; transform: rotate(-8deg) scale(1.8); } 20% { opacity: 1; transform: rotate(-8deg) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
-
 /* --- paperclip on the state report --- */
 .sheet::before { content: ""; position: absolute; top: -10px; left: 22px; width: 10px; height: 30px; z-index: 1;
   border: 2px solid #9aa3ab; border-radius: 6px; transform: rotate(6deg); }
@@ -810,7 +804,7 @@ body.screen-campaign #toast::before { content: "TELEGRAM"; position: absolute; l
 .doc-decree .seal { width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #d0473b, #8e1f17 70%); }
 
 @media (prefers-reduced-motion: reduce) {
-  .cres b.flipping, .calendar.tear, .cb-stamp.hit, .newspaper { animation: none; }
+  .cres b.flipping, .calendar.tear, .newspaper { animation: none; }
 }
 @media (max-width: 860px) { .dial { display: none; } .mapframe { border-width: 6px; } }
 @media (max-height: 560px) and (min-width: 600px) { .dial, .calendar { display: none; } .mapframe { border-width: 6px; } }
@@ -1004,9 +998,9 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
   .cbar.hoi .cright { grid-column: 3; grid-row: 1 / 3; }
   .cbar.hoi .cres { overflow-x: auto; }
   /* 2. construction: compact choices, key beside its scale, room for orders */
-  .cbuild .cb-pick { grid-template-columns: repeat(3, 1fr); }
+  .cbuild .cb-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cbuild .cb-pick button { min-height: 30px; padding: 0 4px; justify-content: center; }
-  .cbuild .cb-pick button span { font-size: 9px; }
+  .cbuild .cb-pick button span { min-width: 0; overflow-wrap: anywhere; font-size: 9px; }
   .cbuild .cb-key { display: inline; }
   .cbuild .cb-legend { grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; }
   .cbuild .cb-legend i { grid-column: 1; }

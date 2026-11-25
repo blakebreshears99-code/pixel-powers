@@ -1078,8 +1078,6 @@
     const r = game.build(buildType, index);
     if (!r.ok) { telegram(r.why); return; }
     app.sfx.stamp?.();
-    const st = $("cb-stamp");
-    st.classList.remove("hit"); void st.offsetWidth; st.classList.add("hit");
     renderQueue();
     paintBuildMap();
     paintMarks();
@@ -1118,9 +1116,9 @@
       const fort = window.PPConstruction.isFort(p.type);
       const what = li.querySelector(".cq-what");
       what.textContent = s?.name || "?";
-      if (fort) {
+      if (fort || p.type === "stronghold") {
         const type = document.createElement("small");
-        type.textContent = NAMES[p.type] + " " + (p.level + 1) + " ? Province " + p.province;
+        type.textContent = fort ? NAMES[p.type] + " " + (p.level + 1) + " \u00b7 Province " + p.province : NAMES[p.type];
         what.append(type);
         what.title = s ? s.name + " · " + NAMES[p.type] : NAMES[p.type];
       }
