@@ -74,6 +74,25 @@ assert.strictEqual(Math.round(free0 - A.manpowerFree(0)), 9000, "9 battalions of
 assert.ok(!A.recruit(0, "infantry", 3).ok, "not in someone else's state");
 assert.ok(!A.order(r.division, 2).ok, "a division in training can't move");
 
+// A wartime draft can train with a real equipment reserve even if the field army is short.
+{
+  const game = make(), army = game.army, stock = game.player.stockpile;
+  game.wars.push({ attackers: new Set([0]), defenders: new Set([1]), start: game.clock.now() });
+  for (const d of army.divisions.filter(d => d.owner === 0)) {
+    d.eq.infantry_equipment.infantry_equipment_0 = 540; d._ver++;
+  }
+  for (const id of Object.keys(stock)) stock[id] = 0;
+  stock.infantry_equipment_0 = 600;
+  army.aiRecruit(0, true);
+  assert.strictEqual(army.divisions.filter(d => d.owner === 0 && d.train).length, 0);
+  stock.infantry_equipment_0 = 800;
+  army.aiRecruit(0, true);
+  const trainees = army.divisions.filter(d => d.owner === 0 && d.train);
+  assert.strictEqual(trainees.length, 1, "each recruit needs its own equipment allocation");
+  assert.strictEqual(army.equipmentOf(trainees[0]).infantry_equipment.have, 800);
+  assert.strictEqual(stock.infantry_equipment_0, 0);
+}
+
 // ---- movement: own land yes, neutral land no ----
 const mover = ger.find(d => d.prov === 1);
 assert.ok(A.order(mover, 2).ok);

@@ -328,16 +328,24 @@
       }
       // armament works: the gap first (factories that would close it in ~90 days), up to most of the works
       const land = kinds.filter(k => !SHIPS.has(k) && lineOf[k]), weight = {};
+      const rifles = "infantry_equipment";
+      // Rifle shortages weaken almost every division. Keep an infantry line running
+      // while expensive armour and aircraft orders compete for the other factories.
+      const rifleFloor = war && gap[rifles] > 0 && land.includes(rifles) ? Math.ceil(mil * 0.55) : 0;
       let need = 0;
-      for (const k of land) if (gap[k] > 0) { weight[k] = gap[k] * (best[k].stats.cost || 1) / (90 * 0.8); need += weight[k]; }
-      const budget = mil * (war ? 0.85 : 0.6), scale = need > budget ? budget / need : 1;
+      for (const k of land) if (gap[k] > 0) {
+        weight[k] = Math.max(0, gap[k] * (best[k].stats.cost || 1) / (90 * 0.8) - (k === rifles ? rifleFloor : 0));
+        need += weight[k];
+      }
+      const budget = Math.max(0, mil * (war ? 0.85 : 0.6) - rifleFloor), scale = need > budget ? budget / need : 1;
       for (const k in weight) weight[k] *= scale;
       // the rest by doctrine; a kind already stored in plenty (half the field army's need in store) is left out
-      const left = Math.max(0, mil - need * scale);
+      const left = Math.max(0, mil - need * scale - rifleFloor);
       const plenty = k => field[k] && (stock[k] || 0) >= 0.5 * field[k];
       const doctrine = land.filter(k => plan[k] && !plenty(k)), dsum = doctrine.reduce((a, k) => a + plan[k], 0);
       for (const k of doctrine) weight[k] = (weight[k] || 0) + left * plan[k] / dsum;
-      const landShare = splitWhole(mil, weight);
+      const landShare = splitWhole(mil - rifleFloor, weight);
+      if (rifleFloor) landShare[rifles] = (landShare[rifles] || 0) + rifleFloor;
       const shipShare = splitWhole(dock, Object.fromEntries(kinds.filter(k => SHIPS.has(k) && lineOf[k]).map(k => [k, plan[k]])));
       for (const [k, f] of Object.entries({ ...landShare, ...shipShare })) if (f > 0) p.setFactories(lineOf[k], f);
     }

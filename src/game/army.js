@@ -1211,21 +1211,27 @@
     // the computer's recruiting, once a month: keep the army in step with industry and the manpower pool
     function aiRecruit(nId, major) {
       const n = nations[nId]; if (!n.states.length) return;
-      const mine = divisions.filter(d => d.owner === nId);
+      const mine = divsOf(nId);
       const war = atWarAny(nId), mil = resources(nId).mil;
       const target = Math.round((major ? 8 : 2) + mil * (war ? 1.5 : 0.9));
       if (mine.length >= target) return;
-      const avgFill = mine.length ? mine.reduce((a, d) => a + fillOf(d), 0) / mine.length : 1;
-      if (avgFill < 0.8) return; // equip what we have first
+      const field = mine.filter(d => !d.train);
+      const avgFill = field.length ? field.reduce((a, d) => a + fillOf(d), 0) / field.length : 1;
       const st = n.stockpile, stock = f => (modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
       const cap = capitalNow(nId); if (!cap) return;
       // at war a big industry raises divisions in step with it (one a month per ~12 armament works; the USSR some 10-12)
       const k = Math.min(war ? Math.max(3, Math.round(mil / 12)) : 2, target - mine.length);
       for (let i = 0; i < k; i++) {
-        let tpl = stock("artillery") >= 24 ? "infantry_art" : "infantry";
-        if (stock("medium_tank") >= 100 || stock("light_tank") >= 180) tpl = stock("medium_tank") >= 100 ? "medium_armor" : "light_armor";
-        if (stock("infantry_equipment") < TPL[tpl].need.infantry_equipment * 0.5) break;
-        if (!recruit(nId, tpl, cap).ok) break;
+        const ready = key => Object.entries(TPL[key].need).every(([f, need]) =>
+          stock(f) >= need * (f === "infantry_equipment" && war ? (avgFill >= 0.75 ? 0.35 : 0.75) : 1));
+        const tpl = ["medium_armor", "light_armor", "infantry_art", "infantry"].find(ready);
+        if (!tpl) break;
+        const result = recruit(nId, tpl, cap);
+        if (!result.ok) break;
+        // Issue the initial kit now so each division draws on the remaining stock.
+        const d = result.division;
+        for (const [f, need] of Object.entries(TPL[tpl].need)) d.eq[f] = Object.fromEntries(takeFromStock(nId, f, need));
+        touch(d);
       }
     }
 
