@@ -279,6 +279,8 @@
     function admiral(nId) {
       const mine = fleets.filter(f => f.owner === nId && !f.path.length);
       const foes = fleets.filter(f => enemies(nId, f.owner));
+      const region = landing.get(nId);
+      const escort = invasionFleet(nId);
       for (const f of mine) {
         if (f.mission === "port") { if (f.org >= 90) f.mission = shipStats(f).subs > shipStats(f).ships / 2 ? "raid" : "patrol"; else continue; }
         const atWar = nations.some(x => x.states.length && enemies(nId, x.id));
@@ -289,6 +291,10 @@
           continue;
         }
         const s = strength(f);
+        if (f === escort && region && canSupportLanding(nId, region)) {
+          if (f.region !== region) order(f, region);
+          continue;
+        }
         let best = null, bd = Infinity;
         for (const e of foes) {
           if (strength(e) * 1.3 > s) continue;
@@ -296,12 +302,6 @@
           if (p.length < bd) { bd = p.length; best = e; }
         }
         if (best) { order(f, best.region); continue; }
-        // nothing to fight that we can beat: the strongest fleet takes the army across instead, where the sea is ours
-        if (f === mine.filter(x => x.mission === "patrol").sort((a, b) => strength(b) - strength(a))[0]) {
-          const r = pickLanding(nId, f);
-          if (r) { landing.set(nId, r); if (f.region !== r) order(f, r); continue; }
-        }
-        landing.delete(nId);
         if (f.region !== f.home) order(f, f.home);
       }
     }
@@ -312,29 +312,26 @@
       if (!shoreOf) { shoreOf = R.map(() => []); (G.coastRegions || []).forEach((list, p) => { if (list) for (const x of list) shoreOf[x - 1].push(p); }); }
       return shoreOf[r - 1] || [];
     }
-    // the computer's admiral picks a sea off enemy land, near home and lightly held, to carry the army over
-    const landing = new Map(); // nation -> region it means to land from
-    function pickLanding(nId, f) {
-      const ctrl = ctx.provCtrl || (() => -1), s = strength(f);
-      // only a real navy carries an army across, and only to seas near home
-      if (fleets.filter(x => x.owner === nId).reduce((a, x) => a + strength(x), 0) < 400) return 0;
-      const home = homeRegion(nId);
-      let best = 0, bs = Infinity;
-      for (let r = 1; r <= R.length; r++) {
-        const land = shore(r).filter(p => enemies(nId, ctrl(p)));
-        if (!land.length) continue;
-        const vp = land.reduce((a, q) => a + ((G.vp && G.vp[q]) || 0), 0);
-        if (!vp) continue; // somewhere worth taking
-        const fromHome = home ? seaPath(home, r) : null; if (!fromHome || fromHome.length > 4) continue;
-        // everything the enemy has here and within two seas could come down on the landing
-        let near = 0; const ring = new Set([r]); for (const x of R[r - 1].adj) { ring.add(x); for (const y of R[x - 1].adj) ring.add(y); }
-        for (const e of fleets) if (enemies(nId, e.owner) && ring.has(e.region) && e.mission !== "port") near += strength(e);
-        if (near * 1.5 > s) continue;
-        const p = seaPath(f.region, r); if (!p) continue;
-        const score = fromHome.length * 3 + p.length + near / 50 - Math.min(20, vp / 5) - Math.min(5, land.length / 3);
-        if (score < bs) { bs = score; best = r; }
+    const landing = new Map(); // nation -> requested escort region
+    function invasionFleet(nId) {
+      let best = null, power = 0;
+      for (const f of fleets) {
+        if (f.owner !== nId || f.mission !== "patrol") continue;
+        const s = strength(f);
+        if (s > power) { best = f; power = s; }
       }
       return best;
+    }
+    function canSupportLanding(nId, r, escort = invasionFleet(nId)) {
+      if (!escort || !R[r - 1]) return false;
+      const { mine, theirs } = presence(r, nId);
+      const alreadyHere = escort.region === r && !escort.path.length;
+      const strengthThere = mine + (alreadyHere ? 0 : strength(escort));
+      return strengthThere >= Math.max(160, theirs * 1.5);
+    }
+    function requestLanding(nId, region) {
+      if (!region) { landing.delete(nId); return; }
+      landing.set(nId, region);
     }
     // trade at sea: how much of a nation's shipping raiders sink (0..0.8), refreshed monthly
     const trade = new Map();
@@ -372,7 +369,7 @@
     return {
       CLASSES, HULL, FLEETS_1936, fleets, battles, regions: R, deploy1936, launch, order, day, monthly, strength, shipStats, control, presence,
       canLand, seaLane, raidLoss, seaPath, homeRegion, makeFleet, surrender, toSave, load, tradeLoss, shore, airStrike,
-      landingFor: nId => landing.get(nId) || 0,
+      landingFor: nId => landing.get(nId) || 0, requestLanding, canSupportLanding, invasionFleet,
       on(type, fn) { hooks[type].push(fn); },
       fleetsOf: nId => fleets.filter(f => f.owner === nId),
       setMission(f, m) { if (f && ["patrol", "raid", "port"].includes(m)) { f.mission = m; if (m === "port") { f.path = seaPath(f.region, f.home) || []; f.prog = 0; } } },
