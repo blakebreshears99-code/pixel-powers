@@ -70,8 +70,8 @@ const runs = seeds.map(seed => {
   const a = g.army, ger = id("GER"), sov = id("SOV"), eng = id("ENG"), usa = id("USA"), man = id("MAN");
   const luxembourg = g.nations[id("LUX")].states.find(s => s.name === "Luxembourg");
   const moscow = a.mainOf(g.capitalOf(sov)), east = g.nations[sov].states.flatMap(s => a.provsOf(s.index));
-  const normandy = new Set(g.states.filter(s => g.nations[s.owner] && g.nations[s.owner].tag === "FRA").map(s => s.index)); // all of France (1936)
-  const sicily = new Set(g.states.filter(s => g.nations[s.owner] && g.nations[s.owner].tag === "ITA").map(s => s.index)); // all of Italy (1936)
+  const normandy = new Set(g.states.filter(s => g.nations[s.owner] && g.nations[s.owner].tag === "FRA" && g.graph.dist(g.capitalOf(s.owner), s.index) <= 900).map(s => s.index)); // metropolitan France (1936), not its colonies
+  const sicily = new Set(g.states.filter(s => g.nations[s.owner] && g.nations[s.owner].tag === "ITA" && g.graph.dist(g.capitalOf(s.owner), s.index) <= 700).map(s => s.index)); // Italy and its islands (1936), not Libya
   const normandyOrders = new Map();
   const eastern = {};
   let moscowLost = false, nearest = Infinity, bridgehead = null, manchurianWar = false;
