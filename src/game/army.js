@@ -1658,7 +1658,7 @@
       const st = n.stockpile, stock = f => (modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
       const cap = capitalNow(nId); if (!cap) return;
       // Industrial capacity limits the monthly draft before the quartermaster checks its equipment.
-      const k = Math.min(war ? Math.max(3, Math.round(mil / 7)) : (mil >= 30 ? 3 : 2), target - mine.length);
+      const k = Math.min(war ? Math.max(3, Math.round(mil / (ctx.recruitWorks || 12))) : (mil >= 30 ? 3 : 2), target - mine.length);
       for (let i = 0; i < k; i++) {
         const ready = key => Object.entries(TPL[key].need).every(([f, need]) =>
           stock(f) >= need * (f === "infantry_equipment" && war ? (avgFill >= 0.75 ? 0.3 : 0.75) : 1));
