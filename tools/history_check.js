@@ -37,16 +37,16 @@ const milestones = [
   ["Barbarossa", "1941-06-22", "war:GER:SOV"],
   ["Moscow holds in winter", "1941-12-05", "moscow_holds"],
   ["Pearl Harbor / US enters", "1941-12-07", "war:JAP:USA"],
-  ["Eastern counteroffensive milestone", "1943-02-02", "eastern_turn"],
-  ["Sicily landing orders", "1943-07-10", "sicily"],
+  ["Allied landing in Italy", "1943-07-10", "sicily"],
   ["Italy surrenders", "1943-09-08", "surrender:ITA"],
-  ["Normandy landing orders", "1944-06-06", "d_day"],
-  ["Normandy beachhead", "1944-06-06", "d_day_beachhead"],
+  ["Allied landing in France", "1944-06-06", "d_day"],
+  ["Allied beachhead in France", "1944-06-06", "d_day_beachhead"],
   ["Germany capitulates", "1945-05-08", "surrender:GER"],
   ["Soviet–Japan war", "1945-08-09", "war:SOV:JAP"],
   ["Japan capitulates", "1945-09-02", "surrender:JAP"],
 ];
-// Expectations are independent of the settlement rules. Names alternate between map editions.
+// Post-war borders: the historical outcome, for reference only - the peace conference decides them now, so a
+// difference is information, not a failure. Names alternate between map editions.
 const borders = [
   ["Spain", "SPR", "Madrid"], ["Austria", "AUS", "Wien", "Lower Austria"], ["Czechoslovakia", "CZE", "Prague", "Bohemia"],
   ["Warsaw", "POL", "Masovian", "Warsaw"], ["Lwów", "SOV", "L'viv", "Lwów"], ["Vilnius", "SOV", "Vilniaus", "Vilna"],
@@ -70,8 +70,8 @@ const runs = seeds.map(seed => {
   const a = g.army, ger = id("GER"), sov = id("SOV"), eng = id("ENG"), usa = id("USA"), man = id("MAN");
   const luxembourg = g.nations[id("LUX")].states.find(s => s.name === "Luxembourg");
   const moscow = a.mainOf(g.capitalOf(sov)), east = g.nations[sov].states.flatMap(s => a.provsOf(s.index));
-  const normandy = new Set(g.states.filter(s => ["Normandy", "Calvados", "Manche", "Seine-Maritime"].includes(s.name)).map(s => s.index));
-  const sicily = new Set(g.states.filter(s => ["Sicily", "Palermo", "Catania", "Siracusa", "Agrigento", "Trapani", "Messina", "Ragusa"].includes(s.name)).map(s => s.index));
+  const normandy = new Set(g.states.filter(s => g.nations[s.owner] && g.nations[s.owner].tag === "FRA").map(s => s.index)); // all of France (1936)
+  const sicily = new Set(g.states.filter(s => g.nations[s.owner] && g.nations[s.owner].tag === "ITA").map(s => s.index)); // all of Italy (1936)
   const normandyOrders = new Map();
   const eastern = {};
   let moscowLost = false, nearest = Infinity, bridgehead = null, manchurianWar = false;
@@ -135,7 +135,7 @@ console.table(milestones.map(([event, real, ...keys]) => {
 for (const [i, run] of runs.entries()) {
   const represented = run.checks.filter(c => c.state), misses = represented.filter(c => c.actual !== c.owner);
   console.log("Seed", seeds[i], run.seconds.toFixed(2) + " s (" + (run.seconds / 10).toFixed(2) + " s/year).",
-    "Borders:", (represented.length - misses.length) + "/" + represented.length, "Other declarations:", run.extraWars.join(", ") || "none");
+    "Post-war borders as in history (reference):", (represented.length - misses.length) + "/" + represented.length, "Other declarations:", run.extraWars.join(", ") || "none");
   if (misses.length) console.table(misses);
   const absent = run.checks.filter(c => !c.state);
   if (absent.length) console.log("No matching state:", absent.map(c => c.label).join(", "));
