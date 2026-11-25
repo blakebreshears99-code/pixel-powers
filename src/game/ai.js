@@ -52,7 +52,7 @@
   }
 
   function freeSlots(game, s) {
-    return game.slotsOf(s) - s.civ - s.mil - (s.dock || 0) - game.queued(s, "civ") - game.queued(s, "mil") - game.queued(s, "dock");
+    return game.slotsOf(s) - game.slotsUsed(s);
   }
 
   function pickFort(game, n) {
@@ -64,16 +64,16 @@
       game.atWarWith(n.id, f.owner) && game.navy.control(f.region, n.id) <= 0.4).map(f => f.region));
     const cap = A.mainOf(game.capitalOf(n.id));
     let best = null, highest = 0;
-    for (const s of n.states) {
-      if (A.ctrlOf(s.index) !== n.id) continue;
-      const provs = A.provsOf(s.index);
-      const land = (s.fort || 0) < 4 && provs.some(p => G.adj[p].some(q => peers.has(A.provCtrl(q))));
-      const coast = (s.coastalFort || 0) < 3 && provs.some(p => (G.coastRegions?.[p] || []).some(r => seaThreat.has(r)));
+    for (const s of n.states) for (const p of A.provsOf(s.index)) {
+      if (A.provCtrl(p) !== n.id) continue;
+      const land = game.fortLevel("fort", p) < 4 && G.adj[p].some(q => peers.has(A.provCtrl(q)));
+      const coast = game.fortLevel("coastalFort", p) < 3 && G.coastRegions?.[p]?.some(r => seaThreat.has(r));
       for (const [type, threat] of [["fort", land], ["coastalFort", coast]]) {
         if (!threat) continue;
-        const value = s.civ + s.mil + (s.dock || 0) + Math.min(10, G.vp?.[A.mainOf(s.index)] || 0) - (s[type] || 0) * 2;
-        const score = 5 + value - G.dist(cap, A.mainOf(s.index)) / 600;
-        if (score > highest) { best = { type, index: s.index }; highest = score; }
+        const value = (p === A.mainOf(s.index) ? s.civ + s.mil + (s.dock || 0) : 0) +
+          Math.min(10, G.vp?.[p] || 0) - game.fortLevel(type, p) * 2;
+        const score = 5 + value - G.dist(cap, p) / 600;
+        if (score > highest) { best = { type, index: p }; highest = score; }
       }
     }
     return best;

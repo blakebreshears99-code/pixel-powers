@@ -617,7 +617,7 @@
       if (occupation) f *= occupation.supply(d.owner, d.prov); // partisans on the supply lines
       if (cutOff(d)) f *= 0.25;
       else if (navy) { const c = supplyCache.get(d.owner), s = c && c.bySea && c.lbl && c.bySea.get(c.lbl[d.prov]); if (s !== undefined) f *= s; }
-      return f;
+      return s.stronghold && friendOf(d.owner, sctrl[st]) ? Math.min(1, f * 1.1) : f;
     }
     // ---- logistics: how far a province is from a supply hub (railways are short, mountains long) ----
     // hubs: the map's (HOI4's supply nodes, or our big railed cities), the capital and the big ports; recomputed weekly
@@ -727,13 +727,13 @@
     const sumOrg = list => list.reduce((a, d) => a + d.org / (stats(d).maxOrg || 1), 0);
     const assaultPower = (a, d, flanks) => 1.2 + 0.5 * flanks + (a.armour > d.pierce ? 0.65 : 0);
     function fortLevel(p, landing) {
-      return states[stOf(p) - 1]?.[landing ? "coastalFort" : "fort"] || 0;
+      return ctx.fortLevel?.(landing ? "coastalFort" : "fort", p) || 0;
     }
     function defendedHits(attack, defense, attackers, p, flanks) {
       const landing = G && attackers.every(d => !G.adj[d.prov].includes(p));
-      const multiplier = 1 + (landing ? 0.25 : 0.15) * Math.max(0, fortLevel(p, landing) - flanks);
+      attack *= Math.max(0.1, 1 - 0.15 * Math.max(0, fortLevel(p, landing) - flanks));
       const covered = defense / (1 + 0.4 * flanks);
-      return (0.1 * Math.min(attack, covered) + 0.4 * Math.max(0, attack - covered)) / multiplier;
+      return (0.1 * Math.min(attack, covered) + 0.4 * Math.max(0, attack - covered));
     }
     // attacking over a river: -20% (a great river -40%), unless some attackers come from a dry side
     function riverAt(att, i) {
@@ -954,15 +954,29 @@
       battleIdx = null;
       for (const [i, b] of [...battles]) { if (!fightDay(i, b)) { for (const id of b.attackers) { const d = byId(id); if (d) d.attack = 0; } battles.delete(i); continue; } resolve(i, b); }
       // organisation comes back out of battle (less on the move, little when cut off)
+      const localSupply = new Map();
       for (const d of divisions) {
         if (d.train || battleOf(d)) continue;
-        const s = stats(d), sup = supplyOf(d);
-        const rate = s.maxOrg * 0.07 * (d.path.length ? 0.4 : 1) * (sup < 0.5 ? sup : 1);
-        d.org = Math.min(s.maxOrg, d.org + rate);
-        if (sup < 0.3) d.org = Math.max(0, d.org - s.maxOrg * 0.02);
+        const key = d.owner * (P + 1) + d.prov;
+        let sup = localSupply.get(key);
+        if (sup === undefined) {
+          sup = supplyOf(d);
+          localSupply.set(key, sup);
+        }
+        const maxOrg = TPL[d.tpl].maxOrg;
+        const rate = maxOrg * 0.07 * (d.path.length ? 0.4 : 1) * (sup < 0.5 ? sup : 1);
+        d.org = Math.min(maxOrg, d.org + rate);
+        if (sup < 0.3) d.org = Math.max(0, d.org - maxOrg * 0.02);
       }
-      // frost: a hard winter or a blizzard costs men where they stand
-      if (weather) for (const d of divisions) { if (d.train) continue; const c = weather.cold(d.prov); if (c) { const loss = d.men * c; d.men -= loss; lost[d.owner] += loss; touch(d); } }
+      for (const d of divisions) {
+        if (d.train) continue;
+        const st = stOf(d.prov), contested = d.attack ? stOf(d.attack) : st;
+        const stronghold = states[contested - 1]?.stronghold && enemies(d.owner, sctrl[contested]);
+        const attrition = (weather ? weather.cold(d.prov) : 0) + (stronghold ? 0.0015 : 0);
+        if (!attrition) continue;
+        const loss = d.men * attrition;
+        d.men -= loss; lost[d.owner] += loss; touch(d);
+      }
       // cut off, a division wastes away: men fall sick, desert or are picked off, equipment breaks (as in HOI4,
       // a pocket can still fight and grab empty land, but not for long)
       for (const d of [...divisions]) {

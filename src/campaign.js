@@ -308,9 +308,12 @@
     const occ = game.army ? game.army.ctrlOf(s.index) : s.owner;
     $("sp-occ").hidden = occ === s.owner || occ < 0;
     if (occ !== s.owner && occ >= 0) $("sp-occ").textContent = "Occupied by " + game.nations[occ].name;
-    const used = s.civ + s.mil, slots = game.slotsOf(s);
+    const used = game.slotsUsed(s), slots = game.slotsOf(s);
     $("sp-slots").textContent = used + " / " + slots;
-    const forts = [s.fort && "Land " + s.fort, s.coastalFort && "Coastal " + s.coastalFort].filter(Boolean);
+    const provinces = game.army?.provsOf(s.index) || [s.index];
+    const land = provinces.filter(p => game.fortLevel("fort", p)).length;
+    const coast = provinces.filter(p => game.fortLevel("coastalFort", p)).length;
+    const forts = [land && "Land: " + land, coast && "Coastal: " + coast, s.stronghold && "Stronghold network"].filter(Boolean);
     $("sp-forts").textContent = forts.join(" · ");
     $("sp-forts-label").hidden = $("sp-forts").hidden = !forts.length;
   }
@@ -1013,19 +1016,18 @@
   }
 
   // ---------- construction queue ----------
-  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads", dock: "Dockyard", fort: "Land fort", coastalFort: "Coastal fort" };
-  const BUILD_ICONS = { dock: "f-anchor", fort: "f-fort", coastalFort: "f-shield" };
+  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads", dock: "Dockyard", fort: "Land fort", coastalFort: "Coastal fort", stronghold: "Stronghold network" };
+  const BUILD_ICONS = { dock: "f-anchor", fort: "f-fort", coastalFort: "f-shield", stronghold: "f-fort" };
   // ---------- construction tab: pick a building, click a state; states coloured by how full they are ----------
   let buildType = "civ";
   const building = () => !$("c-build").hidden;
   // light green (empty) -> blue (full), HOI4-style
   const ramp = f => { f = Math.max(0, Math.min(1, f)); return [Math.round(140 - 90 * f), Math.round(225 - 115 * f), Math.round(110 + 100 * f), 190]; };
+  const fortBuild = () => window.PPConstruction.isFort(buildType);
   function fullness(s) {
-    const max = window.PPConstruction.MAX_LEVEL[buildType];
-    if (max) return ((s[buildType] || 0) + game.queued(s, buildType)) / max;
-    const slots = game.slotsOf(s);
-    if (buildType === "dock" && !game.coastalState(s)) return 1; // inland: no dockyards
-    return slots ? (s.civ + s.mil + (s.dock || 0) + game.queued(s, "civ") + game.queued(s, "mil") + game.queued(s, "dock")) / slots : 1;
+    if (buildType === "infra") return (s.infra + game.queued(s, "infra")) / 5;
+    if (buildType === "stronghold") return game.canBuild(buildType, s.index) ? 1 : 0;
+    return game.slotsUsed(s) / Math.max(1, game.slotsOf(s));
   }
   // no map dressing for construction (the works orders list says where); pins stay available for later
   function paintMarks() {
@@ -1035,9 +1037,19 @@
   function paintBuildMap() {
     if (!game || !building()) { if (mapMode !== "supply" && mapMode !== "resistance") map.setStateOverlay(null); return; } // those map modes keep their colours
     const colours = new Map();
+    const A = game.army;
+    if (fortBuild() && A?.graph?.provinces && map.hasProvinces()) {
+      for (const s of game.player.states) for (const p of A.provsOf(s.index)) {
+        if (A.provCtrl(p) !== game.player.id || (buildType === "coastalFort" && !A.graph.coast[p])) continue;
+        colours.set(p, ramp((game.fortLevel(buildType, p) + game.queued(s, buildType, p)) / game.fortCap(s)));
+      }
+      map.setProvinceOverlay(colours);
+      return;
+    }
     for (const s of game.player.states) {
-      if (buildType === "coastalFort" && !game.coastalState(s)) continue;
-      colours.set(s.index, ramp(fullness(s)));
+      if ((buildType === "coastalFort" || buildType === "dock") && !game.coastalState(s)) continue;
+      const level = fortBuild() ? (game.fortLevel(buildType, s.index) + game.queued(s, buildType, s.index)) / game.fortCap(s) : fullness(s);
+      colours.set(s.index, ramp(level));
     }
     map.setStateOverlay(colours);
   }
@@ -1056,9 +1068,10 @@
     buildType = b.dataset.build;
     document.querySelectorAll("#c-build [data-build]").forEach(x => x.setAttribute("aria-checked", String(x === b)));
     const max = window.PPConstruction.MAX_LEVEL[buildType];
-    $("cb-key").textContent = max ? NAMES[buildType] + " level" : "State factory slots used";
+    $("cb-key").textContent = max ? NAMES[buildType] + " level" : "State building slots used";
+    $("cb-hint").textContent = fortBuild() ? "Select a province to build." : "Select a state to build.";
     $("cb-lo").textContent = max ? "0" : "Room to build";
-    $("cb-hi").textContent = max || "Full";
+    $("cb-hi").textContent = fortBuild() ? "At cap" : max || "Full";
     paintBuildMap();
   }));
   function buildAt(index) {
@@ -1082,10 +1095,10 @@
     if (focusId === undefined && box.dataset.sig === sig) { // same orders: numbers only, no rebuild (no flashing)
       let left = game.constructionFactories(game.player.id);
       for (const p of list) {
-        const li = box.querySelector('li[data-id="' + p.id + '"]'), cost = window.PPConstruction.COST[p.type];
+        const li = box.querySelector('li[data-id="' + p.id + '"]'), cost = window.PPConstruction.costOf(p);
         const share = Math.min(15, Math.max(0, left)); left -= share;
         if (!li) continue;
-        const days = share ? Math.ceil((cost - p.progress) / (share * 5 * (game.buildSpeed(game.player.id)[p.type] || 1))) : null;
+        const days = share ? Math.ceil((cost - p.progress) / (share * 5 * game.buildSpeed(game.player.id, p))) : null;
         li.querySelector(".cq-bar b").style.width = Math.floor(100 * p.progress / cost) + "%";
         li.querySelector(".cq-days").textContent = share ? share + " civ \u00b7 " + days + "d" : "waiting";
       }
@@ -1095,19 +1108,19 @@
     box.textContent = "";
     let left = game.constructionFactories(game.player.id);
     for (const p of list) {
-      const s = game.states[p.stateId - 1], cost = window.PPConstruction.COST[p.type];
+      const s = game.states[p.stateId - 1], cost = window.PPConstruction.costOf(p);
       const share = Math.min(15, Math.max(0, left)); left -= share;
       const li = document.createElement("li");
       li.className = "cq-item " + p.type; li.dataset.id = p.id;
-      const days = share ? Math.ceil((cost - p.progress) / (share * 5 * (game.buildSpeed(game.player.id)[p.type] || 1))) : null;
+      const days = share ? Math.ceil((cost - p.progress) / (share * 5 * game.buildSpeed(game.player.id, p))) : null;
       li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#' + (BUILD_ICONS[p.type] || "i-" + p.type) + '"/></svg>'
         + '<span class="cq-what"></span><span class="cq-days"></span><i class="cq-bar"><b style="width:' + Math.floor(100 * p.progress / cost) + '%"></b></i>';
-      const fort = p.type === "fort" || p.type === "coastalFort";
+      const fort = window.PPConstruction.isFort(p.type);
       const what = li.querySelector(".cq-what");
       what.textContent = s?.name || "?";
       if (fort) {
         const type = document.createElement("small");
-        type.textContent = NAMES[p.type];
+        type.textContent = NAMES[p.type] + " " + (p.level + 1) + " ? Province " + p.province;
         what.append(type);
         what.title = s ? s.name + " · " + NAMES[p.type] : NAMES[p.type];
       }
@@ -2045,7 +2058,7 @@
       }
       return;
     }
-    const at = map.stateAt(e.clientX, e.clientY);
+    const at = building() && fortBuild() ? targetAt(e.clientX, e.clientY) : map.stateAt(e.clientX, e.clientY);
     canvas.style.cursor = at && (!building() || !game.canBuild(buildType, at)) ? (building() ? "copy" : "pointer") : "grab";
   });
   const endDrag = e => {
@@ -2057,6 +2070,11 @@
     if (tap && e.type === "pointerup" && app.current === "campaign") {
       const index = map.stateAt(e.clientX, e.clientY);
       if (peaceOpen()) { if (index) peaceToggle(index); return; }
+      if (building()) {
+        const site = fortBuild() ? targetAt(e.clientX, e.clientY) : index;
+        if (site) buildAt(site);
+        return;
+      }
       const unit = !building() && map.unitAt(e.clientX, e.clientY);
       if (unit && unit.startsWith("w:")) { const [, z, o] = unit.split(":").map(Number); if (o === game.player.id) { selectWings(z, e.shiftKey); return; } }
       if (selWings.size && game.air) { const p = map.provinceAt(e.clientX, e.clientY), sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph; const z = p && G.zoneOf ? G.zoneOf[p] : sp && G.regionOf ? -G.regionOf[sp] : 0; if (z) { flyTo(z); return; } }
@@ -2065,8 +2083,7 @@
       if (selFleets.size && game.navy) { const sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph; if (sp && G.regionOf) { sailTo(G.regionOf[sp]); return; } }
       if (selected.size && index && !building()) { orderTo(targetAt(e.clientX, e.clientY)); return; }
       if (selected.size && !index) { clearSelection(); return; }
-      if (building()) { if (index) buildAt(index); }
-      else if (index) { app.sfx.click(); openPanel(index); } else closePanel();
+      if (index) { app.sfx.click(); openPanel(index); } else closePanel();
     }
   };
   canvas.addEventListener("pointerup", endDrag);

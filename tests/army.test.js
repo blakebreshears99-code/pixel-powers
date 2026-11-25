@@ -23,7 +23,7 @@ for (const [a, b] of links) { adj[a].push(b); adj[b].push(a); }
 const graph = { adj, sea: Array.from({ length: 7 }, () => []), coast: [false, true, false, false, false, false, true], centre: [null, [0, 0], [40, 0], [80, 0], [120, 0], [160, 0], [0, -80]],
   dist: (a, b) => Math.max(40, Math.abs(a - b) * 200), size: 6 };
 const oob = { GER: [["infantry_art", 6]], POL: [["infantry", 2]], SWE: [["infantry", 1]] };
-const make = () => createGame({ map, states, start: { ...START, oob }, player: 0, graph, seed: 5 });
+const make = (world = states) => createGame({ map, states: world, start: { ...START, oob }, player: 0, graph, seed: 5 });
 
 // ---- 1936 deployment: every division placed, fully equipped with the best model researched before 1936 ----
 const g = make(), A = g.army;
@@ -95,34 +95,34 @@ assert.ok(!A.order(r.division, 2).ok, "a division in training can't move");
 
 // ---- movement: own land yes, neutral land no ----
 {
-  const game = make(), army = game.army;
-  const attacker = army.divisions.find(d => d.owner === 1), defender = army.divisions.find(d => d.owner === 0);
-  army.place(attacker, 2);
-  army.place(defender, 1);
-  const open = army.estimate([attacker], [defender], 1);
-  game.states[0].fort = 8;
-  assert.ok(Math.abs(army.estimate([attacker], [defender], 1) * 2.2 - open) < 1e-9, "land forts add 15% defence per level");
-  const marine = army.divisions.find(d => d.owner === 2);
-  army.place(marine, 6);
-  const beach = army.estimate([marine], [defender], 1);
-  game.states[0].fort = 0;
-  assert.strictEqual(army.estimate([marine], [defender], 1), beach, "the land fort does not cover an amphibious approach");
-  game.states[0].coastalFort = 2;
-  assert.ok(Math.abs(army.estimate([marine], [defender], 1) * 1.5 - beach) < 1e-9, "coastal forts cover the landing");
-  assert.strictEqual(army.estimate([attacker], [defender], 1), open, "the coastal fort does not cover a land approach");
+  const fortified = [{ ...states[0], fort: 2, coastalFort: 2, extraSlots: 20 }, ...states.slice(1)];
+  const game = make(fortified), army = game.army;
+  const estimate = (g, from, owner) => {
+    const a = g.army;
+    const attacker = a.divisions.find(d => d.owner === owner), defender = a.divisions.find(d => d.owner === 0);
+    a.place(attacker, from);
+    a.place(defender, 1);
+    return a.estimate([attacker], [defender], 1);
+  };
+  const open = make();
+  assert.ok(estimate(game, 2, 1) <= 0.7 * estimate(open, 2, 1), "level two land forts reduce attack by 30%");
+  assert.ok(estimate(game, 6, 2) <= 0.7 * estimate(open, 6, 2), "level two coastal forts reduce amphibious attack by 30%");
 
-  game.states[0].fort = 9;
-  assert.ok(game.build("fort", 1).ok);
+  for (let level = 2; level < 10; level++) assert.ok(game.build("fort", 1).ok);
   assert.ok(!game.build("fort", 1).ok, "pending levels count against the limit");
   assert.ok(!game.build("coastalFort", 2).ok, "coastal forts cannot be queued inland");
   assert.ok(game.build("coastalFort", 1).ok);
-  const restored = loadGame(game.serialize(), { map, states, graph, starts: { "1936": { ...START, oob } } }).game;
-  assert.deepStrictEqual(restored.construction.list().map(p => p.type), ["fort", "coastalFort"]);
-  assert.strictEqual(restored.states[0].fort, 9);
-  assert.strictEqual(restored.states[0].coastalFort, 2);
-  restored.clock.advanceHours(250 * 24);
-  assert.strictEqual(restored.states[0].fort, 10);
-  assert.strictEqual(restored.states[0].coastalFort, 3);
+  const network = game.build("stronghold", 1);
+  assert.ok(network.ok && !game.build("stronghold", 1).ok, "one network per state");
+  const restored = loadGame(game.serialize(), { map, states: fortified, graph, starts: { "1936": { ...START, oob } } }).game;
+  assert.deepStrictEqual(restored.construction.list(), game.construction.list());
+  assert.strictEqual(restored.fortLevel("fort", 1), 2);
+  assert.strictEqual(restored.fortLevel("coastalFort", 1), 2);
+  restored.clock.advanceHours(1100 * 24);
+  assert.strictEqual(restored.fortLevel("fort", 1), 10);
+  assert.strictEqual(restored.fortLevel("coastalFort", 1), 3);
+  assert.strictEqual(restored.fortCap(restored.states[0]), 12);
+  assert.strictEqual(restored.buildSpeed(0, restored.build("fort", 1).project), 1.1);
 }
 
 const mover = ger.find(d => d.prov === 1);

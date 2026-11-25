@@ -19,7 +19,11 @@
     politicalPower: 50,
     defaultLaws: { conscription: "volunteer", economy: "civilian", trade: "export" },
     researched: [], // techs every nation starts with (filled in when research lands)
-    // State names for both map editions. The named lines cover the frontier and its immediate approaches.
+    // State names match both map editions. Follow the listed borders inside those states.
+    fortFrontiers: {
+      FRA: ["GER", "ITA", "BEL", "LUX"], GER: ["FRA", "BEL", "LUX", "HOL"],
+      CZE: ["GER", "AUS", "HUN", "POL"], FIN: ["SOV"], GRE: ["BUL"],
+    },
     fortifications: {
       FRA: { fort: {
         "Alsace-Lorraine": 8, Moselle: 8, "Bas-Rhin": 8, "Haute-Rhin": 8,

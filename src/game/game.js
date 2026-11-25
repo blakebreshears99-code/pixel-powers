@@ -157,13 +157,16 @@
     const stateList = states.map((st, i) => {
       const owner = byKey.get(st.owner);
       const out = { ...st, index: i + 1, owner: owner ? owner.id : -1 };
-      const coastal = pgraph?.provsOf?.[i + 1]?.some(p => pgraph.coast?.[p]) ?? graph?.coast?.[i + 1];
-      const forts = start.fortifications?.[owner?.tag];
-      out.fort = Math.max(0, Math.min(10, Math.floor(st.fort ?? forts?.fort?.[st.name] ?? 0)));
-      out.coastalFort = coastal ? Math.max(0, Math.min(10, Math.floor(st.coastalFort ?? forts?.coastalFort?.[st.name] ?? 0))) : 0;
+      out.stronghold = st.stronghold ? 1 : 0;
+      delete out.fort; delete out.coastalFort;
       if (owner) owner.states.push(out);
       return out;
     });
+    const fortLevels = {
+      fort: new Uint8Array((pgraph?.size ?? states.length) + 1),
+      coastalFort: new Uint8Array((pgraph?.size ?? states.length) + 1),
+    };
+    const fortLevel = (type, province) => fortLevels[type]?.[province] || 0;
     const originalOwners = stateList.map(s => s.owner);
     let hasIndustry = stateList.some(s => s.civ || s.mil);
     // our own map has no factory data, only how many people live in each state (weight): share each nation's
@@ -410,10 +413,11 @@
 
     // ---- construction: one queue per nation ----
     const slotsOf = s => (s.category in SLOTS ? SLOTS[s.category] : 4) + (s.extraSlots || 0);
-    // factories and dockyards share a state's building slots
-    const slotsUsed = s => s.civ + s.mil + (s.dock || 0) + queued(s, "civ") + queued(s, "mil") + queued(s, "dock");
+    // factories, dockyards and strongholds share building slots
+    const slotsUsed = s => s.civ + s.mil + (s.dock || 0) + s.stronghold + queued(s, "civ") + queued(s, "mil") + queued(s, "dock") + queued(s, "stronghold");
     const coastalState = s => pgraph?.provsOf?.[s.index]?.some(p => pgraph.coast?.[p]) ?? !!graph?.coast?.[s.index];
-    const queued = (s, type) => s.owner < 0 ? 0 : econ[s.owner].construction.count(s.index, type);
+    const queued = (s, type, province) => s.owner < 0 ? 0 : econ[s.owner].construction.count(s.index, type, province);
+    const fortCap = s => 10 + 2 * s.stronghold;
     // civil factories free for construction: minus consumer goods (economy law), plus research bonuses
     function constructionFactories(id) {
       const civ = resources(id).civ, n = nations[id];
@@ -421,40 +425,54 @@
       return Math.round(free * (1 + econ[id].effects.totals.civOutput - convoyPenalty(id)));
     }
     // construction speed per building type (1 = normal): economy laws favour civil or military works
-    function buildSpeed(who) {
+    function buildSpeed(who, project) {
+      if (project && Construction.isFort(project.type)) return 1 + 0.1 * stateList[project.stateId - 1].stronghold;
       const t = econ[who].effects.totals;
-      return { civ: Math.max(0.1, 1 + t.civBuild), mil: Math.max(0.1, 1 + t.milBuild), dock: Math.max(0.1, 1 + t.milBuild), infra: 1 };
+      const speed = { civ: Math.max(0.1, 1 + t.civBuild), mil: Math.max(0.1, 1 + t.milBuild), dock: Math.max(0.1, 1 + t.milBuild), infra: 1, stronghold: 1 };
+      return project ? speed[project.type] : speed;
     }
-    // why a state can't take a building of this type, or null when it can
+    // A fort takes a province index. Other buildings take a state index.
     function canBuild(type, index, who = game.player.id) {
-      const s = stateList[index - 1];
+      const fort = Construction.isFort(type);
+      const s = stateList[(fort && army ? army.stateOf(index) : index) - 1];
       if (!s || s.owner !== who) return "Not your territory";
-      const max = Object.hasOwn(Construction.MAX_LEVEL, type) ? Construction.MAX_LEVEL[type] : 0;
-      if (max) {
-        if (type === "coastalFort" && !coastalState(s)) return "Coastal forts need a coast";
-        if (type !== "infra" && army && army.ctrlOf(index) !== who) return "Forts need territory you control";
-        return (s[type] || 0) + queued(s, type) >= max ? (type === "infra" ? "Infrastructure is at maximum" : "Maximum level reached") : null;
+      if (fort) {
+        if (type === "coastalFort" && !(army?.graph?.coast?.[index] ?? graph?.coast?.[index])) return "Coastal forts need a coast";
+        if (army && army.provCtrl(index) !== who) return "Forts need territory you control";
+        return fortLevel(type, index) + queued(s, type, index) >= fortCap(s) ? "Maximum level reached" : null;
       }
-      if (type !== "civ" && type !== "mil" && type !== "dock") return "Unknown building";
+      const max = Object.hasOwn(Construction.MAX_LEVEL, type) ? Construction.MAX_LEVEL[type] : 0;
+      if (max) return (s[type] || 0) + queued(s, type) >= max ? "Infrastructure is at maximum" : null;
+      if (!Object.hasOwn(Construction.COST, type)) return "Unknown building";
+      if (type === "stronghold" && (s.stronghold || queued(s, type))) return "A state can have one stronghold network";
+      if (type === "stronghold" && army && army.ctrlOf(index) !== who) return "Strongholds need territory you control";
       if (type === "dock" && !coastalState(s)) return "Dockyards need a coast";
       return slotsUsed(s) >= slotsOf(s) ? "No free building slots" : null;
     }
     function build(type, index, who = game.player.id) {
       const why = canBuild(type, index, who);
       if (why) return { ok: false, why };
-      return { ok: true, project: econ[who].construction.add(type, index) };
+      const q = econ[who].construction;
+      if (!Construction.isFort(type)) return { ok: true, project: q.add(type, index) };
+      const state = army ? army.stateOf(index) : index;
+      return { ok: true, project: q.add(type, state, index, fortLevel(type, index) + q.count(state, type, index)) };
     }
     const builtHooks = [];
     function runConstruction(who) {
       const q = econ[who].construction;
       if (!q.size()) return;
-      const done = q.dailyTick(constructionFactories(who), buildSpeed(who));
+      const speed = buildSpeed(who);
+      const done = q.dailyTick(constructionFactories(who), p => speed[p.type] ?? buildSpeed(who, p));
       for (const d of done) {
         const s = stateList[d.stateId - 1];
         if (!s || s.owner !== who) continue;
-        const max = Construction.MAX_LEVEL[d.type] || Infinity;
-        if ((d.type === "fort" || d.type === "coastalFort") && army && army.ctrlOf(s.index) !== who) continue;
-        s[d.type] = Math.min(max, (s[d.type] || 0) + 1);
+        if (Construction.isFort(d.type)) {
+          if (army && army.provCtrl(d.province) !== who) continue;
+          fortLevels[d.type][d.province] = Math.min(fortCap(s), fortLevel(d.type, d.province) + 1);
+        } else {
+          if (d.type === "stronghold" && army && army.ctrlOf(s.index) !== who) continue;
+          s[d.type] = Math.min(d.type === "stronghold" ? 1 : Construction.MAX_LEVEL[d.type] || Infinity, (s[d.type] || 0) + 1);
+        }
         if (who === game.player.id) for (const fn of builtHooks) fn(d, s);
       }
     }
@@ -1040,8 +1058,46 @@
     }
     let occ = null; // occupation.js, below
     const army = Army ? Army.createArmy({ trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
-      capitalOf, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: frenchArmistice, canSurrender }) : null;
+      capitalOf, fortLevel, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: frenchArmistice, canSurrender }) : null;
     if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }
+
+    const provincesOf = s => army?.provsOf(s) || [s];
+    const provinceMap = army?.graph || graph;
+    const fortPositions = (s, type, historical) => {
+      const provinces = provincesOf(s.index);
+      if (type === "coastalFort") return provinces.filter(p => provinceMap?.coast?.[p]);
+      if (!historical || provinces.length === 1) return historical ? provinces : [army?.mainOf(s.index) ?? s.index];
+      const frontier = start.fortFrontiers?.[nations[s.owner]?.tag];
+      return provinces.filter(p => provinceMap.adj[p].some(q => {
+        const other = stateList[(army?.stateOf(q) ?? q) - 1]?.owner;
+        return other >= 0 && other !== s.owner && (!frontier || frontier.includes(nations[other].tag));
+      }));
+    };
+    const setStateFort = (s, type, level, historical) => {
+      const value = Math.max(0, Math.min(fortCap(s), Math.floor(level)));
+      for (const p of fortPositions(s, type, historical)) fortLevels[type][p] = value;
+    };
+    for (const s of stateList) {
+      const forts = start.fortifications?.[nations[s.owner]?.tag];
+      for (const type of Object.keys(fortLevels)) {
+        const level = states[s.index - 1][type] ?? forts?.[type]?.[s.name];
+        if (level) setStateFort(s, type, level, true);
+      }
+    }
+    function restoreConstruction(who, projects) {
+      const q = econ[who].construction;
+      const levels = new Map();
+      q.load(projects.flatMap(p => {
+        if (!Construction.isFort(p.type) || p.province) return [p];
+        const s = stateList[p.stateId - 1];
+        if (!s) return [];
+        const province = fortPositions(s, p.type, false)[0];
+        if (!province) return [];
+        const key = p.type + ":" + province, level = levels.get(key) ?? fortLevel(p.type, province);
+        levels.set(key, level + 1);
+        return [{ ...p, province, level }];
+      }));
+    }
 
     // ---- a nation beaten: governments in exile, and a peace conference when the player is among the victors ----
     // conference: { loser, foes, coalitions, leader, host, former, cap, victors, points, states, peace (peace.js) }
@@ -1375,7 +1431,7 @@
     const game = {
       clock, nations, states: stateList, player: nations[player], hasIndustry, difficulty, level,
       speed: 1, paused: true,
-      popRate, resources, canBuild, build, slotsOf, queued, constructionFactories, buildSpeed,
+      popRate, resources, canBuild, build, slotsOf, slotsUsed, queued, fortLevel, fortCap, constructionFactories, buildSpeed,
       techs: techList, techById, startResearch,
       // national focus: the player's (game.focus) and anyone's (focusOf(id)); the path the AI follows
       get focus() { return econ[game.player.id].focus; },
@@ -1420,7 +1476,9 @@
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
-          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0, s.fort, s.coastalFort]), shared: shared ? 1 : 0,
+          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0, null, null, s.stronghold]), shared: shared ? 1 : 0,
+          forts: Object.fromEntries(Object.entries(fortLevels).map(([type, levels]) =>
+            [type, [...levels.entries()].filter(([, level]) => level)])),
           construction: econ[game.player.id].construction.list(),
           researched: [...econ[game.player.id].researched],
           researching: econ[game.player.id].research.active(),
@@ -1437,7 +1495,7 @@
             pending: pendingEvents.map(p => ({ id: p.ev.id, ev: p.ev.id.startsWith("_") ? p.ev : 0, from: p.from })),
           },
           ai: econ.map((e, i) => i === game.player.id ? 0 : {
-            q: e.construction.list().map(p => [p.type, p.stateId, p.progress]),
+            q: e.construction.list().map(p => [p.type, p.stateId, p.progress, p.province ?? null, p.level ?? null]),
             r: [...e.researched].map(id => techList.findIndex(t => t.id === id)).filter(x => x >= 0),
             a: e.research.active().map(a => [techList.findIndex(t => t.id === a.id), a.daysLeft]),
             g: ai ? ai.rngState(i) : 0,
@@ -1485,16 +1543,24 @@
       });
       // a save from before factories were shared out holds only what was built in play: add it to the shares
       const add = shared && !save.shared;
-      save.states.forEach(([c, m, inf, extra, pop, core, dock, fort, coastalFort], i) => {
+      save.states.forEach(([c, m, inf, extra, pop, core, dock, fort, coastalFort, stronghold], i) => {
         const st = stateList[i]; if (!st) return;
         st.civ = add ? st.civ + c : c; st.mil = add ? st.mil + m : m; st.infra = add ? Math.max(st.infra, inf) : inf;
         if (extra) st.extraSlots = extra;
         if (pop && !add) st.manpower = pop;
         if (core >= 0) st.core = core;
         if (dock !== undefined) st.dock = dock;
-        if (fort !== undefined) st.fort = fort;
-        if (coastalFort !== undefined) st.coastalFort = coastalFort;
+        st.stronghold = stronghold ?? st.stronghold;
+        if (!save.forts) {
+          if (fort != null && fortPositions(st, "fort", true).length) setStateFort(st, "fort", fort, true);
+          else if (fort != null) setStateFort(st, "fort", fort, false);
+          if (coastalFort != null) setStateFort(st, "coastalFort", coastalFort, true);
+        }
       });
+      if (save.forts) for (const [type, levels] of Object.entries(fortLevels)) {
+        levels.fill(0);
+        for (const [p, level] of save.forts[type] || []) levels[p] = level;
+      }
       const restore = (who, researched, active) => {
         const e = econ[who];
         e.researched = new Set(researched);
@@ -1502,11 +1568,11 @@
         e.research.loadActive(active);
         refreshEffects(who);
       };
-      econ[player].construction.load(save.construction || []);
+      restoreConstruction(player, save.construction || []);
       if (save.researched) restore(player, save.researched, save.researching);
       (save.ai || []).forEach((a, i) => {
         if (!a || !econ[i] || i === player) return;
-        econ[i].construction.load(a.q.map(([type, stateId, progress], k) => ({ id: k + 1, type, stateId, progress })));
+        restoreConstruction(i, a.q.map(([type, stateId, progress, province, level], k) => ({ id: k + 1, type, stateId, progress, province, level })));
         restore(i, a.r.map(x => techList[x] && techList[x].id).filter(Boolean),
           a.a.map(([x, daysLeft]) => ({ id: techList[x] && techList[x].id, daysLeft })).filter(x => x.id));
       });
