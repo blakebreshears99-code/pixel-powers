@@ -166,7 +166,7 @@
       ITA: { name: "Italy", surrender: 0.3, popGrowth: 0.008, // deposed its leader and gave up with most of the country unoccupied (1943) laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "ita_autarky_strain", name: "Autarky Strain", modifiers: { civOutput: -0.8, civBuild: -0.85, milBuild: -0.6 }, until: 19400101, text: "Sanctions and the drive for self-sufficiency leave little coal, steel or credit for new plant." }],
         ai: { prefer: ["doc_fire", "air_superiority", "concentrated_1"], rearm: 1938 } },
-      JAP: { name: "Japan", surrender: 0.4, popGrowth: 0.012, // surrendered before the home islands were invaded laws: { conscription: "limited", economy: "partial" },
+      JAP: { name: "Japan", surrender: 0.6, popGrowth: 0.012, // surrendered before the home islands were invaded, Korea still held laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "jap_budget_feud", name: "Army-Navy Budget Feud", modifiers: { civOutput: -0.3, milBuild: -0.7 }, until: 19400101, text: "The services fight over every yen of steel; arms works are planned twice and built once." }],
         ai: { prefer: ["doc_plan", "air_support", "concentrated_1"], rearm: 1937 } },
       FRA: { name: "France", popGrowth: 0.001, laws: { conscription: "limited" },

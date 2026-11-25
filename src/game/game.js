@@ -945,7 +945,9 @@
     function bypassFocuses(who) {
       const fs = econ[who].focus;
       for (let guard = 0; guard < 8; guard++) {
-        const gone = fs.available().filter(focusGone);
+        // never a focus with a rival: marking it done would close the other path for good (Japan's Tripartite Pact
+        // stood behind a Pacific pact with Siam, which is not on this map)
+        const gone = fs.available().filter(f => focusGone(f) && !(f.excludes || []).length && !fs.focuses.some(q => (q.excludes || []).includes(f.id)));
         if (!gone.length) return;
         for (const f of gone) fs.complete(f.id);
       }
