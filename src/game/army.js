@@ -16,6 +16,7 @@
     infantry:     { name: "Infantry", eq: { infantry_equipment: 100 }, men: 1000, hp: 25, org: 60, speed: 4, width: 2 },
     cavalry:      { name: "Cavalry", eq: { infantry_equipment: 120 }, men: 1200, hp: 20, org: 70, speed: 5, width: 2 },
     motorized:    { name: "Motorised infantry", eq: { infantry_equipment: 100, truck: 35 }, men: 1200, hp: 25, org: 60, speed: 12, width: 2 },
+    mechanized:   { name: "Mechanised infantry", eq: { infantry_equipment: 100, apc: 35 }, men: 1200, hp: 27, org: 60, speed: 10, width: 2, hard: 0.35 },
     artillery:    { name: "Artillery", eq: { artillery: 12 }, men: 500, hp: 6, org: 0, speed: 4, width: 3 },
     anti_tank:    { name: "Anti-tank", eq: { anti_tank: 12 }, men: 500, hp: 6, org: 0, speed: 4, width: 1 },
     anti_air:     { name: "Anti-air", eq: { anti_air: 12 }, men: 500, hp: 6, org: 0, speed: 4, width: 1 },
@@ -36,6 +37,41 @@
     garrison:     { name: "Garrison Division", short: "Garrison", battalions: { infantry: 3, anti_air: 1 } },
     air_defense:  { name: "Air Defence Division", short: "Air Defence", battalions: { anti_air: 2, anti_tank: 1, infantry: 2 } },
   };
+  // Ordered from basic to advanced. Keys are stable across nations and save games.
+  const ROLE_TEMPLATES = {
+    infantry: [
+      ["reserve_infantry"], ["infantry"], ["infantry_art", "artillery_1"],
+      ["combined_infantry", "artillery_2", "anti_tank_1", "anti_air_1"],
+    ],
+    garrison: [
+      ["garrison_basic"], ["garrison", "anti_air_1"], ["garrison_at", "anti_air_2", "anti_tank_1"],
+    ],
+    motorized: [
+      ["cavalry"], ["mobile_infantry", "truck"], ["mobile_armour", "truck", "medium_tank_1"],
+    ],
+    armor: [
+      ["light_armor", "light_tank_0"], ["medium_armor", "medium_tank_1", "anti_tank_1"],
+      ["medium_mobile", "medium_tank_1", "truck"], ["mechanized_armor", "medium_tank_2", "apc"],
+    ],
+    special: [
+      ["mountain", "artillery_0", "anti_air_1"], ["mountain_late", "artillery_2", "anti_air_2", "anti_tank_1"],
+    ],
+  };
+  const DESIGNS = {
+    combined_infantry: ["Combined Arms Infantry", "Infantry", { infantry: 8, artillery: 2, anti_tank: 1, anti_air: 1 }],
+    garrison_basic: ["Static Garrison", "Garrison", { infantry: 3 }],
+    garrison_at: ["Fortress Garrison", "Garrison", { infantry: 5, anti_tank: 1, anti_air: 1 }],
+    mobile_infantry: ["Motorised Infantry", "Motorised", { motorized: 8 }],
+    mobile_armour: ["Motorised Battle Group", "Motorised", { motorized: 8, medium_armor: 1 }],
+    medium_mobile: ["Mobile Armoured Division", "Armour", { medium_armor: 4, motorized: 5 }],
+    mechanized_armor: ["Mechanised Armoured Division", "Armour", { medium_armor: 5, mechanized: 5 }],
+    mountain_late: ["Mountain Division", "Mountain", { infantry: 8, artillery: 2, anti_air: 1, anti_tank: 1 }],
+  };
+  for (const [key, [name, short, battalions]] of Object.entries(DESIGNS)) {
+    TEMPLATES[key] = { name, short, battalions, aiDesign: true };
+  }
+  const ROLE_OF = new Map(Object.entries(ROLE_TEMPLATES).flatMap(([role, entries]) =>
+    entries.map(([key]) => [key, role])).concat([["motorised", "motorized"], ["air_defense", "garrison"]]));
   const COMBAT_WIDTH = 80;       // frontage of one battle, per side
   const RESERVE_RATIO = 0.15;
   const TRAIN_DAYS = 60;         // a new division trains this long
@@ -180,7 +216,10 @@
           else if (f === "artillery") { bSoft += s.soft; bHard += s.hard; bDef += 10 * s.fill; bBt += s.soft * 0.2; bPierce = Math.max(bPierce, 5); }
           else if (f === "anti_tank") { bHard += s.hard; bSoft += s.hard * 0.15; bDef += 4 * s.fill; bBt += s.hard * 0.2; bPierce = Math.max(bPierce, s.piercing); }
           else if (f === "anti_air") { bSoft += s.air * 0.25; bHard += s.air * 0.25; bDef += 4 * s.fill; bBt += 1 * s.fill; air += s.air; }
-          else if (f === "truck") { if (s.fill > 0.5 && s.speed) bSpeed = s.speed; }
+          else if (f === "truck" || f === "apc") {
+            if (s.fill > 0.5 && s.speed) bSpeed = s.speed;
+            bSoft += s.soft; bDef += s.defense;
+          }
           else { // tanks
             bSoft += s.soft; bHard += s.hard; bDef += 4 * s.fill; bBt += s.soft * 2.5 + s.hard; bArm = s.armour; bPierce = Math.max(bPierce, s.hard * 3);
             if (s.speed) bSpeed = s.speed;
@@ -385,6 +424,7 @@
       const T = TPL[tpl]; if (!T) return { ok: false, why: "No such division" };
       const s = states[stateIndex - 1];
       if (!s || s.owner !== nId || sctrl[stateIndex] !== nId || ctrl[mainOf(stateIndex)] !== nId) return { ok: false, why: "Train divisions in your own, unoccupied states" };
+      if (T.aiDesign && !templatesForRole(nId, ROLE_OF.get(tpl)).includes(tpl)) return { ok: false, why: "The division's equipment is not researched" };
       if (manpowerFree(nId) < T.men) return { ok: false, why: "Not enough manpower (" + Math.round(T.men / 1000) + "K men needed)" };
       return { ok: true };
     }
@@ -1309,7 +1349,7 @@
             capacity: 5 + Math.min(3, pressure), quota: 0, has: 0, planned, home, landing: beachhead && labels[i] === overseas });
         }
         else if ((own && (i === cap || (G.coast?.[i] && vpOf(i) >= 5) || G.adj[i].some(j => ctrl[j] >= 0 && !friendly(nId, j)))) || i === beachhead) {
-          guards.push({ i, quota: i === beachhead ? 3 : i === cap && mine.length >= 30 ? 2 : 1, has: 0,
+          guards.push({ i, guard: true, quota: i === beachhead ? 3 : i === cap && mine.length >= 30 ? 2 : 1, has: 0,
             score: i === cap || i === beachhead ? Infinity : vpOf(i) - G.dist(cap, i) / 125 });
         }
       }
@@ -1383,7 +1423,8 @@
           if (f.reserve) continue;
           if (f.has >= f.quota || (labels && labels[d.prov] !== labels[f.i])) continue;
           const dist = d.prov === f.i ? 0 : G.dist(d.prov, f.i);
-          const s = dist / (!f.has ? 3 : 1);
+          const fit = f.guard && ROLE_OF.get(d.tpl) === "garrison" ? 0.5 : 1;
+          const s = fit * dist / (!f.has ? 3 : 1);
           if (s < score) { score = s; best = f; }
         }
         if (!best) continue;
@@ -1702,6 +1743,7 @@
           !navy.canLand(nId, op.base, op.target) || walkableTheater(nId, op.target, []).has(op.base)) return;
       const wave = [...mine, ...support].filter(d => d.prov === op.base && !d.path.length && !battleOf(d) &&
         d.org >= TPL[d.tpl].maxOrg * 0.8 && (d.owner === nId || navy.canLand(d.owner, op.base, op.target)));
+      wave.sort((a, b) => Number(ROLE_OF.get(b.tpl) === "special") - Number(ROLE_OF.get(a.tpl) === "special"));
       if (wave.length < Math.max(LANDING_FORCE, Math.ceil(waveSize * 0.75))) return;
       const zone = air?.zoneOfProv(op.target);
       const escort = navy.invasionFleet(nId);
@@ -1786,30 +1828,108 @@
     function recruitTarget(nId, major, mil = resources(nId).mil, war = atWarAny(nId)) {
       return recruitmentNeeds(nId, major, mil, war).target;
     }
-    const RECRUIT_TEMPLATES = ["medium_armor", "light_armor", "infantry_art", "infantry", "reserve_infantry"];
+    function templatesForRole(nId, role) {
+      return ROLE_TEMPLATES[role].filter(([, ...required]) => required.every(e => ctx.canMake(nId, e)))
+        .map(([key]) => key).reverse();
+    }
+    function draftPlan(nId, major, mil, war) {
+      const { target, guards, reserve, planned } = recruitmentNeeds(nId, major, mil, war);
+      const coastal = guards - (major ? 2 : 1);
+      const goals = {
+        garrison: Math.min(guards, Math.round(target * (coastal > 3 ? 0.15 : 0.1))),
+        armor: Math.round(target * (major ? 0.16 : 0.05)),
+        motorized: Math.min(reserve, Math.round(target * (major ? 0.12 : 0.05))),
+        special: major && war ? Math.round(target * 0.04) : 0,
+      };
+      goals.infantry = target - Object.values(goals).reduce((a, b) => a + b, 0);
+      const counts = {};
+      for (const d of divsOf(nId)) {
+        const role = ROLE_OF.get(d.tpl) || "infantry";
+        counts[role] = (counts[role] || 0) + 1;
+      }
+      const candidates = Object.keys(goals).map(role => [role, templatesForRole(nId, role)]);
+      const limit = Math.min(Math.max(0, target - divsOf(nId).length),
+        war || planned ? Math.max(3, Math.round(mil / (ctx.recruitWorks || 12))) : (mil >= 30 ? 3 : 2));
+      function choose(ready) {
+        const ranked = candidates.slice().sort(([a], [b]) => {
+          const deficit = role => (goals[role] - (counts[role] || 0)) / Math.max(1, goals[role]);
+          return deficit(b) - deficit(a) || goals[b] - goals[a];
+        });
+        for (const [role, templates] of ranked) {
+          if (role !== "infantry" && goals[role] <= (counts[role] || 0)) continue;
+          const key = templates.find(ready);
+          if (!key) continue;
+          counts[role] = (counts[role] || 0) + 1;
+          return key;
+        }
+        return null;
+      }
+      return { limit, choose };
+    }
+    function upcomingRecruitTemplates(nId, major, mil, war) {
+      const { limit, choose } = draftPlan(nId, major, mil, war);
+      return Array.from({ length: limit }, () => choose(() => true)).filter(Boolean);
+    }
+    function upgradeFieldTemplates(nId, field, stock, buffer) {
+      let slots = Math.max(1, Math.floor(field.length / 20));
+      const preferred = Object.fromEntries(Object.keys(ROLE_TEMPLATES).map(role => [role, templatesForRole(nId, role)]));
+      for (const d of field) {
+        if (!slots) break;
+        if (d.path.length || d.retreat || battleOf(d) || !friendly(nId, d.prov) ||
+            G?.adj[d.prov].some(p => enemies(nId, ctrl[p])) || fillOf(d) < 0.85) continue;
+        const role = ROLE_OF.get(d.tpl);
+        const unlocked = preferred[role] || [];
+        const current = unlocked.indexOf(d.tpl);
+        // Keep legacy OOB designs until a replacement has the equipment to operate in the same role.
+        const candidates = current >= 0 ? unlocked.slice(0, current) :
+          d.tpl === "motorised" ? unlocked.filter(k => k.startsWith("mobile_")) : [];
+        const old = TPL[d.tpl];
+        const held = Object.fromEntries(Object.entries(d.eq).map(([f, models]) =>
+          [f, Object.values(models).reduce((a, b) => a + b, 0)]));
+        const freeMen = manpowerFree(nId) - buffer;
+        const key = candidates.find(k => freeMen >= Math.max(0, TPL[k].men - old.men) &&
+          Object.entries(TPL[k].need).every(([f, n]) => stock(f) + (held[f] || 0) >= n));
+        if (!key) continue;
+        const next = TPL[key];
+        for (const [f, models] of Object.entries(d.eq)) {
+          let excess = (held[f] || 0) - (next.need[f] || 0);
+          for (const id of Object.keys(models).sort((a, b) => rank(a) - rank(b))) {
+            if (excess <= 0) break;
+            const surplus = Math.min(excess, models[id]);
+            giveToStock(nId, id, surplus); models[id] -= surplus; excess -= surplus;
+            if (models[id] <= 0) delete models[id];
+          }
+        }
+        for (const [f, n] of Object.entries(next.need)) {
+          const models = d.eq[f] ||= {};
+          for (const [id, qty] of takeFromStock(nId, f, n - (held[f] || 0))) models[id] = (models[id] || 0) + qty;
+        }
+        d.tpl = key;
+        d.men *= next.men / old.men;
+        d.org *= next.maxOrg / old.maxOrg;
+        touch(d);
+        slots--;
+      }
+    }
     function aiRecruit(nId, major) {
       const n = nations[nId]; if (!n.states.length) return;
-      const mine = divsOf(nId);
-      const war = atWarAny(nId), mil = resources(nId).mil;
-      const { target, planned } = recruitmentNeeds(nId, major, mil, war);
-      const pool = resources(nId).manpower;
-      const buffer = Math.min(20000, pool * 0.2);
-      if (mine.length >= target || manpowerFree(nId) <= buffer) return;
-      const field = mine.filter(d => !d.train);
-      const avgFill = field.length ? field.reduce((a, d) => a + fillOf(d), 0) / field.length : 1;
+      const field = divsOf(nId).filter(d => !d.train);
+      const war = atWarAny(nId), { mil, manpower } = resources(nId);
+      const buffer = Math.max(manpower * 0.1, Math.min(20000, manpower * 0.2));
+      if (manpowerFree(nId) <= buffer) return;
       const st = n.stockpile, stock = f => (modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
+      upgradeFieldTemplates(nId, field, stock, buffer);
       const cap = capitalNow(nId); if (!cap) return;
-      // Industrial capacity limits the monthly draft before the quartermaster checks its equipment.
-      const k = Math.min(war || planned ? Math.max(3, Math.round(mil / (ctx.recruitWorks || 12))) : (mil >= 30 ? 3 : 2), target - mine.length);
-      for (let i = 0; i < k; i++) {
+      const { limit, choose } = draftPlan(nId, major, mil, war);
+      const avgFill = field.length ? field.reduce((a, d) => a + fillOf(d), 0) / field.length : 1;
+      for (let i = 0; i < limit; i++) {
         const free = manpowerFree(nId) - buffer;
         const ready = key => free >= TPL[key].men && Object.entries(TPL[key].need).every(([f, need]) =>
           stock(f) >= need * (f === "infantry_equipment" && war ? (avgFill >= 0.75 ? 0.3 : 0.75) : 1));
-        const tpl = RECRUIT_TEMPLATES.find(ready);
+        const tpl = choose(ready);
         if (!tpl) break;
         const result = recruit(nId, tpl, cap);
         if (!result.ok) break;
-        // Issue the initial kit now so each division draws on the remaining stock.
         const d = result.division;
         for (const [f, need] of Object.entries(TPL[tpl].need)) d.eq[f] = Object.fromEntries(takeFromStock(nId, f, need));
         touch(d);
@@ -1871,7 +1991,7 @@
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
-      aiWar, aiRecruit, recruitTarget, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
+      aiWar, aiRecruit, recruitTarget, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
       on(type, fn) { hooks[type].push(fn); },

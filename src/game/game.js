@@ -318,10 +318,12 @@
       if (army && mil > 0) {
         const short = {}, mine = army.divisions.filter(d => d.owner === who);
         for (const d of mine) for (const [f, e] of Object.entries(army.equipmentOf(d))) { short[f] = (short[f] || 0) + Math.max(0, e.need - e.have); field[f] = (field[f] || 0) + e.need; }
-        const target = army.recruitTarget(who, MAJOR_TAGS.has(n.tag), mil, war);
-        const recruits = Math.max(0, Math.min(war ? 12 : 6, target - mine.length)), T = army.TEMPLATES && army.TEMPLATES.infantry_art;
-        for (const f of new Set([...Object.keys(short), ...Object.keys(T ? T.need : {})])) {
-          const want = (short[f] || 0) + recruits * ((T && T.need[f]) || 0) + (war ? 0.15 : 0.05) * (field[f] || 0);
+        const coming = {};
+        for (const key of army.upcomingRecruitTemplates(who, MAJOR_TAGS.has(n.tag), mil, war)) {
+          for (const [f, need] of Object.entries(army.TEMPLATES[key].need)) coming[f] = (coming[f] || 0) + need;
+        }
+        for (const f of new Set([...Object.keys(short), ...Object.keys(coming)])) {
+          const want = (short[f] || 0) + (coming[f] || 0) + (war ? 0.15 : 0.05) * (field[f] || 0);
           gap[f] = Math.max(0, want - (stock[f] || 0));
         }
       }

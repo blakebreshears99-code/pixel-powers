@@ -1343,7 +1343,7 @@
     }
     return "Holding " + pName(d.prov) + (A.supplyOf(d) < 0.7 ? " - short of supply" : "");
   }
-  const FAM_SHORT = { infantry_equipment: "Rifles", artillery: "Guns", anti_tank: "AT guns", anti_air: "AA guns", truck: "Lorries", light_tank: "Light tanks", medium_tank: "Medium tanks", heavy_tank: "Heavy tanks" };
+  const FAM_SHORT = { infantry_equipment: "Rifles", artillery: "Guns", anti_tank: "AT guns", anti_air: "AA guns", truck: "Lorries", apc: "Half-tracks", light_tank: "Light tanks", medium_tank: "Medium tanks", heavy_tank: "Heavy tanks" };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // one division as a card: bars, and (in detail) the equipment it holds model by model - old and new side by side
   function divisionCard(d, detail) {
@@ -1430,10 +1430,11 @@
     if (where) $("ar-where").querySelector("b").textContent = stName(where);
     const st = game.player.stockpile, stockOf = f => (A.modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
     // recruit: a compact row per template, how many, Train
-    const tb = $("ar-tpls"), sig = Object.keys(A.TEMPLATES).map(k => k + (trainCount.get(k) || 1) + Object.entries(A.TEMPLATES[k].need).map(([f, n]) => Math.floor(stockOf(f) / Math.max(1, n / 4))).join(".")).join() + "|" + Math.floor(A.manpowerFree(me) / 5000);
+    const templates = Object.entries(A.TEMPLATES).filter(([, t]) => !t.aiDesign);
+    const tb = $("ar-tpls"), sig = templates.map(([k, t]) => k + (trainCount.get(k) || 1) + Object.entries(t.need).map(([f, n]) => Math.floor(stockOf(f) / Math.max(1, n / 4))).join(".")).join() + "|" + Math.floor(A.manpowerFree(me) / 5000);
     if (tb.dataset.sig !== sig) {
       tb.dataset.sig = sig; tb.textContent = "";
-      for (const [k, T] of Object.entries(A.TEMPLATES)) {
+      for (const [k, T] of templates) {
         const li = document.createElement("li"); li.className = "ar-row";
         const n = trainCount.get(k) || 1;
         const bats = Object.entries(T.battalions).map(([b, c]) => c + " " + A.BATTALIONS[b].name.toLowerCase()).join(", ");
