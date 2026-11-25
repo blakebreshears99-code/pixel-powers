@@ -120,6 +120,8 @@
   function createGame({ map, states, start, player, estimate, save, techs = TechData && TechData.TECHS, aiPlayer = false, difficulty = "regular", custom = null,
     historicalAI = true, seed = Math.floor(Math.random() * 0x7fffffff), focusData = FocusData, world = null, graph = null, pgraph = null }) {
     if (!DIFFICULTY[difficulty] && difficulty !== "custom") difficulty = "regular";
+    if (!graph && world && Graph) graph = Graph.buildGraph(world, map.width);
+    if (!pgraph && graph && Graph?.provinceGraph) pgraph = Graph.provinceGraph(world, map.width, graph);
     const level = difficulty === "custom" ? cleanCustom(custom) : DIFFICULTY[difficulty];
     const clock = Clock.createClock(start.date);
     const tagByName = {};
@@ -313,7 +315,7 @@
       if (army && mil > 0) {
         const short = {}, mine = army.divisions.filter(d => d.owner === who);
         for (const d of mine) for (const [f, e] of Object.entries(army.equipmentOf(d))) { short[f] = (short[f] || 0) + Math.max(0, e.need - e.have); field[f] = (field[f] || 0) + e.need; }
-        const target = Math.round((MAJOR_TAGS.has(n.tag) ? 8 : 2) + mil * (war ? 1.5 : 0.9)); // as army.aiRecruit aims
+        const target = army.recruitTarget(who, MAJOR_TAGS.has(n.tag), mil, war);
         const recruits = Math.max(0, Math.min(war ? 12 : 6, target - mine.length)), T = army.TEMPLATES && army.TEMPLATES.infantry_art;
         for (const f of new Set([...Object.keys(short), ...Object.keys(T ? T.need : {})])) {
           const want = (short[f] || 0) + recruits * ((T && T.need[f]) || 0) + (war ? 0.15 : 0.05) * (field[f] || 0);
@@ -326,7 +328,13 @@
       for (const k of kinds) {
         const eq = best[k];
         let line = lines.find(l => famOf(l.equipmentId) === k);
-        if (line && line.equipmentId !== eq.id && !lines.some(l => l.equipmentId === eq.id)) p.setEquipment(line.id, eq.id);
+        if (line && line.equipmentId !== eq.id && !lines.some(l => l.equipmentId === eq.id)) {
+          // A new rifle model takes months to ramp up. Keep an established line during a shortage.
+          const scarce = war && k === "infantry_equipment" && line.efficiency > 0.6 &&
+            (stock[k] || 0) < Math.max(1500, (field[k] || 0) * 0.05);
+          if (scarce) best[k] = equipById.get(line.equipmentId);
+          else p.setEquipment(line.id, eq.id);
+        }
         if (!line && !lines.some(l => l.equipmentId === eq.id)) { try { const id = p.add(eq.id, 1); line = { id, equipmentId: eq.id, factories: 1 }; lines.push(line); } catch (e) { continue; } }
         if (line) { p.setFactories(line.id, 0); lineOf[k] = line.id; }
       }
@@ -335,7 +343,7 @@
       const rifles = "infantry_equipment";
       // Rifle shortages weaken almost every division. Keep an infantry line running
       // while expensive armour and aircraft orders compete for the other factories.
-      const rifleFloor = war && gap[rifles] > 0 && land.includes(rifles) ? Math.ceil(mil * 0.55) : 0;
+      const rifleFloor = gap[rifles] > 0 && land.includes(rifles) ? Math.ceil(mil * (war ? 0.68 : 0.43)) : 0;
       let need = 0;
       for (const k of land) if (gap[k] > 0) {
         weight[k] = Math.max(0, gap[k] * (best[k].stats.cost || 1) / (90 * 0.8) - (k === rifles ? rifleFloor : 0));
@@ -994,9 +1002,6 @@
     }
 
     // ---- armies: divisions on the state map (army.js) ----
-    if (!graph && world && Graph) graph = Graph.buildGraph(world, map.width);
-    // the armies' map: HOI4's provinces when the map was imported from it, else one province per state
-    if (!pgraph) pgraph = graph && Graph && Graph.provinceGraph ? Graph.provinceGraph(world, map.width, graph) : null;
     // the capital: the map's say (HOI4 import), else the state our map marks as the capital, else (capitalOf) the biggest
     const capitalIdx = nations.map((n, i) => { const c = map.info && map.info[i] && map.info[i].capital; const k = c ? stateList.findIndex(s => s.id === c) : stateList.findIndex(s => s.capital && s.owner === i); return k >= 0 ? k + 1 : 0; });
     function capitalOf(id) {
@@ -1054,16 +1059,24 @@
       const former = n.states.map(s => s.index);
       const player = game.player.id;
       const meet = !aiPlayer && foes.has(player) && nId !== player;
-      if (meet) {
-        if (conference) peaceLeave(); // one table at a time: the earlier peace is signed as it stands
+      const today = dayStamp(dateKey(clock.now()));
+      const elapsed = wars.filter(w => w.start && (w.attackers.has(nId) || w.defenders.has(nId)))
+        .reduce((days, w) => Math.max(days, today - dayStamp(dateKey(w.start))), 0);
+      const negotiate = !conference && computer(nId) && (isMajor(nId) || (isMajor(leader) && elapsed >= 365));
+      if (meet || negotiate) {
+        if (meet && conference) peaceLeave(); // one table at a time: the earlier peace is signed as it stands
         // war participation (HOI4): the land each victor holds of the beaten nation, and the soldiers it put out of the fight
         const victors = [...foes].filter(x => nations[x].states.length);
         const points = victors.map(v => n.states.reduce((a, s) => a + (army.ctrlOf(s.index) === v ? 4 * (0.2 * peaceValue(s) + 1) : 0), 0) + army.kills(v, nId) / 1000 * 0.5);
         const coalitions = wars.flatMap(w => w.attackers.has(nId) ? [[...w.defenders]] : w.defenders.has(nId) ? [[...w.attackers]] : []);
         conference = { loser: nId, foes: [...foes], coalitions, leader, host, former, cap, victors, points };
       }
-      return { conference: meet, after: () => {
+      return { conference: meet || negotiate, after: () => {
         if (meet) { openConference(conference); announce({ type: "conference", actor: player, target: nId, text: "Peace conference: the terms for " + n.name }); }
+        else if (negotiate) {
+          openConference(conference);
+          for (let turn = 0; turn < Peace.MAX_TURNS && conference; turn++) peaceTurn();
+        }
         else if (host >= 0 && !n.states.length) { n.exile = { host, states: former, cap }; announce({ type: "exile", actor: nId, target: host, text: "The " + n.name + " government flees to " + nations[host].name + " and fights on in exile" }); }
       } };
     }
@@ -1113,17 +1126,22 @@
       const s = stateList[i - 1], core = coreNation(c, s);
       if (core === v) return 4;
       if (claims.get(v)?.has(i)) return 3;
-      if (core !== c.loser && nations[core] && (allies(v).has(core) || nations[core].exile)) return 2.5;
+      if (core !== c.loser && canSponsor(v, core)) return 2.5;
       if (army && army.ctrlOf(i) === v) return 2;
       const h = peaceHops(c, v, i);
       return h <= 1 ? 1.5 : h <= 3 ? 0.8 : isMajor(v) ? 0.3 : 0;
     }
     function peacePrefer(c, v, i) {
       const s = stateList[i - 1], core = coreNation(c, s);
-      if (core !== c.loser && core !== v && nations[core] && (allies(v).has(core) || nations[core].exile)) return "liberate";
-      // a beaten major's heartland far from our own: a subject government there, not a province of ours
-      if (core === c.loser && isMajor(c.loser) && peaceHops(c, v, i, true) >= 3) return "puppet";
+      if (core !== c.loser && core !== v && canSponsor(v, core)) return "liberate";
+      if (core === c.loser && isMajor(v) && !claims.get(v)?.has(i) &&
+          (isMajor(c.loser) || nations[c.loser].ideology !== nations[v].ideology) && peaceHops(c, v, i, true) >= 2)
+        return "puppet";
       return "take";
+    }
+    function canSponsor(v, core) {
+      const n = nations[core];
+      return n && (allies(v).has(core) || n.exile || (isMajor(v) && !n.states.length));
     }
     // the player's demands for this turn
     function peaceSubmit(demands) { const c = conference; if (!c) return { ok: false, why: "No peace to settle" }; return c.peace.submit(game.player.id, demands); }
@@ -1143,7 +1161,7 @@
     }
     function finishConference() {
       const c = conference; if (!c) return;
-      const loser = nations[c.loser], me = game.player.id;
+      const loser = nations[c.loser], speaker = !aiPlayer && c.victors.includes(game.player.id) ? game.player.id : c.leader;
       const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
       const take = new Map(), free = new Map(), puppet = new Map(), freer = new Map(); // freer: liberated nation -> its liberator
       for (const r of c.peace.results()) {
@@ -1171,7 +1189,7 @@
       for (const [v, list] of take) parts.push(list.length + (list.length === 1 ? " state" : " states") + " to " + nations[v].name);
       for (const [to, list] of free) parts.push(list.length + " freed for " + nations[to].name);
       if (lord !== undefined && loser.states.length) parts.push(loser.name + " becomes a subject of " + nations[lord].name);
-      announce({ type: "peace", actor: me, target: c.loser, text: "The peace with " + loser.name + " is signed" + (parts.length ? ": " + parts.join("; ") : "") });
+      announce({ type: "peace", actor: speaker, target: c.loser, text: "The peace with " + loser.name + " is signed" + (parts.length ? ": " + parts.join("; ") : "") });
       conference = null;
       for (const id of new Set([c.loser, ...c.victors, ...free.keys()])) if (nations[id] && nations[id].states.length) { refreshEffects(id); if (computer(id)) aiProduction(id); }
     }
@@ -1237,10 +1255,13 @@
     }
     // ---- navies: fleets in named seas (navy.js); the army asks them about landings and supply by sea ----
     const navy = Navy && army && pgraph && pgraph.regions && pgraph.regions.length ? Navy.createNavy({ nations, G: pgraph, equipById, equipList, canMake, atWarWith, allies, announce, clock, seed,
-      mapWidth: map.width, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; }, provCtrl: p => army.provCtrl(p) }) : null;
+      mapWidth: map.width, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; } }) : null;
     if (navy) {
       army.bindNavy(navy);
-      army.on("capitulate", (nId, leader) => navy.surrender(nId, leader));
+      army.on("capitulate", (nId, leader) => {
+        const host = [...allies(nId)].find(id => id !== nId && alive(nations[id]) && atWarWith(id, leader));
+        navy.surrender(nId, leader, host ?? -1);
+      });
     }
     // ---- weather (weather.js): mud, snow, frost and storms by zone and season ----
     const lonLat = (x, y) => {
@@ -1292,15 +1313,19 @@
       army.beginTick(); // wars are settled for the rest of this step: remember who fights whom
       if (navy) { navy.day(); if (date.day === 1) navy.monthly(id => id === game.player.id && !aiPlayer); }
       if (air) { if (date.day === 1) air.monthly(id => id === game.player.id && !aiPlayer); air.day(); }
+      navy?.beginLandPhase();
+      if (ai) for (const n of nations) {
+        if (n.states.length && computer(n.id) && date.day === 1 + (n.id % 28)) army.aiRecruit(n.id, MAJOR_TAGS.has(n.tag));
+      }
       army.day();
       const dayNo = date.year * 372 + date.month * 31 + date.day;
       for (const n of nations) {
         if (n === game.player && !aiPlayer) { if ((dayNo + n.id) % 2 === 0) army.aiWar(n.id, 1.3, d => d.auto); continue; } // the player's generals: divisions handed to them
         if (!n.states.length || !ai) continue;
         if ((dayNo + n.id) % 3 === 0) army.aiWar(n.id, 1.3);
-        if (date.day === 1 + (n.id % 28)) army.aiRecruit(n.id, MAJOR_TAGS.has(n.tag)); // spread over the month
       }
       army.endTick();
+      navy?.endLandPhase();
     }
 
     const dayHooks = [];

@@ -106,7 +106,8 @@
       const st = nations[nId].stockpile || {};
       const ready = Object.entries(st).filter(([id, v]) => HULL[cls(id)] && v >= 1);
       if (!ready.length) return;
-      let f = fleets.find(x => x.owner === nId && x.mission !== "raid");
+      let f = fleets.find(x => x.owner === nId && !x.reserve && x.mission !== "raid") ||
+        fleets.find(x => x.owner === nId && x.mission !== "raid");
       const home = homeRegion(nId); if (!home && !f) return;
       if (!f) f = makeFleet(nId, home, {});
       for (const [id, v] of ready) {
@@ -145,10 +146,18 @@
 
     // ---- who holds a sea: strength of a nation's side present there against its enemies' ----
     const at = r => fleets.filter(f => f.region === r && f.mission !== "port" && !f.path.length);
+    let landRoutes = null;
+    const beginLandPhase = () => { landRoutes = { forces: new Map(), lanes: new Map() }; };
+    const endLandPhase = () => { landRoutes = null; };
     function presence(r, nId) {
+      const key = r * nations.length + nId;
+      const cached = landRoutes?.forces.get(key);
+      if (cached) return cached;
       let mine = 0, theirs = 0;
       for (const f of at(r)) { const s = strength(f); if (friends(nId, f.owner)) mine += s; else if (enemies(nId, f.owner)) theirs += s; }
-      return { mine, theirs };
+      const answer = { mine, theirs };
+      landRoutes?.forces.set(key, answer);
+      return answer;
     }
     // share of the sea `nId`'s side commands (1 when only it is there, 0.5 when nobody is)
     function control(r, nId) { const { mine, theirs } = presence(r, nId); return mine + theirs > 0 ? mine / (mine + theirs) : 0.5; }
@@ -166,7 +175,16 @@
     // can supplies cross from coast `from` to coast `to` (own ports), without passing a sea the enemy holds?
     function seaLane(nId, from, to) {
       const a = G.coastRegions[from] || [], b = G.coastRegions[to] || [];
-      for (const ra of a) for (const rb of b) { if (enemyHolds(ra, nId) || enemyHolds(rb, nId)) continue; if (ra === rb || seaPath(ra, rb, r => enemyHolds(r, nId))) return true; }
+      const width = R.length + 1;
+      for (const ra of a) for (const rb of b) {
+        const key = (nId * width + ra) * width + rb;
+        let safe = landRoutes?.lanes.get(key);
+        if (safe === undefined) {
+          safe = !enemyHolds(ra, nId) && !enemyHolds(rb, nId) && (ra === rb || !!seaPath(ra, rb, r => enemyHolds(r, nId)));
+          landRoutes?.lanes.set(key, safe);
+        }
+        if (safe) return true;
+      }
       return false;
     }
     // how badly raiders hurt a nation's convoys in a sea (0..0.8): enemy submarines and raiders there
@@ -277,19 +295,21 @@
     }
     // the computer: hold home waters; at war, seek out a weaker enemy fleet nearby; submarines raid the enemy's seas
     function admiral(nId) {
+      const atWar = nations.some(x => x.states.length && enemies(nId, x.id));
+      if (atWar) detachHomeFleet(nId);
       const mine = fleets.filter(f => f.owner === nId && !f.path.length);
       const foes = fleets.filter(f => enemies(nId, f.owner));
       const region = landing.get(nId);
       const escort = invasionFleet(nId);
       for (const f of mine) {
         if (f.mission === "port") { if (f.org >= 90) f.mission = shipStats(f).subs > shipStats(f).ships / 2 ? "raid" : "patrol"; else continue; }
-        const atWar = nations.some(x => x.states.length && enemies(nId, x.id));
         if (!foes.length && !atWar) { landing.delete(nId); if (f.region !== f.home && f.mission === "patrol") order(f, f.home); continue; }
         if (f.mission === "raid") {
           // the busiest enemy sea lane we can reach: an enemy's home waters
           const t = foes.map(x => x.home).find(r => seaPath(f.region, r)); if (t && t !== f.region) order(f, t);
           continue;
         }
+        if (f.reserve) { if (f.region !== f.home) order(f, f.home); continue; }
         const s = strength(f);
         if (f === escort && region && canSupportLanding(nId, region)) {
           if (f.region !== region) order(f, region);
@@ -306,6 +326,16 @@
       }
     }
 
+    function detachHomeFleet(nId) {
+      if (fleets.some(f => f.owner === nId && f.reserve)) return;
+      const f = invasionFleet(nId);
+      if (!f || f.path.length || f.region !== f.home || shipStats(f).ships < 120) return;
+      const ships = Object.fromEntries(Object.entries(f.ships).map(([id, count]) => [id, Math.floor(count * 0.48)]));
+      for (const id of Object.keys(ships)) f.ships[id] -= ships[id];
+      const reserve = makeFleet(nId, f.home, ships, "Home Guard");
+      reserve.reserve = true; reserve.org = f.org;
+    }
+
     // ---- the land a sea washes (for landings), lazily ----
     let shoreOf = null;
     function shore(r) {
@@ -316,22 +346,37 @@
     function invasionFleet(nId) {
       let best = null, power = 0;
       for (const f of fleets) {
-        if (f.owner !== nId || f.mission !== "patrol") continue;
+        if (f.owner !== nId || f.reserve || f.mission !== "patrol") continue;
         const s = strength(f);
         if (s > power) { best = f; power = s; }
       }
       return best;
     }
     function canSupportLanding(nId, r, escort = invasionFleet(nId)) {
-      if (!escort || !R[r - 1]) return false;
+      if (!R[r - 1]) return false;
       const { mine, theirs } = presence(r, nId);
-      const alreadyHere = escort.region === r && !escort.path.length;
-      const strengthThere = mine + (alreadyHere ? 0 : strength(escort));
-      return strengthThere >= Math.max(160, theirs * 1.5);
+      // A nearby enemy battle fleet can contest the beach even while it patrols the next sea.
+      let reserves = 0;
+      const near = R[r - 1].adj;
+      for (const f of fleets) {
+        if (f.mission !== "patrol" || !enemies(nId, f.owner)) continue;
+        if (near.includes(f.region)) reserves += strength(f) * 0.7;
+        else if (f.reserve && f.region !== r && near.some(q => R[q - 1].adj.includes(f.region))) reserves += strength(f) * 0.4;
+      }
+      const strengthThere = mine + (escort && (escort.region !== r || escort.path.length) ? strength(escort) : 0);
+      return strengthThere >= Math.max(250, (theirs + reserves) * 1.5);
     }
     function requestLanding(nId, region) {
       if (!region) { landing.delete(nId); return; }
       landing.set(nId, region);
+    }
+    function shoreFire(nId, shore) {
+      let aid = 0;
+      for (const r of G.coastRegions[shore] || []) {
+        const { mine, theirs } = presence(r, nId);
+        if (mine > theirs * 1.5) aid = Math.max(aid, Math.min(0.25, (mine - theirs) / 4000));
+      }
+      return aid;
     }
     // trade at sea: how much of a nation's shipping raiders sink (0..0.8), refreshed monthly
     const trade = new Map();
@@ -350,26 +395,39 @@
     }
 
     // ---- save ----
-    function toSave() { return { next: nextId, rng: rng.state(), battles: [...battles], landing: [...landing], trade: [...trade], fleets: fleets.map(f => [f.id, f.owner, f.name, f.region, f.ships, f.org, f.mission, f.path, f.prog, f.home]) }; }
+    function toSave() { return { next: nextId, rng: rng.state(), battles: [...battles], landing: [...landing], trade: [...trade], fleets: fleets.map(f => [f.id, f.owner, f.name, f.region, f.ships, f.org, f.mission, f.path, f.prog, f.home, f.reserve ? 1 : 0, f.back || null]) }; }
     function load(s) {
       fleets.length = 0; battles.clear();
       if (!s) return;
       nextId = s.next || 1;
-      for (const [id, owner, name, region, ships, org, mission, path, prog, home] of s.fleets || []) if (R[region - 1]) fleets.push({ id, owner, name, region, ships, org, mission, path: path || [], prog: prog || 0, home: home || region });
+      for (const [id, owner, name, region, ships, org, mission, path, prog, home, reserve, back] of s.fleets || []) {
+        if (R[region - 1]) fleets.push({ id, owner, name, region, ships, org, mission, path: path || [], prog: prog || 0,
+          home: home || region, reserve: !!reserve, back });
+      }
       if (s.rng) rng.state(s.rng);
       for (const [r, b] of s.battles || []) battles.set(r, b);
       landing.clear(); for (const [n, r] of s.landing || []) landing.set(n, r);
       trade.clear(); for (const [n, v] of s.trade || []) trade.set(n, v);
     }
-    // a nation gone: its fleets surrender to the victor (or sink); land changing hands doesn't move fleets
-    function surrender(nId, to) {
-      for (const f of fleets.filter(x => x.owner === nId)) { if (to >= 0 && nations[to] && nations[to].states.length) { f.owner = to; f.mission = "port"; f.home = homeRegion(to) || f.home; f.path = seaPath(f.region, f.home) || []; } else fleets.splice(fleets.indexOf(f), 1); }
+    // Crews can escape to a friendly port or scuttle. Only ships caught in port can be captured.
+    function surrender(nId, to, ally) {
+      for (const f of fleets.filter(x => x.owner === nId)) {
+        const refuge = ally >= 0 ? homeRegion(ally) : 0;
+        const escape = refuge && seaPath(f.region, refuge, r => enemyHolds(r, nId));
+        if (escape) {
+          f.owner = ally; f.home = refuge; f.path = escape; f.mission = "port"; f.prog = 0; f.reserve = false;
+        } else if (f.mission === "port" && !f.path.length && to >= 0 && nations[to]?.states.length) {
+          for (const id of Object.keys(f.ships)) f.ships[id] *= 0.15;
+          f.owner = to; f.home = homeRegion(to) || f.home; f.path = seaPath(f.region, f.home) || []; f.prog = 0; f.reserve = false;
+        } else fleets.splice(fleets.indexOf(f), 1);
+      }
+      if (landRoutes) beginLandPhase();
     }
 
     return {
       CLASSES, HULL, FLEETS_1936, fleets, battles, regions: R, deploy1936, launch, order, day, monthly, strength, shipStats, control, presence,
       canLand, seaLane, raidLoss, seaPath, homeRegion, makeFleet, surrender, toSave, load, tradeLoss, shore, airStrike,
-      landingFor: nId => landing.get(nId) || 0, requestLanding, canSupportLanding, invasionFleet,
+      requestLanding, canSupportLanding, invasionFleet, shoreFire, beginLandPhase, endLandPhase,
       on(type, fn) { hooks[type].push(fn); },
       fleetsOf: nId => fleets.filter(f => f.owner === nId),
       setMission(f, m) { if (f && ["patrol", "raid", "port"].includes(m)) { f.mission = m; if (m === "port") { f.path = seaPath(f.region, f.home) || []; f.prog = 0; } } },

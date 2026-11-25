@@ -39,7 +39,7 @@
       FIN: { fort: { Karjala: 5, "South Karelia": 5, "North Karelia": 2, Kymenlaakso: 3 } },
       GRE: { fort: { "Central Macedonia": 4, Thrace: 3, "Kentriki Makedonia": 4, "Anatoliki Makedonia kai Thraki": 4 } },
       ENG: { coastalFort: {
-        Gibraltar: 5, Malta: 4, Singapore: 4, "Central Singapore": 4, Kent: 3, Portsmouth: 3, Plymouth: 3, Devon: 3,
+        Gibraltar: 5, Malta: 4, Birgu: 4, Singapore: 4, "Central Singapore": 4, Kent: 3, Portsmouth: 3, Plymouth: 3, Devon: 3,
       } },
       SPR: { coastalFort: { Gibraltar: 5 } },
       USA: { coastalFort: { Hawaii: 4, Honolulu: 4 } },

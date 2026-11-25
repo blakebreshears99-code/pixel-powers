@@ -82,7 +82,7 @@ assert.ok(!A.order(r.division, 2).ok, "a division in training can't move");
     d.eq.infantry_equipment.infantry_equipment_0 = 540; d._ver++;
   }
   for (const id of Object.keys(stock)) stock[id] = 0;
-  stock.infantry_equipment_0 = 600;
+  stock.infantry_equipment_0 = 440;
   army.aiRecruit(0, true);
   assert.strictEqual(army.divisions.filter(d => d.owner === 0 && d.train).length, 0);
   stock.infantry_equipment_0 = 800;

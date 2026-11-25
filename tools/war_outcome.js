@@ -5,16 +5,56 @@ const { setup, date } = require(P + "tools/sim_setup.js");
 const { make } = setup();
 const seeds = (process.argv[2] || "1,7,1936").split(",").map(Number), END = process.argv[3] || "1946-01-01";
 for (const seed of seeds) {
+  const start = performance.now();
   const g = make({ seed });
   const tag = i => (i >= 0 && g.nations[i] ? g.nations[i].tag : "-");
-  const caps = [];
+  const original = g.states.map(s => tag(s.owner));
+  const cities = Object.fromEntries(["SOV", "GER", "ITA", "JAP", "FRA"].map(t => {
+    const n = g.nations.find(x => x.tag === t);
+    return [t, n ? g.army.mainOf(g.capitalOf(n.id)) : 0];
+  }));
+  const caps = [], operations = new Map(), landings = [], changes = [];
   g.onDiplomacy(e => { if (e.type === "capitulate") caps.push(date(g.clock.now()) + " " + tag(e.actor) + "->" + tag(e.target)); });
-  const capOf = t => { const n = g.nations.find(x => x.tag === t); const c = n && n.states.length ? g.capitalOf(n.id) : 0; return c ? tag(g.army.ctrlOf(c)) : "gone"; };
+  g.army.on("battle", e => {
+    if (e.type !== "landing") return;
+    const state = g.states[e.state - 1], origin = original[e.state - 1];
+    operations.set(e.prov, { date: date(g.clock.now()), owner: e.owner, text: tag(e.owner) + " -> " + origin + " / " + state.name + " (" + e.divisions + ")" });
+  });
+  const capitalNames = new Map(Object.entries(cities).map(([t, p]) => [p, t]));
+  g.army.on("province", (p, next, prev) => {
+    const op = operations.get(p);
+    if (op && (next === op.owner || g.army.divisions.some(d => d.owner === op.owner && d.prov === p))) {
+      landings.push(date(g.clock.now()) + " " + op.text + " [order " + op.date + ", took from " + tag(prev) + "]");
+      operations.delete(p);
+    }
+    if (capitalNames.has(p)) changes.push(date(g.clock.now()) + " " + capitalNames.get(p) + " " + tag(prev) + "->" + tag(next));
+  });
+  const capOf = t => tag(g.army.provCtrl(cities[t]));
+  const army = t => g.army.divisions.filter(d => tag(d.owner) === t && !d.train);
+  const european = d => g.army.graph.dist(d.prov, cities.GER) < 2300;
+  let peakUS = 0, peakUSDay = "", usCombat = "";
+  g.onDay(d => {
+    if (d.year < 1940) return;
+    if (!usCombat) for (const [p, b] of g.army.battles) {
+      if (!european({ prov: p })) continue;
+      if ([...b.attackers, ...b.defenders].some(i => tag(g.army.byId(i)?.owner) === "USA")) { usCombat = date(d); break; }
+    }
+    if (d.day % 7) return;
+    const count = army("USA").filter(european).length;
+    if (count > peakUS) { peakUS = count; peakUSDay = date(d); }
+  });
   const snaps = [];
-  for (const d of ["1941-12-01", "1942-12-01", "1943-12-01", "1944-12-01", END]) {
+  for (const d of [...["1941-12-01", "1942-12-01", "1943-12-01", "1944-12-01", "1945-12-01"].filter(d => d < END), END]) {
     while (date(g.clock.now()) < d) g.clock.advanceHours(24);
-    snaps.push(d.slice(0, 7) + " Moscow:" + capOf("SOV") + " Berlin:" + capOf("GER") + " Rome:" + capOf("ITA") + " Tokyo:" + capOf("JAP") + " Paris:" + capOf("FRA") + " wars:" + g.wars.length);
+    const german = army("GER"), rifles = german.length ? Math.round(100 * german.reduce((total, d) => total + g.army.fillOf(d), 0) / german.length) : 0;
+    const inEurope = army("USA").filter(european).length;
+    snaps.push(d.slice(0, 7) + " Moscow:" + capOf("SOV") + " Berlin:" + capOf("GER") + " Rome:" + capOf("ITA") + " Tokyo:" + capOf("JAP") + " Paris:" + capOf("FRA") +
+      " German army:" + german.length + " (" + rifles + "% equipped) US in Europe:" + inEurope + " wars:" + g.wars.length);
   }
   const eu = ["GER", "POL", "CZE", "HUN", "ROM", "BUL", "YUG", "ITA", "FRA", "AUS", "FIN", "GRE"].map(t => { const n = g.nations.find(x => x.tag === t); return n && n.states.length ? t + ":" + n.ideology.slice(0, 4) + (n.overlord !== undefined ? "/" + tag(n.overlord) : "") + "(" + n.states.length + ")" : t + ":gone"; });
-  console.log("=== seed " + seed + "\n  " + snaps.join("\n  ") + "\n  capitulations: " + caps.filter(c => !/LUX|HOL|BEL|DEN|NOR|ALB|ETH/.test(c)).join(", ") + "\n  1946 Europe: " + eu.join(" "));
+  console.log("=== seed " + seed + " (" + ((performance.now() - start) / 1000).toFixed(2) + " s)\n  " + snaps.join("\n  ") +
+    "\n  capitulations (victor -> defeated): " + caps.join(", ") + "\n  capital changes: " + changes.join(", ") + "\n  landings: " + landings.join(", ") +
+    "\n  unconfirmed landing orders: " + [...operations.values()].map(op => op.date + " " + op.text).join(", ") +
+    "\n  US Europe peak (weekly): " + peakUS + (peakUSDay ? " on " + peakUSDay : "") + ", first battle: " + (usCombat || "none") +
+    "\n  Europe at end: " + eu.join(" "));
 }
