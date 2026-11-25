@@ -410,5 +410,97 @@ module.exports = {
       actions: [{ type: "faction_create", name: "Lower Danube Labour Union" }],
       text: "The congress establishes a workers' alliance based in the lower Danube ports.",
     },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "rom_abdication_question", name: "The Abdication Question", days: 70, x: 16, y: 13, branch: "political",
+      icon: "f-flag", requiresAny: ["rom_transylvania_liberation","rom_turn_against_axis","rom_king_michael_coup","rom_antonescu_mandate","rom_prut_evacuation_plan"], year: 1946,
+      modifiers: {"stability":0.01},
+      text: "King Michael stands before the Assembly in the summer of 1946, and the question of whether the Crown will stay or go hangs over the whole country.",
+    },
+    {
+      id: "rom_people_s_republic", name: "The People's Republic", days: 70, x: 16, y: 14, branch: "political",
+      icon: "f-flag", requires: ["rom_abdication_question"], excludes: ["rom_monarchy_preserved"], year: 1946,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "The King abdicates, the Crown passes to a child who will never reign, and the Assembly refounds Romania as a People's Republic under the new communist leadership.",
+    },
+    {
+      id: "rom_monarchy_preserved", name: "The Monarchy Preserved", days: 70, x: 18, y: 14, branch: "political",
+      icon: "f-flag", requires: ["rom_abdication_question"], excludes: ["rom_people_s_republic"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The King refuses to abdicate, and a royal cabinet is sworn in, and Romania keeps its crown, if at the cost of the promises made at the end of the war.",
+    },
+    {
+      id: "rom_collectivisation", name: "Collectivisation", days: 70, x: 16, y: 15, branch: "economy",
+      icon: "f-farm", requires: ["rom_people_s_republic"], year: 1948,
+      modifiers: {"popGrowth":0.01,"stability":0.01},
+      text: "The rural cooperatives are pushed into collective farms, and the old gentry lands of Wallachia are broken up for the first time in a generation.",
+    },
+    {
+      id: "rom_sovroms", name: "The Sovroms", days: 70, x: 16, y: 16, branch: "industry",
+      icon: "f-factory", requires: ["rom_people_s_republic"], year: 1947,
+      modifiers: {"milOutput":0.01,"civOutput":0.01},
+      text: "Bucarest signs the Soviet loan agreements, and the hard currency arrives with engineers and rail cars, and the war economy is turned to the peace economy.",
+    },
+    {
+      id: "rom_danube_black_sea_canal", name: "The Danube-Black Sea Canal", days: 70, x: 16, y: 17, branch: "industry",
+      icon: "f-factory", requires: ["rom_sovroms"], year: 1949,
+      modifiers: {"civOutput":0.01,"researchSpeed":0.01},
+      text: "The great canal project breaks ground, and the idea of a direct waterway from the Danube to the Black Sea returns to the maps of the country.",
+    },
+    {
+      id: "rom_postwar_reconstruction", name: "Postwar Reconstruction", days: 70, x: 14, y: 13, branch: "economy",
+      icon: "f-factory", requiresAny: ["rom_transylvania_liberation","rom_turn_against_axis","rom_mures_defense_line","rom_ploiesti_cracking_units","rom_grain_grading"], year: 1946,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The bombed cities of the Danube are rebuilt, and the factories of Bucharest and Cluj are again turning over production for the peace.",
+    },
+    {
+      id: "rom_grain_harvest_1947", name: "The Great Harvest of 1947", days: 70, x: 14, y: 14, branch: "economy",
+      icon: "f-farm", requires: ["rom_postwar_reconstruction"], year: 1947,
+      modifiers: {"popGrowth":0.01,"ppPerDay":0.01},
+      text: "After a hard winter, the wheat of Wallachia comes in better than expected, and the country feeds itself for the first time since the war.",
+    },
+    {
+      id: "rom_bucarest_industrial_park", name: "Bucarest Industrial Park", days: 70, x: 14, y: 15, branch: "industry",
+      icon: "f-factory", requires: ["rom_postwar_reconstruction"], year: 1949,
+      modifiers: {"milOutput":0.01,"civBuild":0.01},
+      text: "The new factories rise around the capital, and the engineers who survived the war now train the next generation of workers.",
+    },
+    {
+      id: "rom_military_reorganization", name: "Army Reorganisation", days: 70, x: 12, y: 13, branch: "military",
+      icon: "f-military", requiresAny: ["rom_transylvania_liberation","rom_mures_defense_line","rom_jassy_kishinev_defense","rom_crimean_campaign","rom_replacements"], year: 1946,
+      modifiers: {"trainingTime":-0.01,"manpowerRate":0.004},
+      text: "The demobilised divisions are reorganized into a smaller, better trained force, and the officers who survived the war begin to train the next generation.",
+    },
+    {
+      id: "rom_armoured_divisions", name: "Armoured Divisional Upgrading", days: 70, x: 12, y: 14, branch: "military",
+      icon: "f-military", requires: ["rom_military_reorganization"], year: 1949,
+      modifiers: {"milOutput":0.01,"milBuild":0.01},
+      text: "The armoured divisions are refitted with the heavy tanks that the eastern works can now produce, and the field units are given fresh guns for the western frontier.",
+    },
+    {
+      id: "rom_constanta_navy", name: "The Constanta Navy", days: 70, x: 12, y: 15, branch: "navy",
+      icon: "f-ship", requires: ["rom_military_reorganization"], year: 1947,
+      modifiers: {"milOutput":0.01},
+      text: "The river and coastal craft are refitted, and the port of Constanta becomes again the centre of a small but steady navy.",
+    },
+    {
+      id: "rom_iar80_modernisation", name: "IAR-80 Modernisation", days: 70, x: 12, y: 16, branch: "air",
+      icon: "f-airplane", requires: ["rom_military_reorganization"], year: 1948,
+      modifiers: {"milOutput":0.01,"researchSpeed":0.01},
+      text: "The fighter factory at Răzvan takes over the new designs, and the air force is given fresh aircraft for the peace.",
+    },
+    {
+      id: "rom_warsaw_pact_entry", name: "Entrance to the Warsaw Pact", days: 70, x: 18, y: 15, branch: "diplomacy",
+      icon: "f-flag", requires: ["rom_people_s_republic"], year: 1950,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "Bucarest signs the Warsaw Pact charter, and the old fortresses of the Carpathians become the first line of the new eastern wall.",
+    },
+    {
+      id: "rom_monarchy_diplomacy", name: "Diplomacy of the Crown", days: 70, x: 18, y: 16, branch: "diplomacy",
+      icon: "f-scales", requires: ["rom_monarchy_preserved"], year: 1948,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The King's ministers seek guarantees from the western powers, and Romania tries to hold its place between the big powers by its own diplomacy.",
+    },
   ],
 };

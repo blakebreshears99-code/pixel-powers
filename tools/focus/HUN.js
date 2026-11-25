@@ -372,5 +372,97 @@ module.exports = {
       actions: [{ type: "faction_create", name: "Tisza Labour Union" }],
       text: "Budapest establishes an independent workers' bloc along the Tisza basin.",
     },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "hun_postwar_land_reform", name: "Postwar Land Reform", days: 70, x: 12, y: 14, branch: "economy",
+      icon: "f-farm", requiresAny: ["hun_lake_balaton_stand","hun_fortress_budapest","hun_szent_laszlo_division","hun_operation_margarethe","hun_csepel_munitions","hun_production_returns"], year: 1946,
+      modifiers: {"popGrowth":0.01,"stability":0.01},
+      text: "The wartime estates are broken up and handed to the villages, and the farmers who fought the war finally work soil that is truly their own.",
+    },
+    {
+      id: "hun_budapest_rebuild", name: "Rebuilding Budapest", days: 70, x: 12, y: 15, branch: "economy",
+      icon: "f-factory", requires: ["hun_postwar_land_reform"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "Crane crews climb the rubble of the ruined capital, restoring the parliament, the university, and the trams that once ran through the inner city.",
+    },
+    {
+      id: "hun_rakosi_industrialization", name: "Rákosi's Industrialisation", days: 70, x: 12, y: 16, branch: "industry",
+      icon: "f-factory", requires: ["hun_budapest_rebuild"], year: 1948,
+      modifiers: {"milOutput":0.01,"civOutput":0.01},
+      text: "The party plans a five-year drive for heavy industry, and the steel mills and machine works of the Danube basin begin to pour out tractors and locomotives.",
+    },
+    {
+      id: "hun_new_course", name: "The New Course", days: 70, x: 12, y: 17, branch: "political",
+      icon: "f-flag", requires: ["hun_rakosi_industrialization"], year: 1949,
+      modifiers: {"stability":0.01},
+      text: "After the death of Rákosi, Kádár speaks of 'socialism with a human face', and the party relaxes the harshest of the purges while keeping the five-year plan on the rails.",
+    },
+    {
+      id: "hun_election_question_1947", name: "The Election Question", days: 70, x: 13, y: 14, branch: "political",
+      icon: "f-scales", requires: ["hun_postwar_land_reform"], year: 1947,
+      modifiers: {"stability":0.01},
+      text: "The National Assembly convenes for the first free election after the war, and the parties prepare their platforms: the coalition of moderate parties, or the People's Republic backed by Moscow?",
+    },
+    {
+      id: "hun_coalition_democracy", name: "Coalition Democracy", days: 70, x: 13, y: 15, branch: "political",
+      icon: "f-flag", requires: ["hun_election_question_1947"], excludes: ["hun_people_s_republic"], year: 1947,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The moderate parties hold the election, and a parliamentary cabinet takes power with promises of free speech, a free press, and a Hungary that votes for its own leaders.",
+    },
+    {
+      id: "hun_people_s_republic", name: "The People's Republic", days: 70, x: 15, y: 15, branch: "political",
+      icon: "f-flag", requires: ["hun_election_question_1947"], excludes: ["hun_coalition_democracy"], year: 1947,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "The communists take power after the election, and the National Assembly is refounded as the People's Assembly, with every minister now sworn to the party line.",
+    },
+    {
+      id: "hun_parliamentary_elections", name: "Parliamentary Elections", days: 70, x: 13, y: 16, branch: "political",
+      icon: "f-scales", requires: ["hun_coalition_democracy"], year: 1949,
+      modifiers: {"stability":0.01},
+      text: "The cabinet holds regular elections for the first time in years, and the ballot box becomes the quiet centre of Hungarian politics.",
+    },
+    {
+      id: "hun_cominform_entrance", name: "Entrance to the Cominform", days: 70, x: 15, y: 16, branch: "diplomacy",
+      icon: "f-flag", requires: ["hun_people_s_republic"], year: 1948,
+      modifiers: {"stability":0.01},
+      text: "Budapest signs the Cominform charter, and the small country binds its foreign policy to the council of the eastern bloc.",
+    },
+    {
+      id: "hun_eastern_security_pact", name: "Eastern Security Pact", days: 70, x: 15, y: 17, branch: "diplomacy",
+      icon: "f-flag", requires: ["hun_cominform_entrance"], year: 1950,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "Budapest joins the Warsaw Pact, and the old fortresses of the Danube basin become the first line of the new eastern wall.",
+    },
+    {
+      id: "hun_military_reorganization", name: "Army Reorganisation", days: 70, x: 10, y: 14, branch: "military",
+      icon: "f-military", requires: ["hun_postwar_land_reform"], year: 1946,
+      modifiers: {"trainingTime":-0.01,"manpowerRate":0.004},
+      text: "The demobilised divisions are folded into a smaller, better trained force, and the officers who survived the war begin to train the next generation.",
+    },
+    {
+      id: "hun_heavy_divisions", name: "Heavy Divisional Upgrading", days: 70, x: 10, y: 15, branch: "military",
+      icon: "f-military", requires: ["hun_military_reorganization"], year: 1949,
+      modifiers: {"milOutput":0.01,"milBuild":0.01},
+      text: "The armoured divisions are refitted with the heavy tanks that the eastern works can now produce, and the field units are given fresh guns for the western frontier.",
+    },
+    {
+      id: "hun_danube_fleet", name: "Danube River Fleet", days: 70, x: 9, y: 14, branch: "navy",
+      icon: "f-ship", requires: ["hun_postwar_land_reform"], year: 1947,
+      modifiers: {"milOutput":0.01},
+      text: "The old river craft are refitted as patrol and escort vessels, and the Danube becomes again a waterway guarded by a small but steady navy.",
+    },
+    {
+      id: "hun_budapest_air_defence", name: "Budapest Air Defence", days: 70, x: 9, y: 15, branch: "air",
+      icon: "f-airplane", requires: ["hun_military_reorganization"], year: 1948,
+      modifiers: {"milOutput":0.01,"researchSpeed":0.01},
+      text: "The flak batteries that protected the capital in the war are rebuilt and spread across the plain, and the city's skies are again watched for intruders.",
+    },
+    {
+      id: "hun_economic_agreement_moscow", name: "Economic Agreement with Moscow", days: 70, x: 14, y: 14, branch: "diplomacy",
+      icon: "f-bank", requires: ["hun_postwar_land_reform"], year: 1947,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "Budapest signs the economic agreement with the eastern neighbours, and the railways and the ports are opened to a trade that serves the bloc.",
+    },
   ],
 };

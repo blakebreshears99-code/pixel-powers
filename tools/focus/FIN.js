@@ -453,5 +453,97 @@ module.exports = {
       actions: [{ type: "faction_create", name: "Bothnian Accord" }, { type: "guarantee", target: "SWE" }],
       text: "Finland charters a northern defence pact and guarantees Sweden's independence.",
     },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "fin_helsinki_peace_treaty", name: "Helsinki Peace Treaty", days: 70, x: 17, y: 13, branch: "diplomacy",
+      icon: "f-scales", requiresAny: ["fin_postwar_paasikivi_line","fin_moscow_armistice","fin_mannerheim_presidency","fin_moscow_peace_delegation","fin_defend_the_isthmus"], year: 1948,
+      modifiers: {"stability":0.01},
+      text: "Helsinki signs the peace treaty with the Soviet Union, and Finland cedes the strip of land it had held, and the war is finally, officially, over.",
+    },
+    {
+      id: "fin_postwar_reconstruction", name: "Postwar Reconstruction", days: 70, x: 15, y: 13, branch: "economy",
+      icon: "f-factory", requiresAny: ["fin_postwar_paasikivi_line","fin_valmet_oversight","fin_karelian_resettlement","fin_suomi_kp31_expansion","fin_mill_technicians"], year: 1946,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The bombed cities of the north are rebuilt, and the railways and the ports are opened again, and the country begins the long work of recovery.",
+    },
+    {
+      id: "fin_reparations_to_soviet_union", name: "Reparations to the Soviet Union", days: 70, x: 15, y: 14, branch: "economy",
+      icon: "f-bank", requiresAny: ["fin_postwar_paasikivi_line","fin_moscow_armistice","fin_interim_peace_reconstruction","fin_forestry_emergency_fuel"], year: 1946,
+      modifiers: {"ppPerDay":0.01},
+      text: "Finland accepts the reparations payments to the Soviet Union, and the ships of the Baltic carry the timber and the iron to the eastern works.",
+    },
+    {
+      id: "fin_reparation_ships", name: "Reparation Fleet", days: 70, x: 15, y: 15, branch: "navy",
+      icon: "f-ship", requires: ["fin_reparations_to_soviet_union"], year: 1947,
+      modifiers: {"milOutput":0.01},
+      text: "The merchant fleet is built out for the task, and the Baltic becomes once more a waterway of Finnish shipping, if at the cost of the treasury.",
+    },
+    {
+      id: "fin_reparation_furniture", name: "The Furniture of Recovery", days: 70, x: 15, y: 16, branch: "industry",
+      icon: "f-factory", requires: ["fin_reparations_to_soviet_union"], year: 1949,
+      modifiers: {"civOutput":0.01,"milOutput":0.01},
+      text: "The timber of the forests is turned into the furniture and the timber that pays the reparations, and the sawmills of the north run at full speed.",
+    },
+    {
+      id: "fin_reconstruction_cities", name: "Rebuilding the Cities", days: 70, x: 15, y: 19, branch: "economy",
+      icon: "f-factory", requires: ["fin_postwar_reconstruction"], year: 1947,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "Helsinki, Turku, and Tampere rise from the rubble, and the trams and the bridges are restored, and the city life of the war years returns.",
+    },
+    {
+      id: "fin_western_security_pact", name: "Western Security Arrangements", days: 70, x: 17, y: 14, branch: "diplomacy",
+      icon: "f-flag", requires: ["fin_helsinki_peace_treaty"], year: 1949,
+      modifiers: {"stability":0.01},
+      text: "Helsinki seeks guarantees from its western neighbors, and the small country tries to hold its place between the big powers by its own diplomacy.",
+    },
+    {
+      id: "fin_nordic_security_council", name: "Nordic Security Council", days: 70, x: 17, y: 15, branch: "diplomacy",
+      icon: "f-flag", requires: ["fin_western_security_pact"], year: 1950,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "Helsinki signs the Nordic Security Council, and the small countries of the north bind their fates together in a new council of the region.",
+    },
+    {
+      id: "fin_olympics_1952", name: "The Helsinki Olympics", days: 70, x: 17, y: 16, branch: "political",
+      icon: "f-flag", requires: ["fin_helsinki_peace_treaty"], year: 1952,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "Helsinki hosts the 1952 Summer Olympics, and the whole world comes to the small city on the Gulf of Finland, and for two weeks the country is at peace with itself.",
+    },
+    {
+      id: "fin_military_reorganization", name: "Army Reorganisation", days: 70, x: 13, y: 13, branch: "military",
+      icon: "f-military", requiresAny: ["fin_postwar_paasikivi_line","fin_lapland_war","fin_battle_of_tali_ihantala","fin_vkt_line_preparation","fin_replacement_teams"], year: 1946,
+      modifiers: {"trainingTime":-0.01,"manpowerRate":0.004},
+      text: "The demobilised divisions are folded into a smaller, better trained force, and the officers who survived the war begin to train the next generation.",
+    },
+    {
+      id: "fin_armoured_divisions", name: "Armoured Divisional Upgrading", days: 70, x: 13, y: 14, branch: "military",
+      icon: "f-military", requires: ["fin_military_reorganization"], year: 1949,
+      modifiers: {"milOutput":0.01,"milBuild":0.01},
+      text: "The armoured divisions are refitted with the fresh designs, and the field units are given new guns for the peace.",
+    },
+    {
+      id: "fin_baltic_patrols", name: "Baltic Patrols", days: 70, x: 13, y: 15, branch: "navy",
+      icon: "f-ship", requires: ["fin_military_reorganization"], year: 1947,
+      modifiers: {"milOutput":0.01},
+      text: "The coast guard and the navy are refitted, and the waters of the Gulf of Finland are again watched by the small fleet of the republic.",
+    },
+    {
+      id: "fin_aviation_modernisation", name: "Aviation Modernisation", days: 70, x: 13, y: 16, branch: "air",
+      icon: "f-airplane", requires: ["fin_military_reorganization"], year: 1948,
+      modifiers: {"milOutput":0.01,"researchSpeed":0.01},
+      text: "The air force is refitted with the fresh designs, and the fighters of the war are replaced by the aircraft of the peace.",
+    },
+    {
+      id: "fin_forestry_expansion", name: "Forestry Expansion", days: 70, x: 15, y: 17, branch: "economy",
+      icon: "f-farm", requires: ["fin_postwar_reconstruction"], year: 1946,
+      modifiers: {"civOutput":0.01,"popGrowth":0.01},
+      text: "The forests of the north are managed for the long term, and the timber that pays the reparations comes from the sawmills of the country.",
+    },
+    {
+      id: "fin_valmet_rehabilitation", name: "Valmet Rehabilitation", days: 70, x: 15, y: 18, branch: "industry",
+      icon: "f-factory", requires: ["fin_forestry_expansion"], year: 1948,
+      modifiers: {"milOutput":0.01,"civOutput":0.01},
+      text: "The steel and machinery works of Valmet are rebuilt, and the country is given again the industrial base it needs for the peace.",
+    },
   ],
 };
