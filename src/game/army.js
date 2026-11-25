@@ -1678,7 +1678,7 @@
         for (const p of navy.shore(r)) {
           const foe = ctrl[p], state = states[stOf(p) - 1], owner = state.core ?? state.owner;
           if (!enemies(nId, foe) || (!vpOf(p) && !G.hubs?.includes(p))) continue;
-          const plan = ctx.landingPlan ? ctx.landingPlan(nId, owner) : null; // the historical AI's strategy (start data)
+          const plan = ctx.landingPlan?.(nId, owner, owner >= 0 && onHomeCoast(owner, p));
           // A priority theatre can bring its escorts in from another ocean.
           if (plan?.hold || (sailing.length > 11 && !(plan?.weight > 0))) continue;
           if ([...expeditions].some(([id, op]) => id !== nId && nations[id].states.length && !nations[id].exile &&
@@ -1791,7 +1791,10 @@
         if (!moves) break;
         const local = labels[d.prov] === theatre, from = stOf(d.prov);
         if (assembly && !assembly.landed && d.prov === assembly.base) continue;
-        if (local ? (goals.get(from) || 0) <= (depots.get(from)?.quota ?? 0) : labels[d.prov] !== home || needed <= 0) continue;
+        const stranded = labels[d.prov] >= 0 && labels[d.prov] !== home && supplyOf(d) < 0.3 &&
+          !G.adj[d.prov].some(p => enemies(nId, ctrl[p]));
+        if (local ? (goals.get(from) || 0) <= (depots.get(from)?.quota ?? 0) :
+          needed <= 0 || (labels[d.prov] !== home && !stranded)) continue;
         for (const depot of depotsByValue) {
           if (depot.state === from || (goals.get(depot.state) || 0) >= depot.quota) continue;
           const path = expeditionRoute(d, depot.p, labels, ports);

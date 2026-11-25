@@ -1189,7 +1189,7 @@
     }
     let occ = null; // occupation.js, below
     // the historical AI's invasion priorities (start.strategies, HOI4's ai_strategy): weight and hold for a target country
-    function landingPlan(nId, targetId) {
+    function landingPlan(nId, targetId, homeland) {
       if (!history.length || !computer(nId) || targetId < 0 || !nations[targetId]) return null;
       const plans = start.strategies || {}, f = factionOf(nId);
       const list = plans[nations[nId].tag] || (f && f.leader !== nId && plans[nations[f.leader].tag]) || null;
@@ -1197,7 +1197,7 @@
       const today = dateKey(clock.now()), t = nations[targetId].tag;
       let weight = 0, hold = false;
       for (const p of list) {
-        if (!p.invade.includes(t) || (p.from && today < p.from) || (p.until && today >= p.until)) continue;
+        if (!p.invade.includes(t) || (p.home && !homeland) || (p.from && today < p.from) || (p.until && today >= p.until)) continue;
         if (p.hold) hold = true; else weight += p.weight || 0;
       }
       return { weight, hold };

@@ -142,14 +142,16 @@
     strategies: {
       ENG: [
         { invade: ["ITA", "ALB", "GRE", "YUG"], from: 19420601, until: 19440601, weight: 14 }, // Torch, Sicily, Italy first
-        { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], until: 19431201, hold: true },    // no return to France before late 1943
-        { invade: ["FRA", "BEL", "HOL"], from: 19431201, weight: 34 },                          // Overlord
+        { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], home: true, until: 19431201, hold: true },    // no return to France before late 1943
+        { invade: ["FRA"], home: true, from: 19431201, weight: 47 },
+        { invade: ["BEL", "HOL"], home: true, from: 19431201, weight: 34 },                          // Overlord
         { invade: ["JAP"], until: 19440601, hold: true },
       ],
       USA: [
         { invade: ["ITA", "ALB", "GRE", "YUG"], from: 19420601, until: 19440601, weight: 12 },
-        { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], until: 19431201, hold: true },
-        { invade: ["FRA", "BEL", "HOL"], from: 19431201, weight: 34 },
+        { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], home: true, until: 19431201, hold: true },
+        { invade: ["FRA"], home: true, from: 19431201, weight: 47 },
+        { invade: ["BEL", "HOL"], home: true, from: 19431201, weight: 34 },
         { invade: ["JAP"], from: 19440101, weight: 22 },                                          // the islands, then Japan
       ],
       SOV: [{ invade: ["JAP"], until: 19450801, hold: true }],
