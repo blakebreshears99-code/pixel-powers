@@ -321,7 +321,7 @@
       if (F.politicalPower < COST.justify) return { ok: false, why: "Needs " + COST.justify + " political power" };
       if (goals.has(key(from, to))) return { ok: false, why: "Already " + (goals.get(key(from, to)).ready > today() ? "justifying" : "have a war goal") };
       if (atWarWith(from, to)) return { ok: false, why: "Already at war" };
-      F.politicalPower -= COST.justify; goals.set(key(from, to), { ready: today() + JUSTIFY_DAYS });
+      F.politicalPower -= COST.justify; goals.set(key(from, to), { ready: today() + JUSTIFY_DAYS }); raiseTension(2);
       for (const n of nations) if (n.id !== from && n.id !== to && n.states.length && (allies(to).has(n.id) || neighbours(to).has(n.id))) addOpinion(n.id, from, -5, "Warmongering");
       return { ok: true, days: JUSTIFY_DAYS };
     }
@@ -344,9 +344,105 @@
       return { ok: true };
     }
 
+    // ---- world tension (HOI4): aggression raises it, peace lowers it; it gates who may start a war ----
+    let tension = 0;
+    const TENSION_TO_JUSTIFY = { fascist: 0, communist: 25, nonaligned: 50, democratic: 75 };
+    const AGGRESSION = { fascist: 0.35, communist: 0.2, nonaligned: 0.06, democratic: 0.02 }; // monthly odds of starting a plan
+    const STRENGTH_NEEDED = { fascist: 1.3, communist: 1.5, nonaligned: 2, democratic: 2 };
+    function raiseTension(v) { tension = Math.max(0, Math.min(100, tension + v)); }
+    function tensionFor(aggressor, target) { // a war's weight on the world: a great power's victim counts more
+      return 1 + (isMajor(target) ? 7 : 1) + ([...guarantees.values()].some(s => s.has(target)) ? 2 : 0) + (isMajor(aggressor) ? 3 : 0);
+    }
+    // after the world war: two blocs of opposed ideologies keep the world from relaxing (a cold war)
+    function coldWarFloor() {
+      if (!ctx.dateKey || ctx.dateKey() < 19450902) return 0;
+      const leads = ideology => factions.some(f => f.members.length > 1 && nations[f.leader]?.states.length && nations[f.leader].ideology === ideology && isMajor(f.leader));
+      return leads("communist") && (leads("democratic") || leads("fascist")) ? 30 : 0;
+    }
+    const landNeighbours = id => {
+      const set = new Set();
+      if (graph) for (const s of nations[id].states) for (const j of graph.adj[s.index]) { const o = states[j - 1] && states[j - 1].owner; if (o >= 0 && o !== id) set.add(o); }
+      return set;
+    };
+    const sidePower = id => [...allies(id)].reduce((p, m) => p + (nations[m].states.length ? power(m) : 0), 0);
+    const guarantorsOf = id => [...guarantees].filter(([g, set]) => set.has(id) && nations[g].states.length).map(([g]) => g);
+    // land this nation held at the start and someone else holds now (revanchism)
+    const lostTo = (a, b) => ctx.originalOwners ? nations[b].states.filter(s => ctx.originalOwners[s.index - 1] === a).length : 0;
+
+    // ---- the computer's own wars (HOI4's ai_strategy "conquer"): pick a target, justify, declare when ready ----
+    function warTarget(a) {
+      const A = nations[a], need = (STRENGTH_NEEDED[A.ideology] ?? 2) * (isMajor(a) ? 1 : 1.5);
+      const mine = sidePower(a);
+      let best = null;
+      for (const b of landNeighbours(a)) {
+        const B = nations[b];
+        if (!B.states.length || allies(a).has(b) || atWarWith(a, b) || hasNap(a, b) || bound(a, b)) continue;
+        if (ctx.mayTarget && !ctx.mayTarget(a, b)) continue;
+        if (factionOf(a) && factionOf(a) === factionOf(b)) continue;
+        const theirs = sidePower(b) + guarantorsOf(b).reduce((p, g) => p + power(g), 0);
+        const ratio = mine / Math.max(1, theirs);
+        if (ratio < need) continue;
+        let score = Math.min(ratio, 4) * 5 - opinion(a, b) / 2;
+        if (claimsOn(a, b)) score += 40;
+        score += Math.min(3, lostTo(a, b)) * 20;
+        if (A.ideology !== B.ideology) score += A.ideology === "fascist" ? 15 : A.ideology === "communist" ? 10 : 0;
+        if (A.ideology === "democratic" && !(B.ideology === "fascist" || B.ideology === "communist")) continue; // democracies only fight dictatorships
+        if (atWar(b)) score += 10; // already busy elsewhere
+        if (score >= 20 && (!best || score > best.score)) best = { b, score };
+      }
+      return best;
+    }
+    function warPlanner() {
+      if (!ctx.canPlanWar) return;
+      for (const A of nations) {
+        const a = A.id;
+        if (!A.states.length || A.overlord !== undefined || !ctx.canPlanWar(a) || atWar(a)) continue;
+        // small countries rarely start wars, and only dictatorships do (HOI4's minors mostly follow the great powers)
+        const minor = !isMajor(a);
+        if (minor && !["fascist", "communist"].includes(A.ideology)) continue;
+        const pending = [...goals].find(([k, g]) => k.startsWith(a + ">") && !g.ultimatum);
+        if (pending) {
+          const b = +pending[0].split(">")[1];
+          if (pending[1].ready > today()) continue; // still justifying
+          const t = warTarget(a);
+          if (!t || t.b !== b) { if (pending[1].ready + 180 < today()) goals.delete(pending[0]); continue; } // no longer wise: let it lapse
+          declare(a, b);
+          continue;
+        }
+        if (tension < (TENSION_TO_JUSTIFY[A.ideology] ?? 50) || chance() >= (AGGRESSION[A.ideology] ?? 0.05) * (minor ? 0.25 : 1)) continue;
+        const t = warTarget(a);
+        if (t && A.politicalPower >= COST.justify) justify(a, t.b);
+      }
+    }
+    // threatened countries look for protectors: democracies guarantee the victims of a dictatorship's war goal,
+    // and a small country in danger joins the side of a great power that dislikes its enemy
+    function reactions() {
+      if (tension < 30) return;
+      for (const [k, g] of goals) {
+        if (g.ultimatum) continue;
+        const [a, b] = k.split(">").map(Number), A = nations[a], B = nations[b];
+        if (!A.states.length || !B.states.length || isMajor(b) || !["fascist", "communist"].includes(A.ideology)) continue;
+        for (const G of nations) {
+          const gId = G.id;
+          if (gId === b || gId === a || gId === playerId() || !isMajor(gId) || !G.states.length || G.ideology !== "democratic") continue;
+          if ((guarantees.get(gId) || new Set()).has(b) || opinion(gId, b) < -20 || chance() > 0.3) continue;
+          guarantee(gId, b);
+          announce({ type: "guarantee", actor: gId, target: b, text: G.name + " guarantees the independence of " + B.name });
+        }
+        if (b !== playerId() && !factionOf(b) && tension >= 40 && chance() < 0.25) {
+          const lead = factions.filter(f => nations[f.leader]?.states.length && f.leader !== a && !allies(a).has(f.leader) && opinion(f.leader, a) < 0 && opinion(f.leader, b) >= 0)
+            .sort((x, y) => power(y.leader) - power(x.leader))[0];
+          if (lead) doAction({ type: "faction_join", target: "FROM" }, { root: b, from: lead.leader });
+        }
+      }
+    }
+
     // ---- the computer: avoid attacking pact partners; plans shape its fronts ----
     const planTargets = id => plans.filter(p => (p.a === id || p.b === id) && p.until > today()).map(p => p.target);
     function monthly() {
+      tension = Math.max(coldWarFloor(), tension * (wars.some(w => [...w.attackers, ...w.defenders].some(isMajor)) ? 0.98 : 0.94));
+      warPlanner();
+      reactions();
       ultimatums();
       for (const [k, m] of mods) { m.v *= 0.85; if (Math.abs(m.v) < 0.5) mods.delete(k); }
       talkBudget.clear();
@@ -667,7 +763,7 @@
 
     function toSave() {
       return { mods: [...mods].map(([k, m]) => [k, Math.round(m.v * 10) / 10, m.why]), naps: [...naps], access: [...access], goals: [...goals].map(([k, g]) => g.ultimatum ? [k, g.ready, g.ultimatum] : [k, g.ready]),
-        plans, talk: [...talk].map(([id, l]) => [id, l.slice(-12)]), asked: [...asked], treaties, treatySeq, leaders: [...leaders], roll };
+        plans, talk: [...talk].map(([id, l]) => [id, l.slice(-12)]), asked: [...asked], treaties, treatySeq, leaders: [...leaders], roll, tension: Math.round(tension * 10) / 10 };
     }
     function load(s) {
       if (!s) return;
@@ -681,12 +777,13 @@
       treaties.push(...(s.treaties || [])); treatySeq = s.treatySeq || treaties.length + 1;
       for (const [id, L] of s.leaders || []) leaders.set(id, L);
       if (s.roll) roll = s.roll;
+      if (s.tension) tension = s.tension;
     }
 
     return {
       FIRM, COST, label, opinion, opinionParts, addOpinion, power, neighbours, isMajor, claimsOn, hasNap, enemiesOf,
       assess, carryOut, refused, persuade, interests, proposalFor, answer, improve, guarantee, justify, goalOn, canDeclare, declare, planTargets, monthly,
-      endNap: (a, b) => naps.delete(pair(a, b)),
+      endNap: (a, b) => naps.delete(pair(a, b)), raiseTension, tensionFor, tension: () => tension, warTarget,
       talk, log, talkMood, access: (a, b) => access.has(key(a, b)), toSave, load,
       readLetter, assessTreaty, signTreaty, describeTerm, treatiesOf, bound, promiseNotToAttack, breach, treaties, lawChanged, leaderOf, setLeader,
     };

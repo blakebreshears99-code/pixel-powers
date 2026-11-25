@@ -655,6 +655,7 @@
         case "annex": {
           if (!T || T === A || !alive(T)) return;
           transferStates([...T.states], actor);
+          if (diplo) diplo.raiseTension(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"].includes(T.tag) ? 8 : 4);
           for (const f of factions) f.members = f.members.filter(m => m !== target);
           for (const w of wars) { w.attackers.delete(target); w.defenders.delete(target); }
           T.overlord = undefined;
@@ -731,6 +732,7 @@
           }
           const w = declareWar(actor, target, a);
           if (w) announce({ type: "war", id: a.id, actor, target, war: w.name, text: a.text || A.name + " declares war on " + T.name });
+          if (w && diplo) diplo.raiseTension(diplo.tensionFor(actor, target));
           break;
         }
         case "peace":
@@ -1501,7 +1503,18 @@
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
     // ---- diplomacy: opinions, treaties, war goals, proposals (diplomacy.js) ----
     const diplo = Diplomacy ? Diplomacy.createDiplomacy({ nations, factions, wars, guarantees, claims, doAction, joinWar, atWarWith, atWar, allies, factionOf, resources, army, clock,
-      announce, transferStates, graph, states: stateList, seed, playerId: () => (aiPlayer ? -1 : game.player.id) }) : null;
+      announce, transferStates, graph, states: stateList, seed, playerId: () => (aiPlayer ? -1 : game.player.id), originalOwners,
+      dateKey: () => dateKey(clock.now()),
+      // the computer plans its own wars where history does not: without the historical AI, and after the world war
+      // Under the historical AI the computer keeps to history before September 1945, except against the human player:
+      // a player who conquers more than history did makes enemies. After the war only the great powers and communist
+      // movements plan wars (a cold war, not a free-for-all).
+      canPlanWar: id => aiPlayer || id !== game.player.id,
+      mayTarget: (id, target) => {
+        if (!historicalAI) return true;
+        if (!aiPlayer && target === game.player.id) return true;
+        return dateKey(clock.now()) >= 19450902 && (MAJOR_TAGS.has(nations[id].tag) || nations[id].ideology === "communist");
+      } }) : null;
     if (army && diplo) army.bindDiplomacy((owner, guest) => diplo.access(owner, guest), id => diplo.planTargets(id));
     // once a month a computer government may write to the player: an offer, or an ultimatum
     let letterRoll = save && save.rolls ? save.rolls[2] >>> 0 : (seed ^ 0x1e77e5) >>> 0;

@@ -203,6 +203,7 @@
       $("r-man").parentElement.title = "Manpower - people you can put in uniform\nPopulation " + big(r.population) + " (" + (rate >= 0 ? "+" : "") + (rate * 100).toFixed(1) + "% a year)"; }
     flip("r-pp", Math.floor(r.politicalPower));
     flip("r-stab", pct(r.stability));
+    if (game.diplomacy) flip("r-tension", Math.round(game.diplomacy.tension()) + "%");
     $("c-date").textContent = dispatchTime();
     const d = game.clock.now(), day = String(d.day);
     if ($("cal-day").textContent !== day && calm()) { // tear off yesterday's page (only at normal speed)
