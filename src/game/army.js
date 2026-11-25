@@ -1286,6 +1286,56 @@
         d.path = path; d.prog = 0; best.has++; left--;
       }
     }
+    // ---- peacetime deployment (HOI4's AI garrisons its borders and key points in peace) ----
+    // Every two weeks a computer nation at peace spreads its field army: most along land borders with foreign countries
+    // (more facing strong neighbours), the rest in the capital, large cities and naval ports. A border build-up before a
+    // planned war (stageBorder) takes over while it lasts.
+    const peaceDay = new Map();
+    function peaceDeploy(nId) {
+      const today = campaignDay();
+      if ((battlePlans.get(nId)?.until ?? -1) >= today || (peaceDay.get(nId) ?? -99) + 14 > today) return;
+      peaceDay.set(nId, today);
+      const units = divsOf(nId).filter(d => !d.train && !d.retreat && !d.rest && !battleOf(d));
+      if (units.length < 2) return;
+      const reach = connected(nId), labels = supplyCache.get(nId)?.lbl, cap = mainOf(capitalOf(nId));
+      const weight = new Map();
+      const add = (q, w) => { if (ctrl[q] === nId && reach.has(q)) weight.set(q, (weight.get(q) || 0) + w); };
+      for (const s of nations[nId].states) for (const q of provsOf(s.index)) {
+        if (ctrl[q] !== nId) continue;
+        const across = new Set(G.adj[q].map(r => ctrl[r]).filter(o => o >= 0 && o !== nId && !friendOf(nId, o)));
+        let w = 0;
+        for (const o of across) w += 1 + Math.min(3, resources(o).mil / 25); // a strong neighbour is watched more closely
+        if (w) add(q, w);
+        const v = vpOf(q);
+        if (v >= 10) add(q, v / 20);                       // large cities
+        if (G.coast?.[q] && v >= 5) add(q, 0.5);           // ports
+      }
+      if (cap) add(cap, 2 + units.length * 0.03);          // the capital keeps a reserve
+      const posts = [...weight].sort((a, b) => b[1] - a[1]).slice(0, Math.max(1, Math.min(units.length, 60)));
+      const total = posts.reduce((a, [, w]) => a + w, 0);
+      const quota = new Map(posts.map(([q, w]) => [q, Math.max(1, Math.round(units.length * w / total))]));
+      const has = new Map();
+      const spare = [];
+      for (const d of units) {
+        const at = d.path.at(-1) ?? d.prov;
+        if (quota.has(at) && (has.get(at) || 0) < quota.get(at)) has.set(at, (has.get(at) || 0) + 1);
+        else if (!d.path.length) spare.push(d);
+      }
+      let moves = Math.max(4, Math.ceil(units.length / 4)); // a few at a time: no army-wide shuffles every fortnight
+      for (const d of spare) {
+        if (!moves) break;
+        let best = null, cost = Infinity;
+        for (const [q, k] of quota) {
+          if ((has.get(q) || 0) >= k || (labels && labels[d.prov] !== labels[q])) continue;
+          const c = G.dist(d.prov, q) / (1 + (k - (has.get(q) || 0)));
+          if (c < cost) { best = q; cost = c; }
+        }
+        if (best === null) continue;
+        const path = route(d, best, true);
+        if (!path) continue;
+        d.path = path; d.prog = 0; has.set(best, (has.get(best) || 0) + 1); moves--;
+      }
+    }
     function plannedOpponents(nId) {
       return new Set([...planCheck(nId), ...(ctx.upcomingWars?.(nId) || [])].filter(foe =>
         foe !== nId && nations[foe]?.states.length && !friendOf(nId, foe)));
@@ -1363,6 +1413,7 @@
           navy?.requestLanding(nId, 0);
           planningSupply?.clear();
         }
+        if (G && !only) peaceDeploy(nId);
         return;
       }
       const mine = divsOf(nId).filter(d => !d.train && !d.retreat && (!only || only(d)));
