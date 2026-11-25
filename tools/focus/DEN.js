@@ -1,0 +1,201 @@
+'use strict';
+
+// DEN focus tree (generated from tree-DEN.fixed2.json).
+module.exports = {
+  tag: "DEN",
+  focuses: [
+    {
+      id: "den_pre_war", name: "Neutral Foundation", days: 70, x: 6, y: 0, branch: "political",
+      icon: "f-flag",
+      year: 1936,
+      modifiers: { stability: 0.02 },
+      text: "Denmark enters the 1930s as a neutral, prosperous kingdom. The government modernises its institutions and the military while keeping its close ties to Britain and staying out of Europe's widening conflicts."
+    },
+    {
+      id: "den_rearmament", name: "Modern Army", days: 70, x: 0, y: 1, branch: "army", path: "army",
+      icon: "f-rifle",
+      requires: ["den_pre_war"],
+      year: 1937,
+      modifiers: { manpowerRate: 0.01, trainingTime: -0.02 },
+      text: "The Royal Danish Army is reorganised and modernised, with new rifles, artillery and training regiments for the defence of the homeland."
+    },
+    {
+      id: "den_industrial", name: "Industrial Modernisation", days: 70, x: 6, y: 1, branch: "economy", path: "economy",
+      icon: "f-factory",
+      requires: ["den_pre_war"],
+      year: 1937,
+      modifiers: { civOutput: 0.03, milOutput: 0.02 },
+      text: "Investment flows into factories, ports and the shipyards of Copenhagen and Aarhus, strengthening the Danish economy for peace and for the possibility of war."
+    },
+    {
+      id: "den_navy", name: "The Danish Navy", days: 70, x: 8, y: 1, branch: "navy", path: "navy",
+      icon: "f-ship",
+      requires: ["den_rearmament"],
+      year: 1938,
+      modifiers: { milOutput: 0.03 },
+      text: "The Royal Danish Navy is rebuilt with new patrol boats, coastal defence guns and ships for the North Sea and the Baltic coast."
+    },
+    {
+      id: "den_air", name: "The Air Force", days: 70, x: 10, y: 1, branch: "air", path: "air",
+      icon: "f-plane",
+      requires: ["den_industrial"],
+      year: 1938,
+      modifiers: { researchSpeed: 0.02 },
+      text: "The Royal Danish Air Force expands with fighter, reconnaissance and transport squadrons based at fields around Copenhagen and the coast."
+    },
+    {
+      id: "den_rail", name: "Railway Expansion", days: 70, x: 8, y: 2, branch: "industry", path: "industry",
+      icon: "f-rail",
+      requires: ["den_industrial"],
+      year: 1938,
+      modifiers: { ppPerDay: 0.03, civOutput: 0.02 },
+      text: "The railway network is extended and modernised, shortening supply lines and moving troops and goods more quickly across the country."
+    },
+    {
+      id: "den_coastal_defence", name: "Coastal Defence", days: 70, x: 0, y: 2, branch: "military", path: "military",
+      icon: "f-fort",
+      requires: ["den_rearmament"],
+      year: 1939,
+      modifiers: { milOutput: 0.03, stability: 0.02 },
+      text: "Fortresses, observation posts and coastal guns are built along the North Sea and Baltic coasts to deter invasion and protect the ports."
+    },
+    {
+      id: "den_economy", name: "Economic Growth", days: 70, x: 6, y: 2, branch: "economy", path: "economy",
+      icon: "f-coin",
+      requires: ["den_industrial"],
+      year: 1939,
+      modifiers: { civOutput: 0.03, ppPerDay: 0.02 },
+      text: "The Danish economy grows steadily in the late 1930s, with rising wages, expanding trade and a growing industrial base that will be under strain in the war years."
+    },
+    {
+      id: "den_british_ally", name: "Ties to Britain", days: 70, x: 10, y: 2, branch: "diplomacy", path: "diplomacy",
+      icon: "f-handshake",
+      requires: ["den_pre_war"],
+      year: 1939,
+      modifiers: { stability: 0.03 },
+      text: "Denmark keeps its close diplomatic ties with Britain, a natural ally in the face of German expansion and a partner for security in the North Sea."
+    },
+    {
+      id: "den_invasion", name: "The German Invasion", days: 35, x: 6, y: 3, branch: "military", path: "military",
+      icon: "f-tank",
+      requires: ["den_pre_war"],
+      year: 1940,
+      modifiers: { stability: -0.03, civOutput: -0.02 },
+      text: "On 9 April 1940 German forces invade Denmark. The kingdom surrenders within hours, and the German garrison takes over the country."
+    },
+    {
+      id: "den_resistance", name: "Build the Resistance", days: 70, x: 4, y: 4, branch: "political", path: "political",
+      icon: "f-fist",
+      requires: ["den_invasion"],
+      excludes: ["den_collaboration"],
+      year: 1941,
+      modifiers: { stability: 0.02, manpowerRate: 0.01 },
+      text: "A clandestine Danish resistance rises against the occupation, building a network of spies, saboteurs and partisans under the cover of neutral diplomacy."
+    },
+    {
+      id: "den_collaboration", name: "Cooperation with the Germans", days: 70, x: 8, y: 4, branch: "political", path: "political",
+      icon: "f-swords",
+      requires: ["den_invasion"],
+      excludes: ["den_resistance"],
+      year: 1941,
+      modifiers: { stability: 0.03, civOutput: 0.02 },
+      text: "The Danish government cooperates with the occupation authorities, keeping the administration and the economy running under German direction."
+    },
+    {
+      id: "den_garrison", name: "The German Garrison", days: 70, x: 6, y: 5, branch: "political", path: "political",
+      icon: "f-crown",
+      requires: ["den_invasion"],
+      year: 1942,
+      modifiers: { stability: -0.02, civOutput: -0.02 },
+      text: "The German garrison grows, controlling the ports, the press and the cities. The Danish population lives under the shadow of the occupation."
+    },
+    {
+      id: "den_sabotage", name: "Railway Sabotage", days: 70, x: 4, y: 5, branch: "military", path: "military",
+      icon: "f-rail",
+      requires: ["den_resistance"],
+      year: 1943,
+      modifiers: { milOutput: 0.02, stability: 0.02 },
+      text: "Resistance members sabotage railways and communications, disrupting the German supply lines and the movement of troops and resources."
+    },
+    {
+      id: "den_economy_occupied", name: "Economy Under Occupation", days: 70, x: 8, y: 5, branch: "economy", path: "economy",
+      icon: "f-house",
+      requires: ["den_garrison"],
+      year: 1942,
+      modifiers: { civOutput: -0.02, ppPerDay: -0.02 },
+      text: "The Danish economy is run for the occupation. Resources are extracted, prices rise, and the population lives on rationing and the shadows of the garrison."
+    },
+    {
+      id: "den_intelligence", name: "The Intelligence Network", days: 70, x: 2, y: 5, branch: "military", path: "military",
+      icon: "f-radar",
+      requires: ["den_resistance"],
+      year: 1943,
+      modifiers: { researchSpeed: 0.02, stability: 0.02 },
+      text: "The resistance builds a network of spies and informants, feeding information to the Allies and planning larger operations against the occupation."
+    },
+    {
+      id: "den_may_arrest", name: "The May Arrests", days: 70, x: 6, y: 6, branch: "political", path: "political",
+      icon: "f-speech",
+      requires: ["den_garrison"],
+      year: 1943,
+      modifiers: { stability: -0.03 },
+      text: "In May 1943 the German garrison arrests the Danish government. The occupation tightens, and the resistance moves from the shadows to open action."
+    },
+    {
+      id: "den_uprising", name: "The Uprising", days: 70, x: 4, y: 6, branch: "military", path: "military",
+      icon: "f-fist",
+      requires: ["den_sabotage"],
+      year: 1944,
+      modifiers: { manpowerRate: 0.01, stability: 0.03 },
+      text: "The resistance mounts a large-scale uprising, seizing the railways, the ports and the cities, and forcing the German garrison to the defence."
+    },
+    {
+      id: "den_air_defence", name: "Air Defence", days: 70, x: 10, y: 6, branch: "air", path: "air",
+      icon: "f-radar",
+      requires: ["den_air"],
+      year: 1944,
+      modifiers: { researchSpeed: 0.02, milOutput: 0.02 },
+      text: "Anti-air guns and radar are built along the coast and the cities to protect against the growing air raids of the occupation."
+    },
+    {
+      id: "den_homefront", name: "The Home Front", days: 70, x: 8, y: 6, branch: "economy", path: "economy",
+      icon: "f-house",
+      requires: ["den_economy_occupied"],
+      year: 1944,
+      modifiers: { civOutput: 0.02, popGrowth: -0.01 },
+      text: "The home front is organised under the occupation, with rationing, civil defence and a population that lives under the shadow of the garrison."
+    },
+    {
+      id: "den_liberation", name: "The Liberation", days: 35, x: 6, y: 7, branch: "military", path: "military",
+      icon: "f-swords",
+      requires: ["den_invasion"],
+      year: 1945,
+      modifiers: { stability: 0.03 },
+      text: "On 5 May 1945 Denmark is liberated. The German garrison withdraws, and the country is thrown into a brief period of relief and uncertainty."
+    },
+    {
+      id: "den_purge", name: "The Purge", days: 70, x: 4, y: 7, branch: "political", path: "political",
+      icon: "f-speech",
+      requires: ["den_liberation"],
+      year: 1945,
+      modifiers: { stability: 0.03 },
+      text: "After the liberation, the new government investigates and purges collaborators from the civil service, the military and the press, in a rapid and sometimes uneven cleanup."
+    },
+    {
+      id: "den_rebuild", name: "Rebuild Denmark", days: 70, x: 8, y: 7, branch: "economy", path: "economy",
+      icon: "f-factory",
+      requires: ["den_liberation"],
+      year: 1945,
+      modifiers: { civOutput: 0.03, ppPerDay: 0.03 },
+      text: "After the war Denmark turns to rebuilding the railways, ports and cities damaged by the occupation, preparing for a long recovery and a new era."
+    },
+    {
+      id: "den_welfare", name: "The Welfare State", days: 70, x: 10, y: 7, branch: "economy", path: "economy",
+      icon: "f-house",
+      requires: ["den_rebuild"],
+      year: 1945,
+      modifiers: { popGrowth: 0.01, stability: 0.03 },
+      text: "Denmark moves toward the modern welfare state, with social security, public housing and a strong labour movement, laying the foundations of the post-war Danish economy."
+    }
+  ],
+};

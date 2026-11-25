@@ -87,7 +87,7 @@
     const n = game.nations[e.actor];
     // a new government, a new colour on the map (back to its own colour under its 1936 government)
     const back = n.ideology === ideology1936.get(n.id);
-    map.setNationColour(n.id, back ? null : window.PPFlags.tint(n.color, n.ideology));
+    map.setNationColour(n.id, n.keepColor ? n.color : back ? null : window.PPFlags.tint(n.color, n.ideology));
     map.setNationLabel(n.id, n.mapName || (back ? null : n.fullName)); // "SOCIALIST REPUBLIC OF GERMANY" on the map
     if (n === game.player) { paintPlayerFlag(); $("c-name").textContent = n.fullName; $("c-plate").title = n.fullName; app.sfx.stamp?.(); }
     if (selectedState) renderPanel();
@@ -163,7 +163,7 @@
     const p = game.player;
     ideology1936.clear();
     game.nations.forEach((n, i) => ideology1936.set(i, (window.PP_STARTS?.["1936"]?.nations?.[n.tag]?.ideology) || (WM.info && WM.info[i] && WM.info[i].ideology) || n.ideology));
-    game.nations.forEach(n => { if (n.ideology !== ideology1936.get(n.id) && n.states.length) { map.setNationColour(n.id, window.PPFlags.tint(n.color, n.ideology)); map.setNationLabel(n.id, n.mapName || n.fullName); } });
+    game.nations.forEach(n => { if (n.keepColor && n.states.length) map.setNationColour(n.id, n.color); if (n.ideology !== ideology1936.get(n.id) && n.states.length) { map.setNationColour(n.id, n.keepColor ? n.color : window.PPFlags.tint(n.color, n.ideology)); map.setNationLabel(n.id, n.mapName || n.fullName); } });
     game.nations.forEach(n => { if (n.mapName && n.ideology === ideology1936.get(n.id)) map.setNationLabel(n.id, n.mapName); });
     paintPlayerFlag();
     $("c-name").textContent = p.fullName;
@@ -203,6 +203,7 @@
       $("r-man").parentElement.title = "Manpower - people you can put in uniform\nPopulation " + big(r.population) + " (" + (rate >= 0 ? "+" : "") + (rate * 100).toFixed(1) + "% a year)"; }
     flip("r-pp", Math.floor(r.politicalPower));
     flip("r-stab", pct(r.stability));
+    if (game.diplomacy) flip("r-tension", Math.round(game.diplomacy.tension()) + "%");
     $("c-date").textContent = dispatchTime();
     const d = game.clock.now(), day = String(d.day);
     if ($("cal-day").textContent !== day && calm()) { // tear off yesterday's page (only at normal speed)
@@ -308,8 +309,14 @@
     const occ = game.army ? game.army.ctrlOf(s.index) : s.owner;
     $("sp-occ").hidden = occ === s.owner || occ < 0;
     if (occ !== s.owner && occ >= 0) $("sp-occ").textContent = "Occupied by " + game.nations[occ].name;
-    const used = s.civ + s.mil, slots = game.slotsOf(s);
+    const used = game.slotsUsed(s), slots = game.slotsOf(s);
     $("sp-slots").textContent = used + " / " + slots;
+    const provinces = game.army?.provsOf(s.index) || [s.index];
+    const land = provinces.filter(p => game.fortLevel("fort", p)).length;
+    const coast = provinces.filter(p => game.fortLevel("coastalFort", p)).length;
+    const forts = [land && "Land: " + land, coast && "Coastal: " + coast, s.stronghold && "Stronghold network"].filter(Boolean);
+    $("sp-forts").textContent = forts.join(" · ");
+    $("sp-forts-label").hidden = $("sp-forts").hidden = !forts.length;
   }
   // ---------- research: a laboratory notebook ----------
   const researching = () => !$("c-research").hidden;
@@ -1010,17 +1017,18 @@
   }
 
   // ---------- construction queue ----------
-  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads", dock: "Dockyard" };
+  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads", dock: "Dockyard", fort: "Land fort", coastalFort: "Coastal fort", stronghold: "Stronghold network" };
+  const BUILD_ICONS = { dock: "f-anchor", fort: "f-fort", coastalFort: "f-shield", stronghold: "f-fort" };
   // ---------- construction tab: pick a building, click a state; states coloured by how full they are ----------
   let buildType = "civ";
   const building = () => !$("c-build").hidden;
   // light green (empty) -> blue (full), HOI4-style
   const ramp = f => { f = Math.max(0, Math.min(1, f)); return [Math.round(140 - 90 * f), Math.round(225 - 115 * f), Math.round(110 + 100 * f), 190]; };
+  const fortBuild = () => window.PPConstruction.isFort(buildType);
   function fullness(s) {
     if (buildType === "infra") return (s.infra + game.queued(s, "infra")) / 5;
-    const slots = game.slotsOf(s);
-    if (buildType === "dock" && !game.coastalState(s)) return 1; // inland: no dockyards
-    return slots ? (s.civ + s.mil + (s.dock || 0) + game.queued(s, "civ") + game.queued(s, "mil") + game.queued(s, "dock")) / slots : 1;
+    if (buildType === "stronghold") return game.canBuild(buildType, s.index) ? 1 : 0;
+    return game.slotsUsed(s) / Math.max(1, game.slotsOf(s));
   }
   // no map dressing for construction (the works orders list says where); pins stay available for later
   function paintMarks() {
@@ -1030,7 +1038,20 @@
   function paintBuildMap() {
     if (!game || !building()) { if (mapMode !== "supply" && mapMode !== "resistance") map.setStateOverlay(null); return; } // those map modes keep their colours
     const colours = new Map();
-    for (const s of game.player.states) colours.set(s.index, ramp(fullness(s)));
+    const A = game.army;
+    if (fortBuild() && A?.graph?.provinces && map.hasProvinces()) {
+      for (const s of game.player.states) for (const p of A.provsOf(s.index)) {
+        if (A.provCtrl(p) !== game.player.id || (buildType === "coastalFort" && !A.graph.coast[p])) continue;
+        colours.set(p, ramp((game.fortLevel(buildType, p) + game.queued(s, buildType, p)) / game.fortCap(s)));
+      }
+      map.setProvinceOverlay(colours);
+      return;
+    }
+    for (const s of game.player.states) {
+      if ((buildType === "coastalFort" || buildType === "dock") && !game.coastalState(s)) continue;
+      const level = fortBuild() ? (game.fortLevel(buildType, s.index) + game.queued(s, buildType, s.index)) / game.fortCap(s) : fullness(s);
+      colours.set(s.index, ramp(level));
+    }
     map.setStateOverlay(colours);
   }
   function setBuildTab(open) {
@@ -1047,18 +1068,17 @@
   document.querySelectorAll("#c-build [data-build]").forEach(b => b.addEventListener("click", () => {
     buildType = b.dataset.build;
     document.querySelectorAll("#c-build [data-build]").forEach(x => x.setAttribute("aria-checked", String(x === b)));
-    const infra = buildType === "infra";
-    $("cb-key").textContent = infra ? "Rail & roads level" : "State factory slots used";
-    $("cb-lo").textContent = infra ? "0" : "Room to build";
-    $("cb-hi").textContent = infra ? "5" : "Full";
+    const max = window.PPConstruction.MAX_LEVEL[buildType];
+    $("cb-key").textContent = max ? NAMES[buildType] + " level" : "State building slots used";
+    $("cb-hint").textContent = fortBuild() ? "Select a province to build." : "Select a state to build.";
+    $("cb-lo").textContent = max ? "0" : "Room to build";
+    $("cb-hi").textContent = fortBuild() ? "At cap" : max || "Full";
     paintBuildMap();
   }));
   function buildAt(index) {
     const r = game.build(buildType, index);
     if (!r.ok) { telegram(r.why); return; }
     app.sfx.stamp?.();
-    const st = $("cb-stamp");
-    st.classList.remove("hit"); void st.offsetWidth; st.classList.add("hit");
     renderQueue();
     paintBuildMap();
     paintMarks();
@@ -1074,10 +1094,10 @@
     if (focusId === undefined && box.dataset.sig === sig) { // same orders: numbers only, no rebuild (no flashing)
       let left = game.constructionFactories(game.player.id);
       for (const p of list) {
-        const li = box.querySelector('li[data-id="' + p.id + '"]'), cost = window.PPConstruction.COST[p.type];
+        const li = box.querySelector('li[data-id="' + p.id + '"]'), cost = window.PPConstruction.costOf(p);
         const share = Math.min(15, Math.max(0, left)); left -= share;
         if (!li) continue;
-        const days = share ? Math.ceil((cost - p.progress) / (share * 5 * (game.buildSpeed(game.player.id)[p.type] || 1))) : null;
+        const days = share ? Math.ceil((cost - p.progress) / (share * 5 * game.buildSpeed(game.player.id, p))) : null;
         li.querySelector(".cq-bar b").style.width = Math.floor(100 * p.progress / cost) + "%";
         li.querySelector(".cq-days").textContent = share ? share + " civ \u00b7 " + days + "d" : "waiting";
       }
@@ -1087,15 +1107,28 @@
     box.textContent = "";
     let left = game.constructionFactories(game.player.id);
     for (const p of list) {
-      const s = game.states[p.stateId - 1], cost = window.PPConstruction.COST[p.type];
+      const s = game.states[p.stateId - 1], cost = window.PPConstruction.costOf(p);
       const share = Math.min(15, Math.max(0, left)); left -= share;
       const li = document.createElement("li");
       li.className = "cq-item " + p.type; li.dataset.id = p.id;
-      const days = share ? Math.ceil((cost - p.progress) / (share * 5 * (game.buildSpeed(game.player.id)[p.type] || 1))) : null;
-      li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-' + p.type + '"/></svg>'
+      const days = share ? Math.ceil((cost - p.progress) / (share * 5 * game.buildSpeed(game.player.id, p))) : null;
+      li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#' + (BUILD_ICONS[p.type] || "i-" + p.type) + '"/></svg>'
         + '<span class="cq-what"></span><span class="cq-days"></span><i class="cq-bar"><b style="width:' + Math.floor(100 * p.progress / cost) + '%"></b></i>';
-      li.querySelector(".cq-what").textContent = s ? s.name : "?"; // the icon says what; the room goes to where
-      li.title = NAMES[p.type] + " \u2014 " + (s ? s.name : "?") + (share ? " (" + share + " civ \u00b7 " + days + "d)" : " (waiting: every civil works is on an earlier order)");
+      const fort = window.PPConstruction.isFort(p.type);
+      const what = li.querySelector(".cq-what");
+      what.textContent = s?.name || "?";
+      if (fort || p.type === "stronghold") {
+        const type = document.createElement("small");
+        type.textContent = NAMES[p.type] + (fort ? " " + (p.level + 1) : "");
+        what.append(type);
+        if (fort) {
+          const site = document.createElement("small");
+          site.textContent = "Province " + p.province;
+          what.append(site);
+        }
+        what.title = s ? s.name + " · " + NAMES[p.type] : NAMES[p.type];
+      }
+      li.title = NAMES[p.type] + " \u2014 " + (s ? s.name : "?") + (fort ? " \u00b7 Province " + p.province : "") + (share ? " (" + share + " civ \u00b7 " + days + "d)" : " (waiting: every civil works is on an earlier order)");
       li.querySelector(".ic").setAttribute("aria-label", NAMES[p.type]); li.querySelector(".ic").removeAttribute("aria-hidden");
       li.querySelector(".cq-days").textContent = share ? share + " civ \u00b7 " + days + "d" : "waiting";
       const x = document.createElement("button");
@@ -1118,7 +1151,34 @@
 
   // ---------- saving: a slot per campaign, autosave every month ----------
   let slot = -1;
-  const readSlots = () => { try { const a = JSON.parse(localStorage.getItem("pp.saves") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  // "pp.saves" lists the slots (nation, date); each slot's game is stored on its own key ("pp.save.0".."pp.save.2"),
+  // so one large late-war save never needs room for all three at once (older saves kept the game in the list)
+  const readSlots = () => {
+    try {
+      const a = JSON.parse(localStorage.getItem("pp.saves") || "[]");
+      if (!Array.isArray(a)) return [];
+      return a.map((x, i) => x && !x.text ? { ...x, text: localStorage.getItem("pp.save." + i) || "" } : x);
+    } catch (e) { return []; }
+  };
+  const meta = x => x && { nation: x.nation, tag: x.tag, date: x.date, savedAt: x.savedAt };
+  // old-style saves keep the game inside the list: move them out one at a time, each step a complete, readable
+  // state (copy one game to its own key, then drop it from the list - the list shrinks as room is made)
+  function migrateLegacy() {
+    let raw; try { raw = JSON.parse(localStorage.getItem("pp.saves") || "[]"); } catch (e) { return; }
+    if (!Array.isArray(raw)) return;
+    for (const [i, x] of raw.entries()) {
+      if (!x || !x.text) continue;
+      localStorage.setItem("pp.save." + i, x.text);
+      raw[i] = meta(x);
+      localStorage.setItem("pp.saves", JSON.stringify(raw));
+    }
+  }
+  // the game first (setItem replaces it whole or not at all: a failure leaves the last save intact), then the list
+  function writeSlots(slots) {
+    migrateLegacy();
+    localStorage.setItem("pp.save." + slot, slots[slot].text);
+    localStorage.setItem("pp.saves", JSON.stringify(slots.map(meta)));
+  }
   function saveNow(quiet) {
     if (!game) return false;
     const slots = readSlots();
@@ -1127,12 +1187,23 @@
       slot = slots.findIndex(x => !x);
       if (slot < 0) slot = slots.reduce((o, x, i) => (x.savedAt < slots[o].savedAt ? i : o), 0);
     }
-    try {
-      slots[slot] = { nation: game.player.fullName, tag: game.player.tag, date: game.clock.label().replace(/^\d\d:00, /, ""), savedAt: Date.now(), text: game.serialize() };
-      localStorage.setItem("pp.saves", JSON.stringify(slots));
-      if (!quiet) telegram("Campaign filed - " + slots[slot].date);
-      return true;
-    } catch (e) { console.error(e); app.toast("Could not save: " + e.message); return false; }
+    slots[slot] = { nation: game.player.fullName, tag: game.player.tag, date: game.clock.label().replace(/^\d\d:00, /, ""), savedAt: Date.now(), text: game.serialize() };
+    // storage full: give up the oldest other campaign, one at a time, rather than fail to save this one
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        writeSlots(slots);
+        if (!quiet) telegram("Campaign filed - " + slots[slot].date);
+        return true;
+      } catch (e) {
+        const others = slots.map((x, i) => [x, i]).filter(([x, i]) => x && i !== slot).sort((a, b) => a[0].savedAt - b[0].savedAt);
+        if (!others.length) { console.error(e); app.toast("Could not save: " + e.message); return false; }
+        const [old, i] = others[0];
+        try { localStorage.removeItem("pp.save." + i); } catch (e2) { /* ignore */ }
+        slots[i] = null;
+        app.toast("Storage full: the older campaign (" + old.nation + ", " + old.date + ") was cleared to make room");
+      }
+    }
+    app.toast("Could not save: browser storage is full"); return false;
   }
   async function loadSlot(i) {
     const s = readSlots()[i];
@@ -1186,19 +1257,31 @@
   // ---------- army: counters on the map, selected divisions, orders, the War Office ----------
   const selected = new Set(); // the player's selected division ids
   const armyOpen = () => !$("c-army").hidden;
-  const colourOf = id => { const n = game.nations[id]; if (!n) return "#888"; return n.ideology !== ideology1936.get(n.id) ? window.PPFlags.tint(n.color, n.ideology) : n.color; };
+  const colourOf = id => { const n = game.nations[id]; if (!n) return "#888"; return n.keepColor ? n.color : n.ideology !== ideology1936.get(n.id) ? window.PPFlags.tint(n.color, n.ideology) : n.color; };
   const avg = (list, f) => list.length ? list.reduce((a, x) => a + f(x), 0) / list.length : 0;
   const stName = i => (game.states[i - 1] || {}).name || "?";
   let unitsSig = "";
+  // a stack's emblem: the most common kind among its divisions (from the template's name)
+  const ROLE_BY_NAME = [[/mobile|motori/, "motorized"], [/armou?r|tank/, "armor"], [/cavalry/, "cavalry"], [/mountain/, "mountain"], [/garrison|air_defense/, "garrison"]];
+  function roleOf(ds) {
+    const count = new Map();
+    for (const d of ds) { const r = (ROLE_BY_NAME.find(([re]) => re.test(d.tpl)) || [0, "infantry"])[1]; count.set(r, (count.get(r) || 0) + 1); }
+    return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] || "infantry";
+  }
   function paintUnits() {
     if (!game || !game.army) return;
     const A = game.army, me = game.player.id;
     for (const id of [...selected]) if (!A.byId(id)) selected.delete(id); // lost in battle
     // zoomed out: one counter per nation per STATE (the divisions added up); zoomed in: per province
-    const detail = (map.getZoom ? map.getZoom() : 2) >= 4 || !(A.graph && A.graph.provinces);
+    const zoomNow = map.getZoom ? map.getZoom() : 2;
+    const detail = zoomNow >= 4 || !(A.graph && A.graph.provinces);
+    // zoomed right out (the whole world): only the armies that matter to us - ours, our allies', our enemies' -
+    // the rest of the world's garrisons appear as you zoom in
+    const involved = o => o === me || game.allies(me).has(o) || A.enemies(me, o);
     const byState = new Map(); // place -> owner -> divisions
     for (const d of A.divisions) {
       if (d.train) continue; // in the depots: shown on the Army screen, not the map
+      if (zoomNow < 2 && !involved(d.owner)) continue;
       const k = detail ? "p" + d.prov : "s" + A.stateOf(d.prov);
       if (!byState.has(k)) byState.set(k, new Map());
       const m = byState.get(k); if (!m.has(d.owner)) m.set(d.owner, []); m.get(d.owner).push(d);
@@ -1213,7 +1296,7 @@
     for (const [place, owners] of byState) {
       const id = Number(place.slice(1)), c = place[0] === "p" ? pCentre(id) : map.stateCentre(id); if (!c) continue;
       const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me) || mySide(b[0]) - mySide(a[0])).slice(0, 3).map(([o, ds]) => ({
-        key: place + ":" + o, colour: colourOf(o), n: ds.length, mine: o === me, sel: ds.some(d => selected.has(d.id)), training: ds.every(d => d.train),
+        key: place + ":" + o, colour: colourOf(o), owner: o, ideology: game.nations[o]?.ideology, role: roleOf(ds), n: ds.length, mine: o === me, sel: ds.some(d => selected.has(d.id)), training: ds.every(d => d.train),
         org: Math.round(avg(ds, d => d.org / (A.stats(d).maxOrg || 1)) * 20) / 20, str: Math.round(avg(ds, d => d.men / A.TEMPLATES[d.tpl].men * A.fillOf(d)) * 20) / 20 }));
       units.push({ lon: c[0], lat: c[1], groups });
     }
@@ -1251,7 +1334,7 @@
       for (const [r, owners] of bySea) {
         const c = at(r); if (!c) continue;
         const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me)).slice(0, 4).map(([o, fs]) => ({
-          key: "f:" + r + ":" + o, colour: colourOf(o), naval: true, mine: o === me, sel: fs.some(f => selFleets.has(f.id)),
+          key: "f:" + r + ":" + o, colour: colourOf(o), owner: o, ideology: game.nations[o]?.ideology, naval: true, mine: o === me, sel: fs.some(f => selFleets.has(f.id)),
           n: Math.round(fs.reduce((a, f) => a + N.shipStats(f).ships, 0)), org: avg(fs, f => f.org / 100), str: fs.some(f => f.mission === "port") ? 0.3 : 1 }));
         units.push({ lon: c[0], lat: c[1] - 1.2, groups });
       }
@@ -1264,7 +1347,7 @@
         const c = AIR.centreOf(z); if (!c) continue;
         const ll = map.lonLatOf(c[0], c[1]);
         const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me)).slice(0, 4).map(([o, ws]) => ({
-          key: "w:" + z + ":" + o, colour: colourOf(o), air: true, mine: o === me, sel: ws.some(w => selWings.has(w.id)),
+          key: "w:" + z + ":" + o, colour: colourOf(o), owner: o, ideology: game.nations[o]?.ideology, air: true, mine: o === me, sel: ws.some(w => selWings.has(w.id)),
           n: Math.round(ws.reduce((a, w) => a + AIR.planes(w), 0)), org: avg(ws, w => w.org / 100), str: Math.max(0, Math.min(1, AIR.superiority(z, o))) }));
         units.push({ lon: ll[0], lat: ll[1] + 1.4, groups });
       }
@@ -1311,7 +1394,7 @@
     }
     return "Holding " + pName(d.prov) + (A.supplyOf(d) < 0.7 ? " - short of supply" : "");
   }
-  const FAM_SHORT = { infantry_equipment: "Rifles", artillery: "Guns", anti_tank: "AT guns", anti_air: "AA guns", truck: "Lorries", light_tank: "Light tanks", medium_tank: "Medium tanks", heavy_tank: "Heavy tanks" };
+  const FAM_SHORT = { infantry_equipment: "Rifles", artillery: "Guns", anti_tank: "AT guns", anti_air: "AA guns", truck: "Lorries", apc: "Half-tracks", light_tank: "Light tanks", medium_tank: "Medium tanks", heavy_tank: "Heavy tanks" };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // one division as a card: bars, and (in detail) the equipment it holds model by model - old and new side by side
   function divisionCard(d, detail) {
@@ -1398,10 +1481,11 @@
     if (where) $("ar-where").querySelector("b").textContent = stName(where);
     const st = game.player.stockpile, stockOf = f => (A.modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
     // recruit: a compact row per template, how many, Train
-    const tb = $("ar-tpls"), sig = Object.keys(A.TEMPLATES).map(k => k + (trainCount.get(k) || 1) + Object.entries(A.TEMPLATES[k].need).map(([f, n]) => Math.floor(stockOf(f) / Math.max(1, n / 4))).join(".")).join() + "|" + Math.floor(A.manpowerFree(me) / 5000);
+    const templates = Object.entries(A.TEMPLATES).filter(([, t]) => !t.aiDesign);
+    const tb = $("ar-tpls"), sig = templates.map(([k, t]) => k + (trainCount.get(k) || 1) + Object.entries(t.need).map(([f, n]) => Math.floor(stockOf(f) / Math.max(1, n / 4))).join(".")).join() + "|" + Math.floor(A.manpowerFree(me) / 5000);
     if (tb.dataset.sig !== sig) {
       tb.dataset.sig = sig; tb.textContent = "";
-      for (const [k, T] of Object.entries(A.TEMPLATES)) {
+      for (const [k, T] of templates) {
         const li = document.createElement("li"); li.className = "ar-row";
         const n = trainCount.get(k) || 1;
         const bats = Object.entries(T.battalions).map(([b, c]) => c + " " + A.BATTALIONS[b].name.toLowerCase()).join(", ");
@@ -1626,7 +1710,7 @@
     if (peaceDraft.get(i) === peaceType) peaceDraft.delete(i);
     else {
       const p = c.peace.priceFor(game.player.id, i, peaceType);
-      if (p === null) { peaceSay("You can't " + TYPE_WORD[peaceType] + " " + game.states[i - 1].name + (peaceType === "liberate" ? ": it is the beaten nation's own land" : peaceType === "puppet" ? ": a subject is made of the beaten nation's own land" : "")); return; }
+      if (p === null) { peaceSay("You can't " + TYPE_WORD[peaceType] + " " + game.states[i - 1].name + (peaceType === "liberate" ? ": no other people lives there to set free" : peaceType === "puppet" ? ": a subject is made of the beaten nation's own land" : "")); return; }
       const h = c.peace.holders.get(i);
       if (h && h.victor === game.player.id && h.type === peaceType) { peaceSay(game.states[i - 1].name + " is already yours on those terms"); return; }
       peaceDraft.set(i, peaceType);
@@ -1998,7 +2082,7 @@
 
   // zoomed in, counters split by province; zoomed out, merged by state
   let zoomBand = null;
-  if (map.onZoom) map.onZoom(z => { const band = z >= 4; if (band !== zoomBand) { zoomBand = band; if (game && app.current === "campaign") paintUnits(); } });
+  if (map.onZoom) map.onZoom(z => { const band = z >= 4 ? 2 : z >= 2 ? 1 : 0; if (band !== zoomBand) { zoomBand = band; if (game && app.current === "campaign") paintUnits(); } });
   // ---------- map: tap a state, drag to pan ----------
   let drag = null;
   // mouse wheel / trackpad: zoom one step per notch, towards the cursor
@@ -2029,8 +2113,8 @@
       }
       return;
     }
-    const at = map.stateAt(e.clientX, e.clientY);
-    canvas.style.cursor = at && (!building() || game.states[at - 1]?.owner === game.player.id) ? (building() ? "copy" : "pointer") : "grab";
+    const at = building() && fortBuild() ? targetAt(e.clientX, e.clientY) : map.stateAt(e.clientX, e.clientY);
+    canvas.style.cursor = at && (!building() || !game.canBuild(buildType, at)) ? (building() ? "copy" : "pointer") : "grab";
   });
   const endDrag = e => {
     if (!drag || drag.id !== e.pointerId) return;
@@ -2041,6 +2125,11 @@
     if (tap && e.type === "pointerup" && app.current === "campaign") {
       const index = map.stateAt(e.clientX, e.clientY);
       if (peaceOpen()) { if (index) peaceToggle(index); return; }
+      if (building()) {
+        const site = fortBuild() ? targetAt(e.clientX, e.clientY) : index;
+        if (site) buildAt(site);
+        return;
+      }
       const unit = !building() && map.unitAt(e.clientX, e.clientY);
       if (unit && unit.startsWith("w:")) { const [, z, o] = unit.split(":").map(Number); if (o === game.player.id) { selectWings(z, e.shiftKey); return; } }
       if (selWings.size && game.air) { const p = map.provinceAt(e.clientX, e.clientY), sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph; const z = p && G.zoneOf ? G.zoneOf[p] : sp && G.regionOf ? -G.regionOf[sp] : 0; if (z) { flyTo(z); return; } }
@@ -2049,8 +2138,7 @@
       if (selFleets.size && game.navy) { const sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph; if (sp && G.regionOf) { sailTo(G.regionOf[sp]); return; } }
       if (selected.size && index && !building()) { orderTo(targetAt(e.clientX, e.clientY)); return; }
       if (selected.size && !index) { clearSelection(); return; }
-      if (building()) { if (index) buildAt(index); }
-      else if (index) { app.sfx.click(); openPanel(index); } else closePanel();
+      if (index) { app.sfx.click(); openPanel(index); } else closePanel();
     }
   };
   canvas.addEventListener("pointerup", endDrag);

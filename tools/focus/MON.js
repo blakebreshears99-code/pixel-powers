@@ -1,0 +1,242 @@
+'use strict';
+
+// MON focus tree (generated from tree-MON.fixed2.json).
+module.exports = {
+  tag: "MON",
+  focuses: [
+    {
+      id: "mon_choibalsan", name: "The Purges Are Complete", days: 70, x: 0, y: 0, branch: "political",
+      icon: "f-crown",
+      year: 1936,
+      modifiers: { stability: 0.02 },
+      text: "The purges of 1935-1936 are complete, and the party's line on collectivisation and industrialisation is set."
+    },
+    {
+      id: "mon_party_consolidation", name: "Party Consolidation", days: 70, x: 0, y: 1, branch: "political",
+      icon: "f-fist",
+      requires: ["mon_choibalsan"],
+      year: 1937,
+      modifiers: { stability: 0.02 },
+      text: "The Mongolian People's Revolutionary Party tightens its grip on all institutions, leaving no room for dissent."
+    },
+    {
+      id: "mon_people_state", name: "The People's State", days: 70, x: 0, y: 2, branch: "political",
+      icon: "f-ballot",
+      requires: ["mon_party_consolidation"],
+      year: 1939,
+      modifiers: { civOutput: 0.03 },
+      text: "The new constitution and the drive to secularise and modernise the country bring a new era for Mongolia."
+    },
+    {
+      id: "mon_wartime_cabinet", name: "Wartime Cabinet", days: 35, x: 0, y: 3, branch: "political",
+      icon: "f-flag",
+      requires: ["mon_people_state"],
+      year: 1941,
+      modifiers: { stability: 0.02 },
+      text: "As the war in Europe and the tensions on the eastern border grow, the government is reorganised for a national crisis."
+    },
+    {
+      id: "mon_home_front", name: "Home Front Mobilisation", days: 35, x: 0, y: 4, branch: "political",
+      icon: "f-fist",
+      requires: ["mon_wartime_cabinet"],
+      year: 1943,
+      modifiers: { manpowerRate: 0.01 },
+      text: "Herd-keepers and farmers are drawn into war production, and the countryside works for the Soviet Union."
+    },
+    {
+      id: "mon_reconstruction", name: "Post-War Reconstruction", days: 35, x: 0, y: 5, branch: "political",
+      icon: "f-star",
+      requires: ["mon_home_front"],
+      year: 1945,
+      modifiers: {  },
+      reward: { spirit: 1, civ: 1 },
+      text: "With the war won, Mongolia looks to rebuild the country and secure a place among the post-war order."
+    },
+    {
+      id: "mon_horse_breeding", name: "Horse Breeding and Herds", days: 70, x: 4, y: 0, branch: "economy",
+      icon: "f-wheat",
+      year: 1936,
+      modifiers: { civOutput: 0.03 },
+      text: "Mongolia's great herds of horses and cattle are managed for both domestic use and export to the Union."
+    },
+    {
+      id: "mon_wool_industry", name: "Wool Industry", days: 70, x: 4, y: 1, branch: "economy",
+      icon: "f-wheat",
+      requires: ["mon_horse_breeding"],
+      year: 1937,
+      modifiers: { civOutput: 0.03, stability: 0.01 },
+      text: "Herds are sheared at scale and the raw wool is processed and exported, a steady source of income for the war."
+    },
+    {
+      id: "mon_coal_mining", name: "Coal and Mineral Mines", days: 70, x: 4, y: 2, branch: "economy",
+      icon: "f-steel",
+      requires: ["mon_wool_industry"],
+      year: 1938,
+      modifiers: { civOutput: 0.03, ppPerDay: 0.01 },
+      text: "Coal seams in the east and mineral mines in the south are opened to fuel the growing industry."
+    },
+    {
+      id: "mon_railway", name: "Railway Extension", days: 70, x: 4, y: 3, branch: "economy",
+      icon: "f-rail",
+      requires: ["mon_coal_mining"],
+      year: 1939,
+      modifiers: { civOutput: 0.03 },
+      text: "Lines are pushed west towards the Union border, carrying troops, coal and livestock."
+    },
+    {
+      id: "mon_livestock_exports", name: "Livestock Exports to the Union", days: 35, x: 4, y: 4, branch: "economy",
+      icon: "f-wheat",
+      requires: ["mon_railway"],
+      year: 1941,
+      modifiers: { civOutput: 0.03, stability: 0.01 },
+      text: "Horses, cattle and wool flow across the border to feed the Soviet army and its economy."
+    },
+    {
+      id: "mon_war_industry", name: "War Production", days: 70, x: 4, y: 5, branch: "industry",
+      icon: "f-factory",
+      requires: ["mon_livestock_exports"],
+      year: 1942,
+      modifiers: { milOutput: 0.03 },
+      text: "Small plants make leather goods, ammunition and supplies for both the Mongolian army and its Soviet partners."
+    },
+    {
+      id: "mon_army_expansion", name: "Army Expansion", days: 70, x: 8, y: 0, branch: "army",
+      icon: "f-rifle",
+      year: 1936,
+      modifiers: { manpowerRate: 0.02 },
+      text: "New regiments are raised in the steppe, and the army is reorganised for modern warfare."
+    },
+    {
+      id: "mon_infantry", name: "Infantry Modernisation", days: 70, x: 8, y: 1, branch: "army",
+      icon: "f-rifle",
+      requires: ["mon_army_expansion"],
+      year: 1937,
+      modifiers: { milOutput: 0.03 },
+      text: "The infantry is equipped with Soviet weapons and trained under Soviet advisors."
+    },
+    {
+      id: "mon_mechanisation", name: "Mechanisation", days: 70, x: 8, y: 2, branch: "army",
+      icon: "f-tank",
+      requires: ["mon_infantry"],
+      year: 1938,
+      modifiers: { milOutput: 0.03 },
+      text: "Trucks and light armour are introduced to give the steppe army mobile strike power."
+    },
+    {
+      id: "mon_khalkhin_gol", name: "The Khalkhin Gol Conflict", days: 70, x: 8, y: 3, branch: "army",
+      icon: "f-swords",
+      requires: ["mon_mechanisation"],
+      year: 1939,
+      modifiers: { stability: 0.03 },
+      text: "In 1939 the Mongolian army, with Soviet tanks, fights the Japanese in the Khalkhin Gol valley. A decisive joint victory."
+    },
+    {
+      id: "mon_tank_column", name: "Revolutionary Tank Column", days: 70, x: 8, y: 4, branch: "army",
+      icon: "f-tank",
+      requires: ["mon_khalkhin_gol"],
+      year: 1941,
+      modifiers: { milOutput: 0.03 },
+      text: "A tank column is raised to support the army in the field, with Soviet armour at its core."
+    },
+    {
+      id: "mon_volunteer", name: "Soviet War Support", days: 70, x: 8, y: 5, branch: "army",
+      icon: "f-flag",
+      requires: ["mon_tank_column"],
+      year: 1943,
+      modifiers: {  },
+      reward: { mil: 1, spirit: 1 },
+      text: "Mongolian units and supplies are committed in support of the Red Army on the Eastern Front."
+    },
+    {
+      id: "mon_japanese_war", name: "War Against Japan", days: 35, x: 8, y: 6, branch: "army",
+      icon: "f-swords",
+      requires: ["mon_volunteer"],
+      year: 1945,
+      modifiers: {  },
+      reward: { mil: 1, spirit: 1 },
+      text: "In August 1945 Mongolia declares war on Japan and its troops invade Manchuria from the west."
+    },
+    {
+      id: "mon_air_force", name: "Mongolian Air Force", days: 70, x: 12, y: 0, branch: "air",
+      icon: "f-plane",
+      year: 1936,
+      modifiers: { researchSpeed: 0.02 },
+      text: "With Soviet trainers and advisors, the Mongolian air force is raised to guard the borders."
+    },
+    {
+      id: "mon_airfields", name: "Airfields", days: 70, x: 12, y: 1, branch: "air",
+      icon: "f-plane",
+      requires: ["mon_air_force"],
+      year: 1937,
+      modifiers: { civOutput: 0.02 },
+      text: "Fields are built along the borders to give the air force a reach over the open steppe."
+    },
+    {
+      id: "mon_soviet_aid", name: "Soviet Air Aid", days: 70, x: 12, y: 2, branch: "air",
+      icon: "f-plane",
+      requires: ["mon_airfields"],
+      year: 1939,
+      modifiers: { milOutput: 0.03 },
+      text: "Soviet aircraft and spare parts are sent to the Mongolian air force, with Soviet pilots attached."
+    },
+    {
+      id: "mon_air_defence", name: "Air Defence", days: 70, x: 12, y: 3, branch: "air",
+      icon: "f-plane",
+      requires: ["mon_soviet_aid"],
+      year: 1942,
+      modifiers: {  },
+      reward: { tech: ["aa_2"] },
+      text: "Anti-aircraft guns and early warning are posted along the critical border sectors."
+    },
+    {
+      id: "mon_patriotic_war", name: "Pacific Air Campaign", days: 35, x: 12, y: 4, branch: "air",
+      icon: "f-plane",
+      requires: ["mon_air_defence"],
+      year: 1945,
+      modifiers: {  },
+      reward: { mil: 1, spirit: 1 },
+      text: "Mongolian aircraft join the allied air campaigns over Manchuria in the final war against Japan."
+    },
+    {
+      id: "mon_soviet_treaty", name: "Soviet Non-Aggression Treaty", days: 35, x: 16, y: 0, branch: "diplomacy",
+      icon: "f-handshake",
+      requires: ["mon_people_state"],
+      year: 1939,
+      modifiers: { stability: 0.03 },
+      text: "In 1939 the Mongolian-Soviet non-aggression and mutual defence treaty is signed, binding the two states."
+    },
+    {
+      id: "mon_comintern", name: "The Comintern", days: 35, x: 16, y: 1, branch: "diplomacy",
+      icon: "f-star",
+      requires: ["mon_soviet_treaty"],
+      year: 1940,
+      modifiers: { stability: 0.02 },
+      text: "Mongolia is a full member of the Comintern, and its foreign policy is shaped by the Union's line."
+    },
+    {
+      id: "mon_japanese_tensions", name: "Japanese Tensions", days: 35, x: 16, y: 2, branch: "diplomacy",
+      icon: "f-map",
+      requires: ["mon_comintern"],
+      year: 1941,
+      modifiers: { stability: -0.02 },
+      text: "Japan's ambitions in Manchuria and the Far East bring the borders to a flashpoint."
+    },
+    {
+      id: "mon_soviet_alliance", name: "Alliance with the Union", days: 35, x: 16, y: 3, branch: "diplomacy",
+      icon: "f-handshake",
+      requires: ["mon_japanese_tensions"],
+      year: 1943,
+      modifiers: { stability: 0.03, manpowerRate: 0.01 },
+      text: "Mongolia commits to a full alliance with the Soviet Union for the war, with Soviet guarantees of the border."
+    },
+    {
+      id: "mon_postwar_order", name: "The Post-War Order", days: 35, x: 16, y: 4, branch: "diplomacy",
+      icon: "f-flag",
+      requires: ["mon_soviet_alliance"],
+      year: 1945,
+      modifiers: {  },
+      reward: { spirit: 1, civ: 1 },
+      text: "With Japan defeated, Mongolia signs the post-war settlement and secures its place in the new order."
+    }
+  ],
+};

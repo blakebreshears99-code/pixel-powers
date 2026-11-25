@@ -23,7 +23,7 @@ for (const [a, b] of links) { adj[a].push(b); adj[b].push(a); }
 const graph = { adj, sea: Array.from({ length: 7 }, () => []), coast: [false, true, false, false, false, false, true], centre: [null, [0, 0], [40, 0], [80, 0], [120, 0], [160, 0], [0, -80]],
   dist: (a, b) => Math.max(40, Math.abs(a - b) * 200), size: 6 };
 const oob = { GER: [["infantry_art", 6]], POL: [["infantry", 2]], SWE: [["infantry", 1]] };
-const make = () => createGame({ map, states, start: { ...START, oob }, player: 0, graph, seed: 5 });
+const make = (world = states) => createGame({ map, states: world, start: { ...START, oob }, player: 0, graph, seed: 5 });
 
 // ---- 1936 deployment: every division placed, fully equipped with the best model researched before 1936 ----
 const g = make(), A = g.army;
@@ -74,11 +74,95 @@ assert.strictEqual(Math.round(free0 - A.manpowerFree(0)), 9000, "9 battalions of
 assert.ok(!A.recruit(0, "infantry", 3).ok, "not in someone else's state");
 assert.ok(!A.order(r.division, 2).ok, "a division in training can't move");
 
+// A wartime draft can train with a real equipment reserve even if the field army is short.
+{
+  const game = make(), army = game.army, stock = game.player.stockpile;
+  game.wars.push({ attackers: new Set([0]), defenders: new Set([1]), start: game.clock.now() });
+  const field = army.divisions.filter(d => d.owner === 0);
+  for (const d of field.slice(2)) army.disband(d);
+  assert.ok(army.recruitTarget(0, true) > 2, "the weakened army has a recruiting need");
+  for (const d of field.slice(0, 2)) {
+    d.eq.infantry_equipment.infantry_equipment_0 = 540; d._ver++;
+  }
+  for (const id of Object.keys(stock)) stock[id] = 0;
+  stock.infantry_equipment_0 = 440;
+  army.aiRecruit(0, true);
+  assert.strictEqual(army.divisions.filter(d => d.owner === 0 && d.train).length, 0);
+  stock.infantry_equipment_0 = 800;
+  army.aiRecruit(0, true);
+  const trainees = army.divisions.filter(d => d.owner === 0 && d.train);
+  assert.strictEqual(trainees.length, 1, "each recruit needs its own equipment allocation");
+  assert.strictEqual(army.equipmentOf(trainees[0]).infantry_equipment.have, 800);
+  assert.strictEqual(stock.infantry_equipment_0, 0);
+}
+
 // ---- movement: own land yes, neutral land no ----
+{
+  const fortified = [{ ...states[0], fort: 2, coastalFort: 2, extraSlots: 20 }, ...states.slice(1)];
+  const game = make(fortified), army = game.army;
+  const estimate = (g, from, owner) => {
+    const a = g.army;
+    const attacker = a.divisions.find(d => d.owner === owner), defender = a.divisions.find(d => d.owner === 0);
+    a.place(attacker, from);
+    a.place(defender, 1);
+    return a.estimate([attacker], [defender], 1);
+  };
+  const open = make();
+  assert.ok(estimate(game, 2, 1) <= 0.7 * estimate(open, 2, 1), "level two land forts reduce attack by 30%");
+  assert.ok(estimate(game, 6, 2) <= 0.7 * estimate(open, 6, 2), "level two coastal forts reduce amphibious attack by 30%");
+
+  for (let level = 2; level < 10; level++) assert.ok(game.build("fort", 1).ok);
+  assert.ok(!game.build("fort", 1).ok, "pending levels count against the limit");
+  assert.ok(!game.build("coastalFort", 2).ok, "coastal forts cannot be queued inland");
+  assert.ok(game.build("coastalFort", 1).ok);
+  const network = game.build("stronghold", 1);
+  assert.ok(network.ok && !game.build("stronghold", 1).ok, "one network per state");
+  const restored = loadGame(game.serialize(), { map, states: fortified, graph, starts: { "1936": { ...START, oob } } }).game;
+  assert.deepStrictEqual(restored.construction.list(), game.construction.list());
+  assert.strictEqual(restored.fortLevel("fort", 1), 2);
+  assert.strictEqual(restored.fortLevel("coastalFort", 1), 2);
+  restored.clock.advanceHours(1100 * 24);
+  assert.strictEqual(restored.fortLevel("fort", 1), 10);
+  assert.strictEqual(restored.fortLevel("coastalFort", 1), 3);
+  assert.strictEqual(restored.fortCap(restored.states[0]), 12);
+  assert.strictEqual(restored.buildSpeed(0, restored.build("fort", 1).project), 1.1);
+
+  const legacy = JSON.parse(game.serialize());
+  delete legacy.state.forts;
+  legacy.state.states[0][7] = 3;
+  legacy.state.states[0][8] = 1;
+  legacy.state.construction = [
+    { id: 1, type: "fort", stateId: 1, progress: 320 },
+    { id: 2, type: "fort", stateId: 1, progress: 0 },
+  ];
+  const migrated = loadGame(JSON.stringify(legacy), { map, states, graph, starts: { "1936": { ...START, oob } } }).game;
+  assert.strictEqual(migrated.fortLevel("fort", 1), 3);
+  assert.strictEqual(migrated.fortLevel("coastalFort", 1), 1);
+  assert.deepStrictEqual(migrated.construction.list().map(p => [p.province, p.level, p.progress]), [[1, 3, 320], [1, 4, 0]]);
+  migrated.construction.remove(1);
+  assert.strictEqual(migrated.construction.list()[0].level, 3, "cancelling a level reprices subsequent fort orders");
+}
+
 const mover = ger.find(d => d.prov === 1);
 assert.ok(A.order(mover, 2).ok);
 assert.ok(!A.order(ger[1], 3).ok, "Poland is neutral: no way in");
 assert.ok(!A.order(ger[1], 6).ok, "nor Sweden (no road, and not friendly)");
+
+{
+  const game = make(), army = game.army;
+  game.doAction({ type: "war", target: "POL" }, { root: 0 });
+  for (const d of army.divisions.filter(d => d.owner === 0)) army.place(d, 2);
+  for (const d of army.divisions.filter(d => d.owner === 1)) army.remove(d, "disband");
+  army.aiWar(0);
+  assert.ok(army.divisions.every(d => !d.path.includes(3)), "a new front assembles before attacking");
+  const restored = loadGame(game.serialize(), { map, states, graph, starts: { "1936": { ...START, oob } } }).game;
+  restored.clock.advanceHours(6 * 24);
+  restored.army.aiWar(0);
+  assert.ok(restored.army.divisions.every(d => !d.path.includes(3)), "the army holds during preparation");
+  restored.clock.advanceHours(24);
+  restored.army.aiWar(0);
+  assert.ok(restored.army.divisions.some(d => d.path.includes(3)), "prepared divisions can advance after reload");
+}
 
 // ---- war: the attack, the battle, occupation, surrender ----
 const w = make(), WA = w.army;

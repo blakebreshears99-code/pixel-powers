@@ -32,6 +32,17 @@ assert.strictEqual(A.provinces, 5);
 assert.ok(A.divisions.filter(d => d.owner === GER).every(d => d.prov <= 2), "German divisions stand in Brandenburg's provinces");
 assert.strictEqual(A.ctrlOf(2), POL); assert.strictEqual(A.provCtrl(3), POL);
 
+const fortGame = createGame({ map, states, start: { ...START, oob,
+  fortifications: { GER: { fort: { Brandenburg: 5 } } }, fortFrontiers: { GER: ["POL"] },
+}, player: 0, graph, pgraph });
+assert.strictEqual(fortGame.fortLevel("fort", 1), 0, "the interior of a fortified state is unfortified");
+assert.strictEqual(fortGame.fortLevel("fort", 2), 5, "the border province gets the historical fort");
+assert.ok(fortGame.build("fort", 2).ok);
+assert.strictEqual(fortGame.queued(fortGame.states[0], "fort", 2), 1);
+assert.strictEqual(fortGame.queued(fortGame.states[0], "fort", 1), 0);
+assert.strictEqual(fortGame.construction.list()[0].stateId, 1);
+assert.strictEqual(fortGame.construction.list()[0].province, 2);
+
 // a Polish division holds province 3 (state 2); the Germans attack it and win
 const pol = A.divisions.find(d => d.owner === POL);
 A.place(pol, 3);

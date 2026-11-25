@@ -120,6 +120,8 @@
   function createGame({ map, states, start, player, estimate, save, techs = TechData && TechData.TECHS, aiPlayer = false, difficulty = "regular", custom = null,
     historicalAI = true, seed = Math.floor(Math.random() * 0x7fffffff), focusData = FocusData, world = null, graph = null, pgraph = null }) {
     if (!DIFFICULTY[difficulty] && difficulty !== "custom") difficulty = "regular";
+    if (!graph && world && Graph) graph = Graph.buildGraph(world, map.width);
+    if (!pgraph && graph && Graph?.provinceGraph) pgraph = Graph.provinceGraph(world, map.width, graph);
     const level = difficulty === "custom" ? cleanCustom(custom) : DIFFICULTY[difficulty];
     const clock = Clock.createClock(start.date);
     const tagByName = {};
@@ -127,6 +129,9 @@
     const mapTag = ([name, , tag], i) => tag || map.info?.[i]?.tag || tagByName[name] || start.tags?.[name] || name;
     const baseTags = new Set(map.nations.map(mapTag));
     const successors = (start.successors || []).filter(([, , tag, parent]) => baseTags.has(parent) && !baseTags.has(tag));
+    // releasable peoples (a peace conference can set them free): in play when one of their host countries is
+    const releasables = (start.releasables || []).filter(([, , tag, parents]) => parents.some(t => baseTags.has(t)) && !baseTags.has(tag) && !successors.some(x => x[2] === tag));
+    for (const [name, color, tag, parents] of releasables) successors.push([name, color, tag, parents.find(t => baseTags.has(t))]);
     const nations = map.nations.concat(successors).map(([name, color, tag], i) => {
       const info = (map.info && map.info[i]) || {};
       const key = mapTag([name, color, tag], i);
@@ -155,10 +160,24 @@
     const stateList = states.map((st, i) => {
       const owner = byKey.get(st.owner);
       const out = { ...st, index: i + 1, owner: owner ? owner.id : -1 };
+      out.stronghold = st.stronghold ? 1 : 0;
+      delete out.fort; delete out.coastalFort;
       if (owner) owner.states.push(out);
       return out;
     });
+    const fortLevels = {
+      fort: new Uint8Array((pgraph?.size ?? states.length) + 1),
+      coastalFort: new Uint8Array((pgraph?.size ?? states.length) + 1),
+    };
+    const fortLevel = (type, province) => fortLevels[type]?.[province] || 0;
     const originalOwners = stateList.map(s => s.owner);
+    // state -> the releasable people living there (the first listed wins where two share a state)
+    const releaseOf = new Map();
+    for (const [, , tag, hosts, names] of releasables) {
+      const id = nations.findIndex(n => n.tag === tag); if (id < 0) continue;
+      // only a state of the same name inside one of its host countries (the US state of Georgia is not Georgia)
+      for (const nm of names) { const st = stateList.find(x => x.name === nm && hosts.includes(nations[x.owner]?.tag)); if (st && !releaseOf.has(st.index)) releaseOf.set(st.index, id); }
+    }
     let hasIndustry = stateList.some(s => s.civ || s.mil);
     // our own map has no factory data, only how many people live in each state (weight): share each nation's
     // 1936 totals (the estimate) out over its states, so states have factories and people to win and lose
@@ -173,7 +192,7 @@
       const coastal = s => !!(graph && graph.coast && graph.coast[s.index]);
       for (const n of nations) {
         if (!n.states.length) continue;
-        const e = estimate(n.id) || {};
+        const e = (n.id < map.nations.length ? estimate(n.id) : null) || {}; // (successors and freed peoples: no estimate of their own)
         // dockyards: the naval powers' 1936 yards in their biggest coastal states
         const yards = DOCKS_1936[n.tag] || 0, shore = n.states.filter(coastal);
         if (yards && shore.length) split(shore, yards, s => Math.pow(s.weight, 1.2), "dock");
@@ -309,10 +328,12 @@
       if (army && mil > 0) {
         const short = {}, mine = army.divisions.filter(d => d.owner === who);
         for (const d of mine) for (const [f, e] of Object.entries(army.equipmentOf(d))) { short[f] = (short[f] || 0) + Math.max(0, e.need - e.have); field[f] = (field[f] || 0) + e.need; }
-        const target = Math.round((MAJOR_TAGS.has(n.tag) ? 8 : 2) + mil * (war ? 1.5 : 0.9)); // as army.aiRecruit aims
-        const recruits = Math.max(0, Math.min(war ? 12 : 6, target - mine.length)), T = army.TEMPLATES && army.TEMPLATES.infantry_art;
-        for (const f of new Set([...Object.keys(short), ...Object.keys(T ? T.need : {})])) {
-          const want = (short[f] || 0) + recruits * ((T && T.need[f]) || 0) + (war ? 0.15 : 0.05) * (field[f] || 0);
+        const coming = {};
+        for (const key of army.upcomingRecruitTemplates(who, MAJOR_TAGS.has(n.tag), mil, war)) {
+          for (const [f, need] of Object.entries(army.TEMPLATES[key].need)) coming[f] = (coming[f] || 0) + need;
+        }
+        for (const f of new Set([...Object.keys(short), ...Object.keys(coming)])) {
+          const want = (short[f] || 0) + (coming[f] || 0) + (war ? 0.15 : 0.05) * (field[f] || 0);
           gap[f] = Math.max(0, want - (stock[f] || 0));
         }
       }
@@ -322,30 +343,81 @@
       for (const k of kinds) {
         const eq = best[k];
         let line = lines.find(l => famOf(l.equipmentId) === k);
-        if (line && line.equipmentId !== eq.id && !lines.some(l => l.equipmentId === eq.id)) p.setEquipment(line.id, eq.id);
+        if (line && line.equipmentId !== eq.id && !lines.some(l => l.equipmentId === eq.id)) {
+          // A new rifle model takes months to ramp up. Keep an established line during a shortage.
+          const scarce = war && k === "infantry_equipment" && line.efficiency > 0.6 &&
+            (stock[k] || 0) < Math.max(1500, (field[k] || 0) * 0.05);
+          if (scarce) best[k] = equipById.get(line.equipmentId);
+          else p.setEquipment(line.id, eq.id);
+        }
         if (!line && !lines.some(l => l.equipmentId === eq.id)) { try { const id = p.add(eq.id, 1); line = { id, equipmentId: eq.id, factories: 1 }; lines.push(line); } catch (e) { continue; } }
         if (line) { p.setFactories(line.id, 0); lineOf[k] = line.id; }
       }
       // armament works: the gap first (factories that would close it in ~90 days), up to most of the works
       const land = kinds.filter(k => !SHIPS.has(k) && lineOf[k]), weight = {};
+      const rifles = "infantry_equipment";
+      // Rifle shortages weaken almost every division. Keep an infantry line running
+      // while expensive armour and aircraft orders compete for the other factories.
+      const rifleFloor = gap[rifles] > 0 && land.includes(rifles) ? Math.ceil(mil * (war ? 0.68 : 0.43)) : 0;
       let need = 0;
-      for (const k of land) if (gap[k] > 0) { weight[k] = gap[k] * (best[k].stats.cost || 1) / (90 * 0.8); need += weight[k]; }
-      const budget = mil * (war ? 0.85 : 0.6), scale = need > budget ? budget / need : 1;
+      for (const k of land) if (gap[k] > 0) {
+        weight[k] = Math.max(0, gap[k] * (best[k].stats.cost || 1) / (90 * 0.8) - (k === rifles ? rifleFloor : 0));
+        need += weight[k];
+      }
+      const budget = Math.max(0, mil * (war ? 0.85 : 0.6) - rifleFloor), scale = need > budget ? budget / need : 1;
       for (const k in weight) weight[k] *= scale;
       // the rest by doctrine; a kind already stored in plenty (half the field army's need in store) is left out
-      const left = Math.max(0, mil - need * scale);
+      const left = Math.max(0, mil - need * scale - rifleFloor);
       const plenty = k => field[k] && (stock[k] || 0) >= 0.5 * field[k];
       const doctrine = land.filter(k => plan[k] && !plenty(k)), dsum = doctrine.reduce((a, k) => a + plan[k], 0);
       for (const k of doctrine) weight[k] = (weight[k] || 0) + left * plan[k] / dsum;
-      const landShare = splitWhole(mil, weight);
+      const landShare = splitWhole(mil - rifleFloor, weight);
+      if (rifleFloor) landShare[rifles] = (landShare[rifles] || 0) + rifleFloor;
       const shipShare = splitWhole(dock, Object.fromEntries(kinds.filter(k => SHIPS.has(k) && lineOf[k]).map(k => [k, plan[k]])));
       for (const [k, f] of Object.entries({ ...landShare, ...shipShare })) if (f > 0) p.setFactories(lineOf[k], f);
     }
 
     // ---- national focus: every nation has its own tree (or the generic one) ----
     const trees = (focusData && focusData.trees) || {};
-    const treeOf = n => trees[n.tag] || trees.GENERIC || [];
+    // HOI4's way with history: the political events of 1936-45 are focuses the historical AI takes, each with an earliest
+    // date and conditions, finishing near the real date when the world allows it. Every dated history step that does
+    // something (war, pact, annexation, faction) becomes a focus in its nation's tree: an existing focus it names is given
+    // the step's actions, date and conditions; a step without one gets a new focus. Only world events stay dated
+    // (the Spanish rising, troop staging, lend-lease).
+    const historySteps = historicalAI && focusData === FocusData ? start.history || [] : [];
+    const convertedSteps = new Set(), histTrees = new Map();
+    const stepName = step => step.name || (step.text ? step.text.slice(0, 48) :
+      step.actions.map(a => (a.id || a.type).replace(/_/g, " ") + (a.target ? " " + a.target : "")).join(", "));
+    for (const step of historySteps) {
+      if (step.civilWar || step.afterWar || !Array.isArray(step.actions) || !step.actions.length) continue; // a reaction to a war stays an event
+      let t = histTrees.get(step.actor);
+      if (!t) { t = (trees[step.actor] || trees.GENERIC || []).map(f => ({ ...f })); histTrees.set(step.actor, t); }
+      const f = step.focus && t.find(x => x.id === step.focus);
+      // a step with no focus of its own (a pact, a demand) stays an event for now, like HOI4's decisions beside the focus
+      if (!f) continue;
+      Object.assign(f, { actions: step.actions, date: step.date, historical: true, text: step.text || f.text });
+      convertedSteps.add(step);
+    }
+    const treeOf = n => histTrees.get(n.tag) || trees[n.tag] || trees.GENERIC || [];
+    // a game that starts after 1936 (a bookmark) begins with its nations' historical focuses that fall before the start
+    // done, and the ones due within their length already under way (HOI4's 1939 start does the same)
+    function bookmarkFocuses() {
+      const startKey = start.date.year * 10000 + start.date.month * 100 + start.date.day, startStamp = Date.UTC(start.date.year, start.date.month - 1, start.date.day) / 86400000;
+      if (save || startKey <= 19360101 || !histTrees.size) return;
+      const stampOf = k => Date.UTC(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100) / 86400000;
+      nations.forEach((n, i) => {
+        const fs = econ[i].focus, ahead = [];
+        const finish = id => { const stack = [id]; while (stack.length) { const x = stack.pop(); const q = fs.byId.get(x); if (!q || fs.isDone(x) || (q.historical && q.date >= startKey)) continue; fs.complete(x); stack.push(...(q.requires || []), ...(q.requiresAny || []).slice(0, 1)); } };
+        for (const f of fs.focuses) if (f.historical && f.date && f.date < startKey) finish(f.id);
+        for (const f of fs.focuses) if (f.historical && f.date && f.date >= startKey) ahead.push(f);
+        ahead.sort((a, b) => a.date - b.date);
+        for (const f of ahead) for (const r of [...(f.requires || []), ...(f.requiresAny || []).slice(0, 1)]) finish(r);
+        const next = ahead[0];
+        if (next && (i !== player || aiPlayer) && stampOf(next.date) - (next.days || 0) <= startStamp) fs.resume(next.id, stampOf(next.date) - startStamp);
+      });
+    }
     econ.forEach((e, i) => { e.focus = Focus.createFocus(treeOf(nations[i])); });
+    bookmarkFocuses();
     function refreshEffects(id) {
       const e = econ[id];
       const d = level, human = id === player && !aiPlayer;
@@ -390,10 +462,11 @@
 
     // ---- construction: one queue per nation ----
     const slotsOf = s => (s.category in SLOTS ? SLOTS[s.category] : 4) + (s.extraSlots || 0);
-    // factories and dockyards share a state's building slots
-    const slotsUsed = s => s.civ + s.mil + (s.dock || 0) + queued(s, "civ") + queued(s, "mil") + queued(s, "dock");
-    const coastalState = s => !!(graph && graph.coast && graph.coast[s.index]);
-    const queued = (s, type) => s.owner < 0 ? 0 : econ[s.owner].construction.count(s.index, type);
+    // factories, dockyards and strongholds share building slots
+    const slotsUsed = s => s.civ + s.mil + (s.dock || 0) + s.stronghold + queued(s, "civ") + queued(s, "mil") + queued(s, "dock") + queued(s, "stronghold");
+    const coastalState = s => pgraph?.provsOf?.[s.index]?.some(p => pgraph.coast?.[p]) ?? !!graph?.coast?.[s.index];
+    const queued = (s, type, province) => s.owner < 0 ? 0 : econ[s.owner].construction.count(s.index, type, province);
+    const fortCap = s => 10 + 2 * s.stronghold;
     // civil factories free for construction: minus consumer goods (economy law), plus research bonuses
     function constructionFactories(id) {
       const civ = resources(id).civ, n = nations[id];
@@ -401,33 +474,54 @@
       return Math.round(free * (1 + econ[id].effects.totals.civOutput - convoyPenalty(id)));
     }
     // construction speed per building type (1 = normal): economy laws favour civil or military works
-    function buildSpeed(who) {
+    function buildSpeed(who, project) {
+      if (project && Construction.isFort(project.type)) return 1 + 0.1 * stateList[project.stateId - 1].stronghold;
       const t = econ[who].effects.totals;
-      return { civ: Math.max(0.1, 1 + t.civBuild), mil: Math.max(0.1, 1 + t.milBuild), dock: Math.max(0.1, 1 + t.milBuild), infra: 1 };
+      const speed = { civ: Math.max(0.1, 1 + t.civBuild), mil: Math.max(0.1, 1 + t.milBuild), dock: Math.max(0.1, 1 + t.milBuild), infra: 1, stronghold: 1 };
+      return project ? speed[project.type] : speed;
     }
-    // why a state can't take a building of this type, or null when it can
+    // A fort takes a province index. Other buildings take a state index.
     function canBuild(type, index, who = game.player.id) {
-      const s = stateList[index - 1];
+      const fort = Construction.isFort(type);
+      const s = stateList[(fort && army ? army.stateOf(index) : index) - 1];
       if (!s || s.owner !== who) return "Not your territory";
-      if (type === "infra") return s.infra + queued(s, "infra") >= MAX_INFRA ? "Infrastructure is at maximum" : null;
-      if (type !== "civ" && type !== "mil" && type !== "dock") return "Unknown building";
+      if (fort) {
+        if (type === "coastalFort" && !(army?.graph?.coast?.[index] ?? graph?.coast?.[index])) return "Coastal forts need a coast";
+        if (army && army.provCtrl(index) !== who) return "Forts need territory you control";
+        return fortLevel(type, index) + queued(s, type, index) >= fortCap(s) ? "Maximum level reached" : null;
+      }
+      const max = Object.hasOwn(Construction.MAX_LEVEL, type) ? Construction.MAX_LEVEL[type] : 0;
+      if (max) return (s[type] || 0) + queued(s, type) >= max ? "Infrastructure is at maximum" : null;
+      if (!Object.hasOwn(Construction.COST, type)) return "Unknown building";
+      if (type === "stronghold" && (s.stronghold || queued(s, type))) return "A state can have one stronghold network";
+      if (type === "stronghold" && army && army.ctrlOf(index) !== who) return "Strongholds need territory you control";
       if (type === "dock" && !coastalState(s)) return "Dockyards need a coast";
       return slotsUsed(s) >= slotsOf(s) ? "No free building slots" : null;
     }
     function build(type, index, who = game.player.id) {
       const why = canBuild(type, index, who);
       if (why) return { ok: false, why };
-      return { ok: true, project: econ[who].construction.add(type, index) };
+      const q = econ[who].construction;
+      if (!Construction.isFort(type)) return { ok: true, project: q.add(type, index) };
+      const state = army ? army.stateOf(index) : index;
+      return { ok: true, project: q.add(type, state, index, fortLevel(type, index) + q.count(state, type, index)) };
     }
     const builtHooks = [];
     function runConstruction(who) {
       const q = econ[who].construction;
       if (!q.size()) return;
-      const done = q.dailyTick(constructionFactories(who), buildSpeed(who));
+      const speed = buildSpeed(who);
+      const done = q.dailyTick(constructionFactories(who), p => speed[p.type] ?? buildSpeed(who, p));
       for (const d of done) {
         const s = stateList[d.stateId - 1];
         if (!s || s.owner !== who) continue;
-        if (d.type === "infra") s.infra = Math.min(MAX_INFRA, (s.infra || 0) + 1); else s[d.type] = (s[d.type] || 0) + 1;
+        if (Construction.isFort(d.type)) {
+          if (army && army.provCtrl(d.province) !== who) continue;
+          fortLevels[d.type][d.province] = Math.min(fortCap(s), fortLevel(d.type, d.province) + 1);
+        } else {
+          if (d.type === "stronghold" && army && army.ctrlOf(s.index) !== who) continue;
+          s[d.type] = Math.min(d.type === "stronghold" ? 1 : Construction.MAX_LEVEL[d.type] || Infinity, (s[d.type] || 0) + 1);
+        }
         if (who === game.player.id) for (const fn of builtHooks) fn(d, s);
       }
     }
@@ -466,21 +560,23 @@
     const dateKey = d => d.year * 10000 + d.month * 100 + d.day;
     const dayStamp = n => Date.UTC(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100) / 86400000;
     const stepKey = step => step.actor + ":" + step.date;
-    const history = historicalAI && focusData === FocusData ? start.history || [] : [];
-    const assemblies = history.filter(step => step.stage).map(step => ({ ...step, due: dayStamp(step.date) }));
-    const operations = history.length ? (start.offensives || []).flatMap(o => {
-      const actor = tagged(o.actor);
-      const goals = (o.goals || []).map(names => names.map(name => stateList.find(s => s.name === name)).find(Boolean)?.index).filter(Boolean);
-      return actor ? [{ ...o, actor: actor.id, targets: o.targets.map(t => tagged(t)?.id), goals }] : [];
-    }) : [];
-    let activeOffensives = new Map();
-    const offensive = (a, b) => activeOffensives.get(a)?.get(b) || 1;
+    const history = historySteps.filter(step => !convertedSteps.has(step)); // the world events still dated
+    // a reaction (afterWar) keeps its historical delay after the war that sets it off: Britain 2 days after Poland is
+    // attacked, the USSR 16; when that war comes early or late, so does the reaction
+    const reactionLag = new Map();
+    for (const step of history) {
+      if (!step.afterWar) continue;
+      const [a, b] = step.afterWar;
+      const trigger = historySteps.find(h => (h.actions || []).some(x => x.type === "war" && ((h.actor === a && x.target === b) || (h.actor === b && x.target === a))));
+      reactionLag.set(step, trigger && trigger.date <= step.date ? Math.round(dayStamp(step.date) - dayStamp(trigger.date)) : null);
+    }
+    const assemblies = historySteps.filter(step => step.stage).map(step => ({ ...step, due: dayStamp(step.date) })); // armies gather for focuses too
     const historicalFocus = new Set();
     if (history.length) {
       for (const id of start.historicalSkip || []) historicalFocus.add(id);
-      for (const step of history) {
+      for (const step of historySteps) {
         if (!step.focus) continue;
-        historicalFocus.add(step.focus);
+        if (!convertedSteps.has(step)) historicalFocus.add(step.focus); // a converted one the AI takes itself; its rivals stay closed
         for (const f of trees[step.actor] || []) {
           if ((f.excludes || []).includes(step.focus)) historicalFocus.add(f.id);
           if (f.id === step.focus) for (const id of f.excludes || []) historicalFocus.add(id);
@@ -520,18 +616,23 @@
         if (!side || w.attackers.has(id) || w.defenders.has(id)) continue;
         const foes = side === w.attackers ? w.defenders : w.attackers;
         if ([...foes].some(x => bound(id, x))) continue;
-        side.add(id);
+        joinWar(w, side, id);
       }
     }
     // a non-aggression pact (or a neutrality treaty) keeps a nation out of its friends' wars on that country
     const bound = (a, b) => { try { return !!(diplo && diplo.hasNap(a, b)); } catch (e) { return false; } };
+    function joinWar(war, side, id) {
+      if (side.has(id)) return;
+      side.add(id);
+      (war.joined ??= {})[id] = dayStamp(dateKey(clock.now()));
+    }
     function declareWar(aId, dId, action) {
       if (aId === dId || atWarWith(aId, dId) || !alive(nations[dId])) return null;
       if (action.support) {
         const supporter = tagged(action.support);
         if (!alive(supporter)) return null;
         const w = wars.find(w => w.attackers.has(supporter.id) && w.defenders.has(dId) || w.defenders.has(supporter.id) && w.attackers.has(dId));
-        if (w) (w.attackers.has(supporter.id) ? w.attackers : w.defenders).add(aId);
+        if (w) joinWar(w, w.attackers.has(supporter.id) ? w.attackers : w.defenders, aId);
         return w;
       }
       // the call to arms (HOI4): a war that is not separate brings in both sides' factions, except where a pact binds
@@ -564,6 +665,7 @@
         case "annex": {
           if (!T || T === A || !alive(T)) return;
           transferStates([...T.states], actor);
+          if (diplo) diplo.raiseTension(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"].includes(T.tag) ? 8 : 4);
           for (const f of factions) f.members = f.members.filter(m => m !== target);
           for (const w of wars) { w.attackers.delete(target); w.defenders.delete(target); }
           T.overlord = undefined;
@@ -640,6 +742,7 @@
           }
           const w = declareWar(actor, target, a);
           if (w) announce({ type: "war", id: a.id, actor, target, war: w.name, text: a.text || A.name + " declares war on " + T.name });
+          if (w && diplo) diplo.raiseTension(diplo.tensionFor(actor, target));
           break;
         }
         case "peace":
@@ -742,11 +845,6 @@
     function runHistory(date) {
       if (!history.length) return;
       const today = dateKey(date);
-      activeOffensives = new Map();
-      for (const o of operations) if (today >= o.from && today < o.until && computer(o.actor)) {
-        if (!activeOffensives.has(o.actor)) activeOffensives.set(o.actor, new Map());
-        for (const id of o.targets) if (id !== undefined && computer(id)) activeOffensives.get(o.actor).set(id, o.power);
-      }
       const stamp = dayStamp(today);
       for (const step of assemblies) {
         const daysLeft = step.due - stamp;
@@ -755,7 +853,8 @@
         if (alive(actor) && computer(actor.id) && army) army.stageBorder(actor.id, new Set(step.stage.map(tag => tagged(tag)?.id)));
       }
       for (const step of history) {
-        if (step.date > today) break;
+        if (!step.afterWar && step.date > today) continue;
+        if (step.afterWar && reactionLag.get(step) === null && step.date > today) continue; // no known trigger: its date
         const key = stepKey(step);
         if (historyDone.has(key)) continue;
         const n = tagged(step.actor);
@@ -765,17 +864,13 @@
           const [a, b] = step.afterWar.map(tagged);
           if (!alive(a) || !alive(b)) { historyDone.add(key); continue; }
           if (!atWarWith(a.id, b.id)) continue;
+          const lag = reactionLag.get(step), w = lag !== null && lag !== undefined ? wars.find(x => (x.attackers.has(a.id) && x.defenders.has(b.id)) || (x.attackers.has(b.id) && x.defenders.has(a.id))) : null;
+          if (w && w.start && stamp - Date.UTC(w.start.year, w.start.month - 1, w.start.day) / 86400000 < lag) continue; // its delay after the war began
         }
         historyDone.add(key);
         const fs = econ[n.id].focus, f = step.focus && fs.byId.get(step.focus);
         if (f && !fs.isDone(f.id)) { fs.complete(f.id); applyFocus(n.id, { ...f, actions: step.actions ?? f.actions }, true); }
         else for (const action of step.actions || []) doAction(action, { root: n.id });
-        if (step.mobilize) mobilize(n, step.mobilize);
-        for (const levy of step.reserves || []) deployReserves(n, levy);
-        if (step.shortages) {
-          applyReward(n.id, { spirit: { id: "wartime_shortages", name: "Wartime shortages", modifiers: { milOutput: -step.shortages, manpowerRate: -0.01 } } });
-          refreshEffects(n.id);
-        }
         for (const shipment of step.aid || []) {
           const to = tagged(shipment.target);
           if (alive(to)) armsAid(n, to, shipment.amount, shipment.months);
@@ -783,25 +878,8 @@
         if (step.id) announce({ type: "history", id: step.id, actor: n.id, text: step.text });
       }
     }
-    function mobilize(n, { mil, conscription, output }) {
-      n.laws.conscription = conscription;
-      n.laws.economy = "war";
-      applyReward(n.id, { mil, spirit: { id: "wartime_mobilization", name: "Wartime mobilization", modifiers: { milOutput: output, manpowerRate: 0.01 } } });
-      refreshEffects(n.id);
-      aiProduction(n.id);
-      announce({ type: "history", id: "mobilized_" + n.tag, actor: n.id, text: n.name + " expands wartime production and conscription" });
-    }
     function armsAid(from, to, amount, months) {
       if (diplo) diplo.signTreaty(from.id, to.id, [{ type: "arms", by: from.id, family: "infantry_equipment", amount, monthly: true, months }]);
-    }
-    function deployReserves(actor, { target, front, formations }) {
-      const n = target ? tagged(target) : actor, foe = tagged(front);
-      if (!army || !alive(n) || !computer(n.id) || !alive(foe)) return;
-      const border = n.states.filter(s => graph?.adj[s.index]?.some(i => stateList[i - 1].owner === foe.id));
-      if (!border.length) return;
-      const posts = border.flatMap(s => army.provsOf(s.index)).filter(p =>
-        army.provCtrl(p) === n.id && army.graph.adj[p].some(q => army.provCtrl(q) === foe.id));
-      for (const [tpl, count] of formations) army.raise(n.id, tpl, posts, count);
     }
     function startSpanishWar(spain) {
       const rebel = tagged("XSP");
@@ -812,7 +890,7 @@
       const rising = spain.states.filter(s => selected.has(s.name));
       if (!rising.length || rising.length === spain.states.length) return;
       const republic = spain.id, nationalist = rebel.id;
-      if (army) army.splitArmy(republic, nationalist, territory, 0.55);
+      if (army) army.splitArmy(republic, nationalist, territory, start.spanishArmyShare ?? 0.55); // the Army of Africa went with the rising
       for (const s of rising) s.core = nationalist;
       transferStates(rising, nationalist);
       applyReward(nationalist, { rename: { name: rebel.fullName, short: "Nationalists" } }, { quiet: true });
@@ -822,7 +900,7 @@
         text: "The Nationalist rising begins the Spanish Civil War" }, { root: nationalist });
       if (army) {
         const posts = id => nations[id].states.filter(s => graph?.adj[s.index]?.some(i => stateList[i - 1].owner === (id === republic ? nationalist : republic))).map(s => army.mainOf(s.index));
-        army.raise(nationalist, "infantry_art", posts(nationalist), 5);
+        army.raise(nationalist, "infantry_art", posts(nationalist), start.spanishVolunteers ?? 5); // the Italian corps and German help
         army.raise(republic, "infantry", posts(republic), 5);
       }
       for (const [donor, side, amount] of [["GER", rebel, 1200], ["ITA", rebel, 900], ["SOV", spain, 1000]]) {
@@ -844,99 +922,58 @@
         n.stockpile = {};
       }
       transferStates([...n.states], r.id);
+      // the winners' Spain keeps the winners' look: Franco's Spain in the Nationalists' colour, not the Republic's
+      if (nationalist) { r.color = n.color; r.keepColor = true; }
       applyReward(r.id, { ideology: nationalist ? "fascist" : "democratic",
         rename: { name: nationalist ? "Spanish State" : "Spanish Republic", short: "Spain" } }, { quiet: true });
       refreshEffects(r.id);
+      announce({ type: "government", quiet: true, actor: r.id, ideology: r.ideology, text: "" }); // repaint its colour and name
       if (nationalist) diplo?.setLeader(r.id, { name: "Francisco Franco", title: "Head of State", manner: "military and conservative" });
       announce({ type: "history", id: nationalist ? "spanish_nationalist_victory" : "spanish_republican_victory",
         actor: r.id, target: loser, text: "The " + (nationalist ? "Nationalists" : "Republicans") + " reunite Spain" });
     }
-    function historicalSurrender(n) {
-      if (!history.length || !n || !computer(n.id) || wars.some(w =>
-        w.attackers.has(n.id) && [...w.defenders].some(id => !computer(id)) ||
-        w.defenders.has(n.id) && [...w.attackers].some(id => !computer(id)))) return null;
-      return (start.surrenders || []).find(rule => n.tag === rule.loser && rule.foes.some(tag => {
-        const foe = tagged(tag);
-        return alive(foe) && atWarWith(n.id, foe.id);
-      }));
-    }
-    function canSurrender(id) {
-      const today = dateKey(clock.now()), sides = spanishSides();
-      if (sides.some(n => n.id === id) && sides.every(n => computer(n.id))) return today >= 19390315 && id === sides[0].id;
-      const n = nations[id];
-      if (history.length && computer(id)) {
-        const enemy = tagged({ MAN: "CHI", FIN: "SOV" }[n.tag]);
-        if (enemy && computer(enemy.id) && atWarWith(id, enemy.id) && today < (n.tag === "MAN" ? 19450809 : 19400313)) return false;
+    // the civil war is decided in the field, by the ordinary surrender rules (no calendar winner)
+    function canSurrender() { return true; }
+    function runSpanishSettlement() {}
+    // may a focus be started now? HOI4's available: its date minus its length has come, and its conditions hold
+    function focusTimely(who, f) {
+      if (!f) return false;
+      const today = dateKey(clock.now());
+      if (f.date && dayStamp(today) < dayStamp(f.date) - (f.days || 0)) return false;
+      if (f.when && f.when.atWar) { const [a, b] = f.when.atWar.map(tagged); if (!alive(a) || !alive(b) || !atWarWith(a.id, b.id)) return false; }
+      for (const a of f.actions || []) {
+        if (!["war", "offer", "event"].includes(a.type) || !a.target || ["FROM", "ROOT", "self"].includes(a.target)) continue;
+        const t = tagged(a.target);
+        if (!alive(t)) return false; // the country it is about is gone
+        if (a.type === "war" && atWarWith(who, t.id)) return false;
       }
-      const rule = historicalSurrender(n);
-      return !rule || today >= rule.from;
+      return true;
     }
-    // 13 June 1940: with the Germans at the gates, Paris is declared an open city and they march in unopposed the next
-    // day (only when both are the computer's, as the rest of history; the armistice still waits for 22 June)
-    let parisOpened = !!(save && save.paris);
-    function parisOpenCity(today) {
-      if (parisOpened || today < 19400613 || today > 19400701) return;
-      const fra = tagged("FRA"), ger = tagged("GER");
-      if (!alive(fra) || !alive(ger) || !computer(fra.id) || !computer(ger.id) || !atWarWith(fra.id, ger.id)) return;
-      const paris = army.mainOf(capitalOf(fra.id)), G = army.graph;
-      if (!paris || army.provCtrl(paris) !== fra.id || !G || !G.dist) return;
-      const near = army.divisions.filter(d => d.owner === ger.id && !d.train && G.dist(paris, d.prov) <= 150).sort((a, b) => G.dist(paris, a.prov) - G.dist(paris, b.prov))[0];
-      if (!near) return;
-      parisOpened = true;
-      army.occupyProv(paris, ger.id);
-      near.path = []; near.attack = 0; army.place(near, paris); // a garrison marches in
-      announce({ type: "history", id: "paris_open_city", actor: ger.id, target: fra.id, text: "Paris is declared an open city - German troops enter without a fight" });
+    // HOI4's bypass: an open focus whose subject is gone (a country it targets no longer exists, or never did on this
+    // map) is skipped as done, without its effects, so the tree behind it is not stuck
+    function focusGone(f) {
+      for (const a of f.actions || []) {
+        if (!["war", "offer", "event", "faction_join", "puppet", "annex"].includes(a.type) || !a.target || ["FROM", "ROOT", "self"].includes(a.target)) continue;
+        if (!alive(tagged(a.target))) return true;
+      }
+      return false;
     }
-    function runHistoricalSurrenders(today) {
-      const sides = spanishSides();
-      if (today >= 19390401 && sides.length && sides.every(n => computer(n.id))) army.capitulate(sides[0].id);
-      for (const rule of start.surrenders || []) {
-        if (today < rule.deadline) continue;
-        const n = tagged(rule.loser);
-        if (!alive(n) || !historicalSurrender(n)) continue;
-        announce({ type: "history", id: "deadline_" + n.tag, actor: n.id, text: n.name + " agrees to surrender" });
-        army.capitulate(n.id);
+    function bypassFocuses(who) {
+      const fs = econ[who].focus;
+      for (let guard = 0; guard < 8; guard++) {
+        // never a focus with a rival: marking it done would close the other path for good (Japan's Tripartite Pact
+        // stood behind a Pacific pact with Siam, which is not on this map)
+        const gone = fs.available().filter(f => focusGone(f) && !(f.excludes || []).length && !fs.focuses.some(q => (q.excludes || []).includes(f.id)));
+        if (!gone.length) return;
+        for (const f of gone) fs.complete(f.id);
       }
     }
-    const landings = history.length ? (start.landings || []).map(o => ({ ...o, stamp: dayStamp(o.date), states: new Set(o.states) })) : [];
-    function runHistoricalLandings(today) {
-      if (!navy || !landings.length) return;
-      const stamp = dayStamp(today), G = army.graph;
-      for (const o of landings) {
-        const days = stamp - o.stamp, key = "landing:" + o.id, launched = historyDone.has(key);
-        if (days < -21 || days > 28 || (launched && (days <= 0 || days % 7))) continue;
-        const a = tagged(o.actor), b = tagged(o.enemy);
-        if (!alive(a) || !alive(b) || !computer(a.id) || !atWarWith(a.id, b.id)) continue;
-        const beaches = stateList.filter(s => o.states.has(s.name)).flatMap(s => army.provsOf(s.index)).filter(p => G.coastRegions[p]?.length);
-        if (launched && beaches.some(p => allies(a.id).has(army.provCtrl(p)))) continue;
-        const targets = beaches.filter(p => army.provCtrl(p) === b.id);
-        if (!targets.length) continue;
-        const fleets = navy.fleets.filter(f => f.owner === a.id && f.mission !== "raid").sort((a, b) => navy.strength(b) - navy.strength(a));
-        if (!fleets.length) continue;
-        const defenders = new Map(), port = army.mainOf(capitalOf(a.id));
-        for (const d of army.divisions) if (!d.train && atWarWith(a.id, d.owner)) defenders.set(d.prov, (defenders.get(d.prov) || 0) + 1);
-        const target = targets.sort((x, y) => (defenders.get(x) || 0) - (defenders.get(y) || 0) || G.dist(port, x) - G.dist(port, y))[0];
-        const sea = G.coastRegions[target][0];
-        for (const f of fleets.slice(0, 3)) if ((f.path.at(-1) || f.region) !== sea || f.mission !== "patrol") navy.order(f, sea, "patrol");
-        if (days < 0 || navy.control(sea, a.id) < 0.6) continue;
-        if (army.orderLanding(a.id, target, o.count) && !launched) {
-          historyDone.add(key);
-          announce({ type: "history", id: o.id, actor: a.id, target: b.id, text: o.text });
-        }
-      }
-    }
-    const holdFront = (a, b, state) => history.length && computer(a) && computer(b) && (start.historicalHold || []).some(rule => {
-      if (dateKey(clock.now()) >= rule.before) return false;
-      const attacker = nations[a]?.tag, defender = nations[b]?.tag;
-      if (rule.origins) return attacker === rule.pair[0] && defender === rule.pair[1] &&
-        rule.origins.includes(nations[originalOwners[state - 1]]?.tag);
-      return rule.pair.includes(attacker) && rule.pair.includes(defender);
-    });
     function runFocus(who, year) {
       const fs = econ[who].focus;
+      if (!fs.current && (clock.now().day === 1 || clock.now().day === 15)) bypassFocuses(who);
       if (who === game.player.id && !fs.current) startQueued();
-      const f = fs.dailyTick(year);
-      if (f) { applyFocus(who, f); if (who === game.player.id) startQueued(); }
+      const f = fs.dailyTick(year, dateKey(clock.now()));
+      if (f) { applyFocus(who, f, !!f.historical); if (who === game.player.id) startQueued(); } // a historical focus carries out history (wars on computer nations too)
     }
     // ---- the player's focus queue: what to work on next, in order ----
     let focusQueue = [];
@@ -971,7 +1008,8 @@
       const fs = econ[game.player.id].focus;
       while (focusQueue.length && !fs.current) {
         const id = focusQueue[0];
-        if (fs.status(id) === "open") { fs.start(id); focusQueue.shift(); for (const fn of focusQueueHooks) fn(id); return; }
+        // (the same rules as starting one by hand: its date, its war, its target - a queued focus waits until it may start)
+        if (fs.status(id) === "open" && focusTimely(game.player.id, fs.byId.get(id))) { fs.start(id); focusQueue.shift(); for (const fn of focusQueueHooks) fn(id); return; }
         if (plannable(id, focusQueue.slice(1)) && fs.status(id) !== "locked") { focusQueue.shift(); continue; } // ruled out now
         break; // still waiting on something
       }
@@ -1045,6 +1083,10 @@
       const fs = econ[who].focus;
       if (fs.current) return { ok: false, why: "Already working on " + fs.byId.get(fs.current.id).name };
       const st = fs.byId.has(id) ? fs.status(id) : "missing";
+      if (st === "open" && !focusTimely(who, fs.byId.get(id))) {
+        const f = fs.byId.get(id), ready = dayStamp(dateKey(clock.now())) >= dayStamp(f.date || 0) - (f.days || 0);
+        return { ok: false, why: ready && f.when && f.when.atWar ? "Needs " + f.when.atWar.join(" and ") + " at war" : ready ? "Its target is gone or already at war" : "Available from " + String(f.date).replace(/(\d{4})(\d\d)(\d\d)/, "$1-$2-$3") };
+      }
       if (st !== "open") return { ok: false, why: st === "excluded" ? "Ruled out by " + fs.byId.get(fs.excludedBy(id)).name : st === "locked" ? "Needs " + fs.missing(id).map(x => fs.byId.get(x).name).join(" / ") : "Not available" };
       fs.start(id);
       return { ok: true };
@@ -1082,9 +1124,6 @@
     }
 
     // ---- armies: divisions on the state map (army.js) ----
-    if (!graph && world && Graph) graph = Graph.buildGraph(world, map.width);
-    // the armies' map: HOI4's provinces when the map was imported from it, else one province per state
-    if (!pgraph) pgraph = graph && Graph && Graph.provinceGraph ? Graph.provinceGraph(world, map.width, graph) : null;
     // the capital: the map's say (HOI4 import), else the state our map marks as the capital, else (capitalOf) the biggest
     const capitalIdx = nations.map((n, i) => { const c = map.info && map.info[i] && map.info[i].capital; const k = c ? stateList.findIndex(s => s.id === c) : stateList.findIndex(s => s.capital && s.owner === i); return k >= 0 ? k + 1 : 0; });
     function capitalOf(id) {
@@ -1100,32 +1139,143 @@
       for (const f of factions) f.members = f.members.filter(m => m !== id);
       nations[id].overlord = undefined;
     }
+    function inOriginalRegion(id, index, bounds) {
+      const point = graph?.centre?.[index] || pgraph?.centre?.[pgraph.main?.[index]];
+      if (!point || originalOwners[index - 1] !== id) return false;
+      const [x, y] = lonLat(...point), [west, south, east, north] = bounds;
+      return x >= west && x <= east && y >= south && y <= north;
+    }
+    const armisticeRules = nations.map(n => (start.nations?.[n.tag] || start.nations?.[n.name])?.armistice);
+    function armisticeFor(id, lost) {
+      const n = nations[id], rule = armisticeRules[id];
+      if (!rule) return frenchArmistice(id, lost);
+      const key = "armistice:" + n.tag;
+      if (!computer(id) || historyDone.has(key) || lost < rule.threshold) return null;
+      const inRegion = index => inOriginalRegion(id, index, rule.region);
+      if (army.coreShareLost(id, inRegion) < rule.regionalLoss) return null;
+      return {
+        isMetropolitan: index => inOriginalRegion(id, index, rule.homeland),
+        apply() {
+          historyDone.add(key);
+          if (rule.ideology) {
+            applyReward(id, { ideology: rule.ideology });
+            refreshEffects(id);
+          }
+          announce({ type: "history", id: rule.id || key, actor: id, text: n.name + " signs an armistice" });
+        },
+      };
+    }
     function frenchArmistice(id, lost) {
       const n = nations[id];
-      // (once Paris has fallen, less is enough: the government had given up the capital)
-      if (!history.length || n.tag !== "FRA" || !computer(id) || lost < (parisOpened ? 0.15 : 0.22) || dateKey(clock.now()) < 19400622) return null;
+      // HOI4's Vichy: when France has lost enough to capitulate to Germany, it signs an armistice instead (no fixed date)
+      if (!history.length || n.tag !== "FRA" || !computer(id) || lost < army.surrenderLimit(id)) return null;
       const ger = tagged("GER");
-      if (!alive(ger) || !computer(ger.id) || !atWarWith(id, ger.id) ||
-          (army.provCtrl(army.mainOf(capitalOf(id))) !== ger.id && !parisOpened)) return null;
-      return () => {
-        // In the armistice the northern and Atlantic occupation zones are ceded, even where
-        // individual garrisons had not yet surrendered. Normandy then remains a valid landing target.
-        const zone = n.states.filter(s => {
-          const point = graph?.centre?.[s.index];
-          if (!point || originalOwners[s.index - 1] !== id) return false;
-          const [x, y] = lonLat(...point);
-          return x > -5.5 && x < 8.5 && y <= 51.2 && (y > 46.4 || y > 43.3 && x < 0.55);
-        });
-        for (const s of zone) if (s.core === undefined) s.core = id;
-        transferStates(zone, ger.id);
-        applyReward(id, { rename: { name: "French State", short: "Vichy France" } });
-        announce({ type: "history", id: "france_armistice", actor: id, target: ger.id, text: "France signs an armistice with Germany" });
+      if (!alive(ger) || !computer(ger.id) || !atWarWith(id, ger.id)) return null;
+      const location = i => {
+        const point = graph?.centre?.[i] || pgraph?.centre?.[pgraph.main?.[i]];
+        return point && originalOwners[i - 1] === id ? lonLat(...point) : null;
+      };
+      return {
+        isMetropolitan(i) {
+          const point = location(i);
+          if (!point) return !graph;
+          const [x, y] = point;
+          return x >= -6 && x <= 10 && y >= 41 && y <= 52;
+        },
+        apply() {
+          // Cede the northern and Atlantic occupation zones, including French-held garrisons.
+          const zone = n.states.filter(s => {
+            const point = location(s.index);
+            if (!point) return false;
+            const [x, y] = point;
+            return x > -5.5 && x < 8.5 && y <= 51.2 && (y > 46.4 || y > 43.3 && x < 0.55);
+          });
+          for (const s of zone) if (s.core === undefined) s.core = id;
+          transferStates(zone, ger.id);
+          applyReward(id, { rename: { name: "French State", short: "Vichy France" } });
+          announce({ type: "history", id: "france_armistice", actor: id, target: ger.id, text: "France signs an armistice with Germany" });
+        },
       };
     }
     let occ = null; // occupation.js, below
-    const army = Army ? Army.createArmy({ trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock, holdFront, offensive,
-      capitalOf, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: frenchArmistice, canSurrender }) : null;
+    // the historical AI's invasion priorities (start.strategies, HOI4's ai_strategy): weight and hold for a target country
+    function landingPlan(nId, targetId, homeland) {
+      if (!history.length || !computer(nId) || targetId < 0 || !nations[targetId]) return null;
+      const plans = start.strategies || {}, f = factionOf(nId);
+      const list = plans[nations[nId].tag] || (f && f.leader !== nId && plans[nations[f.leader].tag]) || null;
+      if (!list) return null;
+      const today = dateKey(clock.now()), t = nations[targetId].tag;
+      let weight = 0, hold = false;
+      for (const p of list) {
+        if (!p.invade.includes(t) || (p.home && !homeland) || (p.from && today < p.from) || (p.until && today >= p.until)) continue;
+        if (p.hold) hold = true; else weight += p.weight || 0;
+      }
+      return { weight, hold };
+    }
+    const plannedWars = new Map();
+    for (const step of historySteps) for (const action of step.actions || []) {
+      if (action.type !== "war") continue;
+      const actor = tagged(action.by || step.actor), foe = tagged(action.target);
+      if (!actor || !foe) continue;
+      if (!plannedWars.has(actor.id)) plannedWars.set(actor.id, []);
+      plannedWars.get(actor.id).push({ foe: foe.id, day: dayStamp(step.date) });
+    }
+    function upcomingWars(id) {
+      const today = dayStamp(dateKey(clock.now())), fs = econ[id].focus;
+      const targets = (plannedWars.get(id) || []).filter(p => p.day >= today && p.day <= today + 120).map(p => p.foe);
+      const focus = fs.byId.get(fs.current?.id);
+      for (const action of focus?.actions || []) if (action.type === "war" && !action.by) {
+        const foe = tagged(action.target);
+        if (foe) targets.push(foe.id);
+      }
+      return targets.filter(foe => alive(nations[foe]) && !atWarWith(id, foe));
+    }
+    const allyFronts = nations.map(n => new Map(Object.entries((start.nations?.[n.tag] || start.nations?.[n.name])?.ai?.supportFronts || {})
+      .flatMap(([tag, share]) => tagged(tag) && share > 0 ? [[tagged(tag).id, Math.min(1, share)]] : [])));
+    const homeLandingPrep = nations.map(n => (start.nations?.[n.tag] || start.nations?.[n.name])?.homeLandingPrep || 0);
+    const exhaustion = nations.map(n => (start.nations?.[n.tag] || start.nations?.[n.name])?.exhaustion || null);
+    const army = Army ? Army.createArmy({ landingPlan, upcomingWars, allyFronts, homeLandingPrep, exhaustion, navalPower: id => NAVAL.has(nations[id].tag), recruitWorks: start.recruitWorks || 12, trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
+      capitalOf, fortLevel, canLeadLanding: id => !nations[id].exile && (isMajor(id) || factionOf(id)?.leader === id),
+      canSupportLanding: id => computer(id) && !nations[id].exile, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: armisticeFor, canSurrender }) : null;
     if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }
+
+    const provincesOf = s => army?.provsOf(s) || [s];
+    const provinceMap = army?.graph || graph;
+    const fortPositions = (s, type, historical) => {
+      const provinces = provincesOf(s.index);
+      if (type === "coastalFort") return provinces.filter(p => provinceMap?.coast?.[p]);
+      if (!historical || provinces.length === 1) return historical ? provinces : [army?.mainOf(s.index) ?? s.index];
+      const frontier = start.fortFrontiers?.[nations[s.owner]?.tag];
+      return provinces.filter(p => provinceMap.adj[p].some(q => {
+        const other = stateList[(army?.stateOf(q) ?? q) - 1]?.owner;
+        return other >= 0 && other !== s.owner && (!frontier || frontier.includes(nations[other].tag));
+      }));
+    };
+    const setStateFort = (s, type, level, historical) => {
+      const value = Math.max(0, Math.min(fortCap(s), Math.floor(level)));
+      for (const p of fortPositions(s, type, historical)) fortLevels[type][p] = value;
+    };
+    for (const s of stateList) {
+      const forts = start.fortifications?.[nations[s.owner]?.tag];
+      for (const type of Object.keys(fortLevels)) {
+        const level = states[s.index - 1][type] ?? forts?.[type]?.[s.name];
+        if (level) setStateFort(s, type, level, true);
+      }
+    }
+    function restoreConstruction(who, projects) {
+      const q = econ[who].construction;
+      const levels = new Map();
+      q.load(projects.flatMap(p => {
+        if (!Construction.isFort(p.type) || p.province) return [p];
+        const s = stateList[p.stateId - 1];
+        if (!s) return [];
+        const province = fortPositions(s, p.type, false)[0];
+        if (!province) return [];
+        const key = p.type + ":" + province, level = levels.get(key) ?? fortLevel(p.type, province);
+        levels.set(key, level + 1);
+        return [{ ...p, province, level }];
+      }));
+    }
 
     // ---- a nation beaten: governments in exile, and a peace conference when the player is among the victors ----
     // conference: { loser, foes, coalitions, leader, host, former, cap, victors, points, states, peace (peace.js) }
@@ -1143,85 +1293,26 @@
       const former = n.states.map(s => s.index);
       const player = game.player.id;
       const meet = !aiPlayer && foes.has(player) && nId !== player;
-      const settlement = !meet && history.length && computer(nId) && historicalSettlement(n, foes);
-      if (meet) {
-        if (conference) peaceLeave(); // one table at a time: the earlier peace is signed as it stands
+      const today = dayStamp(dateKey(clock.now()));
+      const elapsed = wars.filter(w => w.start && (w.attackers.has(nId) || w.defenders.has(nId)))
+        .reduce((days, w) => Math.max(days, today - dayStamp(dateKey(w.start))), 0);
+      const negotiate = !conference && computer(nId) && (isMajor(nId) || (isMajor(leader) && elapsed >= 365));
+      if (meet || negotiate) {
+        if (meet && conference) peaceLeave(); // one table at a time: the earlier peace is signed as it stands
         // war participation (HOI4): the land each victor holds of the beaten nation, and the soldiers it put out of the fight
         const victors = [...foes].filter(x => nations[x].states.length);
         const points = victors.map(v => n.states.reduce((a, s) => a + (army.ctrlOf(s.index) === v ? 4 * (0.2 * peaceValue(s) + 1) : 0), 0) + army.kills(v, nId) / 1000 * 0.5);
         const coalitions = wars.flatMap(w => w.attackers.has(nId) ? [[...w.defenders]] : w.defenders.has(nId) ? [[...w.attackers]] : []);
         conference = { loser: nId, foes: [...foes], coalitions, leader, host, former, cap, victors, points };
       }
-      return { conference: meet, after: () => {
+      return { conference: meet || negotiate, after: () => {
         if (meet) { openConference(conference); announce({ type: "conference", actor: player, target: nId, text: "Peace conference: the terms for " + n.name }); }
-        else if (settlement) settlement();
+        else if (negotiate) {
+          openConference(conference);
+          for (let turn = 0; turn < Peace.MAX_TURNS && conference; turn++) peaceTurn();
+        }
         else if (host >= 0 && !n.states.length) { n.exile = { host, states: former, cap }; announce({ type: "exile", actor: nId, target: host, text: "The " + n.name + " government flees to " + nations[host].name + " and fights on in exile" }); }
       } };
-    }
-    function historicalSettlement(loser, foes) {
-      const data = start.settlement, today = dateKey(clock.now());
-      if (!data) return null;
-      const opponent = tag => foes.has(tagged(tag)?.id) && computer(tagged(tag).id);
-      if (loser.tag === "POL" && today < 19410622 && opponent("GER") && opponent("SOV"))
-        return () => settleHistoricalTerritory(loser, foes, { restore: [], grants: [
-          ["POL", "SOV", data.eastPoland], ["POL", "GER"],
-        ] }, true);
-      if (loser.tag === "ITA" && today >= 19430710 && (opponent("ENG") || opponent("USA"))) return () => settleHistoricalTerritory(loser, foes, data.italy);
-      if (loser.tag === "GER" && today >= 19450401 && (opponent("SOV") || opponent("ENG") || opponent("USA")))
-        return () => settleHistoricalTerritory(loser, foes, { ...data.europe, grants: [["POL", "SOV", data.eastPoland], ...data.europe.grants] });
-      if (loser.tag === "JAP" && today >= 19450809 && ["USA", "SOV", "ENG", "CHI"].some(opponent)) return () => settleHistoricalTerritory(loser, foes, data.pacific);
-      return null;
-    }
-    function settleHistoricalTerritory(loser, foes, terms, partition = false) {
-      const restore = new Set(terms.restore);
-      const claimants = new Set([loser.id, ...foes, ...terms.restore.map(t => tagged(t)?.id)]);
-      const moved = new Map();
-      const matches = (s, filter) => {
-        if (!filter) return true;
-        if (Array.isArray(filter)) return filter.includes(s.name);
-        const point = graph?.centre?.[s.index];
-        if (!point) return false;
-        const [x, y] = lonLat(...point), [w, south, e, north] = filter.box;
-        return x >= w && x <= e && y >= south && y <= north;
-      };
-      for (const s of stateList) {
-        const origin = nations[originalOwners[s.index - 1]];
-        if (!origin || !computer(origin.id) || !claimants.has(s.owner) || !computer(s.owner)) continue;
-        const rule = terms.grants.find(([from, , filter]) => from === origin.tag && matches(s, filter));
-        const to = rule ? tagged(rule[1]) : restore.has(origin.tag) ? origin : null;
-        if (!to || !computer(to.id)) continue;
-        s.core = partition ? origin.id : to.id;
-        if (to.id === s.owner) continue;
-        if (!moved.has(to.id)) moved.set(to.id, []);
-        moved.get(to.id).push(s);
-      }
-      for (const [to, list] of moved) transferStates(list, to);
-      if (partition) return;
-      for (const n of nations) {
-        if (!alive(n) || !computer(n.id)) continue;
-        if (n.overlord === loser.id) { n.overlord = undefined; alliesChanged(); }
-        if (restore.has(n.tag) && n.exile) {
-          n.exile = undefined;
-          announce({ type: "liberated", actor: n.id, text: "The government of " + n.name + " returns from exile" });
-        }
-      }
-      if (loser.tag === "GER") {
-        const east = tagged("XDE"), west = tagged("ENG"), sov = tagged("SOV"), fra = tagged("FRA");
-        applyReward(loser.id, { ideology: "democratic", rename: { name: "West Germany", short: "West Germany" } });
-        if (alive(west)) loser.overlord = west.id;
-        if (alive(east) && alive(sov)) east.overlord = sov.id;
-        if (alive(fra) && computer(fra.id) && fra.mapName === "Vichy France")
-          applyReward(fra.id, { ideology: "democratic", rename: { name: "French Republic", short: "France" } });
-      } else {
-        applyReward(loser.id, { ideology: "democratic" });
-        if (loser.tag === "JAP") {
-          const man = tagged("MAN");
-          if (man && !alive(man)) removeFromWars(man.id);
-        }
-      }
-      alliesChanged();
-      for (const id of new Set([loser.id, ...moved.keys()])) if (alive(nations[id])) { refreshEffects(id); aiProduction(id); }
-      announce({ type: "history", id: "settlement_" + loser.tag, actor: loser.id, text: "The peace settlement sets new borders after " + loser.name + "'s surrender" });
     }
     // the table: every state the beaten nation still owns; prices and wants per victor (see peace.js)
     function openConference(c, save = null) {
@@ -1242,7 +1333,17 @@
       return c.hops.get(key).get(i) ?? 9;
     }
     // whose home a state is: its core nation, or the beaten nation's own
-    const coreNation = (c, s) => (s.core >= 0 ? s.core : c.loser);
+    // (land the beaten nation took during the war - France's north after the armistice - is still its first owner's)
+    const coreNation = (c, s) => {
+      if (s.core >= 0) return s.core;
+      const first = originalOwners[s.index - 1];
+      return first >= 0 && first !== c.loser && nations[first] ? first : c.loser;
+    };
+    // who a state is handed to when liberated: its own people (land taken from them), or a people living within the
+    // beaten nation's own land that can be set free (Slovakia, Croatia, Ukraine...)
+    const liberateTo = (c, s) => { const core = coreNation(c, s); return core !== c.loser ? core : (releaseOf.get(s.index) ?? -1); };
+    // a democracy does not annex other peoples' homes: it frees them (or leaves them alone)
+    const democraticVictor = v => nations[v]?.ideology === "democratic";
     const isMajor = id => !!nations[id] && MAJOR_TAGS.has(nations[id].tag);
     // a demand's price before the conference's own surcharges (HOI4's static modifiers, simplified)
     function peaceCost(c, v, i, type) {
@@ -1250,8 +1351,9 @@
       const core = coreNation(c, s);
       let k = 1;
       if (type === "liberate") {
-        if (core === c.loser || core === v || !nations[core]) return null;
-        if (c.victors.some(x => atWarWith(core, x))) return null; // not for the beaten side's friends
+        const to = liberateTo(c, s);
+        if (to < 0 || to === v || to === c.loser || !nations[to]) return null;
+        if (c.victors.some(x => atWarWith(to, x))) return null; // not for the beaten side's friends
         k *= 0.9;
       } else if (type === "puppet") {
         if (core !== c.loser) return null; // a subject is made of the beaten nation's own land
@@ -1268,18 +1370,25 @@
     function peaceWant(c, v, i) {
       const s = stateList[i - 1], core = coreNation(c, s);
       if (core === v) return 4;
+      if (democraticVictor(v) && core !== c.loser) return peaceCost(c, v, i, "liberate") !== null ? 2.5 : 0;
       if (claims.get(v)?.has(i)) return 3;
-      if (core !== c.loser && nations[core] && (allies(v).has(core) || nations[core].exile)) return 2.5;
+      if (core !== c.loser && canSponsor(v, core)) return 2.5;
       if (army && army.ctrlOf(i) === v) return 2;
       const h = peaceHops(c, v, i);
       return h <= 1 ? 1.5 : h <= 3 ? 0.8 : isMajor(v) ? 0.3 : 0;
     }
     function peacePrefer(c, v, i) {
       const s = stateList[i - 1], core = coreNation(c, s);
-      if (core !== c.loser && core !== v && nations[core] && (allies(v).has(core) || nations[core].exile)) return "liberate";
-      // a beaten major's heartland far from our own: a subject government there, not a province of ours
-      if (core === c.loser && isMajor(c.loser) && peaceHops(c, v, i, true) >= 3) return "puppet";
+      if (core !== c.loser && core !== v && (canSponsor(v, core) || democraticVictor(v))) return "liberate";
+      if (core === c.loser && democraticVictor(v) && releaseOf.has(i)) return "liberate"; // set a captive people free
+      if (core === c.loser && isMajor(v) && !claims.get(v)?.has(i) &&
+          (isMajor(c.loser) || nations[c.loser].ideology !== nations[v].ideology) && peaceHops(c, v, i, true) >= 2)
+        return "puppet";
       return "take";
+    }
+    function canSponsor(v, core) {
+      const n = nations[core];
+      return n && (allies(v).has(core) || n.exile || (isMajor(v) && !n.states.length));
     }
     // the player's demands for this turn
     function peaceSubmit(demands) { const c = conference; if (!c) return { ok: false, why: "No peace to settle" }; return c.peace.submit(game.player.id, demands); }
@@ -1299,13 +1408,14 @@
     }
     function finishConference() {
       const c = conference; if (!c) return;
-      const loser = nations[c.loser], me = game.player.id;
+      const loser = nations[c.loser], speaker = !aiPlayer && c.victors.includes(game.player.id) ? game.player.id : c.leader;
       const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
       const take = new Map(), free = new Map(), puppet = new Map(), freer = new Map(); // freer: liberated nation -> its liberator
       for (const r of c.peace.results()) {
         const s = stateList[r.state - 1]; if (!s || s.owner !== c.loser) continue;
         const core = coreNation(c, s);
-        if (r.type === "liberate" && nations[core]) { push(free, core, s); if (!freer.has(core)) freer.set(core, r.victor); }
+        const to = liberateTo(c, s);
+        if (r.type === "liberate" && to >= 0 && nations[to]) { push(free, to, s); if (!freer.has(to)) freer.set(to, r.victor); }
         else if (r.type === "puppet") push(puppet, r.victor, s);
         else push(take, r.victor, s);
       }
@@ -1327,7 +1437,7 @@
       for (const [v, list] of take) parts.push(list.length + (list.length === 1 ? " state" : " states") + " to " + nations[v].name);
       for (const [to, list] of free) parts.push(list.length + " freed for " + nations[to].name);
       if (lord !== undefined && loser.states.length) parts.push(loser.name + " becomes a subject of " + nations[lord].name);
-      announce({ type: "peace", actor: me, target: c.loser, text: "The peace with " + loser.name + " is signed" + (parts.length ? ": " + parts.join("; ") : "") });
+      announce({ type: "peace", actor: speaker, target: c.loser, text: "The peace with " + loser.name + " is signed" + (parts.length ? ": " + parts.join("; ") : "") });
       conference = null;
       for (const id of new Set([c.loser, ...c.victors, ...free.keys()])) if (nations[id] && nations[id].states.length) { refreshEffects(id); if (computer(id)) aiProduction(id); }
     }
@@ -1371,7 +1481,7 @@
           const back = ex.states.map(i => stateList[i - 1]).filter(s => s && side.has(army.ctrlOf(s.index)) && s.owner !== n.id && !side.has(s.owner) || (s && side.has(s.owner) && s.core === n.id));
           if (back.length) transferStates(back, n.id);
           const f = factionOf(ex.host); if (f) joinFaction(n.id, f);
-          for (const w of wars) { if (w.attackers.has(ex.host)) w.attackers.add(n.id); else if (w.defenders.has(ex.host)) w.defenders.add(n.id); }
+          for (const w of wars) { if (w.attackers.has(ex.host)) joinWar(w, w.attackers, n.id); else if (w.defenders.has(ex.host)) joinWar(w, w.defenders, n.id); }
           n.exile = undefined;
           announce({ type: "liberated", actor: n.id, target: ex.host, text: n.name + " is liberated: its government returns from exile" });
           continue;
@@ -1393,10 +1503,14 @@
     }
     // ---- navies: fleets in named seas (navy.js); the army asks them about landings and supply by sea ----
     const navy = Navy && army && pgraph && pgraph.regions && pgraph.regions.length ? Navy.createNavy({ nations, G: pgraph, equipById, equipList, canMake, atWarWith, allies, announce, clock, seed,
-      mapWidth: map.width, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; }, provCtrl: p => army.provCtrl(p) }) : null;
+      mapWidth: map.width, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; } }) : null;
     if (navy) {
       army.bindNavy(navy);
-      army.on("capitulate", (nId, leader, armistice) => { if (!armistice) navy.surrender(nId, leader); }); // Vichy kept the French fleet (scuttled at Toulon, 1942)
+      army.on("capitulate", (nId, leader, armistice) => {
+        if (armistice) return; // Vichy kept the French fleet (scuttled at Toulon, 1942)
+        const host = [...allies(nId)].find(id => id !== nId && alive(nations[id]) && atWarWith(id, leader));
+        navy.surrender(nId, leader, host ?? -1);
+      });
     }
     // ---- weather (weather.js): mud, snow, frost and storms by zone and season ----
     const lonLat = (x, y) => {
@@ -1412,8 +1526,19 @@
     if (air) { army.bindAir(air); army.on("capitulate", (nId, leader, armistice) => { if (!armistice) air.surrender(nId); }); }
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
     // ---- diplomacy: opinions, treaties, war goals, proposals (diplomacy.js) ----
-    const diplo = Diplomacy ? Diplomacy.createDiplomacy({ nations, factions, wars, guarantees, claims, doAction, atWarWith, atWar, allies, factionOf, resources, army, clock,
-      announce, transferStates, graph, states: stateList, seed, playerId: () => (aiPlayer ? -1 : game.player.id) }) : null;
+    const diplo = Diplomacy ? Diplomacy.createDiplomacy({ nations, factions, wars, guarantees, claims, doAction, joinWar, atWarWith, atWar, allies, factionOf, resources, army, clock,
+      announce, transferStates, graph, states: stateList, seed, playerId: () => (aiPlayer ? -1 : game.player.id), originalOwners,
+      dateKey: () => dateKey(clock.now()),
+      // the computer plans its own wars where history does not: without the historical AI, and after the world war
+      // Under the historical AI the computer keeps to history before September 1945, except against the human player:
+      // a player who conquers more than history did makes enemies. After the war only the great powers and communist
+      // movements plan wars (a cold war, not a free-for-all).
+      canPlanWar: id => aiPlayer || id !== game.player.id,
+      mayTarget: (id, target) => {
+        if (!historicalAI) return true;
+        if (!aiPlayer && target === game.player.id) return true;
+        return dateKey(clock.now()) >= 19450902 && (MAJOR_TAGS.has(nations[id].tag) || nations[id].ideology === "communist");
+      } }) : null;
     if (army && diplo) army.bindDiplomacy((owner, guest) => diplo.access(owner, guest), id => diplo.planTargets(id));
     // once a month a computer government may write to the player: an offer, or an ultimatum
     let letterRoll = save && save.rolls ? save.rolls[2] >>> 0 : (seed ^ 0x1e77e5) >>> 0;
@@ -1445,37 +1570,34 @@
       if (sig !== warSig) { warSig = sig; army.tidyPeace(); }
       if (occ && dayNo0(date) % 7 === 0) occ.weekly();
       if (date.day === 1) exiles();
-      army.beginTick(); // wars are settled for the rest of this step: remember who fights whom
+      army.beginTick(date); // wars are settled for the rest of this step: remember who fights whom
       if (navy) { navy.day(); if (date.day === 1) navy.monthly(id => id === game.player.id && !aiPlayer); }
       if (air) { if (date.day === 1) air.monthly(id => id === game.player.id && !aiPlayer); air.day(); }
+      navy?.beginLandPhase();
+      if (ai) for (const n of nations) {
+        if (n.states.length && computer(n.id) && date.day === 1 + (n.id % 28)) army.aiRecruit(n.id, MAJOR_TAGS.has(n.tag));
+      }
       army.day();
+      army.beginPlanPhase();
       const dayNo = date.year * 372 + date.month * 31 + date.day;
       for (const n of nations) {
         if (n === game.player && !aiPlayer) { if ((dayNo + n.id) % 2 === 0) army.aiWar(n.id, 1.3, d => d.auto); continue; } // the player's generals: divisions handed to them
         if (!n.states.length || !ai) continue;
-        const cadence = activeOffensives.has(n.id) ? 2 : 3;
-        if ((dayNo + n.id) % cadence === 0) army.aiWar(n.id, 1.3);
-        if (date.day === 1 + (n.id % 28)) army.aiRecruit(n.id, MAJOR_TAGS.has(n.tag)); // spread over the month
-      }
-      if (dayNo % 5 === 0 && army.graph) for (const o of operations) {
-        if (!o.goals.length || !activeOffensives.has(o.actor) || dateKey(date) < o.from || dateKey(date) >= o.until) continue;
-        const target = o.goals.map(i => army.mainOf(i)).find(p =>
-          activeOffensives.get(o.actor).has(army.provCtrl(p)) && army.enemies(o.actor, army.provCtrl(p)));
-        if (target) army.orderSpearhead(o.actor, target, 8);
+        if ((dayNo + n.id) % 14 === 0) {
+          const targets = upcomingWars(n.id);
+          if (targets.length) army.stageBorder(n.id, new Set(targets));
+        }
+        if ((dayNo + n.id) % 3 === 0) army.aiWar(n.id, 1.3);
       }
       army.endTick();
+      navy?.endLandPhase();
     }
 
     const dayHooks = [];
     let ai = null;
     clock.onDay(date => {
       runHistory(date);
-      if (history.length && army) {
-        const today = dateKey(date);
-        runHistoricalLandings(today);
-        runHistoricalSurrenders(today);
-        parisOpenCity(today);
-      }
+      if (history.length && army) runSpanishSettlement(dateKey(date));
       for (const n of nations) {
         if (ai && (n !== game.player || aiPlayer)) ai.day(n.id, date);
         runConstruction(n.id);
@@ -1518,7 +1640,7 @@
     const game = {
       clock, nations, states: stateList, player: nations[player], hasIndustry, difficulty, level,
       speed: 1, paused: true,
-      popRate, resources, canBuild, build, slotsOf, queued, constructionFactories, buildSpeed,
+      popRate, resources, canBuild, build, slotsOf, slotsUsed, queued, fortLevel, fortCap, constructionFactories, buildSpeed,
       techs: techList, techById, startResearch,
       // national focus: the player's (game.focus) and anyone's (focusOf(id)); the path the AI follows
       get focus() { return econ[game.player.id].focus; },
@@ -1537,7 +1659,7 @@
       get pendingEvents() { return pendingEvents; },
       answerEvent(i = 0) { const p = pendingEvents.shift(); if (p) chooseOption(p.ev, game.player.id, p.from, i); return !!p; },
       onDiplomacy(fn) { diploHooks.push(fn); }, onEvent(fn) { eventHooks.push(fn); }, onOwners(fn) { ownerHooks.push(fn); },
-      events, pathOf: id => paths[id], historicalAI, historicalFocus, seed,
+      events, pathOf: id => paths[id], historicalAI, historicalFocus, focusTimely, seed,
       cancelFocus: () => econ[game.player.id].focus.cancel(),
       stockReport, queueFocus, unqueueFocus, get focusQueue() { return focusQueue.slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
       onFocus(fn) { focusHooks.push(fn); },
@@ -1559,11 +1681,13 @@
       toSave() {
         if (army) army.dropCaches(); // see army.dropCaches: the game after a save plays on as its loaded copy would
         return {
-          start: start.id, mapId, difficulty, historicalAI, historyDone: [...historyDone], seed, aiPlayer: aiPlayer ? 1 : 0, rolls: [eventRoll, exileRoll, letterRoll], paris: parisOpened ? 1 : 0, custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
-          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
+          start: start.id, mapId, difficulty, historicalAI, historyDone: [...historyDone], seed, aiPlayer: aiPlayer ? 1 : 0, rolls: [eventRoll, exileRoll, letterRoll], custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
+          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, color: n.keepColor ? n.color : 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
-          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0]), shared: shared ? 1 : 0,
+          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0, null, null, s.stronghold]), shared: shared ? 1 : 0,
+          forts: Object.fromEntries(Object.entries(fortLevels).map(([type, levels]) =>
+            [type, [...levels.entries()].filter(([, level]) => level)])),
           construction: econ[game.player.id].construction.list(),
           researched: [...econ[game.player.id].researched],
           researching: econ[game.player.id].research.active(),
@@ -1574,13 +1698,13 @@
           diplomacy: diplo ? diplo.toSave() : 0,
           diplo: {
             factions: factions.map(f => ({ ...f, members: [...f.members] })),
-            wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start })),
+            wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start, joined: w.joined ?? null })),
             guarantees: [...guarantees].map(([g, s]) => [g, [...s]]), claims: [...claims].map(([c, s]) => [c, [...s]]),
             overlords: nations.map(n => n.overlord ?? -1),
             pending: pendingEvents.map(p => ({ id: p.ev.id, ev: p.ev.id.startsWith("_") ? p.ev : 0, from: p.from })),
           },
           ai: econ.map((e, i) => i === game.player.id ? 0 : {
-            q: e.construction.list().map(p => [p.type, p.stateId, p.progress]),
+            q: e.construction.list().map(p => [p.type, p.stateId, p.progress, p.province ?? null, p.level ?? null]),
             r: [...e.researched].map(id => techList.findIndex(t => t.id === id)).filter(x => x >= 0),
             a: e.research.active().map(a => [techList.findIndex(t => t.id === a.id), a.daysLeft]),
             g: ai ? ai.rngState(i) : 0,
@@ -1616,6 +1740,7 @@
         if (v.ideology) n.ideology = v.ideology;
         if (v.name) n.fullName = v.name;
         if (v.mapName) n.mapName = v.mapName;
+        if (v.color) { n.color = v.color; n.keepColor = true; }
         if (v.pop) n.popFactor = v.pop;
         if (v.prod) { try { econ[i].production.load(v.prod); } catch (e) { /* an older save: no lines */ } }
         if (v.stock) n.stockpile = v.stock;
@@ -1628,7 +1753,24 @@
       });
       // a save from before factories were shared out holds only what was built in play: add it to the shares
       const add = shared && !save.shared;
-      save.states.forEach(([c, m, inf, extra, pop, core, dock], i) => { const st = stateList[i]; if (!st) return; st.civ = add ? st.civ + c : c; st.mil = add ? st.mil + m : m; st.infra = add ? Math.max(st.infra, inf) : inf; if (extra) st.extraSlots = extra; if (pop && !add) st.manpower = pop; if (core >= 0) st.core = core; if (dock !== undefined) st.dock = dock; });
+      save.states.forEach(([c, m, inf, extra, pop, core, dock, fort, coastalFort, stronghold], i) => {
+        const st = stateList[i]; if (!st) return;
+        st.civ = add ? st.civ + c : c; st.mil = add ? st.mil + m : m; st.infra = add ? Math.max(st.infra, inf) : inf;
+        if (extra) st.extraSlots = extra;
+        if (pop && !add) st.manpower = pop;
+        if (core >= 0) st.core = core;
+        if (dock !== undefined) st.dock = dock;
+        st.stronghold = stronghold ?? st.stronghold;
+        if (!save.forts) {
+          if (fort != null && fortPositions(st, "fort", true).length) setStateFort(st, "fort", fort, true);
+          else if (fort != null) setStateFort(st, "fort", fort, false);
+          if (coastalFort != null) setStateFort(st, "coastalFort", coastalFort, true);
+        }
+      });
+      if (save.forts) for (const [type, levels] of Object.entries(fortLevels)) {
+        levels.fill(0);
+        for (const [p, level] of save.forts[type] || []) levels[p] = level;
+      }
       const restore = (who, researched, active) => {
         const e = econ[who];
         e.researched = new Set(researched);
@@ -1636,11 +1778,11 @@
         e.research.loadActive(active);
         refreshEffects(who);
       };
-      econ[player].construction.load(save.construction || []);
+      restoreConstruction(player, save.construction || []);
       if (save.researched) restore(player, save.researched, save.researching);
       (save.ai || []).forEach((a, i) => {
         if (!a || !econ[i] || i === player) return;
-        econ[i].construction.load(a.q.map(([type, stateId, progress], k) => ({ id: k + 1, type, stateId, progress })));
+        restoreConstruction(i, a.q.map(([type, stateId, progress, province, level], k) => ({ id: k + 1, type, stateId, progress, province, level })));
         restore(i, a.r.map(x => techList[x] && techList[x].id).filter(Boolean),
           a.a.map(([x, daysLeft]) => ({ id: techList[x] && techList[x].id, daysLeft })).filter(x => x.id));
       });

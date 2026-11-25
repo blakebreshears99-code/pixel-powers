@@ -1,0 +1,116 @@
+'use strict';
+
+module.exports = [
+  {
+    id: "jap_ev_china_dispatch", title: "Staff argue over the China war", receiver: "JAP", picture: "f-soldier",
+    text: "The war declaration has left the staff with two demands for the same trains. Officers on the coast ask for supply priority while the inland formations press for more replacements.",
+    options: [
+      { text: "Prioritise coastal supply", ai: 65, modifiers: { milOutput: 0.04 } },
+      { text: "Send replacements inland first", ai: 35, modifiers: { manpowerRate: 0.004 } },
+    ],
+  },
+  {
+    id: "jap_ev_manchuria", title: "Tokyo requests liaison officers", receiver: "MAN", picture: "f-soldier",
+    text: "The Japanese mission asks to install liaison officers in the frontier commands. The cabinet can agree to common preparations or keep the staff independent.",
+    options: [
+      { text: "Share the frontier plans", ai: 75, modifiers: { milOutput: 0.04 } },
+      { text: "Preserve separate command", ai: 25, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "jap_ev_siam", title: "Bangkok receives a treaty offer", receiver: "SIA", picture: "f-handshake",
+    text: "Tokyo offers Bangkok a seat in its new pact. Cabinet must decide before the envoys depart whether the commitment is worth the promised support.",
+    options: [
+      { text: "Ratify the Imperial Pact", ai: 65, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Remain outside the pact", ai: 35, modifiers: { ppPerDay: 0.04 } },
+    ],
+  },
+  {
+    id: "jap_ev_indies", title: "Tokyo claims the island ports", receiver: "INS", picture: "f-map",
+    text: "The Japanese note reaches the port authorities. Local officials can send a negotiator or harden their stance and divert the next defence appropriations to local preparations.",
+    options: [
+      { text: "Authorise negotiations", ai: 60, modifiers: { ppPerDay: 0.04 } },
+      { text: "Prepare the ports to resist", ai: 40, modifiers: { milOutput: 0.045 } },
+    ],
+  },
+  {
+    id: "jap_ev_china_treaty", title: "A civilian treaty from Tokyo", receiver: "CHI", picture: "f-dove",
+    text: "Japanese civilian ministers have sent a statement recognising Chinese sovereignty. The Chinese cabinet can issue a reciprocal guarantee or quietly resume civilian commerce.",
+    options: [
+      { text: "Give Japan a reciprocal guarantee", ai: 45, actions: [{ type: "guarantee", target: "FROM" }] },
+      { text: "Resume civilian commerce only", ai: 55, modifiers: { civOutput: 0.04 } },
+    ],
+  },
+  {
+    id: "jap_ev_manila", title: "Tokyo offers Manila a treaty seat", receiver: "PHI", picture: "f-handshake",
+    text: "The civilian cabinet asks Manila to join a common forum. Philippine lawmakers want to keep the final vote on defence in their own chamber.",
+    options: [
+      { text: "Join the Pacific Forum", ai: 60, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep policy with our own chamber", ai: 40, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "jap_ev_canberra", title: "Canberra weighs a Pacific treaty", receiver: "AST", picture: "f-handshake",
+    text: "Tokyo proposes sharing intelligence and maritime planning in a new forum. Australian ministers debate whether to sign a binding agreement.",
+    options: [
+      { text: "Ratify the Pacific Forum treaty", ai: 55, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep to the existing guarantee", ai: 45, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "jap_ev_continental_seat", title: "Tokyo opens the Continental Pact", receiver: "MAN", picture: "f-handshake",
+    text: "Japanese frontier officers want Manchukuo to sign as a founding member. Ministers ask how the treaty will affect their own control over border garrisons.",
+    options: [
+      { text: "Join the Continental Pact", ai: 85, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep the garrisons independent", ai: 15, modifiers: { milOutput: 0.04 } },
+    ],
+  },
+  {
+    id: "jap_ev_mongolia", title: "An ultimatum for Ulaanbaatar", receiver: "MON", picture: "f-chain",
+    text: "A Japanese delegation asks the Mongolian cabinet to cede control of foreign affairs. The envoys say the frontier commanders expect a reply before leaving the capital.",
+    options: [
+      { text: "Accept the Japanese protectorate", ai: 30, actions: [{ type: "puppet", target: "ROOT", by: "FROM" }] },
+      { text: "Refuse the ultimatum and resist", ai: 70, actions: [{ type: "war", target: "FROM" }] },
+    ],
+  },
+  {
+    id: "jap_ev_civilian_cabinet", title: "The Diet summons the service chiefs", receiver: "JAP", picture: "f-ballot",
+    text: "The new cabinet wants the service chiefs to submit budgets to the Diet. Several admirals say they will resign unless procurement files remain confidential.",
+    options: [
+      { text: "Publish the full service budgets", ai: 60, modifiers: { stability: 0.05 } },
+      { text: "Keep procurement files confidential", ai: 40, modifiers: { milOutput: 0.04 } },
+    ],
+  },
+  {
+    id: "jap_ev_dockyard_congress", title: "The dockyard delegates split", receiver: "JAP", picture: "f-fist",
+    text: "The congress controls the yards, but the strike has drained municipal stores. City delegates want food shipments while naval workers want the repair berths reopened.",
+    options: [
+      { text: "Release supplies for the city kitchens", ai: 60, modifiers: { stability: 0.045 } },
+      { text: "Reopen the naval repair berths", ai: 40, modifiers: { milOutput: 0.045 } },
+    ],
+  },
+  {
+    id: "jap_ev_labor_pact", title: "Chinese delegates read Tokyo's charter", receiver: "PRC", picture: "f-handshake",
+    text: "The new Japanese congress has asked Chinese Communist delegates to join a Pacific labour pact. They must decide whether maritime supply is worth a common defence commitment with Tokyo.",
+    options: [
+      { text: "Ratify the Pacific Labor Pact", ai: 60, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep cooperation confined to trade", ai: 40, modifiers: { civOutput: 0.04 } },
+    ],
+  },
+  {
+    id: "jap_ev_neutral_shipping", title: "Bangkok reviews neutral shipping terms", receiver: "SIA", picture: "f-ship",
+    text: "Tokyo has pledged to defend Siam and offers a joint system for shipping claims. Bangkok can make the pledge reciprocal or accept the insurance arrangement alone.",
+    options: [
+      { text: "Make the defence pledge reciprocal", ai: 55, actions: [{ type: "guarantee", target: "FROM" }] },
+      { text: "Sign the shipping agreement only", ai: 45, modifiers: { civOutput: 0.04 } },
+    ],
+  },
+  {
+    id: "jap_ev_neutral_straits", title: "Batavia receives the neutrality charter", receiver: "INS", picture: "f-dove",
+    text: "Tokyo offers the Indies a vote on shipping and patrol policy through the neutrality league. The port authorities ask whether the charter would protect traffic without a commitment to distant wars.",
+    options: [
+      { text: "Ratify the Maritime Neutrality League", ai: 50, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep patrols under independent command", ai: 50, modifiers: { milOutput: 0.04 } },
+    ],
+  },
+];

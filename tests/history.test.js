@@ -68,10 +68,8 @@ const war = (g, a, b) => g.atWarWith(id(g, a), id(g, b));
   assert.strictEqual(g.nations[0].ideology, "democratic");
   assert.strictEqual(g.nations[nat].ideology, "fascist");
   assert.deepStrictEqual([...g.diplomacy.treaties].map(t => t.b), [nat, nat, 0], "only the three historical donors send equipment");
-  advance(g, 989); // the two-state fixture has no movement graph, so the deadline resolves the war
-  assert.strictEqual(g.nations[0].ideology, "fascist");
-  assert.strictEqual(g.nations[0].states.length, 2);
-  assert.ok(!g.atWar(0) && !g.factionOf(0));
+  advance(g, 989); // no calendar winner: on a fixture with no movement graph nobody can win, so the war goes on
+  assert.ok(war(g, "SPR", "XSP"), "the civil war is decided in the field, not on 1 April 1939");
 
   const human = run(false);
   advance(human);
@@ -80,5 +78,19 @@ const war = (g, a, b) => g.atWarWith(id(g, a), id(g, b));
   assert.strictEqual(restored.states[1].owner, nat);
   advance(restored, 989);
   assert.ok(war(restored, "SPR", "XSP"), "a human Spain fights the civil war without a scheduled defeat");
+}
+{
+  const g = make(day(1940, 1, 1));
+  const eng = id(g, "ENG"), ger = id(g, "GER"), ita = id(g, "ITA");
+  const early = g.clock.now();
+  g.doAction({ type: "war", target: "GER", separate: true }, { root: eng });
+  advance(g, 10);
+  g.doAction({ type: "war", target: "ENG", support: "GER" }, { root: ita });
+  const war = g.wars.find(w => w.attackers.has(eng) && w.defenders.has(ita));
+  const joined = Date.UTC(1940, 0, 11) / 86400000;
+  assert.deepStrictEqual(war.start, early);
+  assert.strictEqual(war.joined[ita], joined, "late entry keeps its own preparation date");
+  const { game: loaded } = loadGame(g.serialize(), { map, states, starts: { "1936": start } });
+  assert.strictEqual(loaded.wars.find(w => w.id === war.id).joined[ita], joined);
 }
 console.log("historical AI tests passed");

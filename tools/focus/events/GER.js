@@ -1,0 +1,108 @@
+'use strict';
+
+module.exports = [
+  {
+    id: "ger_ev_rhineland", title: "German troops enter the Rhineland", receiver: "FRA", picture: "f-fort",
+    text: "Officials report that German soldiers have entered the demilitarised zone. The French cabinet can strengthen the Belgian defence pledge or put more resources into its own frontier.",
+    options: [
+      { text: "Pledge to defend Belgium", ai: 45, actions: [{ type: "guarantee", target: "BEL" }] },
+      { text: "Reinforce the French frontier", ai: 55, modifiers: { milOutput: 0.035 } },
+    ],
+  },
+  {
+    id: "ger_ev_anschluss", title: "A German ultimatum reaches Vienna", receiver: "AUS", picture: "f-map",
+    text: "Police have blocked the square outside the chancellery. The German envoy says he needs a signed union decree by tonight. Ministers ask whether the border posts can hold until morning.",
+    options: [
+      { text: "Accept union with Germany", ai: 85, actions: [{ type: "annex", target: "ROOT", by: "FROM" }] },
+      { text: "Refuse the decree and mobilise", ai: 15, actions: [{ type: "war", target: "FROM" }] },
+    ],
+  },
+  {
+    id: "ger_ev_sudeten", title: "Berlin demands the border districts", receiver: "CZE", picture: "f-map",
+    text: "The German note lists three border districts. Prague’s railway board warns that abandoning the forts would also break the lines supplying them.",
+    options: [
+      { text: "Open talks and keep the garrisons in place", ai: 75, modifiers: { ppPerDay: 0.035 } },
+      { text: "Reject the terms and reinforce the forts", ai: 25, modifiers: { milOutput: 0.06 } },
+    ],
+  },
+  {
+    id: "ger_ev_prague", title: "A protectorate or an ultimatum", receiver: "CZE", picture: "f-chain",
+    text: "The German envoy has brought a draft decree placing Czech foreign affairs under Berlin. The cabinet can sign and keep its ministries or send the envoy back without an agreement.",
+    options: [
+      { text: "Sign the protectorate decree", ai: 75, actions: [{ type: "puppet", target: "ROOT", by: "FROM" }] },
+      { text: "Reject the decree and go to war", ai: 25, actions: [{ type: "war", target: "FROM" }] },
+    ],
+  },
+  {
+    id: "ger_ev_rome", title: "Berlin offers Rome a pact", receiver: "ITA", picture: "f-handshake",
+    text: "A German courier brings a signed copy of the pact. The naval staff asks whether a quarrel on the Baltic is worth risking Italy’s trade through the Mediterranean.",
+    options: [
+      { text: "Join the Rome–Berlin Pact", ai: 80, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep command of our own fleet", ai: 20, modifiers: { milOutput: 0.035 } },
+    ],
+  },
+  {
+    id: "ger_ev_danzig", title: "The Danzig note arrives", receiver: "POL", picture: "f-map",
+    text: "Berlin demands control of the port. The Polish delegation can offer commercial access under Polish sovereignty or close negotiations knowing Germany may invade.",
+    options: [
+      { text: "Offer port access under Polish sovereignty", ai: 20, reward: { civ: 1 } },
+      { text: "Reject the ultimatum", ai: 80, actions: [{ type: "war", target: "ROOT", by: "FROM" }] },
+    ],
+  },
+  {
+    id: "ger_ev_league_vienna", title: "Vienna gets a seat at the table", receiver: "AUS", picture: "f-handshake",
+    text: "Berlin’s new charter promises each member an equal vote. Austrian deputies debate whether a German guarantee is enough or whether to ratify the full defence treaty.",
+    options: [
+      { text: "Ratify the Danube treaty", ai: 70, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Retain independent foreign policy", ai: 30, modifiers: { ppPerDay: 0.035 } },
+    ],
+  },
+  {
+    id: "ger_ev_league_prague", title: "The Danube charter reaches Prague", receiver: "CZE", picture: "f-handshake",
+    text: "The German crown proposes joint planning for the frontier. Officers want a say in the plans and ask the cabinet to judge the treaty on that promise.",
+    options: [
+      { text: "Send officers and join the league", ai: 65, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep the defence staff independent", ai: 35, modifiers: { milOutput: 0.04 } },
+    ],
+  },
+  {
+    id: "ger_ev_madrid", title: "Berlin asks Madrid to join", receiver: "SPR", picture: "f-handshake",
+    text: "The German workers government offers a seat in its alliance. Spanish delegates ask how much help can travel across the continent if Madrid comes under attack.",
+    options: [
+      { text: "Join the Workers Alliance", ai: 60, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Limit cooperation to civilian relief", ai: 40, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "ger_ev_officers", title: "The officers argue over the arrests", receiver: "GER", picture: "f-eye",
+    text: "The plotters have keys to the ministries and orders to seal the broadcasting house. Several commanders say the takeover will last only if arrests can be challenged in court.",
+    options: [
+      { text: "Order immediate arrests", ai: 55, modifiers: { ppPerDay: 0.05 } },
+      { text: "Place arrests under civilian review", ai: 45, modifiers: { stability: 0.05 } },
+    ],
+  },
+  {
+    id: "ger_ev_eastern_command", title: "The generals want another plan", receiver: "GER", picture: "f-soldier",
+    text: "The war order has arrived. Staff officers warn that supply trains cannot keep up with every army at once. Berlin must decide which argument shapes the opening campaign.",
+    options: [
+      { text: "Give the field commands priority", ai: 70, modifiers: { milOutput: 0.04 } },
+      { text: "Put rail and supply offices in charge", ai: 30, modifiers: { civBuild: 0.05 } },
+    ],
+  },
+  {
+    id: "ger_ev_weimar_confidence", title: "A confidence vote in Berlin", receiver: "GER", picture: "f-ballot",
+    text: "The first free Reichstag has given the cabinet a narrow majority. The coalition must choose which promise to put to a vote before the summer recess.",
+    options: [
+      { text: "Restore the elected city councils", ai: 60, modifiers: { stability: 0.045 } },
+      { text: "Publish the ministries' accounts", ai: 40, modifiers: { ppPerDay: 0.045 } },
+    ],
+  },
+  {
+    id: "ger_ev_rhine_pact", title: "The Hague weighs the Rhine Pact", receiver: "HOL", picture: "f-handshake",
+    text: "Berlin offers Dutch officers an equal voice in defence planning for the lower Rhine. The cabinet can ratify the charter or keep cooperation confined to rail traffic.",
+    options: [
+      { text: "Ratify the Rhine Security Pact", ai: 60, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep the rail agreement alone", ai: 40, modifiers: { civOutput: 0.04 } },
+    ],
+  },
+];

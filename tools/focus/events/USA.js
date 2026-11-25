@@ -1,0 +1,124 @@
+'use strict';
+
+module.exports = [
+  {
+    id: "usa_ev_neutrality", title: "Congress hears the neutrality bill", receiver: "USA", picture: "f-dove",
+    text: "Shipping firms warn that a blanket ban could close Atlantic markets. The neutrality committee argues that licences might draw American ships into the war.",
+    options: [
+      { text: "Allow sales for cash and foreign pickup", ai: 70, modifiers: { civOutput: 0.045 } },
+      { text: "Keep the shipping restrictions", ai: 30, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "usa_ev_destroyers", title: "Washington offers old destroyers", receiver: "ENG", picture: "f-ship",
+    text: "The American offer includes ships for immediate escort duty. The Admiralty wants the ships, but the cabinet must agree to American access to Atlantic bases.",
+    options: [
+      { text: "Accept the destroyers and grant access", ai: 80, reward: { mil: 1 } },
+      { text: "Keep sole access to the bases", ai: 20, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "usa_ev_lend_lease_britain", title: "American supplies are available", receiver: "ENG", picture: "f-factory",
+    text: "Washington offers equipment without cash payment up front. The shipping ministry has room for either extra military shipments or urgently needed civilian material.",
+    options: [
+      { text: "Request military equipment", ai: 75, reward: { mil: 2 } },
+      { text: "Request civilian materials", ai: 25, reward: { civ: 2 } },
+    ],
+  },
+  {
+    id: "usa_ev_lend_lease_china", title: "A lend-lease note reaches China", receiver: "CHI", picture: "f-factory",
+    text: "Washington asks the Chinese cabinet what its next shipment should carry. Local commanders ask for weapons while engineers ask for supplies to repair transport links.",
+    options: [
+      { text: "Request weapons for the army", ai: 70, reward: { mil: 1 } },
+      { text: "Request equipment for the railways", ai: 30, reward: { infra: 2 } },
+    ],
+  },
+  {
+    id: "usa_ev_atlantic_charter", title: "A proposed charter for the Atlantic", receiver: "ENG", picture: "f-handshake",
+    text: "The American delegation asks Britain to endorse shared war aims. Members of the cabinet debate whether to commit publicly or keep cooperation at the level of supply.",
+    options: [
+      { text: "Publish the joint charter", ai: 70, modifiers: { ppPerDay: 0.045 } },
+      { text: "Keep cooperation confined to supply", ai: 30, modifiers: { milOutput: 0.035 } },
+    ],
+  },
+  {
+    id: "usa_ev_war_vote", title: "Congress debates wartime priorities", receiver: "USA", picture: "f-swords",
+    text: "The war vote has passed. The services want first call on new factories, while state governors argue that military expansion depends on trained replacements.",
+    options: [
+      { text: "Give war production first priority", ai: 65, modifiers: { milOutput: 0.045 } },
+      { text: "Expand recruitment and training first", ai: 35, modifiers: { manpowerRate: 0.004 } },
+    ],
+  },
+  {
+    id: "usa_ev_aid_vote", title: "Congress renews equipment aid", receiver: "USA", picture: "f-dove",
+    text: "Congress has chosen to keep the country out of combat. The supply committee can concentrate on production capacity or on funds to keep civilian exports open.",
+    options: [
+      { text: "Prioritise military production", ai: 65, modifiers: { milOutput: 0.045 } },
+      { text: "Protect civilian exports", ai: 35, modifiers: { civOutput: 0.045 } },
+    ],
+  },
+  {
+    id: "usa_ev_brazil", title: "Washington proposes a defence pact", receiver: "BRA", picture: "f-handshake",
+    text: "The American ambassador invites Brazil to ratify a pact limited to the Western Hemisphere. Ministers want assurance that Brazilian forces will stay under their own command.",
+    options: [
+      { text: "Join the Hemisphere Pact", ai: 70, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep national command independent", ai: 30, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "usa_ev_canada", title: "Ottawa receives an American offer", receiver: "CAN", picture: "f-handshake",
+    text: "Washington offers Canada a place in an alliance confined to the Americas. Parliament weighs the offer against the freedom to pursue commitments across the Atlantic.",
+    options: [
+      { text: "Ratify the Hemisphere Pact", ai: 50, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep independent defence commitments", ai: 50, modifiers: { ppPerDay: 0.04 } },
+    ],
+  },
+  {
+    id: "usa_ev_technical", title: "American labor envoys call on Moscow", receiver: "SOV", picture: "f-gears",
+    text: "Washington asks Soviet engineers to visit its public utilities. Moscow can send a delegation with the authority to make defence commitments or send civilian specialists alone.",
+    options: [
+      { text: "Send the engineers and issue a guarantee", ai: 55, actions: [{ type: "guarantee", target: "FROM" }] },
+      { text: "Send civilian engineers only", ai: 45, modifiers: { researchSpeed: 0.04 } },
+    ],
+  },
+  {
+    id: "usa_ev_mexico", title: "The Labor League invites Mexico", receiver: "MEX", picture: "f-handshake",
+    text: "Washington’s labor government offers Mexico a seat in a new league. Union delegates press for cooperation while the foreign ministry calls for a separate defence policy.",
+    options: [
+      { text: "Join the American Labor League", ai: 65, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep the defence policy independent", ai: 35, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "usa_ev_santo_domingo_mission", title: "The American mission arrives", receiver: "DOM", picture: "f-anchor",
+    text: "Washington's new executive offers to defend the Dominican Republic and asks for naval liaison at its ports. The cabinet can accept military cooperation or keep the talks at the level of commercial supply.",
+    options: [
+      { text: "Offer a reciprocal defence pledge", ai: 50, actions: [{ type: "guarantee", target: "FROM" }] },
+      { text: "Discuss commercial supply alone", ai: 50, modifiers: { civOutput: 0.04 } },
+    ],
+  },
+  {
+    id: "usa_ev_caribbean_charter", title: "Havana reviews the command charter", receiver: "CUB", picture: "f-handshake",
+    text: "Washington offers Cuba a seat in its new Caribbean command. Cuban ministers debate whether the naval cover is worth giving the United States influence over their ports.",
+    options: [
+      { text: "Join the Caribbean Security Command", ai: 55, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep Cuban port policy independent", ai: 45, modifiers: { stability: 0.045 } },
+    ],
+  },
+  {
+    id: "usa_ev_recife_schedule", title: "Recife receives a shipping proposal", receiver: "BRA", picture: "f-ship",
+    text: "The American board has offered a guarantee and a timetable for civilian cargoes. Brazil can make the guarantee reciprocal or sign the commercial schedule alone.",
+    options: [
+      { text: "Issue a reciprocal guarantee", ai: 55, actions: [{ type: "guarantee", target: "FROM" }] },
+      { text: "Sign the civilian shipping schedule", ai: 45, modifiers: { civOutput: 0.04 } },
+    ],
+  },
+  {
+    id: "usa_ev_american_neutrality", title: "Buenos Aires debates the neutral charter", receiver: "ARG", picture: "f-dove",
+    text: "Washington invites Argentina to set common rules for Atlantic shipping. Ministers weigh the advantages of shared escort planning against binding their policy to a new league.",
+    options: [
+      { text: "Ratify the American Neutrality League", ai: 65, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Retain a separate neutrality policy", ai: 35, modifiers: { stability: 0.04 } },
+    ],
+  },
+];

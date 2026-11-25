@@ -1,0 +1,92 @@
+'use strict';
+
+module.exports = [
+  {
+    id: "eng_ev_canada", title: "An Allied treaty reaches Ottawa", receiver: "CAN", picture: "f-handshake",
+    text: "London asks Canada to sign the new Allied Pact. Deputies demand a vote on whether future defence decisions will be made jointly.",
+    options: [
+      { text: "Ratify the Allied Pact", ai: 80, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep the defence vote in Ottawa", ai: 20, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "eng_ev_munich", title: "The Munich delegation wires London", receiver: "ENG", picture: "f-dove",
+    text: "The delegation reports that Prague is waiting outside the main talks. The cabinet can endorse the draft settlement or state publicly that it will help defend Czechoslovakia.",
+    options: [
+      { text: "Endorse the settlement", ai: 75, modifiers: { stability: 0.04 } },
+      { text: "Give Prague a public guarantee", ai: 25, actions: [{ type: "guarantee", target: "CZE" }] },
+    ],
+  },
+  {
+    id: "eng_ev_warsaw", title: "London publishes its pledge", receiver: "POL", picture: "f-shield",
+    text: "The British government has publicly promised to help defend Poland. Warsaw must decide whether to request formal alliance membership or keep the pledge as its only commitment.",
+    options: [
+      { text: "Join the Allied Pact", ai: 70, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Accept just the guarantee", ai: 30, modifiers: { stability: 0.045 } },
+    ],
+  },
+  {
+    id: "eng_ev_charter", title: "London proposes an Atlantic Charter", receiver: "USA", picture: "f-handshake",
+    text: "Britain asks the United States to ratify a common charter and join its alliance. Critics in Congress want any cooperation to stop at civilian supply.",
+    options: [
+      { text: "Ratify the charter and join the pact", ai: 55, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Approve civilian supply only", ai: 45, reward: { civ: 1 } },
+    ],
+  },
+  {
+    id: "eng_ev_australia", title: "Australia debates the Crown charter", receiver: "AST", picture: "f-crown",
+    text: "The charter offers Canberra a standing vote and calls for joint plans in the Pacific. Parliament must decide whether a royal league is worth a new defence obligation.",
+    options: [
+      { text: "Ratify the Crown League charter", ai: 65, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep Australian defence decisions local", ai: 35, modifiers: { stability: 0.045 } },
+    ],
+  },
+  {
+    id: "eng_ev_new_zealand", title: "A royal envoy arrives in Wellington", receiver: "NZL", picture: "f-crown",
+    text: "The envoy says every dominion can appoint its own defence delegate. The cabinet asks whether the existing British guarantee is enough.",
+    options: [
+      { text: "Take a seat in the Crown League", ai: 75, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep the existing guarantee alone", ai: 25, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "eng_ev_spanish_maritime", title: "A pact from British dockworkers", receiver: "SPR", picture: "f-handshake",
+    text: "London’s workers cabinet offers a seat in its maritime pact. Naval officers say crews are ready to cooperate, but ask who will decide where Spanish ships patrol.",
+    options: [
+      { text: "Ratify the maritime pact", ai: 65, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep the fleet under separate orders", ai: 35, modifiers: { milOutput: 0.035 } },
+    ],
+  },
+  {
+    id: "eng_ev_berlin", title: "London proposes a North Sea Pact", receiver: "GER", picture: "f-handshake",
+    text: "The British emergency cabinet offers Berlin a seat in a new pact. Its terms put London in charge of maritime planning, even if the German staff prefers a pact of its own.",
+    options: [
+      { text: "Join the British pact", ai: 40, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep a separate command", ai: 60, modifiers: { milOutput: 0.04 } },
+    ],
+  },
+  {
+    id: "eng_ev_irish_terms", title: "A British envoy presents terms", receiver: "IRE", picture: "f-chain",
+    text: "A British note requires Dublin to transfer control of foreign affairs to London. The Irish cabinet can accept supervision or order the army to resist.",
+    options: [
+      { text: "Accept a British protectorate", ai: 25, actions: [{ type: "puppet", target: "ROOT", by: "FROM" }] },
+      { text: "Reject the demand and resist", ai: 75, actions: [{ type: "war", target: "FROM" }] },
+    ],
+  },
+  {
+    id: "eng_ev_crown", title: "The palace wants a decision", receiver: "ENG", picture: "f-crown",
+    text: "Supporters of the king have drafted a statement backing him. Some say Westminster must debate it in daylight if the new ministry is to win lasting support.",
+    options: [
+      { text: "Put the question to Parliament", ai: 65, modifiers: { stability: 0.05 } },
+      { text: "Issue a palace proclamation", ai: 35, modifiers: { ppPerDay: 0.05 } },
+    ],
+  },
+  {
+    id: "eng_ev_emergency", title: "The unions reject emergency rule", receiver: "ENG", picture: "f-fist",
+    text: "Union officers announce a stoppage unless the cabinet agrees to talks. The home secretary asks for police authority while the Treasury warns that work at the docks could halt.",
+    options: [
+      { text: "Give police more emergency powers", ai: 65, modifiers: { ppPerDay: 0.045 } },
+      { text: "Concede an emergency pay settlement", ai: 35, modifiers: { stability: 0.045 } },
+    ],
+  },
+];

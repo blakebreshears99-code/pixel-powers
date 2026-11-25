@@ -1,0 +1,329 @@
+'use strict';
+
+// RAJ focus tree (generated from tree-RAJ.fixed2.json).
+module.exports = {
+  tag: "RAJ",
+  focuses: [
+    {
+      id: "raj_act_1935", name: "Government of India Act 1935", days: 70, x: 0, y: 0, branch: "political",
+      icon: "f-ballot",
+      year: 1936,
+      modifiers: { stability: 0.03 },
+      text: "The new constitution takes effect, devolving power to provincial governments and creating a framework for self-government across the Dominion."
+    },
+    {
+      id: "raj_provincial_elections", name: "Provincial Elections", days: 35, x: 0, y: 1, branch: "political",
+      icon: "f-ballot",
+      requires: ["raj_act_1935"],
+      year: 1937,
+      modifiers: { stability: 0.02 },
+      text: "The first provincial elections under the new Act see the Congress and the Muslim League compete for power across the provinces."
+    },
+    {
+      id: "raj_indian_state", name: "Indian State Service", days: 70, x: 0, y: 2, branch: "political",
+      icon: "f-fist",
+      requires: ["raj_provincial_elections"],
+      year: 1938,
+      modifiers: {  },
+      text: "A large Indian civil service is expanded to administer the provinces, balancing British control with local authority."
+    },
+    {
+      id: "raj_cabinet_crisis", name: "Wartime Cabinet Crisis", days: 35, x: 0, y: 3, branch: "political",
+      icon: "f-fist",
+      requires: ["raj_indian_state"],
+      year: 1940,
+      modifiers: {  },
+      text: "As the war spreads, the Viceroy and the British government clash over how much authority to grant Indian leaders."
+    },
+    {
+      id: "raj_quit_india", name: "Quit India Movement", days: 70, x: 0, y: 4, branch: "political",
+      icon: "f-flag",
+      requires: ["raj_cabinet_crisis"],
+      year: 1942,
+      modifiers: { stability: -0.03 },
+      text: "The Congress launches a nationwide call for British withdrawal, sparking massive protests and a harsh crackdown."
+    },
+    {
+      id: "raj_reconciliation", name: "Congress-League Reconciliation", days: 35, x: 0, y: 5, branch: "political",
+      icon: "f-flag",
+      requires: ["raj_quit_india"],
+      year: 1943,
+      modifiers: { stability: 0.03 },
+      text: "Amid the unrest, the Congress and the Muslim League reach a fragile understanding over the shape of a future India."
+    },
+    {
+      id: "raj_defence_council", name: "Indian Defence Council", days: 35, x: 0, y: 6, branch: "political",
+      icon: "f-map",
+      requires: ["raj_reconciliation"],
+      year: 1944,
+      modifiers: {  },
+      text: "A joint council of Indian and British officers coordinates the war effort and the defence of the subcontinent."
+    },
+    {
+      id: "raj_liberation", name: "Indian National Liberation", days: 35, x: 0, y: 7, branch: "political",
+      icon: "f-star",
+      requires: ["raj_defence_council"],
+      year: 1945,
+      modifiers: {  },
+      reward: { spirit: 2, civ: 2 },
+      text: "The long struggle reaches its climax as India moves toward self-determination, reshaping the empire for good."
+    },
+    {
+      id: "raj_industry", name: "Industrial Planning", days: 70, x: 4, y: 0, branch: "industry",
+      icon: "f-gears",
+      year: 1936,
+      modifiers: { researchSpeed: 0.03 },
+      text: "Industrialists and planners map out the heavy industry needed to equip and sustain the Indian army."
+    },
+    {
+      id: "raj_textiles", name: "Textile Mills", days: 35, x: 4, y: 1, branch: "industry",
+      icon: "f-factory",
+      requires: ["raj_industry"],
+      year: 1937,
+      modifiers: {  },
+      reward: { infra: 1 },
+      text: "The cotton and jute mills of Bengal and the North West are expanded and mechanised for wartime output."
+    },
+    {
+      id: "raj_ordnance", name: "Ordnance Works", days: 35, x: 4, y: 2, branch: "industry",
+      icon: "f-factory",
+      requires: ["raj_textiles"],
+      year: 1938,
+      modifiers: { milOutput: 0.03 },
+      text: "New ordnance factories in Allahabad and Calcutta begin producing small arms, ammunition and light artillery."
+    },
+    {
+      id: "raj_steel", name: "Steel and Alloy Works", days: 70, x: 4, y: 3, branch: "industry",
+      icon: "f-factory",
+      requires: ["raj_ordnance"],
+      year: 1939,
+      modifiers: { milOutput: 0.03, civOutput: 0.03 },
+      text: "Steel and alloy plants open to supply artillery, armour and the railways that move the army across the subcontinent."
+    },
+    {
+      id: "raj_rubber", name: "Rubber and Synthetic Fuel", days: 70, x: 4, y: 4, branch: "industry",
+      icon: "f-flask",
+      requires: ["raj_steel"],
+      year: 1941,
+      modifiers: {  },
+      reward: { tech: ["synth_fuel"] },
+      text: "Investment in rubber tapping and synthetic fuel plants reduces dependence on imports for the war machine."
+    },
+    {
+      id: "raj_rationing", name: "Home Front Rationing", days: 35, x: 4, y: 5, branch: "economy",
+      icon: "f-house",
+      requires: ["raj_rubber"],
+      year: 1942,
+      modifiers: { civOutput: 0.03, stability: 0.02 },
+      text: "Food, fuel and raw materials are rationed to feed the army and keep the civilian supply steady."
+    },
+    {
+      id: "raj_railway", name: "Railway Expansion", days: 70, x: 4, y: 6, branch: "economy",
+      icon: "f-rail",
+      requires: ["raj_rationing"],
+      year: 1943,
+      modifiers: {  },
+      reward: { infra: 1 },
+      text: "New lines and upgraded freight capacity move troops and supplies to the borders and to the Hump air route."
+    },
+    {
+      id: "raj_peak_production", name: "Peak War Production", days: 35, x: 4, y: 7, branch: "economy",
+      icon: "f-factory",
+      requires: ["raj_railway"],
+      year: 1944,
+      modifiers: { milOutput: 0.03, civOutput: 0.03 },
+      text: "The Indian economy reaches its peak, with every factory and mine contributing to the Allied war effort."
+    },
+    {
+      id: "raj_indian_army", name: "Indian Army Expansion", days: 70, x: 8, y: 0, branch: "army",
+      icon: "f-soldier",
+      year: 1936,
+      modifiers: { manpowerRate: 0.02 },
+      text: "The Indian Army grows by hundreds of thousands, with new regiments raised across the provinces to serve the empire."
+    },
+    {
+      id: "raj_chatfield", name: "Chatfield Modernisation", days: 70, x: 8, y: 1, branch: "army",
+      icon: "f-rifle",
+      requires: ["raj_indian_army"],
+      year: 1937,
+      modifiers: { manpowerRate: 0.01 },
+      text: "General O. M. Chatfield modernises the army, standardising equipment, training and logistics for the new war."
+    },
+    {
+      id: "raj_training_camps", name: "Training Camps", days: 35, x: 8, y: 2, branch: "army",
+      icon: "f-soldier",
+      requires: ["raj_chatfield"],
+      year: 1939,
+      modifiers: {  },
+      reward: { infra: 1 },
+      text: "A network of training camps prepares brigades for service in Burma, France and the Middle East."
+    },
+    {
+      id: "raj_burma_1942", name: "Burma Front", days: 70, x: 8, y: 3, branch: "army",
+      icon: "f-rifle",
+      requires: ["raj_training_camps"],
+      year: 1942,
+      modifiers: {  },
+      reward: { mil: 2, spirit: 1 },
+      text: "Indian divisions advance into Burma, tying down the Japanese and supporting the British forces in the northeast."
+    },
+    {
+      id: "raj_imphal", name: "Battle of Imphal", days: 70, x: 8, y: 4, branch: "army",
+      icon: "f-rifle",
+      requires: ["raj_burma_1942"],
+      year: 1942,
+      modifiers: {  },
+      reward: { mil: 2, spirit: 1 },
+      text: "The decisive stand at Imphal halts the Japanese advance into the Indian heartland and saves the supply lines."
+    },
+    {
+      id: "raj_kohima", name: "Battle of Kohima", days: 70, x: 8, y: 5, branch: "army",
+      icon: "f-rifle",
+      requires: ["raj_imphal"],
+      year: 1942,
+      modifiers: {  },
+      reward: { mil: 1, spirit: 1 },
+      text: "The fierce fighting at Kohima holds the road to Imphal open, in one of the bloodiest battles of the war."
+    },
+    {
+      id: "raj_burma_counter", name: "Burma Counter-Offensive", days: 70, x: 8, y: 6, branch: "army",
+      icon: "f-soldier",
+      requires: ["raj_kohima"],
+      year: 1943,
+      modifiers: {  },
+      reward: { mil: 1, infra: 1 },
+      text: "Indian and Allied forces drive the Japanese back into the jungles, resecuring the borders and the oil fields."
+    },
+    {
+      id: "raj_final_burma", name: "Final Burma Campaign", days: 35, x: 8, y: 7, branch: "army",
+      icon: "f-rifle",
+      requires: ["raj_burma_counter"],
+      year: 1945,
+      modifiers: {  },
+      reward: { mil: 1, spirit: 1 },
+      text: "The last campaigns push the Japanese out of Burma, securing the northern frontier for the peace."
+    },
+    {
+      id: "raj_air_force", name: "Indian Air Force", days: 70, x: 12, y: 0, branch: "air",
+      icon: "f-plane",
+      year: 1936,
+      modifiers: { researchSpeed: 0.02 },
+      text: "The Royal Indian Air Force is raised, with squadrons stationed in the north to guard the borders and the air routes."
+    },
+    {
+      id: "raj_airfields", name: "Border Airfields", days: 35, x: 12, y: 1, branch: "air",
+      icon: "f-plane",
+      requires: ["raj_air_force"],
+      year: 1938,
+      modifiers: {  },
+      reward: { infra: 1 },
+      text: "Airfields are built along the northern and eastern borders to support air operations and rapid reinforcement."
+    },
+    {
+      id: "raj_bomber", name: "Bomber Development", days: 70, x: 12, y: 2, branch: "air",
+      icon: "f-bomber",
+      requires: ["raj_airfields"],
+      year: 1941,
+      modifiers: {  },
+      reward: { tech: ["air_strategic"] },
+      text: "Medium and heavy bombers are developed to strike the Japanese bases deep in Burma and along the coast."
+    },
+    {
+      id: "raj_fighter", name: "Fighter Squadron Expansion", days: 70, x: 12, y: 3, branch: "air",
+      icon: "f-bomber",
+      requires: ["raj_bomber"],
+      year: 1942,
+      modifiers: {  },
+      reward: { tech: ["ftr_2"] },
+      text: "Fighter strength is built up to contest air superiority over the borders and the Hump route."
+    },
+    {
+      id: "raj_air_defence", name: "Coastal and Border Air Defence", days: 35, x: 12, y: 4, branch: "air",
+      icon: "f-radar",
+      requires: ["raj_fighter"],
+      year: 1943,
+      modifiers: {  },
+      reward: { tech: ["aa_2"] },
+      text: "Anti-aircraft and early warning stations are placed along the coasts and borders to protect the ports and supply lines."
+    },
+    {
+      id: "raj_hump_air", name: "Hump Air Supply Base", days: 70, x: 12, y: 5, branch: "air",
+      icon: "f-plane",
+      requires: ["raj_air_defence"],
+      year: 1943,
+      modifiers: {  },
+      reward: { infra: 1, mil: 1 },
+      text: "The Hump air route over the Himalayas becomes the lifeline to China, with a network of airfields and supply depots."
+    },
+    {
+      id: "raj_air_victory", name: "Air Superiority Over the Borders", days: 35, x: 12, y: 6, branch: "air",
+      icon: "f-plane",
+      requires: ["raj_hump_air"],
+      year: 1945,
+      modifiers: {  },
+      reward: { tech: ["air_superiority"] },
+      text: "The Indian Air Force and its allies achieve air superiority over the major theatre, protecting the borders and the convoys."
+    },
+    {
+      id: "raj_coastal_defence", name: "Coastal Naval Base", days: 70, x: 16, y: 0, branch: "navy",
+      icon: "f-anchor",
+      year: 1936,
+      modifiers: {  },
+      reward: { infra: 1 },
+      text: "Bombay and Calcutta are developed into major naval bases, with dry docks, fuel depots and radar stations."
+    },
+    {
+      id: "raj_escort", name: "Convoy Escort Force", days: 35, x: 16, y: 1, branch: "navy",
+      icon: "f-ship",
+      requires: ["raj_coastal_defence"],
+      year: 1938,
+      modifiers: { milOutput: 0.03 },
+      text: "Destroyers and corvettes are assigned to escort convoys along the sea lanes to protect merchant shipping."
+    },
+    {
+      id: "raj_submarine_hunt", name: "Submarine Hunt", days: 35, x: 16, y: 2, branch: "navy",
+      icon: "f-ship",
+      requires: ["raj_escort"],
+      year: 1939,
+      modifiers: {  },
+      reward: { tech: ["dd_2"] },
+      text: "Anti-submarine patrols and sonar stations are established to hunt the U-boats and Japanese subs threatening the sea lanes."
+    },
+    {
+      id: "raj_carrier", name: "Naval Expansion", days: 70, x: 16, y: 3, branch: "navy",
+      icon: "f-ship",
+      requires: ["raj_submarine_hunt"],
+      year: 1943,
+      modifiers: {  },
+      reward: { mil: 1 },
+      text: "The Royal Indian Navy expands with new cruisers, destroyers and corvettes, strengthening the fleet's patrol and escort duties in the Indian Ocean."
+    },
+    {
+      id: "raj_pacific_fleet", name: "Indian Ocean Fleet", days: 70, x: 16, y: 4, branch: "navy",
+      icon: "f-ship",
+      requires: ["raj_carrier"],
+      year: 1943,
+      modifiers: {  },
+      reward: { mil: 2 },
+      text: "The fleet is expanded with new cruisers, destroyers and escorts to challenge Japanese naval power in the Indian Ocean."
+    },
+    {
+      id: "raj_amphibious", name: "Coastal and River Operations", days: 70, x: 16, y: 5, branch: "navy",
+      icon: "f-ship",
+      requires: ["raj_pacific_fleet"],
+      year: 1943,
+      modifiers: {  },
+      reward: { mil: 1 },
+      text: "Naval vessels and river craft support the Burma campaign, patrolling the coasts and moving troops along the rivers that feed the Indian front."
+    },
+    {
+      id: "raj_navy_victory", name: "Victory in the Bay of Bengal", days: 35, x: 16, y: 6, branch: "navy",
+      icon: "f-anchor",
+      requires: ["raj_amphibious"],
+      year: 1945,
+      modifiers: {  },
+      reward: { mil: 1, spirit: 1 },
+      text: "The decisive naval action of the war, the Battle of the Bay of Bengal, repels the Japanese advance and secures the sea routes for the peace."
+    }
+  ],
+};
