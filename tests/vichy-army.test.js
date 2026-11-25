@@ -45,13 +45,19 @@ test("French armistice retains capped home and colonial garrisons and demobilize
   marcher.path = [4, 1];
   marcher.attack = 4;
   marcher.prog = 0.5;
-  army.battles.set(4, { attackers: [marcher.id], defenders: [], days: 0 });
+  const defender = army.divisions.find(d => d.owner === ger);
+  army.place(defender, 4);
+  army.battles.set(4, { attackers: [marcher.id], defenders: [defender.id], days: 0 });
   g.doAction({ type: "war", target: "FRA" }, { root: ger });
   assert.ok(g.atWarWith(fra, ger));
   army.occupy(1, ger);
-  assert.ok(army.coreShareLost(fra) >= army.surrenderLimit(fra), JSON.stringify([army.coreShareLost(fra), army.surrenderLimit(fra), army.provCtrl(1)]));
+  army.occupy(4, ger);
+  assert.ok(army.coreShareLost(fra) >= army.surrenderLimit(fra));
   let before;
-  army.on("capitulate", () => { before = army.toSave().lost[fra]; });
+  army.on("capitulate", () => {
+    assert.equal(army.battleOf(marcher), 4, "the retained division was still fighting");
+    before = army.toSave().lost[fra];
+  });
   // End-of-day surrender evaluates the real French armistice, including the unoccupied cession.
   army.day();
 
