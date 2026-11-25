@@ -71,12 +71,22 @@ const runs = seeds.map(seed => {
   const luxembourg = g.nations[id("LUX")].states.find(s => s.name === "Luxembourg");
   const moscow = a.mainOf(g.capitalOf(sov)), east = g.nations[sov].states.flatMap(s => a.provsOf(s.index));
   const normandy = new Set(g.states.filter(s => ["Normandy", "Calvados", "Manche", "Seine-Maritime"].includes(s.name)).map(s => s.index));
+  const sicily = new Set(g.states.filter(s => ["Sicily", "Palermo", "Catania", "Siracusa", "Agrigento", "Trapani", "Messina", "Ragusa"].includes(s.name)).map(s => s.index));
+  const normandyOrders = new Set();
   const eastern = {};
   let moscowLost = false, nearest = Infinity, bridgehead = null, manchurianWar = false;
-  a.on("province", (p, to, prev) => {
-    if (!seen.has("d_day") || bridgehead || prev !== ger || (to !== eng && to !== usa) || !normandy.has(a.stateOf(p))) return;
+  a.on("battle", e => {
+    if (e.type !== "landing" || (e.owner !== eng && e.owner !== usa && !g.allies(eng).has(e.owner))) return;
     const when = date(g.clock.now());
-    if (when > "1944-07-31") return;
+    if (sicily.has(e.state) && !seen.has("sicily")) seen.set("sicily", when);
+    if (normandy.has(e.state)) {
+      normandyOrders.add(e.prov);
+      if (!seen.has("d_day")) seen.set("d_day", when);
+    }
+  });
+  a.on("province", (p, to, prev) => {
+    if (!normandyOrders.has(p) || bridgehead || prev !== ger || (to !== eng && to !== usa && !g.allies(eng).has(to))) return;
+    const when = date(g.clock.now());
     bridgehead = when;
     seen.set("d_day_beachhead", when);
   });
