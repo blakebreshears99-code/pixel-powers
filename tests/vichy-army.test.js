@@ -79,3 +79,43 @@ test("French armistice retains capped home and colonial garrisons and demobilize
   assert.equal(marcher.attack, 0);
   assert.equal(army.battleOf(marcher), 0);
 });
+
+test("a configured armistice requires losses in the selected homeland region", () => {
+  const map = {
+    width: 360, nations: [["Germany", "#555", "GER"], ["Italy", "#484", "ITA"]],
+    info: [{ capital: 1 }, { capital: 2 }],
+  };
+  const states = [
+    ["Germany", "GER", 30], ["Capital", "ITA", 40], ["North", "ITA", 14],
+    ["Island", "ITA", 4], ["South Port", "ITA", 12], ["Southern Interior", "ITA", 10],
+  ].map(([name, owner, vp], i) => ({ id: i + 1, name, owner, civ: 2, mil: 2, vp: [[i + 1, vp]] }));
+  const adj = [[], [3], [3, 4, 5, 6], [1, 2], [2], [2], [2]];
+  const graph = {
+    adj, sea: adj.map(() => []), coast: adj.map(() => false), size: 6, dist: (a, b) => Math.abs(a - b),
+    centre: [null, [193, 28], [192, 37], [190, 33], [190, 40], [195, 41], [196, 41]],
+  };
+  const rule = { threshold: 0.13, regionalLoss: 0.45, region: [8, 35, 19, 41.2], homeland: [6, 35, 19, 48], ideology: "nonaligned" };
+  const scenario = { ...start, history: [], oob: {}, nations: { ITA: { surrender: 0.8, armistice: rule } } };
+  const indices = adj.map((_, i) => i);
+  const pgraph = { ...graph, provinces: true, state: indices, main: indices,
+    provsOf: [[], ...indices.slice(1).map(i => [i])], vp: [0, ...states.map(s => s.vp[0][1])] };
+  const g = createGame({ map, states, graph, pgraph, player: 0, aiPlayer: true, start: scenario });
+  const { army } = g, history = [];
+  g.onDiplomacy(e => { if (e.type === "history") history.push(e.id); });
+  g.doAction({ type: "war", target: "ITA", separate: true }, { root: 0 });
+  army.occupy(3, 0);
+  assert.ok(army.coreShareLost(1) >= rule.threshold);
+  army.day();
+  assert.ok(g.atWarWith(0, 1));
+  army.occupy(4, 0);
+  army.day();
+  assert.ok(g.atWarWith(0, 1), "a small island landing alone does not meet the regional threshold");
+  army.occupy(5, 0);
+  assert.ok(army.coreShareLost(1) < army.surrenderLimit(1));
+  army.day();
+  assert.deepEqual(history, ["armistice:ITA"]);
+  assert.equal(g.atWarWith(0, 1), false);
+  assert.equal(g.nations[1].ideology, "nonaligned");
+  assert.equal(g.states[4].owner, 0);
+  assert.equal(g.states[5].owner, 1);
+});

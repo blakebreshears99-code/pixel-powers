@@ -1129,6 +1129,32 @@
       for (const f of factions) f.members = f.members.filter(m => m !== id);
       nations[id].overlord = undefined;
     }
+    function inOriginalRegion(id, index, bounds) {
+      const point = graph?.centre?.[index] || pgraph?.centre?.[pgraph.main?.[index]];
+      if (!point || originalOwners[index - 1] !== id) return false;
+      const [x, y] = lonLat(...point), [west, south, east, north] = bounds;
+      return x >= west && x <= east && y >= south && y <= north;
+    }
+    const armisticeRules = nations.map(n => (start.nations?.[n.tag] || start.nations?.[n.name])?.armistice);
+    function armisticeFor(id, lost) {
+      const n = nations[id], rule = armisticeRules[id];
+      if (!rule) return frenchArmistice(id, lost);
+      const key = "armistice:" + n.tag;
+      if (!computer(id) || historyDone.has(key) || lost < rule.threshold) return null;
+      const inRegion = index => inOriginalRegion(id, index, rule.region);
+      if (army.coreShareLost(id, inRegion) < rule.regionalLoss) return null;
+      return {
+        isMetropolitan: index => inOriginalRegion(id, index, rule.homeland),
+        apply() {
+          historyDone.add(key);
+          if (rule.ideology) {
+            applyReward(id, { ideology: rule.ideology });
+            refreshEffects(id);
+          }
+          announce({ type: "history", id: rule.id || key, actor: id, text: n.name + " signs an armistice" });
+        },
+      };
+    }
     function frenchArmistice(id, lost) {
       const n = nations[id];
       // HOI4's Vichy: when France has lost enough to capitulate to Germany, it signs an armistice instead (no fixed date)
@@ -1199,7 +1225,7 @@
     const homeLandingPrep = nations.map(n => (start.nations?.[n.tag] || start.nations?.[n.name])?.homeLandingPrep || 0);
     const army = Army ? Army.createArmy({ landingPlan, upcomingWars, allyFronts, homeLandingPrep, navalPower: id => NAVAL.has(nations[id].tag), recruitWorks: start.recruitWorks || 12, trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
       capitalOf, fortLevel, canLeadLanding: id => !nations[id].exile && (isMajor(id) || factionOf(id)?.leader === id),
-      canSupportLanding: id => computer(id) && !nations[id].exile, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: frenchArmistice, canSurrender }) : null;
+      canSupportLanding: id => computer(id) && !nations[id].exile, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: armisticeFor, canSurrender }) : null;
     if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }
 
     const provincesOf = s => army?.provsOf(s) || [s];

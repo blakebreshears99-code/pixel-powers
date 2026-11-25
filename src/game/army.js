@@ -919,21 +919,21 @@
     function occupy(s, by) { for (const p of provsOf(s)) occupyProv(p, by); }
     // set a province's controller outright (peace, capitulation, transfers); recount its state after
     function setCtrl(p, c) { const prev = ctrl[p]; if (prev === c) return; ctrl[p] = c; fire("province", p, c, prev); }
-    function coreShareLost(nId) {
+    function coreShareLost(nId, region = null) {
       let total = 0, lostV = 0;
       // victory points decide it (the capital most of all); every province counts for a little
       const n = nations[nId], cap = capitalOf(nId), capP = cap ? mainOf(cap) : 0;
       const home = homelands[nId];
-      const useHomeland = home?.has(cap);
+      const useHomeland = !region && home?.has(cap);
       for (const s of n.states) {
-        if (useHomeland && !home.has(s.index)) continue;
+        if (region ? !region(s.index) : useHomeland && !home.has(s.index)) continue;
         total += stateWeight[s.index];
         const holder = entireState[s.index];
         if (holder === mixedControl) {
           for (const p of provsOf(s.index)) if (enemies(nId, ctrl[p])) lostV += victoryWeight(p);
         } else if (enemies(nId, holder)) lostV += stateWeight[s.index];
       }
-      if (capP) {
+      if (capP && !region) {
         total += 20;
         if (enemies(nId, ctrl[capP])) lostV += 20;
       }
