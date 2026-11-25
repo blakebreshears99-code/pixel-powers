@@ -20,7 +20,7 @@ const adj = Array.from({ length: 6 }, () => []);
 for (const [a, b] of links) { adj[a].push(b); adj[b].push(a); }
 const graph = { adj, sea: adj.map(() => []), coast: adj.map(() => false), centre: adj.map((_, i) => [i * 40, 0]), dist: () => 200, size: 5 };
 const oob = { GER: [["infantry_art", 8]], POL: [["infantry", 2]], FRA: [["infantry", 4]] };
-const make = (player = 0) => createGame({ map, states: states.map(s => ({ ...s })), start: { ...START, oob }, player, graph, seed: 5 });
+const make = (player = 0, focusData) => createGame({ map, states: states.map(s => ({ ...s })), start: { ...START, oob }, player, graph, seed: 5, focusData });
 const [GER, POL, FRA] = [0, 1, 2];
 const week = (g, n = 1) => { for (let i = 0; i < 7 * n; i++) g.clock.advanceHours(24); };
 
@@ -64,6 +64,28 @@ const week = (g, n = 1) => { for (let i = 0; i < 7 * n; i++) g.clock.advanceHour
   A.occupy(4, FRA);
   for (let i = 0; i < 35; i++) g.clock.advanceHours(24);
   assert.ok(!g.nations[POL].exile && g.states[3].owner === POL, "Poland is liberated: its government returns");
+}
+
+// An exiled government starts and completes eligible focuses using the normal AI tick.
+{
+  const focusData = { trees: { POL: [
+    { id: "factories", name: "Factories", branch: "industry", days: 2, x: 0, y: 0, reward: { civ: 1, mil: 1 } },
+    { id: "roads", name: "Roads", branch: "industry", days: 2, x: 1, y: 0, reward: { infra: 1 } },
+    { id: "research", name: "Research mission", branch: "industry", days: 2, x: 2, y: 0, reward: { researchSlot: 1 } },
+    { id: "diplomacy", name: "Exile cabinet", branch: "political", days: 2, x: 2, y: 1, requires: ["research"] },
+  ] } };
+  const g = make(FRA, focusData), A = g.army, D = g.diplomacy;
+  // End the test with German troops out of reach of the host.
+  D.carryOut({ type: "alliance", from: FRA, to: POL, cost: 0 });
+  D.declare(GER, POL);
+  A.occupy(3, GER); A.occupy(4, GER);
+  A.capitulate(POL, g.wars[0]);
+  assert.ok(g.nations[POL].exile && !g.nations[POL].states.length);
+  const slots = g.nations[POL].researchSlots;
+  week(g);
+  assert.deepStrictEqual(g.focusOf(POL).doneList(), ["research", "diplomacy"]);
+  assert.strictEqual(g.nations[POL].researchSlots, slots + 1);
+  assert.strictEqual(g.constructionOf(POL).size(), 0);
 }
 
 // ---- the peace conference (HOI4's): every state on the table, occupation makes it cheaper, points by participation ----

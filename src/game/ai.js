@@ -138,6 +138,7 @@
       if (opens > today) nextOpen = Math.min(nextOpen, opens);
     }
     for (const f of fs.available()) {
+      if (!me.states.length && (f.reward?.civ || f.reward?.mil || f.reward?.infra)) continue;
       if (game.historicalFocus?.has(f.id) || (game.historicalFocus?.size && f.year > year)) continue;
       if (!f.historical && !toward.has(f.id) && today + (f.days || 0) > nextOpen) continue;
       if (game.focusTimely && !game.focusTimely(id, f)) continue; // not yet (its date), or its conditions do not hold
@@ -185,17 +186,20 @@
     const rngOf = id => () => { const s = (Math.imul(seedOf(id), 1664525) + 1013904223) >>> 0; seeds.set(id, s); return s / 0x100000000; };
     function day(id, date) {
       const n = game.nations[id];
-      if (!n.states.length) return;
+      const hasLand = n.states.length > 0;
+      if (!hasLand && !n.exile) return;
       // laboratories: fill every free one
-      const r = game.researchOf(id);
-      for (let guard = 0; r.activeCount() < n.researchSlots && guard < 6; guard++) {
-        const t = pickResearch(game, id);
-        if (!t || !game.startResearch(t.id, id).ok) break;
+      if (hasLand) {
+        const r = game.researchOf(id);
+        for (let guard = 0; r.activeCount() < n.researchSlots && guard < 6; guard++) {
+          const t = pickResearch(game, id);
+          if (!t || !game.startResearch(t.id, id).ok) break;
+        }
       }
       // national focus: always working on one
       if (game.focusOf && !game.focusOf(id).current) { const f = pickFocus(game, id); if (f) game.startFocus(f.id, id); }
       // construction: once a week, enough orders to use every civil factory (15 per order)
-      if ((date.day + id) % 7) return;
+      if (!hasLand || (date.day + id) % 7) return;
       const q = game.constructionOf(id), want = Math.min(12, Math.max(1, Math.ceil(game.constructionFactories(id) / 15)));
       for (let guard = 0; q.size() < want && guard < 12; guard++) {
         const b = pickBuild(game, id, rngOf(id));
