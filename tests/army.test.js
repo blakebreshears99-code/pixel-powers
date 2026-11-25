@@ -78,7 +78,10 @@ assert.ok(!A.order(r.division, 2).ok, "a division in training can't move");
 {
   const game = make(), army = game.army, stock = game.player.stockpile;
   game.wars.push({ attackers: new Set([0]), defenders: new Set([1]), start: game.clock.now() });
-  for (const d of army.divisions.filter(d => d.owner === 0)) {
+  const field = army.divisions.filter(d => d.owner === 0);
+  for (const d of field.slice(2)) army.disband(d);
+  assert.ok(army.recruitTarget(0, true) > 2, "the weakened army has a recruiting need");
+  for (const d of field.slice(0, 2)) {
     d.eq.infantry_equipment.infantry_equipment_0 = 540; d._ver++;
   }
   for (const id of Object.keys(stock)) stock[id] = 0;

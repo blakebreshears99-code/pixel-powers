@@ -37,6 +37,7 @@
     air_defense:  { name: "Air Defence Division", short: "Air Defence", battalions: { anti_air: 2, anti_tank: 1, infantry: 2 } },
   };
   const COMBAT_WIDTH = 80;       // frontage of one battle, per side
+  const RESERVE_RATIO = 0.15;
   const TRAIN_DAYS = 60;         // a new division trains this long
   const REINFORCE = 0.12;        // share of a division's needs it can refill a day
   const UPGRADE = 0.06;          // share of a full division's equipment swapped for newer models a day
@@ -1203,6 +1204,25 @@
         d.path = path; d.prog = 0; best.has++; left--;
       }
     }
+    function plannedOpponents(nId) {
+      return new Set([...planCheck(nId), ...(ctx.upcomingWars?.(nId) || [])].filter(foe =>
+        foe !== nId && nations[foe]?.states.length && !friendOf(nId, foe)));
+    }
+    function reservePosts(nId, fronts, reach, occupiedPosts, count) {
+      const line = new Set(fronts.map(f => f.i));
+      const posts = new Map();
+      for (const f of fronts) {
+        if (!count) break;
+        const rear = G.adj[f.i].filter(p => ctrl[p] === nId && reach.has(p) && !line.has(p) && !occupiedPosts.has(p))
+          .sort((a, b) => (Number(!!G.rail?.[b]) - Number(!!G.rail?.[a])) || vpOf(b) - vpOf(a));
+        const depot = rear.find(p => !posts.has(p));
+        if (!depot) continue;
+        const quota = Math.min(4, count);
+        posts.set(depot, { i: depot, quota, has: 0, reserve: true });
+        count -= quota;
+      }
+      return [...posts.values()];
+    }
     function aiWar(nId, boldness = 1.3, only = null) {
       if (!G || !atWarAny(nId)) {
         frontContact.delete(nId);
@@ -1215,7 +1235,7 @@
       }
       const mine = divsOf(nId).filter(d => !d.train && !d.retreat && (!only || only(d)));
       if (!mine.length) return;
-      const reach = connected(nId), labels = supplyCache.get(nId)?.lbl, targets = new Set(planCheck(nId)), cap = mainOf(capitalOf(nId));
+      const reach = connected(nId), labels = supplyCache.get(nId)?.lbl, targets = plannedOpponents(nId), cap = mainOf(capitalOf(nId));
       const fronts = [], guards = [], enemyAt = new Map(), powerAt = new Map();
       const nearby = new Set();
       for (const d of mine) {
@@ -1298,6 +1318,9 @@
       // A prepared offensive gets a concentration of troops, with a screen left on other fronts.
       fronts.sort((a, b) => (b.home - a.home) || (b.threat - a.threat));
       let left = mine.length - guards.reduce((n, f) => n + f.quota, 0);
+      const reserves = only ? [] : reservePosts(nId, fronts, reach, new Set(guards.map(g => g.i)),
+        Math.max(0, Math.min(left - fronts.length, Math.round(mine.length * RESERVE_RATIO))));
+      left -= reserves.reduce((n, post) => n + post.quota, 0);
       const spearheads = fronts.filter(f => f.planned || f.landing ||
         (mine.length >= 35 && f.opportunity >= 1.5 &&
           f.foeNb.some(j => fortLevel(j, false) <= 2 && today - contact.get(ctrl[j]) >= FRONT_EXPERIENCE_DAYS)))
@@ -1320,7 +1343,7 @@
         if (!best) break;
         best.quota++; left--;
       }
-      const posts = [...guards, ...fronts.filter(f => f.quota)];
+      const posts = [...guards, ...fronts.filter(f => f.quota), ...reserves];
       const fAt = new Map(posts.map(f => [f.i, f]));
       const free = [];
       for (const d of mine) {
@@ -1332,7 +1355,7 @@
         if (d.path.length && labels?.[goal] >= 0 && labels[goal] !== labels[d.prov]) continue;
         const attack = d.path.length && enemies(nId, ctrl[goal]);
         const f = fAt.get(goal) || (attack ? fAt.get(d.prov) : null);
-        if (f && f.has < f.quota) { f.has++; continue; }
+        if (f && !f.reserve && f.has < f.quota) { f.has++; continue; }
         if (attack) continue;
         free.push(d);
       }
@@ -1353,20 +1376,35 @@
           free.splice(free.indexOf(best), 1);
         }
       }
+      // First fill open front posts, including from the rear reserve. Surplus units regroup behind the line.
       for (const d of free) {
         let best = null, score = Infinity;
         for (const f of posts) {
+          if (f.reserve) continue;
           if (f.has >= f.quota || (labels && labels[d.prov] !== labels[f.i])) continue;
           const dist = d.prov === f.i ? 0 : G.dist(d.prov, f.i);
           const s = dist / (!f.has ? 3 : 1);
           if (s < score) { score = s; best = f; }
         }
         if (!best) continue;
-        if (d.path.length && d.prov !== best.i && d.path.every(j => friendly(nId, j)) && !best.home) continue;
+        if (d.path.length && d.prov !== best.i && d.path.every(j => friendly(nId, j)) && !best.home && best.has) continue;
         const path = route(d, best.i, true);
         if (path === null) continue;
         d.path = path; d.prog = 0;
         best.has++;
+      }
+      const unassigned = free.filter(d => {
+        const post = fAt.get(d.path.at(-1) || d.prov);
+        return post?.reserve || (!post && !d.path.length);
+      });
+      for (const d of unassigned.sort((a, b) => stats(b).speed - stats(a).speed)) {
+        const depot = reserves.filter(f => f.has < f.quota && (!labels || labels[d.prov] === labels[f.i]))
+          .sort((a, b) => G.dist(d.prov, a.i) - G.dist(d.prov, b.i))[0];
+        if (!depot) continue;
+        if (d.path.length && d.path.at(-1) === depot.i) { depot.has++; continue; }
+        const path = route(d, depot.i, true);
+        if (!path) continue;
+        d.path = path; d.prog = 0; depot.has++;
       }
       const homeUnderAttack = fronts.some(f => f.home && labels?.[f.i] === labels?.[cap]);
       if (navy && !only && ctx.canLeadLanding?.(nId) && (operation || !homeUnderAttack))
@@ -1692,24 +1730,80 @@
       fire("battle", { type: "landing", owner: nId, prov: op.target, state: stOf(op.target), divisions: main });
       if (split && force.length > main) fire("battle", { type: "landing", owner: nId, prov: second, state: stOf(second), divisions: force.length - main });
     }
-    // the computer's recruiting, once a month: keep the army in step with industry and the manpower pool
-    const recruitTarget = (nId, major, mil = resources(nId).mil, war = atWarAny(nId)) =>
-      Math.round((major ? 8 : 2) + mil * (war ? 2.4 : 1.7));
+    function frontDemand(nId, major, war) {
+      const plans = plannedOpponents(nId);
+      const staged = battlePlans.get(nId);
+      if (staged?.until >= campaignDay()) for (const foe of staged.targets) if (!friendOf(nId, foe)) plans.add(foe);
+      const fronts = new Map(), seen = new Set();
+      let ports = 0;
+      if (!G) return { line: 0, guards: major ? 2 : 1, planned: false };
+      const cap = capProv(nId);
+      const inspect = p => {
+        if (seen.has(p)) return;
+        seen.add(p);
+        if (G.coast?.[p] && vpOf(p) >= 5) ports++;
+        const border = G.adj[p].filter(q => ctrl[q] >= 0 && !friendOf(nId, ctrl[q]));
+        if (!border.length) return;
+        // Attribute a shared border province to the most urgent opponent.
+        const urgency = q => enemies(nId, ctrl[q]) ? 2 : plans.has(ctrl[q]) ? 1 : 0;
+        const foe = ctrl[border.reduce((a, b) => urgency(b) > urgency(a) ? b : a)];
+        const front = fronts.get(foe) || { tiles: 0, nearby: new Set(), value: 0 };
+        front.tiles++;
+        const s = states[stOf(p) - 1];
+        front.value += vpOf(p) + (mainOf(s.index) === p ? s.civ + s.mil : 0) + (G.adj[p].includes(cap) ? 15 : 0);
+        if (enemies(nId, foe) || plans.has(foe)) for (const q of border) {
+          if (ctrl[q] !== foe) continue;
+          front.nearby.add(q);
+          for (const r of G.adj[q]) if (ctrl[r] === foe) front.nearby.add(r);
+        }
+        fronts.set(foe, front);
+      };
+      for (const s of nations[nId].states) for (const p of provsOf(s.index)) if (ctrl[p] === nId) inspect(p);
+      // Include occupied fronts where the field army is operating.
+      if (war) for (const d of divsOf(nId)) if (!d.train) {
+        for (const p of [d.prov, ...G.adj[d.prov]]) if (friendly(nId, p) && !nations[ctrl[p]]?.exile) inspect(p);
+      }
+      let line = 0, planned = false;
+      for (const [foe, front] of fronts) {
+        const fighting = enemies(nId, foe), preparing = plans.has(foe);
+        planned ||= preparing && !fighting;
+        let strength = 0;
+        for (const p of front.nearby) strength += power(divsAt(p).filter(d => d.owner === foe && !d.train));
+        const threat = Math.min(0.9, strength / (320 * front.tiles) + front.value / (50 * front.tiles));
+        line += front.tiles * (fighting ? 1.4 + threat : preparing ? 1.1 + threat * 0.7 : 0.35);
+      }
+      return { line, guards: (major ? 2 : 1) + Math.min(ports, major ? 24 : 8), planned };
+    }
+    function recruitmentNeeds(nId, major, mil, war) {
+      const { line, guards, planned } = frontDemand(nId, major, war);
+      const capacity = Math.round((major ? 8 : 2) + mil * (war || planned ? 1.85 : 1.4));
+      // Large navies need troops for overseas operations even when the homeland has no land front.
+      const expedition = ctx.navalPower?.(nId) ? Math.min(war ? 90 : 45, Math.round(mil * (war ? 1 : 0.65))) : 0;
+      const reserve = Math.round(line * RESERVE_RATIO);
+      const target = Math.min(capacity, Math.round(line + guards + reserve + expedition));
+      return { target, guards: Math.min(guards, target), reserve: Math.min(reserve, Math.round(target * RESERVE_RATIO)), planned };
+    }
+    function recruitTarget(nId, major, mil = resources(nId).mil, war = atWarAny(nId)) {
+      return recruitmentNeeds(nId, major, mil, war).target;
+    }
     const RECRUIT_TEMPLATES = ["medium_armor", "light_armor", "infantry_art", "infantry", "reserve_infantry"];
     function aiRecruit(nId, major) {
       const n = nations[nId]; if (!n.states.length) return;
       const mine = divsOf(nId);
       const war = atWarAny(nId), mil = resources(nId).mil;
-      const target = recruitTarget(nId, major, mil, war);
-      if (mine.length >= target) return;
+      const { target, planned } = recruitmentNeeds(nId, major, mil, war);
+      const pool = resources(nId).manpower;
+      const buffer = Math.min(20000, pool * 0.2);
+      if (mine.length >= target || manpowerFree(nId) <= buffer) return;
       const field = mine.filter(d => !d.train);
       const avgFill = field.length ? field.reduce((a, d) => a + fillOf(d), 0) / field.length : 1;
       const st = n.stockpile, stock = f => (modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
       const cap = capitalNow(nId); if (!cap) return;
       // Industrial capacity limits the monthly draft before the quartermaster checks its equipment.
-      const k = Math.min(war ? Math.max(3, Math.round(mil / (ctx.recruitWorks || 12))) : (mil >= 30 ? 3 : 2), target - mine.length);
+      const k = Math.min(war || planned ? Math.max(3, Math.round(mil / (ctx.recruitWorks || 12))) : (mil >= 30 ? 3 : 2), target - mine.length);
       for (let i = 0; i < k; i++) {
-        const ready = key => Object.entries(TPL[key].need).every(([f, need]) =>
+        const free = manpowerFree(nId) - buffer;
+        const ready = key => free >= TPL[key].men && Object.entries(TPL[key].need).every(([f, need]) =>
           stock(f) >= need * (f === "infantry_equipment" && war ? (avgFill >= 0.75 ? 0.3 : 0.75) : 1));
         const tpl = RECRUIT_TEMPLATES.find(ready);
         if (!tpl) break;

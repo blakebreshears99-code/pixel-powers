@@ -1169,7 +1169,25 @@
       }
       return { weight, hold };
     }
-    const army = Army ? Army.createArmy({ landingPlan, recruitWorks: start.recruitWorks || 12, trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
+    const plannedWars = new Map();
+    for (const step of historySteps) for (const action of step.actions || []) {
+      if (action.type !== "war") continue;
+      const actor = tagged(action.by || step.actor), foe = tagged(action.target);
+      if (!actor || !foe) continue;
+      if (!plannedWars.has(actor.id)) plannedWars.set(actor.id, []);
+      plannedWars.get(actor.id).push({ foe: foe.id, day: dayStamp(step.date) });
+    }
+    function upcomingWars(id) {
+      const today = dayStamp(dateKey(clock.now())), fs = econ[id].focus;
+      const targets = (plannedWars.get(id) || []).filter(p => p.day >= today && p.day <= today + 120).map(p => p.foe);
+      const focus = fs.byId.get(fs.current?.id);
+      for (const action of focus?.actions || []) if (action.type === "war" && !action.by) {
+        const foe = tagged(action.target);
+        if (foe) targets.push(foe.id);
+      }
+      return targets.filter(foe => alive(nations[foe]) && !atWarWith(id, foe));
+    }
+    const army = Army ? Army.createArmy({ landingPlan, upcomingWars, navalPower: id => NAVAL.has(nations[id].tag), recruitWorks: start.recruitWorks || 12, trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
       capitalOf, fortLevel, canLeadLanding: id => !nations[id].exile && (isMajor(id) || factionOf(id)?.leader === id),
       canSupportLanding: id => computer(id) && !nations[id].exile, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: frenchArmistice, canSurrender }) : null;
     if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }
@@ -1492,6 +1510,10 @@
       for (const n of nations) {
         if (n === game.player && !aiPlayer) { if ((dayNo + n.id) % 2 === 0) army.aiWar(n.id, 1.3, d => d.auto); continue; } // the player's generals: divisions handed to them
         if (!n.states.length || !ai) continue;
+        if ((dayNo + n.id) % 14 === 0) {
+          const targets = upcomingWars(n.id);
+          if (targets.length) army.stageBorder(n.id, new Set(targets));
+        }
         if ((dayNo + n.id) % 3 === 0) army.aiWar(n.id, 1.3);
       }
       army.endTick();
