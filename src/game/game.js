@@ -1301,11 +1301,11 @@
       const c = conference; if (!c) return;
       const loser = nations[c.loser], me = game.player.id;
       const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
-      const take = new Map(), free = new Map(), puppet = new Map();
+      const take = new Map(), free = new Map(), puppet = new Map(), freer = new Map(); // freer: liberated nation -> its liberator
       for (const r of c.peace.results()) {
         const s = stateList[r.state - 1]; if (!s || s.owner !== c.loser) continue;
         const core = coreNation(c, s);
-        if (r.type === "liberate" && nations[core]) push(free, core, s);
+        if (r.type === "liberate" && nations[core]) { push(free, core, s); if (!freer.has(core)) freer.set(core, r.victor); }
         else if (r.type === "puppet") push(puppet, r.victor, s);
         else push(take, r.victor, s);
       }
@@ -1318,9 +1318,10 @@
         transferStates(list, to);
         const n = nations[to];
         if (n.exile) { n.exile = undefined; announce({ type: "liberated", actor: to, text: "The government of " + n.name + " returns from exile" }); }
+        followGovernment(to, freer.get(to)); // HOI4: a liberated country takes its liberator's kind of government
       }
       if (army) army.reconcileEnclaves(c.loser, new Set(c.foes), (a, b) => c.coalitions ? c.coalitions.some(side => side.includes(a) && side.includes(b)) : allies(a).has(b));
-      if (loser.states.length && lord !== undefined) { alliesChanged(); loser.overlord = lord; const f = factionOf(lord); if (f) joinFaction(c.loser, f); }
+      if (loser.states.length && lord !== undefined) { alliesChanged(); loser.overlord = lord; followGovernment(c.loser, lord); const f = factionOf(lord); if (f) joinFaction(c.loser, f); }
       else if (!loser.states.length && c.host >= 0 && nations[c.host].states.length) loser.exile = { host: c.host, states: c.former, cap: c.cap };
       const parts = [];
       for (const [v, list] of take) parts.push(list.length + (list.length === 1 ? " state" : " states") + " to " + nations[v].name);
@@ -1332,6 +1333,14 @@
     }
     // one-step terms (tests, scripts): ask for these states (and perhaps the rest as a subject) turn after turn as the
     // points come in, then sign and leave; refused at once when they cost more than our whole share of the victory
+    // a subject or a liberated country made at the peace takes its maker's government (the Eastern Bloc after 1945:
+    // the Soviet Union's subjects turn communist; a democracy's turn democratic) - only a great power imposes it
+    function followGovernment(id, maker) {
+      const n = nations[id], m = nations[maker];
+      if (!n || !m || !n.states.length || !MAJOR_TAGS.has(m.tag) || n.ideology === m.ideology) return;
+      applyReward(id, { ideology: m.ideology }); refreshEffects(id);
+      announce({ type: "government", actor: id, ideology: m.ideology, text: n.name + " takes a " + m.ideology + " government under " + m.name + "'s eye" });
+    }
     function settlePeace({ take = [], puppet = false } = {}) {
       const c = conference; if (!c) return { ok: false, why: "No peace to settle" };
       const me = game.player.id, P = c.peace, v = P.victor(me);

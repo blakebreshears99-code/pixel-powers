@@ -92,6 +92,7 @@ const week = (g, n = 1) => { for (let i = 0; i < 7 * n; i++) g.clock.advanceHour
   assert.ok(h.settlePeace({ take: [], puppet: true }).ok, "a subject Poland");
   assert.strictEqual(h.nations[POL].overlord, GER);
   assert.ok(h.nations[POL].states.length > 0, "Poland keeps its land, as our subject");
+  assert.strictEqual(h.nations[POL].ideology, h.nations[GER].ideology, "and takes its overlord's kind of government (HOI4)");
   assert.ok(!h.conference, "the peace is signed");
 }
 console.log("occupation tests passed");
