@@ -177,7 +177,9 @@
         armistice: { id: "italy_armistice", threshold: 0.16, regionalLoss: 0.45, region: [8, 35, 19, 41.2], homeland: [6, 35, 19, 48], ideology: "nonaligned" },
         spirits: [{ id: "ita_autarky_strain", name: "Autarky Strain", modifiers: { civOutput: -0.8, civBuild: -0.85, milBuild: -0.6 }, until: 19400101, text: "Sanctions and the drive for self-sufficiency leave little coal, steel or credit for new plant." }],
         ai: { prefer: ["doc_fire", "air_superiority", "concentrated_1"], rearm: 1938 } },
-      JAP: { name: "Japan", surrender: 0.39, popGrowth: 0.012, /* gave up once Manchuria and Korea were overrun (Aug 1945), the home islands unconquered */ laws: { conscription: "limited", economy: "partial" },
+      JAP: { name: "Japan", surrender: 0.55, homeLandingPrep: 1020, popGrowth: 0.012,
+        // gave up in August 1945 with the home islands unconquered: blockaded, bombed and outproduced more than three to one
+        exhaustion: { ratio: 3, rate: 0.15, cap: 0.55 }, laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "jap_budget_feud", name: "Army-Navy Budget Feud", modifiers: { civOutput: -0.3, milBuild: -0.7 }, until: 19400101, text: "The services fight over every yen of steel; arms works are planned twice and built once." }],
         ai: { prefer: ["doc_plan", "air_support", "concentrated_1"], rearm: 1937 } },
       FRA: { name: "France", surrender: 0.60, popGrowth: 0.001, laws: { conscription: "limited" },

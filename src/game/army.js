@@ -946,7 +946,31 @@
       if (n.surrender) return n.surrender; // the start data's own (the USSR and China fight on far longer: HOI4's vast-country resilience)
       return 0.5 + 0.3 * Math.max(0, Math.min(1, n.stability)); // steadier nations hold out longer
     }
+    // war weariness (start data "exhaustion"): a nation fighting a coalition far stronger in industry loses the will to
+    // go on, so its surrender limit falls the longer that lasts (Japan, 1945: blockaded, bombed, outproduced - it gave up
+    // with the home islands unconquered). Days under heavy pressure count up; better days count back down slowly.
+    const weariness = new Map();
+    let wearyDay = -1;
+    function wearDown() {
+      const today = campaignDay();
+      if (today === wearyDay) return;
+      wearyDay = today;
+      for (const n of nations) {
+        const cfg = ctx.exhaustion?.[n.id];
+        if (!cfg || !n.states.length) continue;
+        // the arms works of every country at war with it, against its own
+        let theirs = 0;
+        for (const foe of nations) if (foe.states.length && !foe.exile && enemies(n.id, foe.id)) theirs += resources(foe.id).mil;
+        const d = weariness.get(n.id) || 0;
+        weariness.set(n.id, theirs >= (cfg.ratio ?? 2.5) * Math.max(1, resources(n.id).mil) ? d + 1 : Math.max(0, d - 0.5));
+      }
+    }
+    function exhaustionOf(nId) {
+      const cfg = ctx.exhaustion?.[nId];
+      return cfg ? Math.min(cfg.cap ?? 0.3, (weariness.get(nId) || 0) / 365 * (cfg.rate ?? 0.1)) : 0;
+    }
     function checkSurrender() {
+      wearDown();
       const checked = new Set();
       for (const w of [...wars]) {
         for (const side of [w.attackers, w.defenders]) for (const nId of [...side]) {
@@ -956,7 +980,7 @@
           const armistice = ctx.armistice && ctx.armistice(nId, lost);
           const nation = nations[nId], capital = mainOf(capitalOf(nId));
           const capitalLost = capital && enemies(nId, ctrl[capital]);
-          const limit = surrenderLimit(nId);
+          const limit = surrenderLimit(nId) - exhaustionOf(nId);
           const collapse = !nation.surrender && capitalLost && lost >= limit * 0.72 && nations.some(foe => enemies(nId, foe.id) && coalitionPressure(foe.id, nId) > 0.35) &&
             nation.states.some(s => homelands[nId]?.has(s.index) && stOf(capital) !== s.index && enemies(nId, sctrl[s.index]));
           if (armistice || ((lost >= limit || collapse) && (!ctx.canSurrender || ctx.canSurrender(nId)))) capitulate(nId, w, armistice);
@@ -2126,6 +2150,7 @@
         battles: [...battles].map(([i, b]) => [i, b]), expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
+        weariness: [...weariness],
       };
     }
     function load(s) {
@@ -2142,6 +2167,7 @@
       for (const st of states) recount(st.index);
       supplyCache.clear(); ctrlVer++;
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
+      weariness.clear(); for (const [id, d] of s.weariness || []) weariness.set(id, d);
       for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest] of s.divs || []) {
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
@@ -2167,7 +2193,7 @@
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
       aiWar, aiRecruit, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
-      ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
+      ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, exhaustionOf, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
       on(type, fn) { hooks[type].push(fn); },
       remove: (d, how) => removeDivision(d, how),
