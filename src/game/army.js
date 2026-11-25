@@ -98,6 +98,12 @@
     for (let p = 1; p <= P; p++) ctrl[p] = ownerOfProv(p);
     const sctrl = new Int32Array(states.length + 1).fill(-1); // who holds each state: whoever holds most of its provinces
     for (const s of states) sctrl[s.index] = s.owner;
+    const mixedControl = -2;
+    const entireState = new Int32Array(sctrl);
+    const groundWeight = G?.vp ? 0.1 : 1;
+    const victoryWeight = p => groundWeight + (G?.vp?.[p] || 0);
+    const stateWeight = new Float64Array(states.length + 1);
+    for (const s of states) for (const p of provsOf(s.index)) stateWeight[s.index] += victoryWeight(p);
     const battles = new Map();         // province -> { attackers: [ids], defenders: [ids], days, lastAtt, lastDef }
     const hooks = { battle: [], occupy: [], province: [], capitulate: [], division: [] };
     const fire = (k, ...a) => { for (const fn of hooks[k]) fn(...a); };
@@ -127,6 +133,7 @@
       for (const p of provsOf(s)) tally.set(ctrl[p], (tally.get(ctrl[p]) || 0) + 1);
       let best = owner, bn = tally.get(owner) || 0;
       for (const [c, n] of tally) if (n > bn) { best = c; bn = n; }
+      entireState[s] = tally.size === 1 ? best : mixedControl;
       if (best !== sctrl[s]) { const prev = sctrl[s]; sctrl[s] = best; fire("occupy", s, best, prev); }
     }
     const nationName = id => (nations[id] && nations[id].name) || "?";
@@ -841,10 +848,18 @@
       // victory points decide it (the capital most of all); every province counts for a little
       const n = nations[nId], cap = capitalOf(nId), capP = cap ? mainOf(cap) : 0;
       const home = homelands[nId];
-      const homeland = home?.has(cap) ? n.states.filter(s => home.has(s.index)) : n.states;
-      for (const s of homeland) for (const p of provsOf(s.index)) {
-        const v = (G && G.vp ? 0.1 : 1) + vpOf(p) + (p === capP ? 20 : 0);
-        total += v; if (ctrl[p] !== nId && ctrl[p] >= 0 && enemies(nId, ctrl[p])) lostV += v;
+      const useHomeland = home?.has(cap);
+      for (const s of n.states) {
+        if (useHomeland && !home.has(s.index)) continue;
+        total += stateWeight[s.index];
+        const holder = entireState[s.index];
+        if (holder === mixedControl) {
+          for (const p of provsOf(s.index)) if (enemies(nId, ctrl[p])) lostV += victoryWeight(p);
+        } else if (enemies(nId, holder)) lostV += stateWeight[s.index];
+      }
+      if (capP) {
+        total += 20;
+        if (enemies(nId, ctrl[capP])) lostV += 20;
       }
       return total ? lostV / total : 0;
     }
@@ -923,7 +938,7 @@
       fire("capitulate", nId, leader);
       // conquered land is not core: its factories and people work for the new owner only in part (see resources)
       // a peace conference: nothing changes hands now; every state waits for the terms
-      for (const [c, all] of byOcc) { const list = plan && plan.conference ? [] : all; if (!list.length) continue; for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) { for (const p of provsOf(s.index)) setCtrl(p, c); sctrl[s.index] = c; } }
+      for (const [c, all] of byOcc) { const list = plan && plan.conference ? [] : all; if (!list.length) continue; for (const s of list) if (s.core === undefined) s.core = nId; transferStates(list, c); for (const s of list) { for (const p of provsOf(s.index)) setCtrl(p, c); sctrl[s.index] = entireState[s.index] = c; } }
       reconcileEnclaves(nId, foes, (a, b) => sidesAgainst(a, nId).some(side => side.has(b)));
       ctx.removeFromWars(nId);
       warMemo?.clear();
@@ -1685,7 +1700,7 @@
       endTick() { warMemo = null; industrialPressure = null; },
       logistics,
       toSave, load, dropCaches, kills: (by, of) => dealt.get(by * 4096 + of) || 0,
-      setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = o; supplyCache.clear(); ctrlVer++; },
+      setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = entireState[s] = o; supplyCache.clear(); ctrlVer++; },
     };
   }
 
