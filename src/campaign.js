@@ -1118,11 +1118,16 @@
       what.textContent = s?.name || "?";
       if (fort || p.type === "stronghold") {
         const type = document.createElement("small");
-        type.textContent = fort ? NAMES[p.type] + " " + (p.level + 1) + " \u00b7 Province " + p.province : NAMES[p.type];
+        type.textContent = NAMES[p.type] + (fort ? " " + (p.level + 1) : "");
         what.append(type);
+        if (fort) {
+          const site = document.createElement("small");
+          site.textContent = "Province " + p.province;
+          what.append(site);
+        }
         what.title = s ? s.name + " · " + NAMES[p.type] : NAMES[p.type];
       }
-      li.title = NAMES[p.type] + " \u2014 " + (s ? s.name : "?") + (share ? " (" + share + " civ \u00b7 " + days + "d)" : " (waiting: every civil works is on an earlier order)");
+      li.title = NAMES[p.type] + " \u2014 " + (s ? s.name : "?") + (fort ? " \u00b7 Province " + p.province : "") + (share ? " (" + share + " civ \u00b7 " + days + "d)" : " (waiting: every civil works is on an earlier order)");
       li.querySelector(".ic").setAttribute("aria-label", NAMES[p.type]); li.querySelector(".ic").removeAttribute("aria-hidden");
       li.querySelector(".cq-days").textContent = share ? share + " civ \u00b7 " + days + "d" : "waiting";
       const x = document.createElement("button");
