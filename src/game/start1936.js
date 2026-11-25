@@ -107,9 +107,9 @@
         actions: ["HOL", "BEL", "LUX"].map(target => ({ type: "war", target, separate: true })) },
       { date: 19400610, actor: "ITA", focus: "ita_mediterranean_war", afterWar: ["GER", "ENG"], actions: [
         { type: "faction_join", target: "GER" }, { type: "war", target: "ENG", support: "GER" }, { type: "war", target: "FRA", support: "GER" }] },
-      { date: 19400628, actor: "SOV", actions: [{ type: "offer", target: "ROM", id: "bessarabia", terms: [
+      { date: 19400628, actor: "SOV", focus: "sov_romanian_ultimatum", actions: [{ type: "offer", target: "ROM", id: "bessarabia", terms: [
         { type: "cede", target: "FROM", states: bessarabia }] }] },
-      { date: 19400806, actor: "SOV", actions: ["EST", "LAT", "LIT"].map(target => ({
+      { date: 19400806, actor: "SOV", focus: "sov_baltic_bases", actions: ["EST", "LAT", "LIT"].map(target => ({
         type: "offer", target, terms: [{ type: "annex", by: "FROM", target: "ROOT" }],
       })) },
       { date: 19400927, actor: "JAP", focus: "jap_tripartite_agreement", actions: [{ type: "offer", target: "GER", id: "tripartite",
