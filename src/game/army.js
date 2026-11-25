@@ -1643,14 +1643,23 @@
       const home = labels[cap];
       const reserves = alliedReserves.get(nId);
       const openSea = sea => Math.max(0, (regions[sea - 1]?.adj.length || 1) - 2);
-      const enemySince = new Map();
+      const enemySince = new Map(), coalitionSince = new Map();
+      const coalition = allies(nId);
       for (const w of wars) {
         const foe = w.attackers.has(nId) ? w.defenders : w.defenders.has(nId) ? w.attackers : [];
-        if (!w.start || !foe.size) continue;
+        if (!w.start) continue;
         const since = Date.UTC(w.start.year, w.start.month - 1, w.start.day) / 86400000;
         for (const id of foe) {
           const joined = Math.max(w.joined?.[nId] ?? since, w.joined?.[id] ?? since);
-          if (Number.isFinite(joined)) enemySince.set(id, Math.min(enemySince.get(id) ?? Infinity, joined));
+          enemySince.set(id, Math.min(enemySince.get(id) ?? Infinity, joined));
+        }
+        for (const side of [w.attackers, w.defenders]) {
+          const partner = Math.min(...[...side].filter(id => coalition.has(id)).map(id => w.joined?.[id] ?? since));
+          if (!Number.isFinite(partner)) continue;
+          for (const id of side === w.attackers ? w.defenders : w.attackers) {
+            const joined = Math.max(partner, w.joined?.[id] ?? since);
+            coalitionSince.set(id, Math.min(coalitionSince.get(id) ?? Infinity, joined));
+          }
         }
       }
       for (let r = 1; r <= regions.length; r++) {
@@ -1692,6 +1701,8 @@
           const liberated = owner >= 0 && owner !== foe && !enemies(nId, owner);
           const needed = liberated ? 1060 : core ? (walk.size >= 160 && G.adj[p].length >= 2 ? 690 : 570) : homeland ? 590 : 0;
           if ((enemySince.get(foe) ?? -Infinity) + needed > today) continue;
+          const homePrep = core ? ctx.homeLandingPrep?.[foe] : 0;
+          if (homePrep && (coalitionSince.get(foe) ?? -Infinity) + homePrep > today) continue;
           const distance = G.dist(base, p);
           const defenders = enemyDivsIn(nId, p).length;
           const inland = G.adj[p].filter(q => enemies(nId, ctrl[q])).length;

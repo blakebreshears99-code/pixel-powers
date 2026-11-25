@@ -167,7 +167,8 @@
         spirits: [{ id: "sov_great_purge", name: "The Great Purge", modifiers: { milBuild: -0.8, stability: -0.05 }, until: 19400101, text: "Arrests empty the design bureaus and plant offices; new arms works stall." }],
         ai: { prefer: ["doc_mass", "air_superiority", "dispersed_1"], rearm: 1937 } },
       FIN: { name: "Finland", surrender: 0.90 },
-      ITA: { name: "Italy", surrender: 0.55, popGrowth: 0.008, /* deposed its leader and gave up with most of the country unoccupied (1943) */ laws: { conscription: "limited", economy: "partial" },
+      // Preparations for an opposed crossing to the Italian homeland run on the coalition's war clock.
+      ITA: { name: "Italy", surrender: 0.55, homeLandingPrep: 1030, popGrowth: 0.008, laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "ita_autarky_strain", name: "Autarky Strain", modifiers: { civOutput: -0.8, civBuild: -0.85, milBuild: -0.6 }, until: 19400101, text: "Sanctions and the drive for self-sufficiency leave little coal, steel or credit for new plant." }],
         ai: { prefer: ["doc_fire", "air_superiority", "concentrated_1"], rearm: 1938 } },
       JAP: { name: "Japan", surrender: 0.39, popGrowth: 0.012, /* gave up once Manchuria and Korea were overrun (Aug 1945), the home islands unconquered */ laws: { conscription: "limited", economy: "partial" },
