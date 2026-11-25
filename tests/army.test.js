@@ -123,6 +123,21 @@ assert.ok(!A.order(r.division, 2).ok, "a division in training can't move");
   assert.strictEqual(restored.fortLevel("coastalFort", 1), 3);
   assert.strictEqual(restored.fortCap(restored.states[0]), 12);
   assert.strictEqual(restored.buildSpeed(0, restored.build("fort", 1).project), 1.1);
+
+  const legacy = JSON.parse(game.serialize());
+  delete legacy.state.forts;
+  legacy.state.states[0][7] = 3;
+  legacy.state.states[0][8] = 1;
+  legacy.state.construction = [
+    { id: 1, type: "fort", stateId: 1, progress: 320 },
+    { id: 2, type: "fort", stateId: 1, progress: 0 },
+  ];
+  const migrated = loadGame(JSON.stringify(legacy), { map, states, graph, starts: { "1936": { ...START, oob } } }).game;
+  assert.strictEqual(migrated.fortLevel("fort", 1), 3);
+  assert.strictEqual(migrated.fortLevel("coastalFort", 1), 1);
+  assert.deepStrictEqual(migrated.construction.list().map(p => [p.province, p.level, p.progress]), [[1, 3, 320], [1, 4, 0]]);
+  migrated.construction.remove(1);
+  assert.strictEqual(migrated.construction.list()[0].level, 3, "cancelling a level reprices subsequent fort orders");
 }
 
 const mover = ger.find(d => d.prov === 1);

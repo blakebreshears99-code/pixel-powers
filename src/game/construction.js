@@ -26,14 +26,24 @@
     function remove(id) {
       const idx = projects.findIndex(p => p.id === id);
       if (idx === -1) return false;
-      projects.splice(idx, 1);
+      const [removed] = projects.splice(idx, 1);
+      if (removed.province) for (const project of projects) {
+        if (project.type !== removed.type || project.province !== removed.province || project.level <= removed.level) continue;
+        project.level--;
+        project.progress = Math.min(project.progress, costOf(project));
+      }
       return true;
     }
 
     function moveUp(id) {
       const idx = projects.findIndex(p => p.id === id);
       if (idx <= 0) return false;
-      [projects[idx - 1], projects[idx]] = [projects[idx], projects[idx - 1]];
+      const next = projects[idx], previous = projects[idx - 1];
+      if (next.province && next.province === previous.province && next.type === previous.type) {
+        [next.level, previous.level] = [previous.level, next.level];
+        next.progress = Math.min(next.progress, costOf(next));
+      }
+      [projects[idx - 1], projects[idx]] = [next, previous];
       return true;
     }
 
