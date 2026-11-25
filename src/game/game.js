@@ -933,8 +933,26 @@
       }
       return true;
     }
+    // HOI4's bypass: an open focus whose subject is gone (a country it targets no longer exists, or never did on this
+    // map) is skipped as done, without its effects, so the tree behind it is not stuck
+    function focusGone(f) {
+      for (const a of f.actions || []) {
+        if (!["war", "offer", "event", "faction_join", "puppet", "annex"].includes(a.type) || !a.target || ["FROM", "ROOT", "self"].includes(a.target)) continue;
+        if (!alive(tagged(a.target))) return true;
+      }
+      return false;
+    }
+    function bypassFocuses(who) {
+      const fs = econ[who].focus;
+      for (let guard = 0; guard < 8; guard++) {
+        const gone = fs.available().filter(focusGone);
+        if (!gone.length) return;
+        for (const f of gone) fs.complete(f.id);
+      }
+    }
     function runFocus(who, year) {
       const fs = econ[who].focus;
+      if (!fs.current && (clock.now().day === 1 || clock.now().day === 15)) bypassFocuses(who);
       if (who === game.player.id && !fs.current) startQueued();
       const f = fs.dailyTick(year, dateKey(clock.now()));
       if (f) { applyFocus(who, f, !!f.historical); if (who === game.player.id) startQueued(); } // a historical focus carries out history (wars on computer nations too)
