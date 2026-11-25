@@ -704,9 +704,12 @@
       }
       return supply;
     }
+    function supplyCapacity(s, owner) {
+      return (2 + (s.infra || 2) * 1.5 + Math.min(9, provsOf(s.index).length - 1)) * (s.owner === owner ? 1 : 0.7);
+    }
     function effectiveSupply(d) {
       const st = stOf(d.prov), s = states[st - 1]; if (!s) return 1;
-      let cap = (2 + (s.infra || 2) * 1.5 + Math.min(9, provsOf(st).length - 1)) * (s.owner === d.owner ? 1 : 0.7);
+      let cap = supplyCapacity(s, d.owner);
       const op = expeditions.get(d.owner);
       if (op) {
         // A stocked embarkation port can assemble a wave. Its transports also carry supplies
@@ -1336,7 +1339,13 @@
         return;
       }
       const mine = divsOf(nId).filter(d => !d.train && !d.retreat && (!only || only(d)));
-      if (!mine.length) return;
+      if (!mine.length) {
+        if (!only && expeditions.delete(nId)) {
+          navy?.requestLanding(nId, 0);
+          planningSupply?.clear();
+        }
+        return;
+      }
       const reach = connected(nId), labels = supplyCache.get(nId)?.lbl, targets = plannedOpponents(nId), cap = mainOf(capitalOf(nId));
       const fronts = [], guards = [], enemyAt = new Map(), powerAt = new Map();
       const nearby = new Set();
@@ -1641,13 +1650,14 @@
         const nearSea = regions[r - 1].adj;
         const ports = [...new Set([r, ...nearSea, ...nearSea.flatMap(q => regions[q - 1].adj)].flatMap(q => bases[q]))];
         if (!ports.length || !navy.canSupportLanding(nId, r, escort)) continue;
-        const sailing = escort ? navy.seaPath(escort.region, r) : [];
-        if (!sailing || sailing.length > 11) continue;
+        const sailing = navy.seaPath(escort.region, r);
+        if (!sailing) continue;
         for (const p of navy.shore(r)) {
           const foe = ctrl[p], state = states[stOf(p) - 1], owner = state.core ?? state.owner;
           if (!enemies(nId, foe) || (!vpOf(p) && !G.hubs?.includes(p))) continue;
           const plan = ctx.landingPlan ? ctx.landingPlan(nId, owner) : null; // the historical AI's strategy (start data)
-          if (plan && plan.hold) continue;
+          // A priority theatre can bring its escorts in from another ocean.
+          if (plan?.hold || (sailing.length > 11 && !(plan?.weight > 0))) continue;
           if ([...expeditions].some(([id, op]) => id !== nId && nations[id].states.length && !nations[id].exile &&
               allies(nId).has(id) && G.dist(op.target, p) < 700)) continue;
           const walk = walkableTheater(nId, p, theaters);
@@ -1710,7 +1720,7 @@
     function sendAlliedReserve(nId, mine, posts, labels, cap) {
       if (!labels) return;
       const home = labels[cap], date = clock.now();
-      const ports = sideLabels(sideOf(nId), date.year * 372 + date.month * 31 + date.day).ports;
+      const { ports, members } = sideLabels(sideOf(nId), date.year * 372 + date.month * 31 + date.day);
       const common = nations.filter(n => enemies(nId, n.id) && n.states.length).map(n => [n.id, capProv(n.id)]);
       let base = 0, best = 0;
       for (const id of allies(nId)) {
@@ -1728,18 +1738,44 @@
       }
       if (!base) return;
       alliedReserves.set(nId, base);
-      const there = mine.filter(d => {
+      const theatre = labels[base];
+      const goals = new Map();
+      for (const d of divisions) {
         const goal = d.path.at(-1) || d.prov;
-        return labels[goal] >= 0 && labels[goal] !== home && G.dist(goal, base) <= 1700;
-      }).length;
-      let needed = Math.min(8, Math.ceil(mine.length * 0.31) - there);
+        if (d.train || labels[goal] !== theatre || !friendOf(nId, d.owner)) continue;
+        const state = stOf(goal);
+        goals.set(state, (goals.get(state) || 0) + 1);
+      }
+      const depots = new Map();
+      for (const p of members[theatre] || []) {
+        if (!G.coast[p] || !friendly(nId, p) || G.dist(base, p) > 700 ||
+            G.adj[p].some(q => enemies(nId, ctrl[q]))) continue;
+        const state = stOf(p), old = depots.get(state);
+        const value = coastalValue(p) - G.dist(base, p) / 200;
+        if (!old || value > old.value) depots.set(state, {
+          p, state, value, quota: Math.floor(supplyCapacity(states[state - 1], nId) * logistics(nId, p)),
+        });
+      }
       const reserve = expeditionReserves(mine, posts);
+      const there = mine.filter(d => labels[d.path.at(-1) || d.prov] === theatre).length;
+      let needed = Math.min(8, Math.ceil(mine.length * 0.31) - there);
+      let moves = 8;
+      const assembly = expeditions.get(nId);
+      const depotsByValue = [...depots.values()].sort((a, b) => b.value - a.value);
       for (const d of reserve) {
-        if (needed <= 0) break;
-        if (labels[d.prov] !== home) continue;
-        const path = expeditionRoute(d, base, labels, ports);
-        if (!path?.length) continue;
-        d.path = path; d.prog = 0; needed--;
+        if (!moves) break;
+        const local = labels[d.prov] === theatre, from = stOf(d.prov);
+        if (assembly && !assembly.landed && d.prov === assembly.base) continue;
+        if (local ? (goals.get(from) || 0) <= (depots.get(from)?.quota ?? 0) : labels[d.prov] !== home || needed <= 0) continue;
+        for (const depot of depotsByValue) {
+          if (depot.state === from || (goals.get(depot.state) || 0) >= depot.quota) continue;
+          const path = expeditionRoute(d, depot.p, labels, ports);
+          if (!path?.length) continue;
+          d.path = path; d.prog = 0; moves--;
+          if (local) goals.set(from, goals.get(from) - 1); else needed--;
+          goals.set(depot.state, (goals.get(depot.state) || 0) + 1);
+          break;
+        }
       }
       for (const id of allies(nId)) {
         if (id === nId) continue;
@@ -1757,10 +1793,13 @@
     }
     function landOps(nId, mine, fAt, labels, today) {
       if (!labels || (today + nId) % 7 > 2) return;
-      if (!ctx.canLeadLanding?.(nId) || mine.length < LANDING_FORCE) return;
+      if (!ctx.canLeadLanding?.(nId)) return;
       let op = expeditions.get(nId);
-      if (op && (!friendly(nId, op.base) || (!enemies(nId, ctrl[op.target]) && !friendly(nId, op.target)) ||
-          (!op.landed && today - op.started > 170) || (op.landed && today - op.landed > (friendly(nId, op.target) ? 140 : 65)))) {
+      const contested = op && enemies(nId, ctrl[op.target]);
+      // Once the beachhead can be handed to the field army, release the expedition and its escort.
+      if (op && (!friendly(nId, op.base) || (!contested && !friendly(nId, op.target)) ||
+          (!op.landed && (!contested || today - op.started > 170)) ||
+          (op.landed && today - op.landed > 65 && (!battles.has(op.target) || today - op.landed > 100)))) {
         if (enemies(nId, ctrl[op.target])) {
           const history = (failedLandings.get(nId) || []).filter(f => f.until > today);
           history.push({ target: op.target, until: today + 440 });
@@ -1779,8 +1818,8 @@
         op.foe = ctrl[op.target];
         expeditions.set(nId, op);
         planningSupply?.clear();
-        navy.requestLanding(nId, op.region);
       }
+      navy.requestLanding(nId, op.region);
       const beachhead = friendly(nId, op.target);
       const rally = beachhead ? op.target : op.base;
       const waveSize = Math.min(36, Math.max(LANDING_FORCE, Math.floor(mine.length * 0.36)));
@@ -1817,7 +1856,7 @@
       if (beachhead || op.landed || today - op.started < LANDING_ASSEMBLY_DAYS || !navy.canSupportLanding(nId, op.region) ||
           !navy.canLand(nId, op.base, op.target) || walkableTheater(nId, op.target, []).has(op.base)) return;
       const wave = [...mine, ...support].filter(d => d.prov === op.base && !d.path.length && !d.rest && !battleOf(d) &&
-        d.org >= TPL[d.tpl].maxOrg * 0.8 && (d.owner === nId || navy.canLand(d.owner, op.base, op.target)));
+        d.org >= stats(d).maxOrg * 0.8 && (d.owner === nId || navy.canLand(d.owner, op.base, op.target)));
       wave.sort((a, b) => Number(ROLE_OF.get(b.tpl) === "special") - Number(ROLE_OF.get(a.tpl) === "special"));
       if (wave.length < Math.max(LANDING_FORCE, Math.ceil(waveSize * 0.75))) return;
       const zone = air?.zoneOfProv(op.target);

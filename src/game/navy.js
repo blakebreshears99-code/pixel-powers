@@ -369,6 +369,9 @@
     function requestLanding(nId, region) {
       if (!region) { landing.delete(nId); return; }
       landing.set(nId, region);
+      const escort = invasionFleet(nId);
+      if (escort && escort.path.at(-1) !== region && (escort.path.length || escort.region !== region) &&
+          canSupportLanding(nId, region, escort)) order(escort, region);
     }
     function shoreFire(nId, shore) {
       let aid = 0;

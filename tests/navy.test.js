@@ -97,31 +97,43 @@ assert.ok(one.n.control(1, ENG) > 0.9, "Britain controls the North Sea");
   assert.ok(n.shipStats(n.fleetsOf(GER).find(f => f.mission !== "raid")).ships >= before + 3, "three new destroyers join the fleet");
 }
 
-// A crowded home garrison can release its surplus to an allied staging port.
+// A crowded home garrison distributes its surplus among allied supply districts.
 {
   const map = {
     nations: [["United States", "#777", "USA"], ["United Kingdom", "#c33", "ENG"], ["Germany", "#555", "GER"]],
     info: [0, 1, 2].map(i => ({ capital: i + 1 })),
   };
-  const states = ["USA", "ENG", "GER"].map((owner, i) =>
-    ({ owner, id: i + 1, name: owner, manpower: 10e6, mil: 12, civ: 5, vp: [[i + 1, 20]] }));
-  const adj = [[], [], [], []], coast = [false, true, true, true];
-  const centre = [null, [0, 100], [1000, 100], [1100, 100]];
-  const graph = { adj, sea: adj, coast, centre, size: 3, dist: (a, b) => Math.abs(centre[a][0] - centre[b][0]) * 5 };
-  const pgraph = { ...graph, provinces: true, state: [0, 1, 2, 3], provsOf: [[], [1], [2], [3]], main: [0, 1, 2, 3],
-    vp: [0, 20, 20, 20], coastRegions: [[], [1], [2], [2]], regions: [
+  const states = ["USA", "ENG", "GER", "ENG"].map((owner, i) =>
+    ({ owner, id: i + 1, name: owner + i, manpower: 10e6, mil: 12, civ: 5, vp: [[i + 1, 20]] }));
+  const adj = [[], [], [4], [], [2]], coast = [false, true, true, true, true];
+  const centre = [null, [0, 100], [1000, 100], [1100, 100], [1030, 100]];
+  const graph = { adj, sea: adj.map(() => []), coast, centre, size: 4, dist: (a, b) => Math.abs(centre[a][0] - centre[b][0]) * 5 };
+  const pgraph = { ...graph, provinces: true, state: [0, 1, 2, 3, 4], provsOf: [[], [1], [2], [3], [4]], main: [0, 1, 2, 3, 4],
+    vp: [0, 20, 20, 20, 20], coastRegions: [[], [1], [2], [2], [2]], regions: [
       { name: "Western Sea", centre: [0, 50], adj: [2] }, { name: "Eastern Sea", centre: [1000, 50], adj: [1] },
     ] };
   const start = { ...START, oob: { USA: [["infantry", 34]], ENG: [["infantry", 4]], GER: [["infantry", 4]] } };
   const game = createGame({ map, states, graph, pgraph, start, player: 0, aiPlayer: true, seed: 3 });
   game.doAction({ type: "faction_join", target: "ENG" }, { root: 0 });
   for (const root of [0, 1]) game.doAction({ type: "war", target: "GER", separate: true }, { root });
-  let staged = false;
-  game.onDay(() => { staged ||= game.army.divisions.some(d => d.owner === 0 && d.prov === 2 && !d.train); });
+  const staged = new Set();
+  game.onDay(() => {
+    for (const d of game.army.divisions.filter(d => d.owner === 0 && !d.train && (d.prov === 2 || d.prov === 4))) staged.add(d.prov);
+  });
   day(game, 75);
-  assert.ok(staged, "surplus divisions ship to the allied port");
+  assert.deepStrictEqual([...staged].sort(), [2, 4], "surplus divisions ship to more than one allied supply district");
   assert.ok(game.army.divisions.filter(d => d.owner === 0 && d.prov === 1 && !d.train).length >= 2,
     "the capital keeps a garrison");
+}
+
+{
+  const b = make(), n = b.navy;
+  const escort = n.invasionFleet(ENG);
+  n.requestLanding(ENG, 2);
+  assert.deepStrictEqual(escort.path, [2], "the expedition immediately moves the escort into its theatre");
+  escort.prog = 0.5;
+  n.requestLanding(ENG, 2);
+  assert.strictEqual(escort.prog, 0.5, "a repeated request preserves the escort's progress");
 }
 
 // ---- saves ----
