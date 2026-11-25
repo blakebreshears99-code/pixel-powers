@@ -606,18 +606,23 @@
         if (!side || w.attackers.has(id) || w.defenders.has(id)) continue;
         const foes = side === w.attackers ? w.defenders : w.attackers;
         if ([...foes].some(x => bound(id, x))) continue;
-        side.add(id);
+        joinWar(w, side, id);
       }
     }
     // a non-aggression pact (or a neutrality treaty) keeps a nation out of its friends' wars on that country
     const bound = (a, b) => { try { return !!(diplo && diplo.hasNap(a, b)); } catch (e) { return false; } };
+    function joinWar(war, side, id) {
+      if (side.has(id)) return;
+      side.add(id);
+      (war.joined ??= {})[id] = dayStamp(dateKey(clock.now()));
+    }
     function declareWar(aId, dId, action) {
       if (aId === dId || atWarWith(aId, dId) || !alive(nations[dId])) return null;
       if (action.support) {
         const supporter = tagged(action.support);
         if (!alive(supporter)) return null;
         const w = wars.find(w => w.attackers.has(supporter.id) && w.defenders.has(dId) || w.defenders.has(supporter.id) && w.attackers.has(dId));
-        if (w) (w.attackers.has(supporter.id) ? w.attackers : w.defenders).add(aId);
+        if (w) joinWar(w, w.attackers.has(supporter.id) ? w.attackers : w.defenders, aId);
         return w;
       }
       // the call to arms (HOI4): a war that is not separate brings in both sides' factions, except where a pact binds
@@ -1422,7 +1427,7 @@
           const back = ex.states.map(i => stateList[i - 1]).filter(s => s && side.has(army.ctrlOf(s.index)) && s.owner !== n.id && !side.has(s.owner) || (s && side.has(s.owner) && s.core === n.id));
           if (back.length) transferStates(back, n.id);
           const f = factionOf(ex.host); if (f) joinFaction(n.id, f);
-          for (const w of wars) { if (w.attackers.has(ex.host)) w.attackers.add(n.id); else if (w.defenders.has(ex.host)) w.defenders.add(n.id); }
+          for (const w of wars) { if (w.attackers.has(ex.host)) joinWar(w, w.attackers, n.id); else if (w.defenders.has(ex.host)) joinWar(w, w.defenders, n.id); }
           n.exile = undefined;
           announce({ type: "liberated", actor: n.id, target: ex.host, text: n.name + " is liberated: its government returns from exile" });
           continue;
@@ -1466,7 +1471,7 @@
     if (air) { army.bindAir(air); army.on("capitulate", nId => air.surrender(nId)); }
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
     // ---- diplomacy: opinions, treaties, war goals, proposals (diplomacy.js) ----
-    const diplo = Diplomacy ? Diplomacy.createDiplomacy({ nations, factions, wars, guarantees, claims, doAction, atWarWith, atWar, allies, factionOf, resources, army, clock,
+    const diplo = Diplomacy ? Diplomacy.createDiplomacy({ nations, factions, wars, guarantees, claims, doAction, joinWar, atWarWith, atWar, allies, factionOf, resources, army, clock,
       announce, transferStates, graph, states: stateList, seed, playerId: () => (aiPlayer ? -1 : game.player.id) }) : null;
     if (army && diplo) army.bindDiplomacy((owner, guest) => diplo.access(owner, guest), id => diplo.planTargets(id));
     // once a month a computer government may write to the player: an offer, or an ultimatum
@@ -1627,7 +1632,7 @@
           diplomacy: diplo ? diplo.toSave() : 0,
           diplo: {
             factions: factions.map(f => ({ ...f, members: [...f.members] })),
-            wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start })),
+            wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start, joined: w.joined ?? null })),
             guarantees: [...guarantees].map(([g, s]) => [g, [...s]]), claims: [...claims].map(([c, s]) => [c, [...s]]),
             overlords: nations.map(n => n.overlord ?? -1),
             pending: pendingEvents.map(p => ({ id: p.ev.id, ev: p.ev.id.startsWith("_") ? p.ev : 0, from: p.from })),

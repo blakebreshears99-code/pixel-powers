@@ -71,7 +71,7 @@
   const label = v => v >= 60 ? "Allied in spirit" : v >= 30 ? "Friendly" : v >= 10 ? "Cordial" : v > -10 ? "Neutral" : v > -30 ? "Cool" : v > -60 ? "Hostile" : "Bitter enemies";
 
   function createDiplomacy(ctx) {
-    const { nations, factions, wars, guarantees, claims, doAction, atWarWith, atWar, allies, factionOf, resources, army, clock, announce, transferStates, graph, states } = ctx;
+    const { nations, factions, wars, guarantees, claims, doAction, joinWar, atWarWith, atWar, allies, factionOf, resources, army, clock, announce, transferStates, graph, states } = ctx;
     const playerId = () => (ctx.playerId ? ctx.playerId() : -1); // the human's nation (-1 when the computer plays everyone)
     let roll = ((ctx.seed || 1) ^ 0x7ea7e5) >>> 0;
     const chance = () => { roll = (Math.imul(roll, 1664525) + 1013904223) >>> 0; return roll / 0x100000000; };
@@ -267,7 +267,10 @@
         case "access": access.add(key(to, from)); announce({ type: "access", actor: to, target: from, text: T.name + " grants military access to " + F.name }); break;
         case "call": {
           const X = extra.target;
-          for (const w of wars) { if (w.attackers.has(from) && w.defenders.has(X)) w.attackers.add(to); else if (w.defenders.has(from) && w.attackers.has(X)) w.defenders.add(to); }
+          for (const w of wars) {
+            if (w.attackers.has(from) && w.defenders.has(X)) joinWar(w, w.attackers, to);
+            else if (w.defenders.has(from) && w.attackers.has(X)) joinWar(w, w.defenders, to);
+          }
           announce({ type: "war", actor: to, target: X, text: T.name + " joins the war against " + nations[X].name });
           break;
         }

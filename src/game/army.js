@@ -1626,7 +1626,8 @@
         if (!w.start || !foe.size) continue;
         const since = Date.UTC(w.start.year, w.start.month - 1, w.start.day) / 86400000;
         for (const id of foe) {
-          if (Number.isFinite(since)) enemySince.set(id, Math.min(enemySince.get(id) ?? Infinity, since));
+          const joined = Math.max(w.joined?.[nId] ?? since, w.joined?.[id] ?? since);
+          if (Number.isFinite(joined)) enemySince.set(id, Math.min(enemySince.get(id) ?? Infinity, joined));
         }
       }
       for (let r = 1; r <= regions.length; r++) {
