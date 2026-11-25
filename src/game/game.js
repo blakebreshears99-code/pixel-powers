@@ -1194,7 +1194,9 @@
       }
       return targets.filter(foe => alive(nations[foe]) && !atWarWith(id, foe));
     }
-    const army = Army ? Army.createArmy({ landingPlan, upcomingWars, navalPower: id => NAVAL.has(nations[id].tag), recruitWorks: start.recruitWorks || 12, trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
+    const allyFronts = nations.map(n => new Map(Object.entries((start.nations?.[n.tag] || start.nations?.[n.name])?.ai?.supportFronts || {})
+      .flatMap(([tag, share]) => tagged(tag) && share > 0 ? [[tagged(tag).id, Math.min(1, share)]] : [])));
+    const army = Army ? Army.createArmy({ landingPlan, upcomingWars, allyFronts, navalPower: id => NAVAL.has(nations[id].tag), recruitWorks: start.recruitWorks || 12, trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
       capitalOf, fortLevel, canLeadLanding: id => !nations[id].exile && (isMajor(id) || factionOf(id)?.leader === id),
       canSupportLanding: id => computer(id) && !nations[id].exile, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: frenchArmistice, canSurrender }) : null;
     if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }

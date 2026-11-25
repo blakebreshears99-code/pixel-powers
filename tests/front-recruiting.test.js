@@ -65,6 +65,38 @@ test("the rear reserve routes a division into a gap on the front", () => {
   assert.equal(reserve.path.at(-1), 4);
 });
 
+test("a strategic ally's shared front draws troops and raises recruitment demand", () => {
+  const map = {
+    nations: [["Germany", "#555", "GER"], ["Romania", "#c77", "ROM"], ["Soviet Union", "#766", "SOV"]],
+    info: [{ capital: 1 }, { capital: 2 }, { capital: 7 }],
+  };
+  const states = ["GER", "ROM", "ROM", "ROM", "ROM", "ROM", "SOV"].map((owner, i) => ({
+    owner, id: i + 1, name: owner + i, manpower: 3e6, mil: 8, civ: 2,
+  }));
+  const adj = [[], [2], [1, 3, 4, 5, 6], [2, 7], [2, 7], [2, 7], [2, 7], [3, 4, 5, 6]];
+  const graph = {
+    adj, sea: adj.map(() => []), coast: adj.map(() => false), size: 7,
+    centre: adj.map((_, i) => [i, 0]), dist: (a, b) => Math.abs(a - b) * 40,
+  };
+  const run = support => {
+    const historical = { ...start, nations: { GER: { ai: { supportFronts: { ROM: support } } } },
+      oob: { GER: [["infantry", 12]] }, history: [] };
+    const g = createGame({ map, states, graph, start: historical, player: 0, aiPlayer: true });
+    g.doAction({ type: "war", target: "SOV", separate: true }, { root: 0 });
+    g.doAction({ type: "war", target: "SOV", support: "GER" }, { root: 1 });
+    g.army.tidyPeace();
+    g.army.aiWar(0);
+    return {
+      demand: g.army.recruitTarget(0, true),
+      deployed: g.army.divisions.filter(d => d.owner === 0 && d.path.at(-1) >= 3).length,
+    };
+  };
+  const unsupported = run(0), supported = run(0.25);
+  assert.equal(unsupported.deployed, 0);
+  assert.ok(supported.deployed >= 3, JSON.stringify({ supported, unsupported }));
+  assert.ok(supported.demand > unsupported.demand);
+});
+
 test("a draft uses affordable roles and falls back to infantry without tank stock", () => {
   const { g, army, declare } = makeFrontGame();
   declare();

@@ -161,7 +161,8 @@
       XSP: { ideology: "fascist", warSupport: 0.6, laws: { conscription: "extensive", economy: "war" } },
       XDE: { ideology: "communist" },
       GER: { name: "Germany", surrender: 0.70, popGrowth: 0.006, /* fought on until Berlin fell */ laws: { conscription: "limited", economy: "partial" },
-        ai: { prefer: ["doc_armour", "air_support", "concentrated_1"], rearm: 1936 } },
+        // Protect the allied flank and the Romanian oil fields if both countries are fighting there.
+        ai: { prefer: ["doc_armour", "air_support", "concentrated_1"], rearm: 1936, supportFronts: { ROM: 0.18 } } },
       SOV: { name: "Soviet Union", surrender: 0.9, popGrowth: 0.017, laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "sov_great_purge", name: "The Great Purge", modifiers: { milBuild: -0.8, stability: -0.05 }, until: 19400101, text: "Arrests empty the design bureaus and plant offices; new arms works stall." }],
         ai: { prefer: ["doc_mass", "air_superiority", "dispersed_1"], rearm: 1937 } },

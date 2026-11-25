@@ -1360,6 +1360,7 @@
       const beachhead = overseas >= 0 ? operation.target : 0;
       const reserve = alliedReserves.get(nId);
       const supported = new Set();
+      const alliedFronts = !only && ctx.allyFronts?.[nId];
       if (labels) for (const d of mine) if (labels[d.prov] >= 0 && labels[d.prov] !== labels[cap] &&
           G.adj[d.prov].some(p => enemies(nId, ctrl[p]))) supported.add(labels[d.prov]);
       if (beachhead) supported.add(overseas);
@@ -1397,8 +1398,10 @@
         if (!friendly(nId, i)) continue;
         const own = ctrl[i] === nId;
         // Stay on national fronts or the immediate part of an ally's line that we can support.
-        if (!own && !(overseas >= 0 && labels[i] === overseas) && !supported.has(labels?.[i]) && !nearby.has(i) && !G.adj[i].some(j => ctrl[j] === nId)) continue;
+        const ally = !own && alliedFronts?.has(ctrl[i]) && sameSide(nId, ctrl[i]) ? ctrl[i] : -1;
+        if (!own && ally < 0 && !(overseas >= 0 && labels[i] === overseas) && !supported.has(labels?.[i]) && !nearby.has(i) && !G.adj[i].some(j => ctrl[j] === nId)) continue;
         const foeNb = G.adj[i].filter(j => enemies(nId, ctrl[j]));
+        const priorityAlly = ally >= 0 && foeNb.some(j => enemies(ally, ctrl[j])) ? ally : -1;
         if (!foeNb.length) for (const j of G.sea[i]) if (enemies(nId, ctrl[j]) && canEnter(nId, i, j)) foeNb.push(j);
         for (const j of foeNb) if (!contact.has(ctrl[j])) contact.set(ctrl[j], today);
         const home = foeNb.some(homeland);
@@ -1417,7 +1420,7 @@
             0.4 * fortLevel(j, isSea(i, j)))));
           fronts.push({ i, foeNb, threat: (threat + 20) * (own ? 1 : 0.5) * (planned ? 2 : 1),
             opportunity: opportunity + Math.min(threat / 300, 1) + (home ? 2 : 0) + (planned ? 2 : 0) + line * 0.25,
-            capacity: 5 + Math.min(3, pressure), quota: 0, has: 0, planned, home, landing: beachhead && labels[i] === overseas });
+            capacity: 5 + Math.min(3, pressure), quota: 0, has: 0, planned, home, ally: priorityAlly, landing: beachhead && labels[i] === overseas });
         }
         else if ((own && (i === cap || (G.coast?.[i] && vpOf(i) >= 5) || G.adj[i].some(j => ctrl[j] >= 0 && !friendly(nId, j)))) || i === beachhead) {
           guards.push({ i, guard: true, quota: i === beachhead ? 3 : i === cap && mine.length >= 30 ? 2 : 1, has: 0,
@@ -1429,12 +1432,24 @@
       // A prepared offensive gets a concentration of troops, with a screen left on other fronts.
       fronts.sort((a, b) => (b.home - a.home) || (b.threat - a.threat));
       let left = mine.length - guards.reduce((n, f) => n + f.quota, 0);
+      const homeCrisis = enemies(nId, ctrl[cap]) || fronts.some(f => f.home && G.dist(cap, f.i) <= 350);
+      if (alliedFronts && !homeCrisis) for (const [ally, share] of alliedFronts) {
+        const alliedLine = fronts.filter(f => f.ally === ally);
+        let aid = Math.min(left, Math.floor(mine.length * share));
+        for (const f of alliedLine) {
+          if (aid <= 0) break;
+          const quota = Math.min(aid, Math.max(1, Math.floor(mine.length * share / alliedLine.length)));
+          f.quota = Math.min(quota, f.capacity);
+          left -= f.quota;
+          aid -= f.quota;
+        }
+      }
       const reserves = only ? [] : reservePosts(nId, fronts, reach, new Set(guards.map(g => g.i)),
         Math.max(0, Math.min(left - fronts.length, Math.round(mine.length * RESERVE_RATIO))));
       left -= reserves.reduce((n, post) => n + post.quota, 0);
-      const spearheads = fronts.filter(f => f.planned || f.landing ||
+      const spearheads = fronts.filter(f => !f.quota && (f.planned || f.landing ||
         (mine.length >= 35 && f.opportunity >= 1.5 &&
-          f.foeNb.some(j => fortLevel(j, false) <= 2 && today - contact.get(ctrl[j]) >= FRONT_EXPERIENCE_DAYS)))
+          f.foeNb.some(j => fortLevel(j, false) <= 2 && today - contact.get(ctrl[j]) >= FRONT_EXPERIENCE_DAYS))))
         .sort((a, b) => (b.landing - a.landing) || (b.planned - a.planned) || b.opportunity - a.opportunity);
       const veterans = spearheads.some(f => !f.planned && !f.landing);
       let commitment = Math.min(left, Math.floor(mine.length * (veterans ? 0.49 : 0.32)));
@@ -1531,7 +1546,6 @@
       if (navy && !only && !homeUnderAttack && mine.length >= 30 && (today + nId) % 21 <= 2)
         sendAlliedReserve(nId, mine, fAt, labels, cap);
       // Pool attackers from every adjacent sector and spend each division on the best opportunity first.
-      const homeCrisis = enemies(nId, ctrl[cap]) || fronts.some(f => f.home && G.dist(cap, f.i) <= 350);
       const coordination = !only && !homeCrisis ? coordinatedOffensives(nId, today) : new Map();
       const attacks = new Map();
       for (const f of fronts) {
@@ -1895,17 +1909,19 @@
       let ports = 0;
       if (!G) return { line: 0, guards: major ? 2 : 1, planned: false };
       const cap = capProv(nId);
-      const inspect = p => {
+      const inspect = (p, support = 0) => {
         if (seen.has(p)) return;
         seen.add(p);
-        if (G.coast?.[p] && vpOf(p) >= 5) ports++;
-        const border = G.adj[p].filter(q => ctrl[q] >= 0 && !friendOf(nId, ctrl[q]));
+        if (!support && G.coast?.[p] && vpOf(p) >= 5) ports++;
+        const border = G.adj[p].filter(q => ctrl[q] >= 0 && !friendOf(nId, ctrl[q]) &&
+          (!support || (enemies(nId, ctrl[q]) && enemies(ctrl[p], ctrl[q]))));
         if (!border.length) return;
         // Attribute a shared border province to the most urgent opponent.
         const urgency = q => enemies(nId, ctrl[q]) ? 2 : plans.has(ctrl[q]) ? 1 : 0;
         const foe = ctrl[border.reduce((a, b) => urgency(b) > urgency(a) ? b : a)];
-        const front = fronts.get(foe) || { tiles: 0, nearby: new Set(), value: 0 };
+        const front = fronts.get(foe) || { tiles: 0, demand: 0, nearby: new Set(), value: 0 };
         front.tiles++;
+        front.demand += support || 1;
         const s = states[stOf(p) - 1];
         front.value += vpOf(p) + (mainOf(s.index) === p ? s.civ + s.mil : 0) + (G.adj[p].includes(cap) ? 15 : 0);
         if (enemies(nId, foe) || plans.has(foe)) for (const q of border) {
@@ -1920,6 +1936,15 @@
       if (war) for (const d of divsOf(nId)) if (!d.train) {
         for (const p of [d.prov, ...G.adj[d.prov]]) if (friendly(nId, p) && !nations[ctrl[p]]?.exile) inspect(p);
       }
+      const alliedFronts = ctx.allyFronts?.[nId];
+      if (war && alliedFronts?.size) {
+        const reach = connected(nId);
+        for (const [ally, share] of alliedFronts) if (sameSide(nId, ally)) {
+          for (const s of nations[ally].states) for (const p of provsOf(s.index)) {
+            if (ctrl[p] === ally && reach.has(p)) inspect(p, share);
+          }
+        }
+      }
       let line = 0, planned = false;
       for (const [foe, front] of fronts) {
         const fighting = enemies(nId, foe), preparing = plans.has(foe);
@@ -1927,7 +1952,7 @@
         let strength = 0;
         for (const p of front.nearby) strength += power(divsAt(p).filter(d => d.owner === foe && !d.train));
         const threat = Math.min(0.9, strength / (320 * front.tiles) + front.value / (50 * front.tiles));
-        line += front.tiles * (fighting ? 1.4 + threat : preparing ? 1.1 + threat * 0.7 : 0.35);
+        line += front.demand * (fighting ? 1.4 + threat : preparing ? 1.1 + threat * 0.7 : 0.35);
       }
       return { line, guards: (major ? 2 : 1) + Math.min(ports, major ? 24 : 8), planned };
     }
