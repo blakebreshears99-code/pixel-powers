@@ -169,6 +169,7 @@
         spirits: [{ id: "sov_great_purge", name: "The Great Purge", modifiers: { milBuild: -0.8, stability: -0.05 }, until: 19400101, text: "Arrests empty the design bureaus and plant offices; new arms works stall." }],
         ai: { prefer: ["doc_mass", "air_superiority", "dispersed_1"], rearm: 1937 } },
       FIN: { name: "Finland", surrender: 0.90 },
+      ROM: { name: "Romania", surrender: 0.85 },
       // Preparations for an opposed crossing to the Italian homeland run on the coalition's war clock.
       ITA: { name: "Italy", surrender: 0.55, homeLandingPrep: 1030, popGrowth: 0.008, laws: { conscription: "limited", economy: "partial" },
         armistice: { id: "italy_armistice", threshold: 0.16, regionalLoss: 0.45, region: [8, 35, 19, 41.2], homeland: [6, 35, 19, 48], ideology: "nonaligned" },
