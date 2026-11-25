@@ -3215,6 +3215,115 @@ module.exports = {
       },
       "reward": {},
       "text": "From the ashes of world war, the sovereign Polish nation rises eternal and free."
-    }
-  ]
+    },
+    // Cold War branch (1946-1955)
+    {
+      id: "pol_sanacja_reconstruction", name: "Postwar Reconstruction", days: 70, x: 16, y: 11, branch: "economy", path: "sanacja",
+      icon: "f-factory", requiresAny: ["pol_state_survival","pol_resurgent_poland"], year: 1946,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The technocratic cabinet rebuilds the ruined cities and rail lines of central Poland, and the old sanacja machine of ministries slowly learns to plan for peacetime again.",
+    },
+    {
+      id: "pol_sanacja_security_pact", name: "Western Security Arrangements", days: 70, x: 16, y: 12, branch: "diplomacy", path: "sanacja",
+      icon: "f-flag", requires: ["pol_sanacja_reconstruction"], year: 1948,
+      modifiers: {"stability":0.01},
+      text: "Warsaw seeks guarantees from its western neighbors against the eastern bloc, and the gendarmerie's old networks are folded into a new security council.",
+    },
+    {
+      id: "pol_sanacja_constitution", name: "Constitutional Assembly", days: 70, x: 16, y: 13, branch: "political", path: "sanacja",
+      icon: "f-scales", requires: ["pol_sanacja_security_pact"], year: 1951,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The assembly at Warsaw drafts a new constitution for the free republic, and the technocrats settle the questions of the provinces, the cities and the countryside.",
+    },
+    {
+      id: "pol_sanacja_welfare", name: "Welfare System", days: 70, x: 16, y: 14, branch: "economy", path: "sanacja",
+      icon: "f-farm", requires: ["pol_sanacja_constitution"], year: 1954,
+      modifiers: {"popGrowth":0.005,"stability":0.01},
+      text: "The ministries set up pensions, health care and housing for the workers, and the country's long division between rich and poor slowly closes.",
+    },
+    {
+      id: "pol_front_morges_reform", name: "Democratic Consolidation", days: 70, x: 21, y: 11, branch: "political", path: "front_morges",
+      icon: "f-flag", requiresAny: ["pol_free_elections_mandate","pol_resurgent_poland"], year: 1946,
+      modifiers: {"stability":0.01},
+      text: "The left-center coalition passes a wave of reforms, and the provinces, which had feared another war of factions, settle into a calmer and more open government.",
+    },
+    {
+      id: "pol_front_morges_social_laws", name: "Social Legislation", days: 70, x: 21, y: 12, branch: "economy", path: "front_morges",
+      icon: "f-farm", requires: ["pol_front_morges_reform"], year: 1949,
+      modifiers: {"popGrowth":0.005,"stability":0.01},
+      text: "The parliament passes laws on workers' rights, education and land, and the countryside begins to feel the fruit of the republic's new, more generous government.",
+    },
+    {
+      id: "pol_front_morges_european_union", name: "European Cooperation", days: 70, x: 21, y: 13, branch: "diplomacy", path: "front_morges",
+      icon: "f-flag", requires: ["pol_front_morges_social_laws"], year: 1953,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "Warsaw takes the lead in a new European cooperation, and the customs, the railways and the ports of the republic are opened to the west in a wave of confidence.",
+    },
+    {
+      id: "pol_intermarium_economy", name: "Federal Economic Union", days: 70, x: 24, y: 11, branch: "economy", path: "intermarium",
+      icon: "f-factory", requiresAny: ["pol_intermarium_hegemony","pol_resurgent_poland"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The federal council sets a common currency and a common plan for the members, and the ports and the rail lines of the region begin to trade as one.",
+    },
+    {
+      id: "pol_intermarium_defense", name: "Regional Defense Force", days: 70, x: 24, y: 12, branch: "military", path: "intermarium",
+      icon: "f-soldier", requires: ["pol_intermarium_economy"], year: 1949,
+      modifiers: {"milOutput":0.01,"milBuild":0.01},
+      text: "The member states agree to a shared defense, and the border garrisons, which had been half-empty for so long, are refitted and given new orders.",
+    },
+    {
+      id: "pol_intermarium_council", name: "Common Council", days: 70, x: 24, y: 13, branch: "political", path: "intermarium",
+      icon: "f-scales", requires: ["pol_intermarium_defense"], year: 1953,
+      modifiers: {"stability":0.01},
+      text: "The council at Kaunas becomes the heart of the region, and the disputes between the member states are settled by the old habit of negotiation rather than by the army.",
+    },
+    {
+      id: "pol_national_camp_economy", name: "National Industrial Policy", days: 70, x: 26, y: 11, branch: "economy", path: "national_camp",
+      icon: "f-factory", requiresAny: ["pol_national_mobilization","pol_resurgent_poland"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The national camps set up their own factories and their own banks, and the industry of the republic, which had been in the hands of a few, is taken into the hands of many.",
+    },
+    {
+      id: "pol_national_camp_army", name: "Army Modernization", days: 70, x: 26, y: 12, branch: "army", path: "national_camp",
+      icon: "f-armor", requires: ["pol_national_camp_economy"], year: 1948,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "The army takes up the new weapons and the new tactics, and the officers, trained in the old ways, are taught the lessons of the modern war.",
+    },
+    {
+      id: "pol_national_camp_police", name: "National Guard", days: 70, x: 26, y: 13, branch: "army", path: "national_camp",
+      icon: "f-soldier", requires: ["pol_national_camp_army"], year: 1951,
+      modifiers: {"milBuild":0.01,"manpowerRate":0.01},
+      text: "The local militias are raised into a national guard, and the streets, which had been full of danger, are kept calm by the new order of the state.",
+    },
+    {
+      id: "pol_national_camp_constitution", name: "National Constitution", days: 70, x: 26, y: 14, branch: "political", path: "national_camp",
+      icon: "f-scales", requires: ["pol_national_camp_police"], year: 1954,
+      modifiers: {"stability":0.01},
+      text: "The national congress passes a constitution for the republic, and the old divisions between the regions are settled in a charter that promises order and prosperity.",
+    },
+    {
+      id: "pol_strike_congress_labor", name: "Labor Organization", days: 70, x: 28, y: 11, branch: "economy", path: "strike_congress",
+      icon: "f-farm", requiresAny: ["pol_socialist_commonwealth","pol_resurgent_poland"], year: 1946,
+      modifiers: {"popGrowth":0.005,"stability":0.01},
+      text: "The workers' congresses take up the organization of the factories, and the unions, which had been in the hands of the old bosses, are taken into the hands of the workers.",
+    },
+    {
+      id: "pol_strike_congress_unions", name: "Union Congress", days: 70, x: 28, y: 12, branch: "political", path: "strike_congress",
+      icon: "f-flag", requires: ["pol_strike_congress_labor"], year: 1949,
+      modifiers: {"stability":0.01},
+      text: "The union congress meets at Warsaw, and the agreements on wages, on the hours and on the conditions of work are signed by the representatives of the factories.",
+    },
+    {
+      id: "pol_strike_congress_planning", name: "Central Planning", days: 70, x: 28, y: 13, branch: "economy", path: "strike_congress",
+      icon: "f-factory", requires: ["pol_strike_congress_unions"], year: 1953,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The planning offices set a common plan for the factories, and the industry of the republic, which had been in the hands of many, is taken into the hands of the state.",
+    },
+    {
+      id: "pol_strike_congress_culture", name: "Cultural Policies", days: 70, x: 28, y: 14, branch: "political", path: "strike_congress",
+      icon: "f-flag", requires: ["pol_strike_congress_planning"], year: 1955,
+      modifiers: {"stability":0.01},
+      text: "The congress sets up schools, libraries and the arts, and the country, which had been divided by the war, finds a common language of work and of hope.",
+    },
+  ],
 };
