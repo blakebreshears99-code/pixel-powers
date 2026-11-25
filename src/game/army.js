@@ -1284,6 +1284,17 @@
       const land = route(d, origin, true);
       return land && [...land, to];
     }
+    function expeditionReserves(mine, posts) {
+      const held = new Map();
+      return mine.filter(d => {
+        if (d.path.length || battleOf(d)) return false;
+        const post = posts.get(d.prov);
+        const count = held.get(d.prov) || 0;
+        if (!post || count >= post.quota) return true;
+        held.set(d.prov, count + 1);
+        return false;
+      });
+    }
     function sendAlliedReserve(nId, mine, posts, labels, cap) {
       if (!labels) return;
       const home = labels[cap], date = clock.now();
@@ -1310,9 +1321,10 @@
         return labels[goal] >= 0 && labels[goal] !== home && G.dist(goal, base) <= 1700;
       }).length;
       let needed = Math.min(8, Math.ceil(mine.length * 0.4) - there);
-      for (const d of mine) {
+      const reserve = expeditionReserves(mine, posts);
+      for (const d of reserve) {
         if (needed <= 0) break;
-        if (labels[d.prov] !== home || d.path.length || posts.has(d.prov) || battleOf(d)) continue;
+        if (labels[d.prov] !== home) continue;
         const path = expeditionRoute(d, base, labels, ports);
         if (!path?.length) continue;
         d.path = path; d.prog = 0; needed--;
@@ -1322,9 +1334,9 @@
         const op = expeditions.get(id);
         if (!op || !friendly(nId, op.target) || G.dist(base, op.target) > 1300 || labels[op.target] === labels[base]) continue;
         let aid = Math.max(0, 10 - mine.filter(d => labels[d.path.at(-1) || d.prov] === labels[op.target]).length);
-        for (const d of mine) {
+        for (const d of reserve) {
           if (aid <= 0) break;
-          if (labels[d.prov] !== labels[base] || d.path.length || posts.has(d.prov) || battleOf(d)) continue;
+          if (labels[d.prov] !== labels[base] || d.path.length) continue;
           const path = expeditionRoute(d, op.target, labels, ports);
           if (!path?.length) continue;
           d.path = path; d.prog = 0; aid--;
@@ -1340,7 +1352,7 @@
         navy.requestLanding(nId, 0);
         op = null;
       }
-      const rear = mine.filter(d => !d.path.length && !battleOf(d) && !fAt.has(d.prov) && d.org >= stats(d).maxOrg * 0.8);
+      const rear = expeditionReserves(mine, fAt).filter(d => d.org >= stats(d).maxOrg * 0.8);
       if (!op) {
         if (rear.length < 8 || (today + nId) % 28 > 2) return;
         op = planLanding(nId, today, labels, mine);
