@@ -1367,7 +1367,7 @@
       if (sig !== warSig) { warSig = sig; army.tidyPeace(); }
       if (occ && dayNo0(date) % 7 === 0) occ.weekly();
       if (date.day === 1) exiles();
-      army.beginTick(); // wars are settled for the rest of this step: remember who fights whom
+      army.beginTick(date); // wars are settled for the rest of this step: remember who fights whom
       if (navy) { navy.day(); if (date.day === 1) navy.monthly(id => id === game.player.id && !aiPlayer); }
       if (air) { if (date.day === 1) air.monthly(id => id === game.player.id && !aiPlayer); air.day(); }
       navy?.beginLandPhase();
@@ -1375,6 +1375,7 @@
         if (n.states.length && computer(n.id) && date.day === 1 + (n.id % 28)) army.aiRecruit(n.id, MAJOR_TAGS.has(n.tag));
       }
       army.day();
+      army.beginPlanPhase();
       const dayNo = date.year * 372 + date.month * 31 + date.day;
       for (const n of nations) {
         if (n === game.player && !aiPlayer) { if ((dayNo + n.id) % 2 === 0) army.aiWar(n.id, 1.3, d => d.auto); continue; } // the player's generals: divisions handed to them

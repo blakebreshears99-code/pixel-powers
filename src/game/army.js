@@ -425,7 +425,9 @@
 
     // ---- who may stand where ----
     // at war? asked thousands of times a day: remembered for the length of one day's step (see beginTick)
-    let warMemo = null, industrialPressure = null;
+    let warMemo = null, warNations = null, industrialPressure = null;
+    let tickDate = null, dayNumber = 0, calendarDay = 0;
+    const activeBelligerents = () => new Set(wars.flatMap(w => [...w.attackers, ...w.defenders]));
     const enemies = (a, b) => {
       if (a < 0 || b < 0 || a === b) return false;
       if (!warMemo) return atWarWith(a, b);
@@ -599,7 +601,7 @@
       return c;
     }
     function connected(nId) {
-      const day = clock.now(), dn = day.year * 372 + day.month * 31 + day.day;
+      const day = tickDate || clock.now(), dn = tickDate ? dayNumber : day.year * 372 + day.month * 31 + day.day;
       const c = supplyCache.get(nId);
       if (fresh(c, dn, nId)) return c.set;
       const start = capProv(nId), bySea = new Map(), linked = new Set();
@@ -631,7 +633,18 @@
       return set;
     }
     // a state's roads and depots feed so many divisions; crowd more into it and all go hungry
+    let planningSupply = null;
     function supplyOf(d) {
+      if (!planningSupply) return effectiveSupply(d);
+      const key = d.owner * (P + 1) + d.prov;
+      let supply = planningSupply.get(key);
+      if (supply === undefined) {
+        supply = effectiveSupply(d);
+        planningSupply.set(key, supply);
+      }
+      return supply;
+    }
+    function effectiveSupply(d) {
       const st = stOf(d.prov), s = states[st - 1]; if (!s) return 1;
       let cap = (2 + (s.infra || 2) * 1.5 + Math.min(9, provsOf(st).length - 1)) * (s.owner === d.owner ? 1 : 0.7);
       const op = expeditions.get(d.owner);
@@ -683,7 +696,7 @@
     // at war and no friendly road home to the capital: no supply, no replacements
     const vpOf = p => (G && G.vp ? G.vp[p] || 0 : 0);
     const cutOff = d => !!G && atWarAny(d.owner) && !connected(d.owner).has(d.prov);
-    const atWarAny = nId => wars.some(w => w.attackers.has(nId) || w.defenders.has(nId));
+    const atWarAny = nId => warNations ? warNations.has(nId) : wars.some(w => w.attackers.has(nId) || w.defenders.has(nId));
 
     // ---- battles ----
     let battleIdx = null;
@@ -942,6 +955,8 @@
       reconcileEnclaves(nId, foes, (a, b) => sidesAgainst(a, nId).some(side => side.has(b)));
       ctx.removeFromWars(nId);
       warMemo?.clear();
+      industrialPressure?.clear();
+      if (warNations) warNations = activeBelligerents();
       friendMemo.clear();
       if (armistice) armistice();
       announce({ type: "capitulate", actor: leader, target: nId, text: n.name + " capitulates to " + nationName(leader) + (plan && plan.conference ? " - the victors meet to settle the peace" : "") });
@@ -1066,6 +1081,7 @@
       return 1 + coordination * (1 + coalitionPressure(owner, ctrl[target]));
     };
     const campaignDay = () => {
+      if (tickDate) return calendarDay;
       const d = clock.now();
       return Date.UTC(d.year, d.month - 1, d.day) / 86400000;
     };
@@ -1123,7 +1139,10 @@
       if (!G || !atWarAny(nId)) {
         frontContact.delete(nId);
         alliedReserves.delete(nId);
-        if (expeditions.delete(nId)) navy?.requestLanding(nId, 0);
+        if (expeditions.delete(nId)) {
+          navy?.requestLanding(nId, 0);
+          planningSupply?.clear();
+        }
         return;
       }
       const mine = divsOf(nId).filter(d => !d.train && !d.retreat && (!only || only(d)));
@@ -1525,6 +1544,7 @@
           failedLandings.set(nId, history);
         }
         expeditions.delete(nId);
+        planningSupply?.clear();
         navy.requestLanding(nId, 0);
         op = null;
       }
@@ -1534,6 +1554,7 @@
         op = planLanding(nId, today, labels, mine, rear);
         if (!op) return;
         expeditions.set(nId, op);
+        planningSupply?.clear();
         navy.requestLanding(nId, op.region);
       }
       const beachhead = friendly(nId, op.target);
@@ -1596,6 +1617,7 @@
         d.path = [split && i >= Math.ceil(force.length * 0.65) ? second : op.target]; d.prog = 0;
       }
       op.landed = today;
+      planningSupply?.clear();
       const main = split ? Math.ceil(force.length * 0.65) : force.length;
       fire("battle", { type: "landing", owner: nId, prov: op.target, state: stOf(op.target), divisions: main });
       if (split && force.length > main) fire("battle", { type: "landing", owner: nId, prov: second, state: stOf(second), divisions: force.length - main });
@@ -1696,8 +1718,16 @@
       bindAir(a) { air = a; },
       bindWeather(w) { weather = w; },
       bindOccupation(o) { occupation = o; },
-      beginTick() { warMemo = new Map(); industrialPressure = new Map(); },
-      endTick() { warMemo = null; industrialPressure = null; },
+      beginTick(date = clock.now()) {
+        tickDate = date;
+        dayNumber = date.year * 372 + date.month * 31 + date.day;
+        calendarDay = Date.UTC(date.year, date.month - 1, date.day) / 86400000;
+        warMemo = new Map();
+        warNations = activeBelligerents();
+        industrialPressure = new Map();
+      },
+      beginPlanPhase() { planningSupply = new Map(); },
+      endTick() { warMemo = warNations = industrialPressure = tickDate = planningSupply = null; },
       logistics,
       toSave, load, dropCaches, kills: (by, of) => dealt.get(by * 4096 + of) || 0,
       setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = entireState[s] = o; supplyCache.clear(); ctrlVer++; },
