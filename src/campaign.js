@@ -1235,10 +1235,15 @@
     const A = game.army, me = game.player.id;
     for (const id of [...selected]) if (!A.byId(id)) selected.delete(id); // lost in battle
     // zoomed out: one counter per nation per STATE (the divisions added up); zoomed in: per province
-    const detail = (map.getZoom ? map.getZoom() : 2) >= 4 || !(A.graph && A.graph.provinces);
+    const zoomNow = map.getZoom ? map.getZoom() : 2;
+    const detail = zoomNow >= 4 || !(A.graph && A.graph.provinces);
+    // zoomed right out (the whole world): only the armies that matter to us - ours, our allies', our enemies' -
+    // the rest of the world's garrisons appear as you zoom in
+    const involved = o => o === me || game.allies(me).has(o) || A.enemies(me, o);
     const byState = new Map(); // place -> owner -> divisions
     for (const d of A.divisions) {
       if (d.train) continue; // in the depots: shown on the Army screen, not the map
+      if (zoomNow < 2 && !involved(d.owner)) continue;
       const k = detail ? "p" + d.prov : "s" + A.stateOf(d.prov);
       if (!byState.has(k)) byState.set(k, new Map());
       const m = byState.get(k); if (!m.has(d.owner)) m.set(d.owner, []); m.get(d.owner).push(d);
@@ -2039,7 +2044,7 @@
 
   // zoomed in, counters split by province; zoomed out, merged by state
   let zoomBand = null;
-  if (map.onZoom) map.onZoom(z => { const band = z >= 4; if (band !== zoomBand) { zoomBand = band; if (game && app.current === "campaign") paintUnits(); } });
+  if (map.onZoom) map.onZoom(z => { const band = z >= 4 ? 2 : z >= 2 ? 1 : 0; if (band !== zoomBand) { zoomBand = band; if (game && app.current === "campaign") paintUnits(); } });
   // ---------- map: tap a state, drag to pan ----------
   let drag = null;
   // mouse wheel / trackpad: zoom one step per notch, towards the cursor
