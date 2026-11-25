@@ -28,7 +28,9 @@ for (const seed of seeds) {
       if (g.army.graph.dist(cities[t], g.army.mainOf(s.index)) <= 700) land.add(s.index);
     home.set(t, land);
   }
-  const caps = [], operations = new Map(), landings = [], changes = [], majorLandings = new Map();
+  const eng = g.nations.find(n => n.tag === "ENG")?.id, usa = g.nations.find(n => n.tag === "USA")?.id;
+  const westernAlly = id => id === eng || id === usa || (eng !== undefined && g.allies(eng).has(id));
+  const caps = [], operations = new Map(), landings = [], changes = [], majorLandings = new Map(), alliedLandings = new Map();
   g.onDiplomacy(e => { if (e.type === "capitulate") caps.push(date(g.clock.now()) + " " + tag(e.actor) + "->" + tag(e.target)); });
   g.army.on("battle", e => {
     if (e.type !== "landing") return;
@@ -44,9 +46,10 @@ for (const seed of seeds) {
     if (elapsed <= 120 && (next === op.owner || g.army.divisions.some(d => d.owner === op.owner && d.prov === p))) {
       landings.push(when + " " + op.text + " [order " + op.date + ", took from " + tag(prev) + "]");
       const country = original[g.army.stateOf(p) - 1];
-      if (MAJOR.has(tag(op.owner)) && home.get(country)?.has(g.army.stateOf(p)) &&
-          !majorLandings.has(country) && country !== tag(op.owner))
-        majorLandings.set(country, when + " " + op.text);
+      if (home.get(country)?.has(g.army.stateOf(p)) && country !== tag(op.owner)) {
+        if (MAJOR.has(tag(op.owner)) && !majorLandings.has(country)) majorLandings.set(country, when + " " + op.text);
+        if (westernAlly(op.owner) && !alliedLandings.has(country)) alliedLandings.set(country, when + " " + op.text);
+      }
       operations.delete(p);
     }
     if (capitalNames.has(p)) changes.push(when + " " + capitalNames.get(p) + " " + tag(prev) + "->" + tag(next));
@@ -78,6 +81,7 @@ for (const seed of seeds) {
   console.log("=== seed " + seed + " (" + ((performance.now() - start) / 1000).toFixed(2) + " s)\n  " + snaps.join("\n  ") +
     "\n  capitulations (victor -> defeated): " + caps.join(", ") + "\n  capital changes: " + changes.join(", ") + "\n  landings: " + landings.join(", ") +
     "\n  unconfirmed landing orders: " + [...operations.values()].map(op => op.date + " " + op.text).join(", ") +
-    "\n  First major landings: " + landingsByMajor + "\n  US Europe peak (weekly): " + peakUS + (peakUSDay ? " on " + peakUSDay : "") + ", first battle: " + (usCombat || "none") +
+    "\n  First major landings: " + landingsByMajor + "\n  First Western Allied landings: " +
+    ["FRA", "ITA"].map(t => t + " " + (alliedLandings.get(t) || "none")).join(", ") + "\n  US Europe peak (weekly): " + peakUS + (peakUSDay ? " on " + peakUSDay : "") + ", first battle: " + (usCombat || "none") +
     "\n  Europe at end: " + eu.join(" "));
 }

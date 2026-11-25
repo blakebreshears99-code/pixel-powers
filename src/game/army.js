@@ -74,6 +74,8 @@
     entries.map(([key]) => [key, role])).concat([["motorised", "motorized"], ["air_defense", "garrison"]]));
   const COMBAT_WIDTH = 80;       // frontage of one battle, per side
   const RESERVE_RATIO = 0.15;
+  const RELIEF_ORG = 0.30, RELIEF_EQUIPMENT = 0.50, READY_ORG = 0.85;
+  const LANDING_ASSEMBLY_DAYS = 65, COORDINATION_LEAD_DAYS = 45, OFFENSIVE_DAYS = 21;
   const TRAIN_DAYS = 60;         // a new division trains this long
   const REINFORCE = 0.12;        // share of a division's needs it can refill a day
   const UPGRADE = 0.06;          // share of a full division's equipment swapped for newer models a day
@@ -607,7 +609,7 @@
       if (d.retreat) return { ok: false, why: "Retreating" };
       const p = route(d, to);
       if (p === null) return { ok: false, why: G && G.coast[to] && enemies(d.owner, ctrl[to]) && navy ? "No way there - to land on that coast your fleet must hold the sea off it (1.5 to 1)" : "No way there - you can only enter your own, allied or enemy land" };
-      d.path = p; d.prog = 0; d.attack = 0;
+      d.path = p; d.prog = 0; d.attack = 0; d.rest = false;
       return { ok: true, days: Math.round(p.reduce((a, j, k) => a + travelDays(d, k ? p[k - 1] : d.prov, j), 0)) };
     }
     const enemyDivsIn = (nId, i) => divsAt(i).filter(x => !x.train && enemies(nId, x.owner));
@@ -1089,6 +1091,7 @@
           continue;
         }
         if (d.retreat) { d.retreat--; continue; }
+        if (d.rest && d.path.some(p => !friendly(d.owner, p))) { d.path = []; d.prog = 0; }
         if (!d.path.length || battleOf(d)) continue;
         // a day's march may cover more than one small province (what is left of the day carries on)
         let time = 1;
@@ -1128,6 +1131,7 @@
         const rate = maxOrg * 0.07 * (d.path.length ? 0.4 : 1) * (sup < 0.5 ? sup : 1);
         d.org = Math.min(maxOrg, d.org + rate);
         if (sup < 0.3) d.org = Math.max(0, d.org - maxOrg * 0.02);
+        if (d.rest && !d.path.length && d.org >= maxOrg * READY_ORG && fillOf(d) >= 0.8) d.rest = false;
       }
       const frostByZone = new Map();
       for (const d of divisions) {
@@ -1220,7 +1224,7 @@
         posts.push({ p, has: 0 });
       if (!posts.length) return;
       const byProv = new Map(posts.map(f => [f.p, f]));
-      const units = divsOf(nId).filter(d => !d.train && !d.retreat && !battleOf(d));
+      const units = divsOf(nId).filter(d => !d.train && !d.retreat && !d.rest && !battleOf(d));
       const quota = Math.max(1, Math.ceil(units.length * 0.78 / posts.length));
       for (const d of units) {
         const f = byProv.get(d.path.at(-1) || d.prov);
@@ -1262,6 +1266,56 @@
         count -= quota;
       }
       return [...posts.values()];
+    }
+    // Relief observes actual arrivals. A marching replacement never counts as cover.
+    function rotateFront(nId, mine, fronts, posts, reach, cap) {
+      const held = new Set(), line = new Set(fronts.map(f => f.i));
+      const ready = d => !d.train && !d.retreat && !d.rest && d.org >= stats(d).maxOrg * READY_ORG && fillOf(d) >= 0.85;
+      const incoming = new Set(mine.filter(d => d.path.length && ready(d)).map(d => d.path.at(-1)));
+      for (const f of fronts) {
+        const tired = divsAt(f.i).filter(d => d.owner === nId && !d.train && !d.retreat && !d.rest && !d.path.length &&
+          !battleOf(d) && (d.org < stats(d).maxOrg * RELIEF_ORG || fillOf(d) < RELIEF_EQUIPMENT));
+        if (!tired.length) continue;
+        const depots = G.adj[f.i].filter(p => ctrl[p] === nId && reach.has(p) && !line.has(p) &&
+          !G.adj[p].some(q => enemies(nId, ctrl[q]))).sort((a, b) => Number(!!posts.get(b)?.reserve) - Number(!!posts.get(a)?.reserve) ||
+            Number(!!G.rail?.[b]) - Number(!!G.rail?.[a]) || vpOf(b) - vpOf(a));
+        if (!depots.length) continue;
+        const substitute = divsAt(f.i).find(d => !d.path.length && friendOf(nId, d.owner) && ready(d));
+        for (const d of tired) held.add(d);
+        if (substitute) {
+          held.add(substitute);
+          for (const d of tired) {
+            d.path = [depots[0]]; d.prog = 0; d.rest = true;
+          }
+          continue;
+        }
+        if (incoming.has(f.i)) continue;
+        const candidates = mine.filter(d => d.prov !== cap && !line.has(d.prov) && reach.has(d.prov) &&
+          !d.path.length && !held.has(d) && !battleOf(d) && ready(d))
+          .sort((a, b) => G.dist(a.prov, f.i) - G.dist(b.prov, f.i));
+        for (const d of candidates) {
+          const path = route(d, f.i, true);
+          if (!path?.length || path.length > 3) continue;
+          d.path = path; d.prog = 0;
+          held.add(d);
+          break;
+        }
+      }
+      return held;
+    }
+    function coordinatedOffensives(nId, today = campaignDay()) {
+      const phases = new Map();
+      for (const [leader, op] of expeditions) {
+        if (leader === nId || !nations[leader]?.states.length || enemies(nId, leader)) continue;
+        const foe = op.foe ?? ctrl[op.target];
+        if (foe < 0 || !enemies(nId, foe) || !enemies(leader, foe)) continue;
+        let phase = null;
+        if (op.landed && today >= op.landed && today - op.landed < OFFENSIVE_DAYS) phase = "attack";
+        if (!op.landed && today >= op.started + COORDINATION_LEAD_DAYS && today < op.started + LANDING_ASSEMBLY_DAYS)
+          phase = "prepare";
+        if (phase && (phases.get(foe) !== "attack")) phases.set(foe, phase);
+      }
+      return phases;
     }
     function aiWar(nId, boldness = 1.3, only = null) {
       if (!G || !atWarAny(nId)) {
@@ -1385,8 +1439,15 @@
       }
       const posts = [...guards, ...fronts.filter(f => f.quota), ...reserves];
       const fAt = new Map(posts.map(f => [f.i, f]));
+      const relief = only ? new Set() : rotateFront(nId, mine, fronts, fAt, reach, cap);
       const free = [];
       for (const d of mine) {
+        if (d.rest) continue;
+        if (relief.has(d)) {
+          const goal = d.path.at(-1) || d.prov, post = fAt.get(goal);
+          if (post) post.has++;
+          continue;
+        }
         if (battleOf(d)) { const f = fAt.get(d.prov); if (f) f.has++; continue; }
         if (operation && d.path.length && (d.path.at(-1) === operation.target || d.path.at(-1) === operation.base)) continue;
         if (alliedAssembly.some(op => op.base === (d.path.at(-1) || d.prov))) continue;
@@ -1453,11 +1514,13 @@
       if (navy && !only && !homeUnderAttack && mine.length >= 30 && (today + nId) % 21 <= 2)
         sendAlliedReserve(nId, mine, fAt, labels, cap);
       // Pool attackers from every adjacent sector and spend each division on the best opportunity first.
+      const homeCrisis = enemies(nId, ctrl[cap]) || fronts.some(f => f.home && G.dist(cap, f.i) <= 350);
+      const coordination = !only && !homeCrisis ? coordinatedOffensives(nId, today) : new Map();
       const attacks = new Map();
       for (const f of fronts) {
         if (!reach.has(f.i)) continue;
         const standing = divsAt(f.i).filter(d => !d.train && !d.retreat && !enemies(nId, d.owner));
-        const here = standing.filter(d => d.owner === nId && (!only || only(d)) && !d.path.length && !battleOf(d) && d.org >= stats(d).maxOrg * 0.8);
+        const here = standing.filter(d => d.owner === nId && (!only || only(d)) && !d.path.length && !d.rest && !relief.has(d) && !battleOf(d) && d.org >= stats(d).maxOrg * 0.8);
         here.sort((a, b) => stats(b).speed - stats(a).speed || b.org - a.org);
         for (const j of f.foeNb) {
           if (!f.landing && today - contact.get(ctrl[j]) < FRONT_PREP_DAYS) continue;
@@ -1493,7 +1556,9 @@
           return estimate(frontline(force, attackWidth(force), true), defenders, j);
         };
         const veteran = today - contact.get(ctrl[j]) >= FRONT_EXPERIENCE_DAYS;
-        const needed = boldness * (a.planned ? 0.75 : veteran && support >= 2 ? 0.72 : ownerOfProv(j) === nId ? 0.85 : 1);
+        const phase = coordination.get(ctrl[j]);
+        const pace = phase === "attack" ? 1 / 1.35 : phase === "prepare" && def.length ? 1.22 : 1;
+        const needed = boldness * pace * (a.planned ? 0.75 : veteran && support >= 2 ? 0.72 : ownerOfProv(j) === nId ? 0.85 : 1);
         const advantage = ratio(units);
         if (advantage >= needed) options.push({ ...a, ratio, needed, minimum, origins, defenders, support,
           score: Math.min(4, advantage) + (veteran ? strategicValue(j, ctrl[j]) : Math.min(2, vpOf(j) / 12)) + Math.min(1, support / 4) + (closesPocket ? 1.5 : 0) - fort * 0.15 });
@@ -1625,7 +1690,7 @@
     function expeditionReserves(mine, posts) {
       const held = new Map();
       return mine.filter(d => {
-        if (d.path.length || battleOf(d)) return false;
+        if (d.path.length || d.rest || battleOf(d)) return false;
         const post = posts.get(d.prov);
         const count = held.get(d.prov) || 0;
         if (!post || count >= post.quota) return true;
@@ -1702,6 +1767,7 @@
         if (rear.length < LANDING_FORCE || (today + nId) % 28 > 2) return;
         op = planLanding(nId, today, labels, mine, rear);
         if (!op) return;
+        op.foe = ctrl[op.target];
         expeditions.set(nId, op);
         planningSupply?.clear();
         navy.requestLanding(nId, op.region);
@@ -1722,7 +1788,7 @@
         let help = limit - local.filter(assigned).length;
         for (const d of local) {
           if (help <= 0) break;
-          if (d.path.length || battleOf(d) || G.dist(d.prov, op.base) > 450 ||
+          if (d.path.length || d.rest || battleOf(d) || G.dist(d.prov, op.base) > 450 ||
               G.adj[d.prov].some(p => enemies(id, ctrl[p]))) continue;
           const path = route(d, op.base, true);
           if (!path?.length) continue;
@@ -1739,9 +1805,9 @@
         if (!path?.length) continue;
         d.path = path; d.prog = 0; needed--;
       }
-      if (beachhead || op.landed || today - op.started < 65 || !navy.canSupportLanding(nId, op.region) ||
+      if (beachhead || op.landed || today - op.started < LANDING_ASSEMBLY_DAYS || !navy.canSupportLanding(nId, op.region) ||
           !navy.canLand(nId, op.base, op.target) || walkableTheater(nId, op.target, []).has(op.base)) return;
-      const wave = [...mine, ...support].filter(d => d.prov === op.base && !d.path.length && !battleOf(d) &&
+      const wave = [...mine, ...support].filter(d => d.prov === op.base && !d.path.length && !d.rest && !battleOf(d) &&
         d.org >= TPL[d.tpl].maxOrg * 0.8 && (d.owner === nId || navy.canLand(d.owner, op.base, op.target)));
       wave.sort((a, b) => Number(ROLE_OF.get(b.tpl) === "special") - Number(ROLE_OF.get(a.tpl) === "special"));
       if (wave.length < Math.max(LANDING_FORCE, Math.ceil(waveSize * 0.75))) return;
@@ -1766,6 +1832,7 @@
       for (const [i, d] of force.entries()) {
         d.path = [split && i >= Math.ceil(force.length * 0.65) ? second : op.target]; d.prog = 0;
       }
+      op.foe = ctrl[op.target];
       op.landed = today;
       planningSupply?.clear();
       const main = split ? Math.ceil(force.length * 0.65) : force.length;
@@ -1948,7 +2015,7 @@
         // exact values, the dice and the battles under way, so a loaded game plays on exactly as it would have
         next: nextId, rng: rng.state(), ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost],
         divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, d.men, d.org, d.train, d.retreat || 0, d.path, d.prog, d.name,
-          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0]),
+          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0]),
         battles: [...battles].map(([i, b]) => [i, b]), expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
@@ -1968,13 +2035,14 @@
       for (const st of states) recount(st.index);
       supplyCache.clear(); ctrlVer++;
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
-      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo] of s.divs || []) {
+      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest] of s.divs || []) {
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
         if (!(prov >= 1 && prov <= P)) continue; // a position this map doesn't have
         const d = { id, owner, tpl, prov, men, org, train, retreat, path: same ? path || [] : [], prog: same ? prog || 0 : 0, attack: same ? attack || 0 : 0, name, auto: !!auto,
           eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 };
         if (deployTo) d.deployTo = deployTo;
+        if (rest) d.rest = true;
         divisions.push(d); idIndex.set(id, d);
       }
       // older saves carry no dice (0) and no battles: those start afresh, as they always did
@@ -1991,7 +2059,7 @@
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
-      aiWar, aiRecruit, recruitTarget, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
+      aiWar, aiRecruit, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
       on(type, fn) { hooks[type].push(fn); },

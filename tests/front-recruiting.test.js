@@ -94,3 +94,53 @@ test("a rear armoured division upgrades to a researched mobile template using de
   assert.equal(g.player.stockpile.medium_tank_1, 0);
   assert.ok(g.player.stockpile.light_tank_0 >= 180);
 });
+
+test("front relief waits for the replacement to arrive and persists the rest order", () => {
+  const { army, declare } = makeFrontGame({ wide: false, divisions: 3 });
+  declare();
+  const [tired, fresh, guard] = army.divisions.filter(d => d.owner === 0);
+  army.place(tired, 2); army.place(fresh, 5); army.place(guard, 1);
+  tired.org = 10;
+
+  army.aiWar(0);
+  assert.deepEqual(fresh.path, [2]);
+  assert.deepEqual(tired.path, [], "the tired unit still holds");
+  army.aiWar(0);
+  assert.deepEqual(tired.path, [], "a relief order gives no cover while the replacement is in transit");
+
+  army.place(fresh, 2); fresh.path = [];
+  army.aiWar(0);
+  assert.deepEqual(tired.path, [5]);
+  assert.equal(tired.rest, true);
+  assert.deepEqual(fresh.path, []);
+  army.load(army.toSave());
+  assert.ok(army.byId(tired.id).rest);
+  army.aiWar(0);
+  assert.deepEqual(army.byId(tired.id).path, [5]);
+});
+
+test("a landing coordinates only co-belligerents against its live target", () => {
+  const map = { nations: [["Germany", "#555", "GER"], ["United Kingdom", "#c77", "ENG"], ["Soviet Union", "#366", "SOV"], ["Italy", "#444", "ITA"]] };
+  const states = map.nations.map(([name, , owner], i) => ({ id: i + 1, name, owner, civ: 1, mil: 1, manpower: 2e6 }));
+  const date = { year: 1944, month: 6, day: 1, hour: 0 };
+  const g = createGame({ map, states, start: { ...start, date, history: [], oob: {} }, player: 0 });
+  const { army } = g, [ger, eng, sov, ita] = [0, 1, 2, 3];
+  g.doAction({ type: "war", target: "GER", separate: true }, { root: eng });
+  g.doAction({ type: "war", target: "GER", separate: true }, { root: sov });
+  assert.ok(!g.allies(eng).has(sov), "the land offensive comes from a separate co-belligerent");
+  const day = Date.UTC(date.year, date.month - 1, date.day) / 86400000;
+  const save = army.toSave();
+  function setOperation(op) {
+    army.load({ ...save, expeditions: [[eng, { foe: ger, target: 1, ...op }]] });
+  }
+  setOperation({ started: day - 44 });
+  assert.equal(army.coordinatedOffensives(sov).size, 0);
+  setOperation({ started: day - 45 });
+  assert.equal(army.coordinatedOffensives(sov).get(ger), "prepare");
+  assert.equal(army.coordinatedOffensives(ita).size, 0);
+  setOperation({ started: day - 70 });
+  assert.equal(army.coordinatedOffensives(sov).size, 0, "a delayed landing does not trigger the offensive");
+  setOperation({ started: day - 70, landed: day - 5 });
+  assert.equal(army.coordinatedOffensives(sov).get(ger), "attack");
+  assert.equal(army.coordinatedOffensives(sov, day + 16).size, 0);
+});
