@@ -72,7 +72,7 @@
       men += B.men * c; hp += B.hp * c; width += B.width * c;
       if (B.org) { orgSum += B.org * c; orgN += c; }
     }
-    return { key, ...t, need, men, hp, width, maxOrg: orgN ? orgSum / orgN : 20 };
+    return { key, ...t, need, equipment: Object.entries(need), men, hp, width, maxOrg: orgN ? orgSum / orgN : 20 };
   }
   const TPL = Object.fromEntries(Object.keys(TEMPLATES).map(k => [k, templateInfo(k)]));
 
@@ -405,16 +405,26 @@
         const T = TPL[d.tpl];
         let changed = false;
         if (d.men < T.men && free > 0) { const add = Math.min(T.men - d.men, T.men * REINFORCE * days, free); d.men += add; free -= add; changed = true; }
-        for (const [f, need] of Object.entries(T.need)) {
+        for (const [f, need] of T.equipment) {
           const held = d.eq[f] || (d.eq[f] = {});
-          const have = Object.values(held).reduce((a, b) => a + b, 0);
+          const availableRank = bestInStock.get(f) ?? -1;
+          let have = 0, oldest = null, oldestRank = availableRank;
+          for (const id of Object.keys(held)) {
+            const amount = held[id];
+            have += amount;
+            if (amount < 0.5 || availableRank < 0) continue;
+            const modelRank = rank(id);
+            if (modelRank < oldestRank) {
+              oldest = id;
+              oldestRank = modelRank;
+            }
+          }
           if (have < need - 0.01) {
             for (const [id, n] of takeFromStock(nId, f, Math.min(need - have, need * REINFORCE * days))) { held[id] = (held[id] || 0) + n; changed = true; }
           } else {
             // full: swap the oldest models held for newer ones in the stockpile
-            const oldest = Object.keys(held).filter(id => held[id] >= 0.5).sort((a, b) => rank(a) - rank(b))[0];
-            if (!oldest || (bestInStock.get(f) ?? -1) <= rank(oldest)) continue;
-            const got = takeFromStock(nId, f, Math.min(held[oldest], need * UPGRADE * days), rank(oldest));
+            if (!oldest) continue;
+            const got = takeFromStock(nId, f, Math.min(held[oldest], need * UPGRADE * days), oldestRank);
             for (const [id, n] of got) { held[id] = (held[id] || 0) + n; held[oldest] -= n; giveToStock(nId, oldest, n); changed = true; }
             if (held[oldest] < 0.5) { giveToStock(nId, oldest, held[oldest]); delete held[oldest]; }
           }
@@ -955,7 +965,6 @@
       reconcileEnclaves(nId, foes, (a, b) => sidesAgainst(a, nId).some(side => side.has(b)));
       ctx.removeFromWars(nId);
       warMemo?.clear();
-      industrialPressure?.clear();
       if (warNations) warNations = activeBelligerents();
       friendMemo.clear();
       if (armistice) armistice();
@@ -1030,11 +1039,21 @@
         d.org = Math.min(maxOrg, d.org + rate);
         if (sup < 0.3) d.org = Math.max(0, d.org - maxOrg * 0.02);
       }
+      const frostByZone = new Map();
       for (const d of divisions) {
         if (d.train) continue;
         const st = stOf(d.prov), contested = d.attack ? stOf(d.attack) : st;
         const stronghold = states[contested - 1]?.stronghold && enemies(d.owner, sctrl[contested]);
-        const attrition = (weather ? weather.cold(d.prov) : 0) + (stronghold ? 0.0015 : 0);
+        let frost = 0;
+        if (weather) {
+          const zone = G?.zoneOf ? G.zoneOf[d.prov] : d.prov;
+          frost = frostByZone.get(zone);
+          if (frost === undefined) {
+            frost = weather.cold(d.prov);
+            frostByZone.set(zone, frost);
+          }
+        }
+        const attrition = frost + (stronghold ? 0.0015 : 0);
         if (!attrition) continue;
         const loss = d.men * attrition;
         d.men -= loss; lost[d.owner] += loss; touch(d);
