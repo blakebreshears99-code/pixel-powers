@@ -136,6 +136,30 @@ assert.ok(one.n.control(1, ENG) > 0.9, "Britain controls the North Sea");
   assert.strictEqual(escort.prog, 0.5, "a repeated request preserves the escort's progress");
 }
 
+{
+  const run = hold => {
+    const date = { year: 1936, month: 1, day: 2, hour: 0 };
+    const start = { ...START, date, oob, strategies: { ENG: [{ invade: ["FRA"], home: true, hold }] } };
+    const dist = (a, b) => (a === 1 && b === 3) || (a === 3 && b === 1) ? 100 : 300;
+    const b = createGame({ map, states, start, player: GER, graph: { ...graph, dist }, pgraph: { ...pgraph, dist } });
+    const a = b.army;
+    b.doAction({ type: "war", target: "GER", separate: true }, { root: ENG });
+    a.tidyPeace();
+    a.occupy(3, GER);
+    for (const d of a.divisions.filter(d => d.owner === GER)) a.remove(d, "disband");
+    b.navy.fleets.splice(0, b.navy.fleets.length, b.navy.invasionFleet(ENG));
+    a.raise(ENG, "infantry", [2], 20);
+    const day = Date.UTC(date.year, date.month - 1, date.day) / 86400000;
+    a.load({ ...a.toSave(), expeditions: [[ENG, { base: 2, target: 1, region: 1, started: day - 70 }]] });
+    const targets = [];
+    a.on("battle", e => { if (e.type === "landing") targets.push(e.prov); });
+    a.aiWar(ENG);
+    return targets;
+  };
+  assert.deepStrictEqual(run(false), [1, 3]);
+  assert.deepStrictEqual(run(true), [1], "a split wave respects the hold on occupied French beaches");
+}
+
 // ---- saves ----
 {
   const b = make(), n = b.navy;
