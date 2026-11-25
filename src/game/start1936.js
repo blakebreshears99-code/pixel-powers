@@ -164,7 +164,7 @@
     nations: {
       XSP: { ideology: "fascist", warSupport: 0.6, laws: { conscription: "extensive", economy: "war" } },
       XDE: { ideology: "communist" },
-      GER: { name: "Germany", surrender: 0.70, popGrowth: 0.006, /* fought on until Berlin fell */ laws: { conscription: "limited", economy: "partial" },
+      GER: { name: "Germany", surrender: 0.70, exhaustion: { ratio: 3, rate: 0.1, cap: 0.3 }, /* outproduced three to one, its will to fight lasted into 1945 */ popGrowth: 0.006, /* fought on until Berlin fell */ laws: { conscription: "limited", economy: "partial" },
         // Protect the allied flank and the Romanian oil fields if both countries are fighting there.
         ai: { prefer: ["doc_armour", "air_support", "concentrated_1"], rearm: 1936, supportFronts: { ROM: 0.18 } } },
       SOV: { name: "Soviet Union", surrender: 0.9, popGrowth: 0.017, laws: { conscription: "limited", economy: "partial" },

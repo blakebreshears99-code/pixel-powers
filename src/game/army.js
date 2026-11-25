@@ -74,7 +74,7 @@
     entries.map(([key]) => [key, role])).concat([["motorised", "motorized"], ["air_defense", "garrison"]]));
   const COMBAT_WIDTH = 80;       // frontage of one battle, per side
   const RESERVE_RATIO = 0.15;
-  const PARITY_AT_WAR = 1.0, PARITY_PLANNED = 0.7; // divisions raised per enemy division on a land front (at war, war planned)
+  const PARITY_AT_WAR = 1.0, PARITY_PLANNED = 0.7, PARITY_THREAT = 1.0, PARITY_RIVAL = 0.8; // divisions raised per enemy division on a land front (at war, war planned)
   const RELIEF_ORG = 0.30, RELIEF_EQUIPMENT = 0.50, READY_ORG = 0.85;
   const LANDING_ASSEMBLY_DAYS = 65, COORDINATION_LEAD_DAYS = 45, OFFENSIVE_DAYS = 21;
   const TRAIN_DAYS = 60;         // a new division trains this long
@@ -2011,6 +2011,12 @@
       fire("battle", { type: "landing", owner: nId, prov: op.target, state: stOf(op.target), divisions: main });
       if (split && force.length > main) fire("battle", { type: "landing", owner: nId, prov: second, state: stOf(second), divisions: force.length - main });
     }
+    // a neighbour to arm against in peace: a large army under a hostile creed (fascism against communism or
+    // democracy, communism against the rest)
+    const rival = (a, b) => {
+      const A = nations[a].ideology, B = nations[b].ideology;
+      return A !== B && (A === "fascist" || A === "communist" || B === "fascist" || B === "communist") && resources(b).mil >= 40;
+    };
     function frontDemand(nId, major, war) {
       const plans = plannedOpponents(nId);
       const staged = battlePlans.get(nId);
@@ -2034,7 +2040,7 @@
         front.demand += support || 1;
         const s = states[stOf(p) - 1];
         front.value += vpOf(p) + (mainOf(s.index) === p ? s.civ + s.mil : 0) + (G.adj[p].includes(cap) ? 15 : 0);
-        if (enemies(nId, foe) || plans.has(foe)) for (const q of border) {
+        for (const q of border) { // the foe's side of the border, two provinces deep
           if (ctrl[q] !== foe) continue;
           front.nearby.add(q);
           for (const r of G.adj[q]) if (ctrl[r] === foe) front.nearby.add(r);
@@ -2059,8 +2065,8 @@
       for (const [foe, front] of fronts) {
         const fighting = enemies(nId, foe), preparing = plans.has(foe);
         planned ||= preparing && !fighting;
-        let strength = 0;
-        for (const p of front.nearby) strength += power(divsAt(p).filter(d => d.owner === foe && !d.train));
+        let strength = 0, massed = 0;
+        for (const p of front.nearby) { const there = divsAt(p).filter(d => d.owner === foe && !d.train); strength += power(there); massed += there.length; }
         const threat = Math.min(0.9, strength / (320 * front.tiles) + front.value / (50 * front.tiles));
         line += front.demand * (fighting ? 1.4 + threat : preparing ? 1.1 + threat * 0.7 : 0.35);
         // an army sized against the enemy's, not only the length of the border (HOI4's AI matches the enemy's field
@@ -2068,6 +2074,15 @@
         if ((fighting || preparing) && !friendOf(nId, foe) && front.tiles >= 2) {
           const theirs = divsOf(foe).filter(d => !d.train).length;
           parity += theirs * (fighting ? PARITY_AT_WAR : PARITY_PLANNED);
+        } else if (!fighting && !friendOf(nId, foe) && rival(nId, foe) && front.tiles >= 2) {
+          // a great power of a hostile creed next door is matched in peace (the Soviet and German armies of 1939-41)
+          parity += divsOf(foe).filter(d => !d.train).length * PARITY_RIVAL;
+          if (massed >= 10) planned = true;
+        } else if (!fighting && !friendOf(nId, foe) && massed >= 10) {
+          // a foreign army massing on the border is answered (the USSR in spring 1941), at peace too, and as fast
+          // as a war being prepared
+          parity += massed * PARITY_THREAT;
+          planned = true;
         }
       }
       return { line, parity, guards: (major ? 2 : 1) + Math.min(ports, major ? 24 : 8), planned };
