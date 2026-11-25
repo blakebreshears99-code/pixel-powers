@@ -1177,7 +1177,7 @@
     }
 
     // ---- the computer at war: man the fronts by threat, attack where it is stronger, take empty land ----
-    const FRONT_PREP_DAYS = 7;
+    const FRONT_PREP_DAYS = 7, FORT_PREP_DAYS_PER_LEVEL = 25;
     const FRONT_EXPERIENCE_DAYS = 540;
     const frontContact = new Map();
     const battlePlans = new Map();
@@ -1554,7 +1554,7 @@
         const minimum = intact ? 4 + Math.floor(fort / 2) :
           Math.max(danger && support < 2 ? 2 : 1, 1 + Math.ceil(fort / 3) - support);
         const origins = intact ? 3 : 1;
-        if (intact && (approaches(units) < origins || today - contact.get(ctrl[j]) < FRONT_PREP_DAYS + fort * 21)) continue;
+        if (intact && (approaches(units) < origins || today - contact.get(ctrl[j]) < FRONT_PREP_DAYS + fort * FORT_PREP_DAYS_PER_LEVEL)) continue;
         if (units.length < minimum) continue;
         const engaged = (battles.get(j)?.attackers || []).map(byId).filter(d => d && enemies(d.owner, ctrl[j]) && !enemies(nId, d.owner));
         const defenders = def.length ? frontline(def) : null;
