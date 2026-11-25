@@ -57,4 +57,28 @@ module.exports = [
       { text: "Reserve coal for the railway", ai: 40, modifiers: { civOutput: 0.03 } },
     ],
   },
+  {
+    id: "pol_ev_fon", title: "The National Defence Fund appeal", receiver: "POL", picture: "f-coin",
+    text: "Citizens across the Republic line up to deposit savings, wedding rings and gold heirlooms to finance modern weapons for the army.",
+    options: [
+      { text: "Purchase modern motorized equipment", ai: 65, modifiers: { milOutput: 0.035 } },
+      { text: "Fortify strategic border crossings", ai: 35, modifiers: { civBuild: 0.03, stability: 0.02 } },
+    ],
+  },
+  {
+    id: "pol_ev_monarchy", title: "The Crown of the Commonwealth", receiver: "POL", picture: "f-crown",
+    text: "The Sejm gathers to debate restoring the crown to unite the historical nations of the Commonwealth under a shared constitutional head of state.",
+    options: [
+      { text: "Proclaim a constitutional monarchy", ai: 60, modifiers: { stability: 0.045, ppPerDay: 0.03 } },
+      { text: "Maintain a federal regency council", ai: 40, modifiers: { researchSpeed: 0.025, ppPerDay: 0.04 } },
+    ],
+  },
+  {
+    id: "pol_ev_anders", title: "The Sikorski-Mayski Pact", receiver: "POL", picture: "f-handshake",
+    text: "An agreement in London permits the release and organization of Polish prisoners and deportees into a sovereign army under General Anders.",
+    options: [
+      { text: "Evacuate the army to the Middle East", ai: 70, modifiers: { manpowerRate: 0.0035, stability: 0.03 } },
+      { text: "Coordinate with the resistance inside Poland", ai: 30, modifiers: { ppPerDay: 0.04, milOutput: 0.025 } },
+    ],
+  },
 ];
