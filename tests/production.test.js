@@ -63,6 +63,10 @@ for (let i = 0; i < 90; i++) p.dailyTick(0, 20);
 assert(p.toSave().lines[0].efficiency === 1.0, 'efficiency capped at 1.0 after many ticks');
 assert(p.toSave().lines[0].efficiency <= 1.0, 'efficiency never exceeds 1.0');
 
+const beforeReselect = p.toSave().lines[0];
+p.setEquipment(idArt, beforeReselect.equipmentId);
+assert(p.toSave().lines[0].efficiency === 1 && p.toSave().lines[0].stock === beforeReselect.stock, 'keeping the same equipment preserves efficiency and stock');
+
 // --- switch reset ---
 p.setFactories(idArt, 4);
 assert(p.setEquipment(idArt, 'medium_tank_1').equipmentId === 'medium_tank_1', 'setEquipment switches the line equipment mid-line');

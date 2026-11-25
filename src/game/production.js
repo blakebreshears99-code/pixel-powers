@@ -87,6 +87,7 @@ function createProduction({ costs }) {
       setEquipment(lineId, equipmentId) {
         const line = find(lineId);
         getCost(equipmentId);
+        if (line.equipmentId === equipmentId) return line;
         if (lines.some(l => l.id !== line.id && l.equipmentId === equipmentId))
           throw new Error('setEquipment: line already exists for equipment ' + equipmentId);
         // switching equipment: reset efficiency to 0.1 and discard leftover units of the old equipment
