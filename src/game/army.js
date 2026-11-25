@@ -981,6 +981,7 @@
 
     // ---- the computer at war: man the fronts by threat, attack where it is stronger, take empty land ----
     const FRONT_PREP_DAYS = 7;
+    const FRONT_EXPERIENCE_DAYS = 365;
     const frontContact = new Map();
     const battlePlans = new Map();
     const campaignDay = () => {
@@ -1100,7 +1101,8 @@
       fronts.sort((a, b) => (b.home - a.home) || (b.threat - a.threat));
       let left = mine.length - guards.reduce((n, f) => n + f.quota, 0);
       const spearheads = fronts.filter(f => f.planned || f.landing ||
-        (f.opportunity >= 1.65 && reach.has(f.i) && f.foeNb.some(j => fortLevel(j, false) <= 1)))
+        (mine.length >= 100 && f.opportunity >= 1.65 && reach.has(f.i) &&
+          f.foeNb.some(j => fortLevel(j, false) <= 1 && today - contact.get(ctrl[j]) >= FRONT_EXPERIENCE_DAYS)))
         .sort((a, b) => (b.landing - a.landing) || (b.planned - a.planned) || b.opportunity - a.opportunity);
       let commitment = Math.min(left, Math.floor(mine.length * 0.32));
       for (const f of spearheads) {
@@ -1241,9 +1243,10 @@
       if (!escort && ![...allies(nId)].some(id => navy.invasionFleet(id))) return null;
       const staged = new Map();
       for (const d of mine) staged.set(labels[d.prov], (staged.get(labels[d.prov]) || 0) + 1);
-      const regions = G.regions, bases = [null];
+      const regions = G.regions, bases = [null], cap = capProv(nId);
       for (let r = 1; r <= regions.length; r++) {
-        const ports = navy.shore(r).filter(p => labels[p] >= 0 && friendly(nId, p));
+        const ports = navy.shore(r).filter(p => labels[p] >= 0 && friendly(nId, p) &&
+          (ownerOfProv(p) === nId || G.dist(cap, p) <= 2400 || (staged.get(labels[p]) || 0) >= 8));
         bases.push(ports.sort((a, b) => coastalValue(b) - coastalValue(a)).slice(0, 12));
       }
       let best = null, high = 0;
@@ -1329,7 +1332,7 @@
       }
     }
     function landOps(nId, mine, fAt, labels, today) {
-      if (!labels || mine.length < 18 || (today + nId) % 7 > 2) return;
+      if (!labels || mine.length < 30 || (today + nId) % 7 > 2) return;
       let op = expeditions.get(nId);
       if (op && (!friendly(nId, op.base) || (!enemies(nId, ctrl[op.target]) && !friendly(nId, op.target)) ||
           (!op.landed && today - op.started > 180) || (op.landed && today - op.landed > 165))) {
