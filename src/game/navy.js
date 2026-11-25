@@ -330,7 +330,7 @@
       if (fleets.some(f => f.owner === nId && f.reserve)) return;
       const f = invasionFleet(nId);
       if (!f || f.path.length || f.region !== f.home || shipStats(f).ships < 120) return;
-      const ships = Object.fromEntries(Object.entries(f.ships).map(([id, count]) => [id, Math.floor(count * 0.48)]));
+      const ships = Object.fromEntries(Object.entries(f.ships).map(([id, count]) => [id, Math.floor(count * 0.30)]));
       for (const id of Object.keys(ships)) f.ships[id] -= ships[id];
       const reserve = makeFleet(nId, f.home, ships, "Home Guard");
       reserve.reserve = true; reserve.org = f.org;
