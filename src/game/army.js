@@ -1219,7 +1219,8 @@
       if (avgFill < 0.8) return; // equip what we have first
       const st = n.stockpile, stock = f => (modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
       const cap = capitalNow(nId); if (!cap) return;
-      const k = Math.min(war ? 3 : 2, target - mine.length);
+      // at war a big industry raises divisions in step with it (one a month per ~12 armament works; the USSR some 10-12)
+      const k = Math.min(war ? Math.max(3, Math.round(mil / 12)) : 2, target - mine.length);
       for (let i = 0; i < k; i++) {
         let tpl = stock("artillery") >= 24 ? "infantry_art" : "infantry";
         if (stock("medium_tank") >= 100 || stock("light_tank") >= 180) tpl = stock("medium_tank") >= 100 ? "medium_armor" : "light_armor";
