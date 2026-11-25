@@ -39,7 +39,7 @@ test("French armistice retains capped home and colonial garrisons and demobilize
   const own = army.divisions.filter(d => d.owner === fra);
   assert.equal(own.length, 21);
   for (const [i, d] of own.entries()) {
-    army.place(d, i < 7 ? 5 : i < 13 ? 3 : i < 18 ? 2 : 1);
+    army.place(d, i < 7 || (i >= 14 && i < 18) ? 5 : i < 13 ? 3 : i === 13 ? 2 : 1);
   }
   const marcher = own[7];
   marcher.path = [4, 1];
@@ -69,7 +69,8 @@ test("French armistice retains capped home and colonial garrisons and demobilize
   assert.equal(kept.filter(d => d.prov === 3 || d.prov === 4).length, 8);
   assert.equal(kept.filter(d => d.prov === 5).length, 6);
   assert.equal(kept.length, 14);
-  assert.ok(kept.some(d => own.slice(13, 18).includes(d)), "some French-held troops withdraw from Normandy");
+  assert.ok(kept.includes(own[13]), "the remaining French-held formation withdraws from Normandy");
+  assert.equal(own[6].prov, 3, "a surplus overseas formation fills the remaining home post");
   assert.ok(own.slice(18).every(d => !army.byId(d.id)), "troops in occupied Paris demobilize");
   assert.equal(army.toSave().lost[fra], before);
   assert.ok(kept.includes(marcher));

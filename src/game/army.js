@@ -1002,12 +1002,20 @@
         }
         keep.set(d.id, d.prov);
       }
-      for (const d of own) {
-        if (home >= 8 || !metropolitan.length) break;
-        if (!eligible.has(d.id) || ownerOfProv(d.prov) === nId || !isMetropolitan(stOf(d.prov))) continue;
-        const refuge = metropolitan.reduce((best, p) => G && G.dist(d.prov, p) < G.dist(d.prov, best) ? p : best);
-        keep.set(d.id, refuge);
-        home++;
+      if (home < 8 && metropolitan.length) {
+        const transfers = [];
+        for (const d of own) {
+          if (!eligible.has(d.id) || keep.has(d.id)) continue;
+          const fromHome = isMetropolitan(stOf(d.prov));
+          if (fromHome ? ownerOfProv(d.prov) === nId : ownerOfProv(d.prov) !== nId || ctrl[d.prov] !== nId) continue;
+          const distance = p => G ? G.dist(d.prov, p) : 0;
+          const refuge = metropolitan.reduce((best, p) => distance(p) < distance(best) ? p : best);
+          transfers.push({ d, fromHome, refuge, distance: distance(refuge) });
+        }
+        // Withdraw troops from the ceded zone first. Repatriate the closest surplus
+        // overseas formations if the unoccupied zone still falls short of its allowance.
+        transfers.sort((a, b) => Number(b.fromHome) - Number(a.fromHome) || a.distance - b.distance);
+        for (const { d, refuge } of transfers.slice(0, 8 - home)) keep.set(d.id, refuge);
       }
       for (const d of own) {
         const refuge = keep.get(d.id);

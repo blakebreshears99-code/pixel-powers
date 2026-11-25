@@ -1131,7 +1131,7 @@
       const ger = tagged("GER");
       if (!alive(ger) || !computer(ger.id) || !atWarWith(id, ger.id)) return null;
       const location = i => {
-        const point = graph?.centre?.[i];
+        const point = graph?.centre?.[i] || pgraph?.centre?.[pgraph.main?.[i]];
         return point && originalOwners[i - 1] === id ? lonLat(...point) : null;
       };
       return {
