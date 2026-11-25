@@ -1,0 +1,68 @@
+'use strict';
+
+module.exports = [
+  {
+    id: "can_ev_war_vote", title: "Ottawa prepares its own war vote", receiver: "CAN", picture: "f-ballot",
+    text: "Parliament wants the decision on entering the war to be Canadian. It must also decide whether overseas service would rely on volunteers or require national registration.",
+    options: [
+      { text: "Build an overseas volunteer register", ai: 70, modifiers: { manpowerRate: 0.004 } },
+      { text: "Register personnel for home defence", ai: 30, modifiers: { stability: 0.05 } },
+    ],
+  },
+  {
+    id: "can_ev_ogdensburg", title: "Ottawa proposes continental planning", receiver: "USA", picture: "f-map",
+    text: "Canada proposes a permanent board to coordinate border defence and aviation. Washington can back it with a defensive guarantee.",
+    options: [
+      { text: "Create the board and guarantee Canada", ai: 70, actions: [{ type: "guarantee", target: "FROM" }] },
+      { text: "Create a planning board only", ai: 30, modifiers: { researchSpeed: 0.035 } },
+    ],
+  },
+  {
+    id: "can_ev_newfoundland", title: "Ottawa seeks Newfoundland escort bases", receiver: "ENG", picture: "f-anchor",
+    text: "Canada wants facilities to escort shipping from Newfoundland. Britain can add a guarantee of Canadian territory to the port agreement.",
+    options: [
+      { text: "Open the bases and guarantee Canada", ai: 70, actions: [{ type: "guarantee", target: "FROM" }] },
+      { text: "Open the bases without a formal guarantee", ai: 30, modifiers: { milOutput: 0.035 } },
+    ],
+  },
+  {
+    id: "can_ev_iceland", title: "Ottawa offers Iceland an Atlantic pact", receiver: "ICE", picture: "f-handshake",
+    text: "Canada offers wharf improvements and a joint patrol agreement. Iceland can join the pact or limit cooperation to a civilian port accord.",
+    options: [
+      { text: "Join the North Atlantic Patrol Pact", ai: 60, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Agree to civilian port improvements", ai: 40, reward: { infra: 1 } },
+    ],
+  },
+  {
+    id: "can_ev_convoy_program", title: "The cabinet assigns Canadian escorts", receiver: "CAN", picture: "f-ship",
+    text: "The navy asks Parliament to choose between escort construction and protecting scarce civilian shipping capacity.",
+    options: [
+      { text: "Give escort construction first priority", ai: 65, modifiers: { milOutput: 0.05 } },
+      { text: "Protect commercial tonnage", ai: 35, modifiers: { civOutput: 0.045 } },
+    ],
+  },
+  {
+    id: "can_ev_dominion_league", title: "Who controls relief?", receiver: "CAN", picture: "f-fist",
+    text: "League organizers want to condition federal relief on joining their service corps, while factory owners demand control over the placements.",
+    options: [
+      { text: "Put relief under the service corps", ai: 60, modifiers: { manpowerRate: 0.003 } },
+      { text: "Let employers allocate placements", ai: 40, modifiers: { milOutput: 0.03 } },
+    ],
+  },
+  {
+    id: "can_ev_relief_congress", title: "The depots answer the strike", receiver: "CAN", picture: "f-star",
+    text: "Railway crews offer to keep food moving during the transfer of power if the congress recognizes their shop committees.",
+    options: [
+      { text: "Recognize the railway committees", ai: 60, modifiers: { civOutput: 0.03 } },
+      { text: "Put supply under the congress", ai: 40, modifiers: { ppPerDay: 0.035 } },
+    ],
+  },
+  {
+    id: "can_ev_dominion_independence", title: "A federal defence budget", receiver: "CAN", picture: "f-shield",
+    text: "Provincial premiers will fund an independent defence policy if they can settle who controls the reserve depots.",
+    options: [
+      { text: "Give the provinces depot authority", ai: 60, modifiers: { stability: 0.03 } },
+      { text: "Establish a federal reserve board", ai: 40, modifiers: { manpowerRate: 0.003 } },
+    ],
+  },
+];

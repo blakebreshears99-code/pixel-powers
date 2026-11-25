@@ -1,0 +1,124 @@
+'use strict';
+
+module.exports = [
+  {
+    id: "sov_ev_mongolia", title: "Moscow offers a defence treaty", receiver: "MON", picture: "f-handshake",
+    text: "A Russian courier brings a pact that would put both armies under a common frontier plan. The cabinet asks whether its general staff will still be able to act alone.",
+    options: [
+      { text: "Sign the Red Defence Pact", ai: 85, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep a separate general staff", ai: 15, modifiers: { milOutput: 0.035 } },
+    ],
+  },
+  {
+    id: "sov_ev_karelia", title: "Helsinki reads the border demand", receiver: "FIN", picture: "f-map",
+    text: "The Soviet note claims the Karelian Isthmus. The army asks for time to move reservists while the cabinet weighs opening talks over the frontier.",
+    options: [
+      { text: "Send negotiators to Moscow", ai: 55, modifiers: { ppPerDay: 0.04 } },
+      { text: "Call up the frontier reserves", ai: 45, modifiers: { milOutput: 0.06 } },
+    ],
+  },
+  {
+    id: "sov_ev_bessarabia", title: "A Soviet claim on Bessarabia", receiver: "ROM", picture: "f-map",
+    text: "Romanian border offices have received lists of districts claimed by Moscow. Bucharest can open mediation or give commanders more freedom to reinforce the river crossings.",
+    options: [
+      { text: "Request mediation over the frontier", ai: 75, modifiers: { ppPerDay: 0.04 } },
+      { text: "Reinforce the river crossings", ai: 25, modifiers: { manpowerRate: 0.004 } },
+    ],
+  },
+  {
+    id: "sov_ev_estonia", title: "The ultimatum in Tallinn", receiver: "EST", picture: "f-chain",
+    text: "The Soviet envoy hands over a decree transferring control of foreign affairs to Moscow. The cabinet has one sitting to debate it.",
+    options: [
+      { text: "Sign under protest", ai: 80, actions: [{ type: "puppet", target: "ROOT", by: "FROM" }] },
+      { text: "Reject the ultimatum and fight", ai: 20, actions: [{ type: "war", target: "FROM" }] },
+    ],
+  },
+  {
+    id: "sov_ev_latvia", title: "Emergency session in Riga", receiver: "LAT", picture: "f-chain",
+    text: "The Latvian cabinet meets after midnight to review a Soviet demand for control of its foreign policy. Officers wait in the corridor for instructions.",
+    options: [
+      { text: "Accept the Soviet terms", ai: 80, actions: [{ type: "puppet", target: "ROOT", by: "FROM" }] },
+      { text: "Reject the terms and mobilise", ai: 20, actions: [{ type: "war", target: "FROM" }] },
+    ],
+  },
+  {
+    id: "sov_ev_lithuania", title: "Moscow calls on Kaunas", receiver: "LIT", picture: "f-chain",
+    text: "A sealed note asks the Lithuanian cabinet to hand control of foreign affairs to Moscow. The army wants an answer before the evening trains leave.",
+    options: [
+      { text: "Accept the Soviet terms", ai: 75, actions: [{ type: "puppet", target: "ROOT", by: "FROM" }] },
+      { text: "Order the army to resist", ai: 25, actions: [{ type: "war", target: "FROM" }] },
+    ],
+  },
+  {
+    id: "sov_ev_spanish_front", title: "Madrid debates the Workers Front", receiver: "SPR", picture: "f-handshake",
+    text: "The message from Moscow asks Spain to join a defence pact led by the new congress. Some delegates want the treaty while others think the pledge already in hand is enough.",
+    options: [
+      { text: "Join the Workers Front", ai: 65, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep the existing guarantee", ai: 35, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "sov_ev_british_liaison", title: "A mission to the new Soviet republic", receiver: "ENG", picture: "f-handshake",
+    text: "The presidium asks Westminster to send officers to Moscow. The foreign secretary wants authority to make a defence pledge if the talks go well.",
+    options: [
+      { text: "Send the mission and guarantee the union", ai: 65, actions: [{ type: "guarantee", target: "FROM" }] },
+      { text: "Send civilian observers only", ai: 35, modifiers: { ppPerDay: 0.035 } },
+    ],
+  },
+  {
+    id: "sov_ev_finnish_accord", title: "Finland is offered a founding seat", receiver: "FIN", picture: "f-handshake",
+    text: "The new Soviet republics offer Finland a founding seat without demanding changes to the frontier. The cabinet debates whether to join on equal terms.",
+    options: [
+      { text: "Ratify the Republics Accord", ai: 70, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Stay outside and accept the guarantee", ai: 30, modifiers: { stability: 0.04 } },
+    ],
+  },
+  {
+    id: "sov_ev_officers", title: "A list lands on the defence desk", receiver: "SOV", picture: "f-eye",
+    text: "The security service wants the army to hand over a group of officers. The defence commissar asks that operational units be allowed to inspect the charges first.",
+    options: [
+      { text: "Give investigators unrestricted access", ai: 70, modifiers: { ppPerDay: 0.045 } },
+      { text: "Permit commanders to review the cases", ai: 30, modifiers: { researchSpeed: 0.035 } },
+    ],
+  },
+  {
+    id: "sov_ev_charter", title: "Republics challenge the floor rules", receiver: "SOV", picture: "f-ballot",
+    text: "Delegates disagree over whether each republic should get one vote or whether the larger ones should have more seats. The convention cannot take up the charter until it settles the question.",
+    options: [
+      { text: "Give each republic an equal vote", ai: 65, modifiers: { stability: 0.045 } },
+      { text: "Allocate seats by population", ai: 35, modifiers: { ppPerDay: 0.05 } },
+    ],
+  },
+  {
+    id: "sov_ev_directorate_oath", title: "The new officers' oath", receiver: "SOV", picture: "f-eye",
+    text: "The directorate demands new oaths from the district commands. Several commanders warn that replacing everyone with a party commission on their record will leave posts vacant.",
+    options: [
+      { text: "Replace the suspect commanders", ai: 60, modifiers: { ppPerDay: 0.045 } },
+      { text: "Retain experienced district staffs", ai: 40, modifiers: { manpowerRate: 0.004 } },
+    ],
+  },
+  {
+    id: "sov_ev_black_sea_seat", title: "Sofia receives a naval charter", receiver: "BUL", picture: "f-anchor",
+    text: "Moscow offers Bulgaria a seat in the Black Sea Command. Sofia must decide whether the promised naval cover justifies giving the directorate a vote in coastal planning.",
+    options: [
+      { text: "Ratify the command charter", ai: 55, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Keep coastal command in Sofia", ai: 45, modifiers: { milOutput: 0.04 } },
+    ],
+  },
+  {
+    id: "sov_ev_transit_rates", title: "Helsinki reviews the transit rates", receiver: "FIN", picture: "f-rail",
+    text: "Moscow has offered a schedule for civilian freight and pledged to defend Finland. The cabinet can make the pledge reciprocal or authorize a commercial agreement alone.",
+    options: [
+      { text: "Give Moscow a reciprocal guarantee", ai: 45, actions: [{ type: "guarantee", target: "FROM" }] },
+      { text: "Sign the freight agreement only", ai: 55, modifiers: { civOutput: 0.045 } },
+    ],
+  },
+  {
+    id: "sov_ev_neutral_accord", title: "Ankara weighs the neutral charter", receiver: "TUR", picture: "f-dove",
+    text: "The recovery commission offers a neutrality bloc with common patrol planning. Turkish ministers ask whether signing would help keep the straits out of a great-power dispute.",
+    options: [
+      { text: "Ratify the Black Sea Neutral Accord", ai: 60, actions: [{ type: "faction_join", target: "FROM" }] },
+      { text: "Retain an independent straits policy", ai: 40, modifiers: { stability: 0.045 } },
+    ],
+  },
+];
