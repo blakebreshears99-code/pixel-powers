@@ -65,6 +65,22 @@ test("the rear reserve routes a division into a gap on the front", () => {
   assert.equal(reserve.path.at(-1), 4);
 });
 
+test("the army guards a distant fallback capital after the original capital falls", () => {
+  const { g, army, declare } = makeFrontGame({ wide: false, divisions: 3 });
+  g.states[2].manpower *= 2;
+  army.graph.dist = (a, b) => Math.abs(a - b) * 400;
+  const [front, guard, reserve] = army.divisions.filter(d => d.owner === 0);
+  army.place(front, 2);
+  army.place(guard, 4);
+  army.place(reserve, 5);
+
+  declare();
+  army.occupyProv(1, 1);
+  assert.equal(army.capitalNow(0), 3);
+  army.aiWar(0);
+  assert.equal(guard.path.at(-1), 3);
+});
+
 test("a strategic ally's shared front draws troops and raises recruitment demand", () => {
   const map = {
     nations: [["Germany", "#555", "GER"], ["Romania", "#c77", "ROM"], ["Soviet Union", "#766", "SOV"]],

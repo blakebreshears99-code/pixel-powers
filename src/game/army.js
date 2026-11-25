@@ -1348,7 +1348,10 @@
         }
         return;
       }
-      const reach = connected(nId), labels = supplyCache.get(nId)?.lbl, targets = plannedOpponents(nId), cap = mainOf(capitalOf(nId));
+      const reach = connected(nId), labels = supplyCache.get(nId)?.lbl, targets = plannedOpponents(nId);
+      const originalCap = mainOf(capitalOf(nId)), fallback = capProv(nId);
+      // A distant fallback capital is the headquarters of a new defensive line.
+      const cap = fallback && G.dist(originalCap, fallback) > 700 ? fallback : originalCap;
       const fronts = [], guards = [], enemyAt = new Map(), powerAt = new Map();
       const nearby = new Set();
       for (const d of mine) {
@@ -1434,7 +1437,7 @@
       // A prepared offensive gets a concentration of troops, with a screen left on other fronts.
       fronts.sort((a, b) => (b.home - a.home) || (b.threat - a.threat));
       let left = mine.length - guards.reduce((n, f) => n + f.quota, 0);
-      const homeCrisis = enemies(nId, ctrl[cap]) || fronts.some(f => f.home && G.dist(cap, f.i) <= 350);
+      const homeCrisis = enemies(nId, ctrl[originalCap]) || fronts.some(f => f.home && G.dist(cap, f.i) <= 350);
       if (alliedFronts && !homeCrisis) for (const [ally, share] of alliedFronts) {
         const alliedLine = fronts.filter(f => f.ally === ally);
         let aid = Math.min(left, Math.floor(mine.length * share));
