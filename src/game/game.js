@@ -129,6 +129,9 @@
     const mapTag = ([name, , tag], i) => tag || map.info?.[i]?.tag || tagByName[name] || start.tags?.[name] || name;
     const baseTags = new Set(map.nations.map(mapTag));
     const successors = (start.successors || []).filter(([, , tag, parent]) => baseTags.has(parent) && !baseTags.has(tag));
+    // releasable peoples (a peace conference can set them free): in play when one of their host countries is
+    const releasables = (start.releasables || []).filter(([, , tag, parents]) => parents.some(t => baseTags.has(t)) && !baseTags.has(tag) && !successors.some(x => x[2] === tag));
+    for (const [name, color, tag, parents] of releasables) successors.push([name, color, tag, parents.find(t => baseTags.has(t))]);
     const nations = map.nations.concat(successors).map(([name, color, tag], i) => {
       const info = (map.info && map.info[i]) || {};
       const key = mapTag([name, color, tag], i);
@@ -168,6 +171,12 @@
     };
     const fortLevel = (type, province) => fortLevels[type]?.[province] || 0;
     const originalOwners = stateList.map(s => s.owner);
+    // state -> the releasable people living there (the first listed wins where two share a state)
+    const releaseOf = new Map();
+    for (const [, , tag, , names] of releasables) {
+      const id = nations.findIndex(n => n.tag === tag); if (id < 0) continue;
+      for (const nm of names) { const st = stateList.find(x => x.name === nm); if (st && !releaseOf.has(st.index)) releaseOf.set(st.index, id); }
+    }
     let hasIndustry = stateList.some(s => s.civ || s.mil);
     // our own map has no factory data, only how many people live in each state (weight): share each nation's
     // 1936 totals (the estimate) out over its states, so states have factories and people to win and lose
@@ -182,7 +191,7 @@
       const coastal = s => !!(graph && graph.coast && graph.coast[s.index]);
       for (const n of nations) {
         if (!n.states.length) continue;
-        const e = estimate(n.id) || {};
+        const e = (n.id < map.nations.length ? estimate(n.id) : null) || {}; // (successors and freed peoples: no estimate of their own)
         // dockyards: the naval powers' 1936 yards in their biggest coastal states
         const yards = DOCKS_1936[n.tag] || 0, shore = n.states.filter(coastal);
         if (yards && shore.length) split(shore, yards, s => Math.pow(s.weight, 1.2), "dock");
@@ -1334,6 +1343,9 @@
       const first = originalOwners[s.index - 1];
       return first >= 0 && first !== c.loser && nations[first] ? first : c.loser;
     };
+    // who a state is handed to when liberated: its own people (land taken from them), or a people living within the
+    // beaten nation's own land that can be set free (Slovakia, Croatia, Ukraine...)
+    const liberateTo = (c, s) => { const core = coreNation(c, s); return core !== c.loser ? core : (releaseOf.get(s.index) ?? -1); };
     // a democracy does not annex other peoples' homes: it frees them (or leaves them alone)
     const democraticVictor = v => nations[v]?.ideology === "democratic";
     const isMajor = id => !!nations[id] && MAJOR_TAGS.has(nations[id].tag);
@@ -1343,8 +1355,9 @@
       const core = coreNation(c, s);
       let k = 1;
       if (type === "liberate") {
-        if (core === c.loser || core === v || !nations[core]) return null;
-        if (c.victors.some(x => atWarWith(core, x))) return null; // not for the beaten side's friends
+        const to = liberateTo(c, s);
+        if (to < 0 || to === v || to === c.loser || !nations[to]) return null;
+        if (c.victors.some(x => atWarWith(to, x))) return null; // not for the beaten side's friends
         k *= 0.9;
       } else if (type === "puppet") {
         if (core !== c.loser) return null; // a subject is made of the beaten nation's own land
@@ -1371,6 +1384,7 @@
     function peacePrefer(c, v, i) {
       const s = stateList[i - 1], core = coreNation(c, s);
       if (core !== c.loser && core !== v && (canSponsor(v, core) || democraticVictor(v))) return "liberate";
+      if (core === c.loser && democraticVictor(v) && releaseOf.has(i)) return "liberate"; // set a captive people free
       if (core === c.loser && isMajor(v) && !claims.get(v)?.has(i) &&
           (isMajor(c.loser) || nations[c.loser].ideology !== nations[v].ideology) && peaceHops(c, v, i, true) >= 2)
         return "puppet";
@@ -1404,7 +1418,8 @@
       for (const r of c.peace.results()) {
         const s = stateList[r.state - 1]; if (!s || s.owner !== c.loser) continue;
         const core = coreNation(c, s);
-        if (r.type === "liberate" && nations[core]) { push(free, core, s); if (!freer.has(core)) freer.set(core, r.victor); }
+        const to = liberateTo(c, s);
+        if (r.type === "liberate" && to >= 0 && nations[to]) { push(free, to, s); if (!freer.has(to)) freer.set(to, r.victor); }
         else if (r.type === "puppet") push(puppet, r.victor, s);
         else push(take, r.victor, s);
       }

@@ -1697,7 +1697,7 @@
     if (peaceDraft.get(i) === peaceType) peaceDraft.delete(i);
     else {
       const p = c.peace.priceFor(game.player.id, i, peaceType);
-      if (p === null) { peaceSay("You can't " + TYPE_WORD[peaceType] + " " + game.states[i - 1].name + (peaceType === "liberate" ? ": it is the beaten nation's own land" : peaceType === "puppet" ? ": a subject is made of the beaten nation's own land" : "")); return; }
+      if (p === null) { peaceSay("You can't " + TYPE_WORD[peaceType] + " " + game.states[i - 1].name + (peaceType === "liberate" ? ": no other people lives there to set free" : peaceType === "puppet" ? ": a subject is made of the beaten nation's own land" : "")); return; }
       const h = c.peace.holders.get(i);
       if (h && h.victor === game.player.id && h.type === peaceType) { peaceSay(game.states[i - 1].name + " is already yours on those terms"); return; }
       peaceDraft.set(i, peaceType);
