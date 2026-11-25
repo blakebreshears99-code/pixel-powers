@@ -625,5 +625,103 @@ module.exports = {
       modifiers: { researchSpeed: 0.035 },
       text: "New technical schools share workshops with local cooperatives and public utilities.",
     },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "ita_1946_referendum_republic", name: "The Republic of Italy", days: 70, x: 9, y: 24, branch: "political",
+      icon: "f-ballot", requiresAny: ["ita_last_war","ita_last_production","ita_factory_reopening"], excludes: ["ita_1946_referendum_monarchy"], year: 1946,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "A popular referendum abolishes the Savoy monarchy, proclaiming a democratic republic founded on labor and parliamentary constitutionalism.",
+    },
+    {
+      id: "ita_constituent_assembly", name: "Constituent Assembly of 1947", days: 70, x: 9, y: 25, branch: "political",
+      icon: "f-flag", requires: ["ita_1946_referendum_republic"], year: 1947,
+      modifiers: {"stability":0.02,"civBuild":0.01},
+      text: "Elected parties unite to write a democratic constitution guaranteeing antifascist liberties and establishing regional self-governance.",
+    },
+    {
+      id: "ita_1948_elections", name: "Centrist Coalition Stability", days: 70, x: 9, y: 26, branch: "political",
+      icon: "f-ballot", requires: ["ita_constituent_assembly"], year: 1948,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "Alcide De Gasperi leads a stable centrist coalition committed to Western alignment, reconstruction loans, and economic normalization.",
+    },
+    {
+      id: "ita_1946_referendum_monarchy", name: "Crown Preservation Referendum", days: 70, x: 10, y: 24, branch: "political",
+      icon: "f-crown", requiresAny: ["ita_last_war","ita_last_production","ita_factory_reopening"], excludes: ["ita_1946_referendum_republic"], year: 1946,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "A monarchist majority reaffirms King Umberto II, establishing a reformed constitutional crown with restricted royal prerogatives.",
+    },
+    {
+      id: "ita_monarchical_constitutional_charter", name: "Charter of the Kingdom", days: 70, x: 10, y: 25, branch: "political",
+      icon: "f-shield", requires: ["ita_1946_referendum_monarchy"], year: 1948,
+      modifiers: {"stability":0.02,"civBuild":0.01},
+      text: "The crown promulgates a modernized constitutional charter binding the throne to parliamentary democracy and universal suffrage.",
+    },
+    {
+      id: "ita_marshall_plan_aid", name: "Marshall Plan Investments", days: 70, x: 1, y: 24, branch: "economy",
+      icon: "f-coin", requiresAny: ["ita_last_production","ita_factory_reopening"], year: 1948,
+      modifiers: {"civOutput":0.02,"civBuild":0.02},
+      text: "European Recovery Program dollars arrive to re-equip northern textile mills, power plants, and maritime shipping lines.",
+    },
+    {
+      id: "ita_cassa_mezzogiorno", name: "Cassa per il Mezzogiorno", days: 70, x: 1, y: 25, branch: "economy",
+      icon: "f-house", requires: ["ita_marshall_plan_aid"], year: 1950,
+      modifiers: {"civBuild":0.02,"popGrowth":0.01},
+      text: "A dedicated state fund finances irrigation, land reform, roads, and agrarian electrification across the underdeveloped southern provinces.",
+    },
+    {
+      id: "ita_eni_hydrocarbons", name: "National Hydrocarbons Board (ENI)", days: 70, x: 1, y: 26, branch: "economy",
+      icon: "f-oil", requires: ["ita_cassa_mezzogiorno"], year: 1953,
+      modifiers: {"civOutput":0.02,"researchSpeed":0.01},
+      text: "Enrico Mattei organizes state exploration of Po Valley natural gas deposits, securing low-cost fuel supplies for domestic industries.",
+    },
+    {
+      id: "ita_vanoni_economic_plan", name: "Vanoni Ten-Year Growth Plan", days: 70, x: 1, y: 27, branch: "economy",
+      icon: "f-factory", requires: ["ita_eni_hydrocarbons"], year: 1955,
+      modifiers: {"civOutput":0.02,"manpowerRate":0.005},
+      text: "Ezio Vanoni structures a ten-year national investment plan targeting full employment, public education, and industrial export capacity.",
+    },
+    {
+      id: "ita_forze_armate_reorganization", name: "Republican Armed Forces", days: 70, x: 3, y: 24, branch: "military",
+      icon: "f-soldier", requiresAny: ["ita_final_callup","ita_last_production","ita_factory_reopening"], year: 1949,
+      modifiers: {"milOutput":0.01,"ppPerDay":0.01},
+      text: "Armed services staff re-organize alpine and motorized divisions under modern Western doctrine and defensive tactical manuals.",
+    },
+    {
+      id: "ita_army_mechanization", name: "Esercito Modernization", days: 70, x: 3, y: 25, branch: "military",
+      icon: "f-tank", requires: ["ita_forze_armate_reorganization"], year: 1952,
+      modifiers: {"milBuild":0.02,"milOutput":0.01},
+      text: "Domestic vehicle factories supply armored transports and field artillery to re-equip frontline territorial brigades.",
+    },
+    {
+      id: "ita_marina_militare_restoration", name: "Marina Militare Reconstruction", days: 70, x: 7, y: 24, branch: "navy",
+      icon: "f-ship", requiresAny: ["ita_last_fleet","ita_last_production","ita_factory_reopening"], year: 1949,
+      modifiers: {"milBuild":0.02,"milOutput":0.01},
+      text: "Naval arsenals in Taranto and La Spezia refit surviving escort craft and cruisers for convoy escort and territorial defense.",
+    },
+    {
+      id: "ita_mediterranean_naval_security", name: "Mediterranean Escort Squadrons", days: 70, x: 7, y: 25, branch: "navy",
+      icon: "f-anchor", requires: ["ita_marina_militare_restoration"], year: 1953,
+      modifiers: {"milOutput":0.02,"researchSpeed":0.01},
+      text: "Modern antisubmarine corvettes and sonar-equipped patrol boats secure coastal maritime choke points and commerce corridors.",
+    },
+    {
+      id: "ita_paris_peace_treaty", name: "Treaty of Paris Normalization", days: 70, x: 11, y: 24, branch: "diplomacy",
+      icon: "f-dove", requiresAny: ["ita_last_war","ita_last_production","ita_factory_reopening"], year: 1947,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "Ratification of the peace terms re-establishes normal diplomatic relations with neighboring capitals and liquidates wartime claims.",
+    },
+    {
+      id: "ita_nato_founding_member", name: "Founding Member of NATO", days: 70, x: 11, y: 25, branch: "diplomacy",
+      icon: "f-shield", requires: ["ita_paris_peace_treaty"], year: 1949,
+      modifiers: {"stability":0.02,"milOutput":0.01},
+      text: "Italy signs the North Atlantic Treaty in Washington as an original member, anchoring the southern flank of European defense.",
+    },
+    {
+      id: "ita_messina_conference", name: "The Messina Conference", days: 70, x: 11, y: 26, branch: "diplomacy",
+      icon: "f-handshake", requires: ["ita_nato_founding_member"], year: 1955,
+      modifiers: {"civOutput":0.02,"ppPerDay":0.01},
+      text: "Foreign ministers meet in Sicily to draft terms for a European Common Market and atomic energy cooperation, pioneering European unity.",
+    },
   ],
 };
