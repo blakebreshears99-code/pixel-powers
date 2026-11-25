@@ -1151,7 +1151,20 @@
 
   // ---------- saving: a slot per campaign, autosave every month ----------
   let slot = -1;
-  const readSlots = () => { try { const a = JSON.parse(localStorage.getItem("pp.saves") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  // "pp.saves" lists the slots (nation, date); each slot's game is stored on its own key ("pp.save.0".."pp.save.2"),
+  // so one large late-war save never needs room for all three at once (older saves kept the game in the list)
+  const readSlots = () => {
+    try {
+      const a = JSON.parse(localStorage.getItem("pp.saves") || "[]");
+      if (!Array.isArray(a)) return [];
+      return a.map((x, i) => x && !x.text ? { ...x, text: localStorage.getItem("pp.save." + i) || "" } : x);
+    } catch (e) { return []; }
+  };
+  function writeSlots(slots) {
+    // the slot just saved, and any old-style slot whose game still sits in the list
+    for (const [i, x] of slots.entries()) if (x && x.text && (i === slot || localStorage.getItem("pp.save." + i) === null)) localStorage.setItem("pp.save." + i, x.text);
+    localStorage.setItem("pp.saves", JSON.stringify(slots.map(x => x && { nation: x.nation, tag: x.tag, date: x.date, savedAt: x.savedAt })));
+  }
   function saveNow(quiet) {
     if (!game) return false;
     const slots = readSlots();
@@ -1160,12 +1173,24 @@
       slot = slots.findIndex(x => !x);
       if (slot < 0) slot = slots.reduce((o, x, i) => (x.savedAt < slots[o].savedAt ? i : o), 0);
     }
-    try {
-      slots[slot] = { nation: game.player.fullName, tag: game.player.tag, date: game.clock.label().replace(/^\d\d:00, /, ""), savedAt: Date.now(), text: game.serialize() };
-      localStorage.setItem("pp.saves", JSON.stringify(slots));
-      if (!quiet) telegram("Campaign filed - " + slots[slot].date);
-      return true;
-    } catch (e) { console.error(e); app.toast("Could not save: " + e.message); return false; }
+    slots[slot] = { nation: game.player.fullName, tag: game.player.tag, date: game.clock.label().replace(/^\d\d:00, /, ""), savedAt: Date.now(), text: game.serialize() };
+    // storage full: give up the oldest other campaign, one at a time, rather than fail to save this one
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        try { localStorage.removeItem("pp.save." + slot); } catch (e) { /* nothing to free */ }
+        writeSlots(slots);
+        if (!quiet) telegram("Campaign filed - " + slots[slot].date);
+        return true;
+      } catch (e) {
+        const others = slots.map((x, i) => [x, i]).filter(([x, i]) => x && i !== slot).sort((a, b) => a[0].savedAt - b[0].savedAt);
+        if (!others.length) { console.error(e); app.toast("Could not save: " + e.message); return false; }
+        const [old, i] = others[0];
+        try { localStorage.removeItem("pp.save." + i); } catch (e2) { /* ignore */ }
+        slots[i] = null;
+        app.toast("Storage full: the older campaign (" + old.nation + ", " + old.date + ") was cleared to make room");
+      }
+    }
+    app.toast("Could not save: browser storage is full"); return false;
   }
   async function loadSlot(i) {
     const s = readSlots()[i];

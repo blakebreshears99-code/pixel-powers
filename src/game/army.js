@@ -1293,7 +1293,7 @@
     const peaceDay = new Map();
     function peaceDeploy(nId) {
       const today = campaignDay();
-      if ((battlePlans.get(nId)?.until ?? -1) >= today || (peaceDay.get(nId) ?? -99) + 14 > today) return;
+      if ((battlePlans.get(nId)?.until ?? -Infinity) >= today || (peaceDay.get(nId) ?? -Infinity) + 14 > today) return; // (days before 1970 are negative)
       peaceDay.set(nId, today);
       const units = divsOf(nId).filter(d => !d.train && !d.retreat && !d.rest && !battleOf(d));
       if (units.length < 2) return;
@@ -1302,9 +1302,10 @@
       const add = (q, w) => { if (ctrl[q] === nId && reach.has(q)) weight.set(q, (weight.get(q) || 0) + w); };
       for (const s of nations[nId].states) for (const q of provsOf(s.index)) {
         if (ctrl[q] !== nId) continue;
-        const across = new Set(G.adj[q].map(r => ctrl[r]).filter(o => o >= 0 && o !== nId && !friendOf(nId, o)));
+        const others = new Set(G.adj[q].map(r => ctrl[r]).filter(o => o >= 0 && o !== nId));
         let w = 0;
-        for (const o of across) w += 1 + Math.min(3, resources(o).mil / 25); // a strong neighbour is watched more closely
+        // a strong neighbour is watched more closely; a friendly border still gets a light guard
+        for (const o of others) w += friendOf(nId, o) ? 0.3 : 1 + Math.min(3, resources(o).mil / 25);
         if (w) add(q, w);
         const v = vpOf(q);
         if (v >= 10) add(q, v / 20);                       // large cities
@@ -1313,7 +1314,9 @@
       if (cap) add(cap, 2 + units.length * 0.03);          // the capital keeps a reserve
       const posts = [...weight].sort((a, b) => b[1] - a[1]).slice(0, Math.max(1, Math.min(units.length, 60)));
       const total = posts.reduce((a, [, w]) => a + w, 0);
-      const quota = new Map(posts.map(([q, w]) => [q, Math.max(1, Math.round(units.length * w / total))]));
+      // no single post holds more than a tenth of the army (the capital included): the rest spreads out
+      const most = Math.max(3, Math.ceil(units.length * 0.1));
+      const quota = new Map(posts.map(([q, w]) => [q, Math.min(most, Math.max(1, Math.round(units.length * w / total)))]));
       const has = new Map();
       const spare = [];
       for (const d of units) {
@@ -2223,7 +2226,7 @@
         battles: [...battles].map(([i, b]) => [i, b]), expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
-        weariness: [...weariness],
+        weariness: [...weariness], peace: [...peaceDay],
       };
     }
     function load(s) {
@@ -2241,6 +2244,7 @@
       supplyCache.clear(); ctrlVer++;
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
       weariness.clear(); for (const [id, d] of s.weariness || []) weariness.set(id, d);
+      peaceDay.clear(); for (const [id, d] of s.peace || []) peaceDay.set(id, d);
       for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest] of s.divs || []) {
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
