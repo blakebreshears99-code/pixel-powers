@@ -1102,11 +1102,10 @@
     }
     function frenchArmistice(id, lost) {
       const n = nations[id];
-      // (once Paris has fallen, less is enough: the government had given up the capital)
-      if (!history.length || n.tag !== "FRA" || !computer(id) || lost < (parisOpened ? 0.15 : 0.22) || dateKey(clock.now()) < 19400622) return null;
+      // HOI4's Vichy: when France has lost enough to capitulate to Germany, it signs an armistice instead (no fixed date)
+      if (!history.length || n.tag !== "FRA" || !computer(id) || lost < army.surrenderLimit(id)) return null;
       const ger = tagged("GER");
-      if (!alive(ger) || !computer(ger.id) || !atWarWith(id, ger.id) ||
-          (army.provCtrl(army.mainOf(capitalOf(id))) !== ger.id && !parisOpened)) return null;
+      if (!alive(ger) || !computer(ger.id) || !atWarWith(id, ger.id)) return null;
       return () => {
         // In the armistice the northern and Atlantic occupation zones are ceded, even where
         // individual garrisons had not yet surrendered. Normandy then remains a valid landing target.
@@ -1474,7 +1473,6 @@
         const today = dateKey(date);
         runHistoricalLandings(today);
         runHistoricalSurrenders(today);
-        parisOpenCity(today);
       }
       for (const n of nations) {
         if (ai && (n !== game.player || aiPlayer)) ai.day(n.id, date);
