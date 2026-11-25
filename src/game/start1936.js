@@ -134,6 +134,24 @@
       ITA: [{ until: 19400610, economy: "partial" }],
       USA: [{ until: 19400601, economy: "civilian", conscription: "volunteer" }, { until: 19411207, economy: "partial", conscription: "limited" }],
     },
+    // HOI4-style AI strategy plans (common/ai_strategy, historical focus on): weights on invasion targets by the target
+    // land's own country, active between dates; "hold" keeps a theatre closed until its time. Faction members without a
+    // plan follow their leader's. Nothing is forced - the planner still needs ships, divisions and a weak coast.
+    strategies: {
+      ENG: [
+        { invade: ["ITA", "ALB", "GRE", "YUG"], from: 19420601, until: 19440601, weight: 16 }, // Torch, Sicily, Italy first
+        { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], until: 19431201, hold: true },    // no return to France before late 1943
+        { invade: ["FRA", "BEL", "HOL"], from: 19431201, weight: 18 },                          // Overlord
+        { invade: ["JAP"], until: 19440601, hold: true },
+      ],
+      USA: [
+        { invade: ["ITA", "ALB", "GRE", "YUG"], from: 19420601, until: 19440601, weight: 14 },
+        { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], until: 19431201, hold: true },
+        { invade: ["FRA", "BEL", "HOL"], from: 19431201, weight: 18 },
+        { invade: ["JAP"], from: 19440101, weight: 14 },                                          // the islands, then Japan
+      ],
+      SOV: [{ invade: ["JAP"], until: 19450801, hold: true }],
+    },
     historicalSkip: ["ger_rome_pact", "ita_military_pact", "ita_italian_pact", "usa_pacific_declaration"],
     // population growth per year (fraction) for nations the list below doesn't name: the 1930s world average
     popGrowth: 0.011,
@@ -145,10 +163,10 @@
       SOV: { name: "Soviet Union", surrender: 0.9, popGrowth: 0.017, laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "sov_great_purge", name: "The Great Purge", modifiers: { milBuild: -0.8, stability: -0.05 }, until: 19400101, text: "Arrests empty the design bureaus and plant offices; new arms works stall." }],
         ai: { prefer: ["doc_mass", "air_superiority", "dispersed_1"], rearm: 1937 } },
-      ITA: { name: "Italy", popGrowth: 0.008, laws: { conscription: "limited", economy: "partial" },
+      ITA: { name: "Italy", surrender: 0.3, popGrowth: 0.008, // deposed its leader and gave up with most of the country unoccupied (1943) laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "ita_autarky_strain", name: "Autarky Strain", modifiers: { civOutput: -0.8, civBuild: -0.85, milBuild: -0.6 }, until: 19400101, text: "Sanctions and the drive for self-sufficiency leave little coal, steel or credit for new plant." }],
         ai: { prefer: ["doc_fire", "air_superiority", "concentrated_1"], rearm: 1938 } },
-      JAP: { name: "Japan", popGrowth: 0.012, laws: { conscription: "limited", economy: "partial" },
+      JAP: { name: "Japan", surrender: 0.4, popGrowth: 0.012, // surrendered before the home islands were invaded laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "jap_budget_feud", name: "Army-Navy Budget Feud", modifiers: { civOutput: -0.3, milBuild: -0.7 }, until: 19400101, text: "The services fight over every yen of steel; arms works are planned twice and built once." }],
         ai: { prefer: ["doc_plan", "air_support", "concentrated_1"], rearm: 1937 } },
       FRA: { name: "France", popGrowth: 0.001, laws: { conscription: "limited" },

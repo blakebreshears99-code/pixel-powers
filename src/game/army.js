@@ -1444,6 +1444,8 @@
         for (const p of navy.shore(r)) {
           const foe = ctrl[p], state = states[stOf(p) - 1], owner = state.core ?? state.owner;
           if (!enemies(nId, foe) || (!vpOf(p) && !G.hubs?.includes(p))) continue;
+          const plan = ctx.landingPlan ? ctx.landingPlan(nId, owner) : null; // the historical AI's strategy (start data)
+          if (plan && plan.hold) continue;
           if ([...expeditions].some(([id, op]) => id !== nId && nations[id].states.length && !nations[id].exile &&
               allies(nId).has(id) && G.dist(op.target, p) < 700)) continue;
           const walk = walkableTheater(nId, p, theaters);
@@ -1471,7 +1473,7 @@
           const garrison = Math.min(8, available / 3);
           const alliedTheater = reserves && available >= 8 && G.dist(reserves, p) <= 1700 ? 3 : 0;
           const nearbyCities = G.adj[p].reduce((sum, q) => sum + Math.min(6, vpOf(q)), 0);
-          const score = 12 + Math.min(20, vpOf(p)) / 2 + Math.min(4, inland) + garrison + alliedTheater +
+          const score = 12 + (plan ? plan.weight : 0) + Math.min(20, vpOf(p)) / 2 + Math.min(4, inland) + garrison + alliedTheater +
             (core ? 11 + 4 * coalitionPressure(nId, foe) : 0) +
             (liberated && friendsAtWar(nId, owner, foe) ? 14 : 0) + nearbyCities * 0.55 -
             distance / 260 - defenders * 2.5 -
