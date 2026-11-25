@@ -23,11 +23,14 @@ for (const seed of seeds) {
   const capitalNames = new Map(Object.entries(cities).map(([t, p]) => [p, t]));
   g.army.on("province", (p, next, prev) => {
     const op = operations.get(p);
-    if (op && (next === op.owner || g.army.divisions.some(d => d.owner === op.owner && d.prov === p))) {
-      landings.push(date(g.clock.now()) + " " + op.text + " [order " + op.date + ", took from " + tag(prev) + "]");
+    if (!op && !capitalNames.has(p)) return;
+    const when = date(g.clock.now());
+    const elapsed = op ? (Date.parse(when) - Date.parse(op.date)) / 86400000 : Infinity;
+    if (elapsed <= 120 && (next === op.owner || g.army.divisions.some(d => d.owner === op.owner && d.prov === p))) {
+      landings.push(when + " " + op.text + " [order " + op.date + ", took from " + tag(prev) + "]");
       operations.delete(p);
     }
-    if (capitalNames.has(p)) changes.push(date(g.clock.now()) + " " + capitalNames.get(p) + " " + tag(prev) + "->" + tag(next));
+    if (capitalNames.has(p)) changes.push(when + " " + capitalNames.get(p) + " " + tag(prev) + "->" + tag(next));
   });
   const capOf = t => tag(g.army.provCtrl(cities[t]));
   const army = t => g.army.divisions.filter(d => tag(d.owner) === t && !d.train);
