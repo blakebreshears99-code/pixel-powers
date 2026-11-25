@@ -912,9 +912,12 @@
         n.stockpile = {};
       }
       transferStates([...n.states], r.id);
+      // the winners' Spain keeps the winners' look: Franco's Spain in the Nationalists' colour, not the Republic's
+      if (nationalist) { r.color = n.color; r.keepColor = true; }
       applyReward(r.id, { ideology: nationalist ? "fascist" : "democratic",
         rename: { name: nationalist ? "Spanish State" : "Spanish Republic", short: "Spain" } }, { quiet: true });
       refreshEffects(r.id);
+      announce({ type: "government", quiet: true, actor: r.id, ideology: r.ideology, text: "" }); // repaint its colour and name
       if (nationalist) diplo?.setLeader(r.id, { name: "Francisco Franco", title: "Head of State", manner: "military and conservative" });
       announce({ type: "history", id: nationalist ? "spanish_nationalist_victory" : "spanish_republican_victory",
         actor: r.id, target: loser, text: "The " + (nationalist ? "Nationalists" : "Republicans") + " reunite Spain" });
@@ -1659,7 +1662,7 @@
         if (army) army.dropCaches(); // see army.dropCaches: the game after a save plays on as its loaded copy would
         return {
           start: start.id, mapId, difficulty, historicalAI, historyDone: [...historyDone], seed, aiPlayer: aiPlayer ? 1 : 0, rolls: [eventRoll, exileRoll, letterRoll], custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
-          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, pop: n.popFactor || 1,
+          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, color: n.keepColor ? n.color : 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
           states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0, null, null, s.stronghold]), shared: shared ? 1 : 0,
@@ -1717,6 +1720,7 @@
         if (v.ideology) n.ideology = v.ideology;
         if (v.name) n.fullName = v.name;
         if (v.mapName) n.mapName = v.mapName;
+        if (v.color) { n.color = v.color; n.keepColor = true; }
         if (v.pop) n.popFactor = v.pop;
         if (v.prod) { try { econ[i].production.load(v.prod); } catch (e) { /* an older save: no lines */ } }
         if (v.stock) n.stockpile = v.stock;

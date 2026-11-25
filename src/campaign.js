@@ -87,7 +87,7 @@
     const n = game.nations[e.actor];
     // a new government, a new colour on the map (back to its own colour under its 1936 government)
     const back = n.ideology === ideology1936.get(n.id);
-    map.setNationColour(n.id, back ? null : window.PPFlags.tint(n.color, n.ideology));
+    map.setNationColour(n.id, n.keepColor ? n.color : back ? null : window.PPFlags.tint(n.color, n.ideology));
     map.setNationLabel(n.id, n.mapName || (back ? null : n.fullName)); // "SOCIALIST REPUBLIC OF GERMANY" on the map
     if (n === game.player) { paintPlayerFlag(); $("c-name").textContent = n.fullName; $("c-plate").title = n.fullName; app.sfx.stamp?.(); }
     if (selectedState) renderPanel();
@@ -163,7 +163,7 @@
     const p = game.player;
     ideology1936.clear();
     game.nations.forEach((n, i) => ideology1936.set(i, (window.PP_STARTS?.["1936"]?.nations?.[n.tag]?.ideology) || (WM.info && WM.info[i] && WM.info[i].ideology) || n.ideology));
-    game.nations.forEach(n => { if (n.ideology !== ideology1936.get(n.id) && n.states.length) { map.setNationColour(n.id, window.PPFlags.tint(n.color, n.ideology)); map.setNationLabel(n.id, n.mapName || n.fullName); } });
+    game.nations.forEach(n => { if (n.ideology !== ideology1936.get(n.id) && n.states.length) { map.setNationColour(n.id, n.keepColor ? n.color : window.PPFlags.tint(n.color, n.ideology)); map.setNationLabel(n.id, n.mapName || n.fullName); } });
     game.nations.forEach(n => { if (n.mapName && n.ideology === ideology1936.get(n.id)) map.setNationLabel(n.id, n.mapName); });
     paintPlayerFlag();
     $("c-name").textContent = p.fullName;
@@ -1219,7 +1219,7 @@
   // ---------- army: counters on the map, selected divisions, orders, the War Office ----------
   const selected = new Set(); // the player's selected division ids
   const armyOpen = () => !$("c-army").hidden;
-  const colourOf = id => { const n = game.nations[id]; if (!n) return "#888"; return n.ideology !== ideology1936.get(n.id) ? window.PPFlags.tint(n.color, n.ideology) : n.color; };
+  const colourOf = id => { const n = game.nations[id]; if (!n) return "#888"; return n.keepColor ? n.color : n.ideology !== ideology1936.get(n.id) ? window.PPFlags.tint(n.color, n.ideology) : n.color; };
   const avg = (list, f) => list.length ? list.reduce((a, x) => a + f(x), 0) / list.length : 0;
   const stName = i => (game.states[i - 1] || {}).name || "?";
   let unitsSig = "";
