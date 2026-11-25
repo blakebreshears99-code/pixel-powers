@@ -694,12 +694,36 @@
     // a bar green when our side is winning, red when losing (faded when it's someone else's war).
     const ICON = {
       land: ["#######", "##...##", "#.#.#.#", "#..#..#", "#.#.#.#", "##...##", "#######"],
+      // division emblems, after the NATO map symbols: infantry a cross, armour a track, motorised a cross on a wheel
+      // line, cavalry a slash, mountain a peak, garrison a wall
+      infantry: ["#######", "##...##", "#.#.#.#", "#..#..#", "#.#.#.#", "##...##", "#######"],
+      armor: ["#######", "#.....#", "#.###.#", "##...##", "#.###.#", "#.....#", "#######"],
+      motorized: ["#######", "##...##", "#.#.#.#", "#..#..#", "#.#.#.#", "#######", "#.#.#.#"],
+      cavalry: ["#######", "#....##", "#...#.#", "#..#..#", "#.#...#", "##....#", "#######"],
+      mountain: ["#######", "#.....#", "#..#..#", "#.#.#.#", "##...##", "#.....#", "#######"],
+      garrison: ["#######", "#.....#", "#.#.#.#", "#######", "#.#.#.#", "#.....#", "#######"],
       naval: [".......", "...#...", "...##..", "...#...", "#######", ".#####.", "..###.."],
       air: ["...#...", "...#...", ".#####.", "#######", "...#...", "..###..", "......."],
     };
+    // the nations' pixel flags (a sprite sheet imported from the player's own HOI4 install), drawn on the counters
+    let flagSheet = null;
+    function flagImage() {
+      const F = window.WORLDMAP && window.WORLDMAP.flags;
+      if (!F) return null;
+      if (!flagSheet) { flagSheet = new Image(); flagSheet.src = F.file; flagSheet.onload = () => { if (typeof requestDraw === "function") requestDraw(); }; }
+      return flagSheet.complete && flagSheet.naturalWidth ? flagSheet : null;
+    }
+    function drawFlag(owner, ideology, x, y, w, h) {
+      const F = window.WORLDMAP && window.WORLDMAP.flags, img = flagImage();
+      if (!F || !img || owner == null || owner < 0) return false;
+      const col = Math.max(0, F.cols.indexOf(ideology));
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, col * F.w, owner * F.h, F.w, F.h, x, y, w, h);
+      return true;
+    }
     const lum = hex => { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114; };
     function drawUnits(ox, oys, SW) {
-      const u = Math.max(2, Math.round(dpr * 1.5)), cw = 22 * u, ch = 11 * u;
+      const u = Math.max(2, Math.round(dpr * 1.5)), FL = window.WORLDMAP && window.WORLDMAP.flags ? 14 : 0, cw = (22 + FL) * u, ch = 11 * u;
       const at = (lon, lat) => [(((toX(lon) % W) + W) % W) * scale - ox, toY(lat) * scale - oys];
       const copies = (x, w, fn) => { for (let xx = ((x % SW) + SW) % SW - SW; xx < screen.width + SW; xx += SW) if (xx + w > -w && xx - w < screen.width) fn(xx); };
       ctx.save();
@@ -764,19 +788,23 @@
             ctx.fillStyle = g.sel ? "#ffd84a" : "#0b0b0b"; ctx.fillRect(bx - u, by - u, cw + 2 * u, ch + 2 * u);
             ctx.fillStyle = fill; ctx.fillRect(bx, by, cw, ch);
             if (!g.mine) { ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.fillRect(bx, by, cw, ch); } // ours bright, theirs a shade darker
-            // the kind of counter: a symbol on a light square
-            ctx.fillStyle = kind === "land" ? "#efe6cf" : kind === "naval" ? "#dce6f0" : "#e8f1f8"; ctx.fillRect(bx + u, by + u, 8 * u, 9 * u);
-            ctx.fillStyle = "#1c1712"; ICON[kind].forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") ctx.fillRect(bx + (1.5 + x) * u, by + (2 + y) * u, u, u); }));
-            if (g.training) { ctx.fillStyle = "rgba(0,0,0,0.35)"; for (let y = 0; y < ch; y += 2 * u) ctx.fillRect(bx + 9 * u, by + y, cw - 9 * u, u); }
+            // the country's flag on the left (when the map has flags), then the emblem of what the counter is: a
+            // division's type (its most common kind), a ship, a plane - a symbol on a light square
+            const fx = FL ? FL * u : 0;
+            if (FL && !drawFlag(g.owner, g.ideology, bx + u, by + u, (FL - 1) * u, 9 * u)) { ctx.fillStyle = fill; ctx.fillRect(bx + u, by + u, (FL - 1) * u, 9 * u); }
+            const glyph = ICON[kind === "land" && g.role && ICON[g.role] ? g.role : kind];
+            ctx.fillStyle = kind === "land" ? "#efe6cf" : kind === "naval" ? "#dce6f0" : "#e8f1f8"; ctx.fillRect(bx + fx + u, by + u, 8 * u, 9 * u);
+            ctx.fillStyle = "#1c1712"; glyph.forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") ctx.fillRect(bx + fx + (1.5 + x) * u, by + (2 + y) * u, u, u); }));
+            if (g.training) { ctx.fillStyle = "rgba(0,0,0,0.35)"; for (let y = 0; y < ch; y += 2 * u) ctx.fillRect(bx + fx + 9 * u, by + y, cw - fx - 9 * u, u); }
             // the number, large, in black or white to stand out from the colour
             const label = g.n >= 1000 ? Math.round(g.n / 100) / 10 + "k" : String(g.n);
-            ctx.fillStyle = dark ? "#0b0b0b" : "#ffffff"; ctx.fillText(label, bx + 15.5 * u + u / 2, by + 1.5 * u + u / 2);
-            ctx.fillStyle = dark ? "#ffffff" : "#0b0b0b"; ctx.fillText(label, bx + 15.5 * u, by + 1.5 * u);
+            ctx.fillStyle = dark ? "#0b0b0b" : "#ffffff"; ctx.fillText(label, bx + fx + 15.5 * u + u / 2, by + 1.5 * u + u / 2);
+            ctx.fillStyle = dark ? "#ffffff" : "#0b0b0b"; ctx.fillText(label, bx + fx + 15.5 * u, by + 1.5 * u);
             // organisation (green) and strength (gold), along the bottom
-            const bw = cw - 10 * u;
-            ctx.fillStyle = "#2a2520"; ctx.fillRect(bx + 9.5 * u, by + 8 * u, bw, u); ctx.fillRect(bx + 9.5 * u, by + 9.5 * u, bw, u);
-            ctx.fillStyle = "#4fbf3c"; ctx.fillRect(bx + 9.5 * u, by + 8 * u, Math.round(bw * Math.max(0, Math.min(1, g.org))), u);
-            ctx.fillStyle = "#e3b84a"; ctx.fillRect(bx + 9.5 * u, by + 9.5 * u, Math.round(bw * Math.max(0, Math.min(1, g.str))), u);
+            const bw = cw - fx - 10 * u;
+            ctx.fillStyle = "#2a2520"; ctx.fillRect(bx + fx + 9.5 * u, by + 8 * u, bw, u); ctx.fillRect(bx + fx + 9.5 * u, by + 9.5 * u, bw, u);
+            ctx.fillStyle = "#4fbf3c"; ctx.fillRect(bx + fx + 9.5 * u, by + 8 * u, Math.round(bw * Math.max(0, Math.min(1, g.org))), u);
+            ctx.fillStyle = "#e3b84a"; ctx.fillRect(bx + fx + 9.5 * u, by + 9.5 * u, Math.round(bw * Math.max(0, Math.min(1, g.str))), u);
             if (xx >= -cw && xx <= screen.width + cw) unitHits.push({ key: g.key, x: bx - u, y: by - u, w: cw + 2 * u, h: ch + 2 * u });
           });
         });

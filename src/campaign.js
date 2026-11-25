@@ -1223,6 +1223,13 @@
   const avg = (list, f) => list.length ? list.reduce((a, x) => a + f(x), 0) / list.length : 0;
   const stName = i => (game.states[i - 1] || {}).name || "?";
   let unitsSig = "";
+  // a stack's emblem: the most common kind among its divisions (from the template's name)
+  const ROLE_BY_NAME = [[/mobile|motori/, "motorized"], [/armou?r|tank/, "armor"], [/cavalry/, "cavalry"], [/mountain/, "mountain"], [/garrison|air_defense/, "garrison"]];
+  function roleOf(ds) {
+    const count = new Map();
+    for (const d of ds) { const r = (ROLE_BY_NAME.find(([re]) => re.test(d.tpl)) || [0, "infantry"])[1]; count.set(r, (count.get(r) || 0) + 1); }
+    return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] || "infantry";
+  }
   function paintUnits() {
     if (!game || !game.army) return;
     const A = game.army, me = game.player.id;
@@ -1246,7 +1253,7 @@
     for (const [place, owners] of byState) {
       const id = Number(place.slice(1)), c = place[0] === "p" ? pCentre(id) : map.stateCentre(id); if (!c) continue;
       const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me) || mySide(b[0]) - mySide(a[0])).slice(0, 3).map(([o, ds]) => ({
-        key: place + ":" + o, colour: colourOf(o), n: ds.length, mine: o === me, sel: ds.some(d => selected.has(d.id)), training: ds.every(d => d.train),
+        key: place + ":" + o, colour: colourOf(o), owner: o, ideology: game.nations[o]?.ideology, role: roleOf(ds), n: ds.length, mine: o === me, sel: ds.some(d => selected.has(d.id)), training: ds.every(d => d.train),
         org: Math.round(avg(ds, d => d.org / (A.stats(d).maxOrg || 1)) * 20) / 20, str: Math.round(avg(ds, d => d.men / A.TEMPLATES[d.tpl].men * A.fillOf(d)) * 20) / 20 }));
       units.push({ lon: c[0], lat: c[1], groups });
     }
@@ -1284,7 +1291,7 @@
       for (const [r, owners] of bySea) {
         const c = at(r); if (!c) continue;
         const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me)).slice(0, 4).map(([o, fs]) => ({
-          key: "f:" + r + ":" + o, colour: colourOf(o), naval: true, mine: o === me, sel: fs.some(f => selFleets.has(f.id)),
+          key: "f:" + r + ":" + o, colour: colourOf(o), owner: o, ideology: game.nations[o]?.ideology, naval: true, mine: o === me, sel: fs.some(f => selFleets.has(f.id)),
           n: Math.round(fs.reduce((a, f) => a + N.shipStats(f).ships, 0)), org: avg(fs, f => f.org / 100), str: fs.some(f => f.mission === "port") ? 0.3 : 1 }));
         units.push({ lon: c[0], lat: c[1] - 1.2, groups });
       }
@@ -1297,7 +1304,7 @@
         const c = AIR.centreOf(z); if (!c) continue;
         const ll = map.lonLatOf(c[0], c[1]);
         const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me)).slice(0, 4).map(([o, ws]) => ({
-          key: "w:" + z + ":" + o, colour: colourOf(o), air: true, mine: o === me, sel: ws.some(w => selWings.has(w.id)),
+          key: "w:" + z + ":" + o, colour: colourOf(o), owner: o, ideology: game.nations[o]?.ideology, air: true, mine: o === me, sel: ws.some(w => selWings.has(w.id)),
           n: Math.round(ws.reduce((a, w) => a + AIR.planes(w), 0)), org: avg(ws, w => w.org / 100), str: Math.max(0, Math.min(1, AIR.superiority(z, o))) }));
         units.push({ lon: ll[0], lat: ll[1] + 1.4, groups });
       }
