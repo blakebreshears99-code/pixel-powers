@@ -93,22 +93,9 @@
       { date: 19411211, actor: "GER", afterWar: ["JAP", "USA"], actions: [{ type: "war", target: "USA" }] }, // with the whole Axis, as in December 1941
       { date: 19411212, actor: "USA", afterWar: ["GER", "USA"], actions: [{ type: "faction_join", target: "ENG" }] },
       { date: 19420101, actor: "USA", afterWar: ["GER", "USA"], aid: [{ target: "ENG", amount: 2000, months: 42 }, { target: "SOV", amount: 2200, months: 42 }] },
-      { date: 19420801, actor: "USA", afterWar: ["GER", "USA"] },
-      { date: 19420802, actor: "ENG", afterWar: ["GER", "ENG"] },
-      { date: 19421119, actor: "SOV", afterWar: ["GER", "SOV"], stage: ["GER"] },
-      { date: 19430705, actor: "SOV", afterWar: ["GER", "SOV"], stage: ["GER"] },
-      { date: 19430801, actor: "GER", afterWar: ["GER", "SOV"] },
-      { date: 19441001, actor: "JAP", afterWar: ["JAP", "USA"] },
       { date: 19450809, actor: "SOV", afterWar: ["JAP", "USA"], stage: ["MAN", "JAP"], actions: [
         { type: "war", target: "JAP", separate: true, defendWith: ["MAN"] }, { type: "dispatch", id: "soviet_japan", target: "MAN", text: "The Soviet Union attacks Manchukuo" }] },
     ],
-    // no scripted offensive bonuses: fronts move by armies, supply and terrain alone (HOI4 has none)
-    offensives: [],
-    // no scripted landings: the computer chooses where and when to land (army.js)
-    landings: [],
-    // no surrender deadlines: nations give up when they have lost enough (army.js surrenderLimit)
-    surrenders: [],
-    // no fixed post-war borders: every capitulation goes to the peace conference
     // Historical AI: the most mobilised laws a nation may adopt before a date (HOI4's 1939 bookmark laws), first match wins
     lawCaps: {
       ENG: [{ until: 19390903, economy: "partial", conscription: "limited" }],
@@ -116,7 +103,6 @@
       ITA: [{ until: 19400610, economy: "partial" }],
       USA: [{ until: 19400601, economy: "civilian", conscription: "volunteer" }, { until: 19411207, economy: "partial", conscription: "limited" }],
     },
-    historicalHold: [],
     historicalSkip: ["ger_rome_pact", "ita_military_pact", "ita_italian_pact", "usa_pacific_declaration"],
     // population growth per year (fraction) for nations the list below doesn't name: the 1930s world average
     popGrowth: 0.011,

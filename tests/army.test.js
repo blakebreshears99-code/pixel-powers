@@ -99,6 +99,22 @@ assert.ok(A.order(mover, 2).ok);
 assert.ok(!A.order(ger[1], 3).ok, "Poland is neutral: no way in");
 assert.ok(!A.order(ger[1], 6).ok, "nor Sweden (no road, and not friendly)");
 
+{
+  const game = make(), army = game.army;
+  game.doAction({ type: "war", target: "POL" }, { root: 0 });
+  for (const d of army.divisions.filter(d => d.owner === 0)) army.place(d, 2);
+  for (const d of army.divisions.filter(d => d.owner === 1)) army.remove(d, "disband");
+  army.aiWar(0);
+  assert.ok(army.divisions.every(d => !d.path.includes(3)), "a new front assembles before attacking");
+  const restored = loadGame(game.serialize(), { map, states, graph, starts: { "1936": { ...START, oob } } }).game;
+  restored.clock.advanceHours(6 * 24);
+  restored.army.aiWar(0);
+  assert.ok(restored.army.divisions.every(d => !d.path.includes(3)), "the army holds during preparation");
+  restored.clock.advanceHours(24);
+  restored.army.aiWar(0);
+  assert.ok(restored.army.divisions.some(d => d.path.includes(3)), "prepared divisions can advance after reload");
+}
+
 // ---- war: the attack, the battle, occupation, surrender ----
 const w = make(), WA = w.army;
 // a strong Germany: more divisions on the border
