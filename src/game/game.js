@@ -1695,7 +1695,7 @@
     const start = starts[state.start];
     if (!start) throw new Error("This save needs start date " + state.start + ", which this version doesn't have.");
     const game = createGame({ map, states, start: { ...start, date: state.date }, player: state.player, estimate, save: state, difficulty: state.difficulty, custom: state.custom || null,
-      historicalAI: state.historicalAI !== false, seed: state.seed || 1, aiPlayer: !!state.aiPlayer, world, graph, pgraph, ...(focusData ? { focusData } : {}) });
+      historicalAI: state.historicalAI !== false, seed: state.seed ?? 1, aiPlayer: !!state.aiPlayer, world, graph, pgraph, ...(focusData ? { focusData } : {}) });
     return { game, meta };
   }
 

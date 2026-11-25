@@ -28,9 +28,10 @@ const picture = g => JSON.stringify({
 });
 
 // the all-AI game keeps that setting through a save
-const a = make({ seed: 7 });
+const a = make({ seed: 0 });
 while (date(a.clock.now()) < '1936-09-01') a.clock.advanceHours(24); // the Spanish Civil War is being fought
 let b = load(a);
+assert.strictEqual(b.seed, a.seed);
 assert.strictEqual(picture(a), picture(b), 'the loaded game starts where the saved one was');
 for (let day = 1; day <= 150; day++) {
   a.clock.advanceHours(24); b.clock.advanceHours(24);
