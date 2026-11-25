@@ -173,9 +173,10 @@
     const originalOwners = stateList.map(s => s.owner);
     // state -> the releasable people living there (the first listed wins where two share a state)
     const releaseOf = new Map();
-    for (const [, , tag, , names] of releasables) {
+    for (const [, , tag, hosts, names] of releasables) {
       const id = nations.findIndex(n => n.tag === tag); if (id < 0) continue;
-      for (const nm of names) { const st = stateList.find(x => x.name === nm); if (st && !releaseOf.has(st.index)) releaseOf.set(st.index, id); }
+      // only a state of the same name inside one of its host countries (the US state of Georgia is not Georgia)
+      for (const nm of names) { const st = stateList.find(x => x.name === nm && hosts.includes(nations[x.owner]?.tag)); if (st && !releaseOf.has(st.index)) releaseOf.set(st.index, id); }
     }
     let hasIndustry = stateList.some(s => s.civ || s.mil);
     // our own map has no factory data, only how many people live in each state (weight): share each nation's
@@ -889,7 +890,7 @@
       const rising = spain.states.filter(s => selected.has(s.name));
       if (!rising.length || rising.length === spain.states.length) return;
       const republic = spain.id, nationalist = rebel.id;
-      if (army) army.splitArmy(republic, nationalist, territory, 0.55);
+      if (army) army.splitArmy(republic, nationalist, territory, start.spanishArmyShare ?? 0.55); // the Army of Africa went with the rising
       for (const s of rising) s.core = nationalist;
       transferStates(rising, nationalist);
       applyReward(nationalist, { rename: { name: rebel.fullName, short: "Nationalists" } }, { quiet: true });
@@ -899,7 +900,7 @@
         text: "The Nationalist rising begins the Spanish Civil War" }, { root: nationalist });
       if (army) {
         const posts = id => nations[id].states.filter(s => graph?.adj[s.index]?.some(i => stateList[i - 1].owner === (id === republic ? nationalist : republic))).map(s => army.mainOf(s.index));
-        army.raise(nationalist, "infantry_art", posts(nationalist), 5);
+        army.raise(nationalist, "infantry_art", posts(nationalist), start.spanishVolunteers ?? 5); // the Italian corps and German help
         army.raise(republic, "infantry", posts(republic), 5);
       }
       for (const [donor, side, amount] of [["GER", rebel, 1200], ["ITA", rebel, 900], ["SOV", spain, 1000]]) {
@@ -931,15 +932,9 @@
       announce({ type: "history", id: nationalist ? "spanish_nationalist_victory" : "spanish_republican_victory",
         actor: r.id, target: loser, text: "The " + (nationalist ? "Nationalists" : "Republicans") + " reunite Spain" });
     }
-    function canSurrender(id) {
-      const sides = spanishSides();
-      return !sides.some(n => n.id === id) || !sides.every(n => computer(n.id)) ||
-        (dateKey(clock.now()) >= 19390315 && id === sides[0].id);
-    }
-    function runSpanishSettlement(today) {
-      const sides = spanishSides();
-      if (today >= 19390401 && sides.length && sides.every(n => computer(n.id))) army.capitulate(sides[0].id);
-    }
+    // the civil war is decided in the field, by the ordinary surrender rules (no calendar winner)
+    function canSurrender() { return true; }
+    function runSpanishSettlement() {}
     // may a focus be started now? HOI4's available: its date minus its length has come, and its conditions hold
     function focusTimely(who, f) {
       if (!f) return false;
@@ -1013,7 +1008,8 @@
       const fs = econ[game.player.id].focus;
       while (focusQueue.length && !fs.current) {
         const id = focusQueue[0];
-        if (fs.status(id) === "open") { fs.start(id); focusQueue.shift(); for (const fn of focusQueueHooks) fn(id); return; }
+        // (the same rules as starting one by hand: its date, its war, its target - a queued focus waits until it may start)
+        if (fs.status(id) === "open" && focusTimely(game.player.id, fs.byId.get(id))) { fs.start(id); focusQueue.shift(); for (const fn of focusQueueHooks) fn(id); return; }
         if (plannable(id, focusQueue.slice(1)) && fs.status(id) !== "locked") { focusQueue.shift(); continue; } // ruled out now
         break; // still waiting on something
       }

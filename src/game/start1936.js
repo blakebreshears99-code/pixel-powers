@@ -45,7 +45,7 @@
       ENG: { coastalFort: {
         Gibraltar: 5, Malta: 4, Birgu: 4, Singapore: 4, "Central Singapore": 4, Kent: 3, Portsmouth: 3, Plymouth: 3, Devon: 3,
       } },
-      SPR: { coastalFort: { Gibraltar: 5 } },
+      SPR: { surrender: 0.8, coastalFort: { Gibraltar: 5 } },
       USA: { coastalFort: { Hawaii: 4, Honolulu: 4 } },
       JAP: { coastalFort: { Kanto: 4, Tokyo: 4, Kanagawa: 4, Nagasaki: 3, Hiroshima: 3, Kansai: 2, Hyōgo: 2 } },
       SOV: { coastalFort: { Sevastopol: 4, Crimea: 3 } },
@@ -94,6 +94,9 @@
       ["Kurdistan", "#eab31e", "KUR", ["PER","TUR","IRQ","SYR"], ["Kurdistan","Diyarbakır","Hakkari","Tunceli","West Azerbaijan","Ilam","Mosul","Deir-az-Zur","Van"]],
       ["Egypt", "#e6e646", "EGY", ["ENG"], ["Suez","Alexandria","Matrouh","Sinai","Aswan","Eastern Desert","Western Desert","Cairo"]],
     ],
+    // the civil war is fought out: the Army of Africa (60% of the army) and the Italian and German volunteers (6)
+    // went with the rising; the Republic held on while it kept 80% of its land
+    spanishArmyShare: 0.6, spanishVolunteers: 6,
     spanishRising: [
       "Galicia", "León", "Navarra", "Burgos", "Valladolid", "Salamanca", "Western Aragón", "Sevilla", "Granada",
       "Islas Baleares", "Islas Canarias", "Spanish Africa", "Equatorial Guinea", "Rio de Oro", "Sidi Ifni",
@@ -130,7 +133,7 @@
       { date: 19391130, actor: "SOV", focus: "sov_winter_campaign", actions: [{ type: "war", target: "FIN", separate: true }] },
       { date: 19400313, actor: "SOV", afterWar: ["SOV", "FIN"], actions: [{ type: "offer", target: "FIN", id: "moscow_peace", terms: [
         { type: "cede", target: "FROM", states: ["Karjala", "Salla", "Kymi", "South Karelia", "Kymenlaakso"] }, { type: "peace", target: "FROM" }] }] },
-      { date: 19400409, actor: "GER", actions: [{ type: "war", target: "DEN", separate: true }, { type: "war", target: "NOR", separate: true }] },
+      { date: 19400409, actor: "GER", focus: "ger_denmark_routes", actions: [{ type: "war", target: "DEN", separate: true }, { type: "war", target: "NOR", separate: true }] }, // Weserubung, as a focus
       { date: 19400510, actor: "GER", stage: ["BEL", "LUX", "HOL"], afterWar: ["GER", "FRA"], id: "fall_gelb", text: "Germany opens its western offensive",
         actions: ["HOL", "BEL", "LUX"].map(target => ({ type: "war", target, separate: true })) },
       { date: 19400610, actor: "ITA", focus: "ita_mediterranean_war", afterWar: ["GER", "ENG"], actions: [
@@ -190,7 +193,7 @@
     // population growth per year (fraction) for nations the list below doesn't name: the 1930s world average
     popGrowth: 0.011,
     nations: {
-      XSP: { ideology: "fascist", warSupport: 0.6, laws: { conscription: "extensive", economy: "war" } },
+      XSP: { ideology: "fascist", warSupport: 0.6, surrender: 0.9, laws: { conscription: "extensive", economy: "war" } },
       XDE: { ideology: "communist" },
       GER: { name: "Germany", surrender: 0.70, exhaustion: { ratio: 3, rate: 0.1, cap: 0.3 }, /* outproduced three to one, its will to fight lasted into 1945 */ popGrowth: 0.006, /* fought on until Berlin fell */ laws: { conscription: "limited", economy: "partial" },
         // Protect the allied flank and the Romanian oil fields if both countries are fighting there.

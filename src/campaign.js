@@ -163,7 +163,7 @@
     const p = game.player;
     ideology1936.clear();
     game.nations.forEach((n, i) => ideology1936.set(i, (window.PP_STARTS?.["1936"]?.nations?.[n.tag]?.ideology) || (WM.info && WM.info[i] && WM.info[i].ideology) || n.ideology));
-    game.nations.forEach(n => { if (n.ideology !== ideology1936.get(n.id) && n.states.length) { map.setNationColour(n.id, n.keepColor ? n.color : window.PPFlags.tint(n.color, n.ideology)); map.setNationLabel(n.id, n.mapName || n.fullName); } });
+    game.nations.forEach(n => { if (n.keepColor && n.states.length) map.setNationColour(n.id, n.color); if (n.ideology !== ideology1936.get(n.id) && n.states.length) { map.setNationColour(n.id, n.keepColor ? n.color : window.PPFlags.tint(n.color, n.ideology)); map.setNationLabel(n.id, n.mapName || n.fullName); } });
     game.nations.forEach(n => { if (n.mapName && n.ideology === ideology1936.get(n.id)) map.setNationLabel(n.id, n.mapName); });
     paintPlayerFlag();
     $("c-name").textContent = p.fullName;
@@ -1160,10 +1160,24 @@
       return a.map((x, i) => x && !x.text ? { ...x, text: localStorage.getItem("pp.save." + i) || "" } : x);
     } catch (e) { return []; }
   };
+  const meta = x => x && { nation: x.nation, tag: x.tag, date: x.date, savedAt: x.savedAt };
+  // old-style saves keep the game inside the list: move them out one at a time, each step a complete, readable
+  // state (copy one game to its own key, then drop it from the list - the list shrinks as room is made)
+  function migrateLegacy() {
+    let raw; try { raw = JSON.parse(localStorage.getItem("pp.saves") || "[]"); } catch (e) { return; }
+    if (!Array.isArray(raw)) return;
+    for (const [i, x] of raw.entries()) {
+      if (!x || !x.text) continue;
+      localStorage.setItem("pp.save." + i, x.text);
+      raw[i] = meta(x);
+      localStorage.setItem("pp.saves", JSON.stringify(raw));
+    }
+  }
+  // the game first (setItem replaces it whole or not at all: a failure leaves the last save intact), then the list
   function writeSlots(slots) {
-    // the slot just saved, and any old-style slot whose game still sits in the list
-    for (const [i, x] of slots.entries()) if (x && x.text && (i === slot || localStorage.getItem("pp.save." + i) === null)) localStorage.setItem("pp.save." + i, x.text);
-    localStorage.setItem("pp.saves", JSON.stringify(slots.map(x => x && { nation: x.nation, tag: x.tag, date: x.date, savedAt: x.savedAt })));
+    migrateLegacy();
+    localStorage.setItem("pp.save." + slot, slots[slot].text);
+    localStorage.setItem("pp.saves", JSON.stringify(slots.map(meta)));
   }
   function saveNow(quiet) {
     if (!game) return false;
@@ -1177,7 +1191,6 @@
     // storage full: give up the oldest other campaign, one at a time, rather than fail to save this one
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        try { localStorage.removeItem("pp.save." + slot); } catch (e) { /* nothing to free */ }
         writeSlots(slots);
         if (!quiet) telegram("Campaign filed - " + slots[slot].date);
         return true;

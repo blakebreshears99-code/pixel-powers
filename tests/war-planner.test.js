@@ -40,7 +40,7 @@ assert.ok(D.tension() > 0, "the war raised world tension");
 
 // tension survives a save
 const { game: h } = loadGame(g.serialize(), { map, states, graph, starts: { "1936": { ...START, history: [], oob } } });
-assert.ok(Math.abs(h.diplomacy.tension() - D.tension()) < 0.2, "tension is saved");
+assert.strictEqual(h.diplomacy.tension(), D.tension(), "tension is saved exactly");
 
 // with the historical AI on, computer nations keep to history among themselves before the world war is over...
 const k = make(true);

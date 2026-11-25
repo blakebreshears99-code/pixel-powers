@@ -787,7 +787,7 @@
         const s = stats(d);
         return spread ? (s.soft + s.hard + s.breakthrough) * d.org / s.width : d.org / (s.maxOrg || 1);
       };
-      let ready = [...list].sort((a, b) => strength(b) - strength(a));
+      let ready = [...list].sort((a, b) => strength(b) - strength(a) || a.id - b.id); // ties by id: the same after a load
       if (spread && width > COMBAT_WIDTH) {
         const origins = new Set(), first = [], rest = [];
         for (const d of ready) {
@@ -1627,7 +1627,7 @@
       const homeUnderAttack = fronts.some(f => f.home && labels?.[f.i] === labels?.[cap]);
       if (navy && !only && ctx.canLeadLanding?.(nId) && (operation || !homeUnderAttack))
         landOps(nId, mine, fAt, labels, today);
-      if (navy && !only && !homeUnderAttack && mine.length >= 30 && (today + nId) % 21 <= 2)
+      if (navy && !only && !homeUnderAttack && mine.length >= 30 && (((today + nId) % 21) + 21) % 21 <= 2) // (days before 1970 are negative)
         sendAlliedReserve(nId, mine, fAt, labels, cap);
       // Pool attackers from every adjacent sector and spend each division on the best opportunity first.
       const coordination = !only && !homeCrisis ? coordinatedOffensives(nId, today) : new Map();
@@ -1916,7 +1916,7 @@
       }
     }
     function landOps(nId, mine, fAt, labels, today) {
-      if (!labels || (today + nId) % 7 > 2) return;
+      if (!labels || (((today + nId) % 7) + 7) % 7 > 2) return;
       if (!ctx.canLeadLanding?.(nId)) return;
       let op = expeditions.get(nId);
       const contested = op && enemies(nId, ctrl[op.target]);
@@ -1936,7 +1936,7 @@
       }
       const rear = expeditionReserves(mine, fAt).filter(d => d.org >= stats(d).maxOrg * 0.8);
       if (!op) {
-        if (rear.length < LANDING_FORCE || (today + nId) % 28 > 2) return;
+        if (rear.length < LANDING_FORCE || (((today + nId) % 28) + 28) % 28 > 2) return;
         op = planLanding(nId, today, labels, mine, rear);
         if (!op) return;
         op.foe = ctrl[op.target];
@@ -2215,6 +2215,7 @@
     // the running game too, so playing on after a save and loading that save go on exactly alike.
     function dropCaches() {
       supplyCache.clear(); sideCache.clear(); logiCache.clear(); pfCache = null; ctrlVer++;
+      posDirty = true; // the province buckets rebuilt in division order, as a loaded game builds them
       for (const d of divisions) { d._statsDay = -1; d._fillVer = -1; } // a division's stats and fill, worked out again
     }
     function toSave() {

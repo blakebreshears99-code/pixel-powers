@@ -123,7 +123,8 @@
     const strength = n => { const r = game.resources(n.id); return r.civ + r.mil * 2; };
     let best = null, bestScore = Infinity;
     // HOI4's ai_focuses: the focuses that lead to a dated (historical) focus due within ~18 months are worked on ahead of it
-    const now = game.clock.now(), horizon = (now.year + 1) * 10000 + now.month * 100 + 100 + 600;
+    // (18 months on, as a YYYYMMDD key: month arithmetic, not adding digits)
+    const now = game.clock.now(), m18 = now.month - 1 + 18, horizon = (now.year + Math.floor(m18 / 12)) * 10000 + (m18 % 12 + 1) * 100 + now.day;
     const toward = new Set();
     for (const f of fs.focuses) if (f.historical && f.date && f.date <= horizon && !fs.isDone(f.id)) {
       const stack = [...(f.requires || []), ...(f.requiresAny || []).slice(0, 1)];

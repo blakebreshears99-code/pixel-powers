@@ -384,7 +384,7 @@
         if (near.includes(f.region)) reserves += strength(f) * 0.7;
         else if (f.reserve && f.region !== r && near.some(q => R[q - 1].adj.includes(f.region))) reserves += strength(f) * 0.4;
         // a landing on a naval power's home shore must also reckon with its fleets that can sail home in time
-        else if ((f.home === r || R[f.home - 1]?.adj.includes(r)) && (seaPath(f.region, r)?.length ?? 99) <= 6) reserves += strength(f) * 0.5;
+        else if (f.region !== r && (f.home === r || R[f.home - 1]?.adj.includes(r)) && (seaPath(f.region, r)?.length ?? 99) <= 6) reserves += strength(f) * 0.5; // (one already there counts once)
       }
       const strengthThere = mine + (escort && (escort.region !== r || escort.path.length) ? strength(escort) : 0);
       return strengthThere >= Math.max(250, (theirs + reserves) * 1.5);

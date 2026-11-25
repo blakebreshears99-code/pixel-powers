@@ -68,10 +68,8 @@ const war = (g, a, b) => g.atWarWith(id(g, a), id(g, b));
   assert.strictEqual(g.nations[0].ideology, "democratic");
   assert.strictEqual(g.nations[nat].ideology, "fascist");
   assert.deepStrictEqual([...g.diplomacy.treaties].map(t => t.b), [nat, nat, 0], "only the three historical donors send equipment");
-  advance(g, 989); // the two-state fixture has no movement graph, so the deadline resolves the war
-  assert.strictEqual(g.nations[0].ideology, "fascist");
-  assert.strictEqual(g.nations[0].states.length, 2);
-  assert.ok(!g.atWar(0) && !g.factionOf(0));
+  advance(g, 989); // no calendar winner: on a fixture with no movement graph nobody can win, so the war goes on
+  assert.ok(war(g, "SPR", "XSP"), "the civil war is decided in the field, not on 1 April 1939");
 
   const human = run(false);
   advance(human);

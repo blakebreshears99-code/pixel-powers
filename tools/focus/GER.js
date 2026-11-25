@@ -216,7 +216,7 @@ module.exports = {
     },
     {
       id: "ger_denmark_routes", name: "Survey Northern Sea Routes", days: 35, x: 8, y: 3, branch: "navy",
-      icon: "f-ship", requires: ["ger_ocean_boats"], requiresAny: [], excludes: [], year: 1940,
+      icon: "f-ship", requires: ["ger_uboot_school"], requiresAny: [], excludes: [], year: 1940,
       modifiers: {}, reward: { infra: 1 },
       text: "Northern stations cut the distance between the fleet and its patrol areas.",
     },

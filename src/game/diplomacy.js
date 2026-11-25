@@ -426,8 +426,7 @@
           const gId = G.id;
           if (gId === b || gId === a || gId === playerId() || !isMajor(gId) || !G.states.length || G.ideology !== "democratic") continue;
           if ((guarantees.get(gId) || new Set()).has(b) || opinion(gId, b) < -20 || chance() > 0.3) continue;
-          guarantee(gId, b);
-          announce({ type: "guarantee", actor: gId, target: b, text: G.name + " guarantees the independence of " + B.name });
+          guarantee(gId, b); // (announced by the guarantee itself; refused without the political power)
         }
         if (b !== playerId() && !factionOf(b) && tension >= 40 && chance() < 0.25) {
           const lead = factions.filter(f => nations[f.leader]?.states.length && f.leader !== a && !allies(a).has(f.leader) && opinion(f.leader, a) < 0 && opinion(f.leader, b) >= 0)
@@ -763,7 +762,7 @@
 
     function toSave() {
       return { mods: [...mods].map(([k, m]) => [k, Math.round(m.v * 10) / 10, m.why]), naps: [...naps], access: [...access], goals: [...goals].map(([k, g]) => g.ultimatum ? [k, g.ready, g.ultimatum] : [k, g.ready]),
-        plans, talk: [...talk].map(([id, l]) => [id, l.slice(-12)]), asked: [...asked], treaties, treatySeq, leaders: [...leaders], roll, tension: Math.round(tension * 10) / 10 };
+        plans, talk: [...talk].map(([id, l]) => [id, l.slice(-12)]), asked: [...asked], treaties, treatySeq, leaders: [...leaders], roll, tension }; // (full precision: a rounded value could cross a threshold on reload)
     }
     function load(s) {
       if (!s) return;
