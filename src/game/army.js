@@ -253,12 +253,19 @@
       return d;
     }
     function ordinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+    function leaveBattle(d) {
+      battleIdx = null;
+      for (const b of battles.values()) {
+        b.attackers = b.attackers.filter(id => id !== d.id);
+        b.defenders = b.defenders.filter(id => id !== d.id);
+      }
+      d.attack = 0;
+    }
     function removeDivision(d, how) {
       const i = divisions.indexOf(d); if (i < 0) return;
-      divisions.splice(i, 1); idIndex.delete(d.id); moved(); battleIdx = null;
-      for (const b of battles.values()) { b.attackers = b.attackers.filter(x => x !== d.id); b.defenders = b.defenders.filter(x => x !== d.id); }
+      divisions.splice(i, 1); idIndex.delete(d.id); moved(); leaveBattle(d);
       if (how === "disband") { for (const [f, held] of Object.entries(d.eq)) for (const [id, n] of Object.entries(held)) giveToStock(d.owner, id, n); }
-      else if (how !== "annexed") lost[d.owner] += d.men; // destroyed: the men are casualties and prisoners
+      else if (how !== "annexed" && how !== "armistice") lost[d.owner] += d.men; // destroyed: the men are casualties and prisoners
       fire("division", d, how);
     }
     const idIndex = new Map();
@@ -933,6 +940,43 @@
       }
       for (const [owner, list] of moves) transferStates(list, owner);
     }
+    function demobilizeArmistice(nId, own, eligible, isMetropolitan) {
+      const metropolitan = nations[nId].states.filter(s => isMetropolitan(s.index))
+        .flatMap(s => provsOf(s.index)).filter(p => ctrl[p] === nId);
+      const keep = new Map();
+      let home = 0, overseas = 0;
+      // Prioritize garrisons already on retained soil, then withdraw eligible troops
+      // from zones ceded by the treaty. Troops in occupied territory cannot withdraw.
+      for (const d of own) {
+        if (!eligible.has(d.id)) continue;
+        if (ownerOfProv(d.prov) !== nId || ctrl[d.prov] !== nId) continue;
+        if (isMetropolitan(stOf(d.prov))) {
+          if (home >= 8) continue;
+          home++;
+        } else {
+          if (overseas >= 6) continue;
+          overseas++;
+        }
+        keep.set(d.id, d.prov);
+      }
+      for (const d of own) {
+        if (home >= 8 || !metropolitan.length) break;
+        if (!eligible.has(d.id) || ownerOfProv(d.prov) === nId || !isMetropolitan(stOf(d.prov))) continue;
+        const refuge = metropolitan.reduce((best, p) => G && G.dist(d.prov, p) < G.dist(d.prov, best) ? p : best);
+        keep.set(d.id, refuge);
+        home++;
+      }
+      for (const d of own) {
+        const refuge = keep.get(d.id);
+        if (!refuge) { removeDivision(d, "armistice"); continue; }
+        leaveBattle(d);
+        relocate(d, refuge);
+        d.path = [];
+        d.prog = 0;
+        d.retreat = false;
+        d.org = Math.min(d.org, stats(d).maxOrg * 0.5);
+      }
+    }
     function capitulate(nId, w, armistice) {
       const n = nations[nId];
       // everyone at war with it (it may be in several wars at once)
@@ -952,8 +996,10 @@
       const plan = !armistice && ctx.beforeCapitulation ? ctx.beforeCapitulation(nId, foes, byOcc, leader) : null;
       expeditions.delete(nId);
       navy?.requestLanding(nId, 0);
-      // its own troops lay down their arms
-      for (const d of divisions.filter(x => x.owner === nId)) removeDivision(d, "surrender");
+      const own = divisions.filter(d => d.owner === nId);
+      const eligible = armistice && new Set(own.filter(d => !d.train && ownerOfProv(d.prov) === nId &&
+        ctrl[d.prov] === nId && !foes.has(sctrl[stOf(d.prov)])).map(d => d.id));
+      if (!armistice) for (const d of own) removeDivision(d, "surrender");
       // land it held of others goes back
       const back = new Set();
       for (let p = 1; p <= P; p++) if (ctrl[p] === nId && ownerOfProv(p) !== nId) { setCtrl(p, ownerOfProv(p)); back.add(stOf(p)); }
@@ -967,7 +1013,10 @@
       warMemo?.clear();
       if (warNations) warNations = activeBelligerents();
       friendMemo.clear();
-      if (armistice) armistice();
+      if (armistice) {
+        armistice.apply();
+        demobilizeArmistice(nId, own, eligible, armistice.isMetropolitan);
+      }
       announce({ type: "capitulate", actor: leader, target: nId, text: n.name + " capitulates to " + nationName(leader) + (plan && plan.conference ? " - the victors meet to settle the peace" : "") });
       if (plan && plan.after) plan.after();
       supplyCache.clear(); ctrlVer++;

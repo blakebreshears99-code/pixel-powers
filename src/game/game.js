@@ -1128,19 +1128,30 @@
       if (!history.length || n.tag !== "FRA" || !computer(id) || lost < army.surrenderLimit(id)) return null;
       const ger = tagged("GER");
       if (!alive(ger) || !computer(ger.id) || !atWarWith(id, ger.id)) return null;
-      return () => {
-        // In the armistice the northern and Atlantic occupation zones are ceded, even where
-        // individual garrisons had not yet surrendered. Normandy then remains a valid landing target.
-        const zone = n.states.filter(s => {
-          const point = graph?.centre?.[s.index];
-          if (!point || originalOwners[s.index - 1] !== id) return false;
-          const [x, y] = lonLat(...point);
-          return x > -5.5 && x < 8.5 && y <= 51.2 && (y > 46.4 || y > 43.3 && x < 0.55);
-        });
-        for (const s of zone) if (s.core === undefined) s.core = id;
-        transferStates(zone, ger.id);
-        applyReward(id, { rename: { name: "French State", short: "Vichy France" } });
-        announce({ type: "history", id: "france_armistice", actor: id, target: ger.id, text: "France signs an armistice with Germany" });
+      const location = i => {
+        const point = graph?.centre?.[i];
+        return point && originalOwners[i - 1] === id ? lonLat(...point) : null;
+      };
+      return {
+        isMetropolitan(i) {
+          const point = location(i);
+          if (!point) return !graph;
+          const [x, y] = point;
+          return x >= -6 && x <= 10 && y >= 41 && y <= 52;
+        },
+        apply() {
+          // Cede the northern and Atlantic occupation zones, including French-held garrisons.
+          const zone = n.states.filter(s => {
+            const point = location(s.index);
+            if (!point) return false;
+            const [x, y] = point;
+            return x > -5.5 && x < 8.5 && y <= 51.2 && (y > 46.4 || y > 43.3 && x < 0.55);
+          });
+          for (const s of zone) if (s.core === undefined) s.core = id;
+          transferStates(zone, ger.id);
+          applyReward(id, { rename: { name: "French State", short: "Vichy France" } });
+          announce({ type: "history", id: "france_armistice", actor: id, target: ger.id, text: "France signs an armistice with Germany" });
+        },
       };
     }
     let occ = null; // occupation.js, below
