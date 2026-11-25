@@ -149,8 +149,10 @@
     const ctrlOf = s => sctrl[s];      // a STATE's controller (economy, diplomacy, the map's colours)
     const provCtrl = p => ctrl[p];     // a PROVINCE's controller
     // Overseas possessions do not keep a country in the fight after its homeland falls.
+    const homeCapitals = nations.map(n => capitalOf(n.id));
+    const originalOwners = states.map(s => s.owner);
     const homelands = nations.map(n => {
-      const cap = capitalOf(n.id);
+      const cap = homeCapitals[n.id];
       if (!graph || !cap) return null;
       const home = new Set([cap]), queue = [cap];
       for (const i of queue) for (const j of graph.adj[i].concat(graph.sea[i] || [])) {
@@ -160,7 +162,7 @@
       return home;
     });
     function onHomeCoast(id, p) {
-      const capital = capitalOf(id);
+      const capital = homeCapitals[id];
       return !!capital && (homelands[id]?.has(stOf(p)) || G.dist(p, mainOf(capital)) <= 1000);
     }
     const coastalHubs = G ? Array.from({ length: P }, (_, i) => i + 1).filter(p => G.coast?.[p] && (G.vp?.[p] || 0) >= 5) : [];
@@ -1633,16 +1635,7 @@
       for (const p of area) theaters[p] = area;
       return area;
     }
-    function planLanding(nId, today, labels, mine, rear) {
-      const escort = navy.invasionFleet(nId);
-      if (!escort) return null;
-      const staged = new Map();
-      for (const d of mine) staged.set(labels[d.prov], (staged.get(labels[d.prov]) || 0) + 1);
-      const regions = G.regions, bases = [null], cap = capProv(nId);
-      const theaters = [];
-      const home = labels[cap];
-      const reserves = alliedReserves.get(nId);
-      const openSea = sea => Math.max(0, (regions[sea - 1]?.adj.length || 1) - 2);
+    function expeditionWarDates(nId) {
       const enemySince = new Map(), coalitionSince = new Map();
       const coalition = allies(nId);
       for (const w of wars) {
@@ -1662,6 +1655,28 @@
           }
         }
       }
+      return { enemySince, coalitionSince };
+    }
+    function coastPlan(nId, p) {
+      const origin = originalOwners[stOf(p) - 1];
+      return ctx.landingPlan?.(nId, origin, origin >= 0 && onHomeCoast(origin, p));
+    }
+    function homeCoastPrepared(foe, p, today, coalitionSince) {
+      const days = ctx.homeLandingPrep?.[foe] || 0;
+      return !days || originalOwners[stOf(p) - 1] !== foe || !onHomeCoast(foe, p) ||
+        (coalitionSince.get(foe) ?? -Infinity) + days <= today;
+    }
+    function planLanding(nId, today, labels, mine, rear) {
+      const escort = navy.invasionFleet(nId);
+      if (!escort) return null;
+      const staged = new Map();
+      for (const d of mine) staged.set(labels[d.prov], (staged.get(labels[d.prov]) || 0) + 1);
+      const regions = G.regions, bases = [null], cap = capProv(nId);
+      const theaters = [];
+      const home = labels[cap];
+      const reserves = alliedReserves.get(nId);
+      const openSea = sea => Math.max(0, (regions[sea - 1]?.adj.length || 1) - 2);
+      const { enemySince, coalitionSince } = expeditionWarDates(nId);
       for (let r = 1; r <= regions.length; r++) {
         const ports = navy.shore(r).filter(p => labels[p] >= 0 && friendly(nId, p) &&
           (ownerOfProv(p) === nId || (staged.get(labels[p]) || 0) >= 8 ||
@@ -1678,7 +1693,7 @@
         for (const p of navy.shore(r)) {
           const foe = ctrl[p], state = states[stOf(p) - 1], owner = state.core ?? state.owner;
           if (!enemies(nId, foe) || (!vpOf(p) && !G.hubs?.includes(p))) continue;
-          const plan = ctx.landingPlan?.(nId, owner, owner >= 0 && onHomeCoast(owner, p));
+          const plan = coastPlan(nId, p);
           // A priority theatre can bring its escorts in from another ocean.
           if (plan?.hold || (sailing.length > 11 && !(plan?.weight > 0))) continue;
           if ([...expeditions].some(([id, op]) => id !== nId && nations[id].states.length && !nations[id].exile &&
@@ -1701,8 +1716,7 @@
           const liberated = owner >= 0 && owner !== foe && !enemies(nId, owner);
           const needed = liberated ? 1060 : core ? (walk.size >= 160 && G.adj[p].length >= 2 ? 690 : 570) : homeland ? 590 : 0;
           if ((enemySince.get(foe) ?? -Infinity) + needed > today) continue;
-          const homePrep = core ? ctx.homeLandingPrep?.[foe] : 0;
-          if (homePrep && (coalitionSince.get(foe) ?? -Infinity) + homePrep > today) continue;
+          if (!homeCoastPrepared(foe, p, today, coalitionSince)) continue;
           const distance = G.dist(base, p);
           const defenders = enemyDivsIn(nId, p).length;
           const inland = G.adj[p].filter(q => enemies(nId, ctrl[q])).length;
@@ -1826,7 +1840,7 @@
       const contested = op && enemies(nId, ctrl[op.target]);
       // Once the beachhead can be handed to the field army, release the expedition and its escort.
       if (op && (!friendly(nId, op.base) || (!contested && !friendly(nId, op.target)) ||
-          (!op.landed && (!contested || today - op.started > 170)) ||
+          (!op.landed && (!contested || coastPlan(nId, op.target)?.hold || today - op.started > 170)) ||
           (op.landed && today - op.landed > 65 && (!battles.has(op.target) || today - op.landed > 100)))) {
         if (enemies(nId, ctrl[op.target])) {
           const history = (failedLandings.get(nId) || []).filter(f => f.until > today);
@@ -1892,11 +1906,14 @@
       const carrierCover = escort && escort.region === op.region && !escort.path.length && navy.shipStats(escort).air > 0;
       const airShare = zone ? air.superiority(zone, nId) : 0.5;
       if (airShare < 0.35 && !carrierCover && wave.length < LANDING_FORCE * 1.5) return;
+      const { coalitionSince } = expeditionWarDates(nId);
+      if (!homeCoastPrepared(ctrl[op.target], op.target, today, coalitionSince)) return;
       const defenders = enemyDivsIn(nId, op.target);
       const force = wave.slice(0, waveSize);
       // Adjacent beaches spread divisions across more than one supply district.
       const beaches = navy.shore(op.region).filter(p => p !== op.target && enemies(nId, ctrl[p]) &&
         G.adj[op.target].includes(p) && G.dist(p, op.target) <= 180 && fortLevel(p, true) < 3 &&
+        !coastPlan(nId, p)?.hold && homeCoastPrepared(ctrl[p], p, today, coalitionSince) &&
         !enemyDivsIn(nId, p).length && force.every(d => navy.canLand(d.owner, op.base, p)));
       beaches.sort((a, b) => G.dist(a, op.target) - G.dist(b, op.target));
       const second = beaches[0];
