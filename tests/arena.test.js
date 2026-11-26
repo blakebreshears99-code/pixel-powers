@@ -111,3 +111,13 @@ test("fighters cover a small landing held up by enemy air superiority", () => {
   assert.equal(withCover.winner, "attacker");
   assert.ok(withCover.days < without.days && withCover.firstWave >= 20 && withCover.ferried > 0);
 });
+
+test("the mobile army can close a pocket and reach the capital", () => {
+  const r = run("mobile", undefined, 1);
+  assert.equal(r.winner, "attacker");
+  assert.ok(r.pockets > 0 && r.lostD > 0);
+});
+test("commissioning ships does not cancel hull damage in the arena", () => {
+  const r = run("fleetodds");
+  assert.ok(r.fleetLostA >= 0 && r.fleetLostD > 0);
+});

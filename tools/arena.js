@@ -225,10 +225,20 @@ function run(name, engine, seed, without, watch) {
   const A = g.army, returned = new Set();
   let day = 0, pockets = 0, pocketUnits = new Set(), waveSize = 0, control = 0, counter = false;
   const lost = [0, 0], waves = new Set(), ordered = new Set(), ferried = new Set();
-  // fleet losses: hulls sunk while the war lasted (a capitulating navy changes hands, which is not a battle loss)
+  // Measure hull damage inside combat updates. Commissioning and capitulation can also change fleet totals.
   const fleetPower = n => g.navy ? g.navy.fleets.filter(f => f.owner === n).reduce((a, f) => a + g.navy.shipStats(f).hp, 0) : 0;
   const fleet0 = [fleetPower(0), fleetPower(1)];
-  let fleetNow = fleet0.slice();
+  const fleetLoss = [0, 0];
+  if (fleet0.some(Boolean)) for (const service of [g.navy, g.air]) {
+    if (!service) continue;
+    const tick = service.day;
+    service.day = (...args) => {
+      const before = [fleetPower(0), fleetPower(1)];
+      const result = tick(...args);
+      for (const n of [0, 1]) fleetLoss[n] += Math.max(0, before[n] - fleetPower(n));
+      return result;
+    };
+  }
   let bombed = 0;
   g.air?.on?.("bombed", e => { if (e.owner === 1) bombed += e.hits.length; });
   A.on("division", (d, why) => { if (why === "destroyed") lost[d.owner]++; });
@@ -251,7 +261,6 @@ function run(name, engine, seed, without, watch) {
     else if (BOT[name] && g.wars.length) spearheadBot(g, g.army, adj, points, caps, botMemo, BOT[name] === "careful");
     if (process.env.TRACE && day % (+process.env.TRACE || 6) === 1 % (+process.env.TRACE || 6)) console.log("D", day, "target", botMemo.target, "ctrl", points.filter(p => p).map(p => A.provCtrl(p)).join(""), "B", A.divisions.filter(d => !d.owner).map(d => d.prov + (A.battleOf(d) ? "*" : "") + ":" + Math.round(d.org)).join(" "), "AI", A.divisions.filter(d => d.owner === 1).map(d => d.prov).join(" "));
     g.clock.advanceHours(24);
-    if (g.wars.length) fleetNow = [fleetPower(0), fleetPower(1)];
     watch?.(day, g, points);
     if (islands) {
       control = Math.max(control, g.navy.control(1, 0));
@@ -281,7 +290,7 @@ function run(name, engine, seed, without, watch) {
     }
     pocketUnits = current;
   }
-  const sunk = n => fleet0[n] ? Math.round(100 * (1 - fleetNow[n] / fleet0[n])) : null;
+  const sunk = n => fleet0[n] ? Math.round(100 * fleetLoss[n] / fleet0[n]) : null;
   return { scenario: arguments[0], winner, days: winner === "draw" ? null : day, lostA: lost[0], lostD: lost[1],
     fleetLostA: sunk(0), fleetLostD: sunk(1), bombed,
     waves: waves.size, firstWave: waveSize, ferried: ferried.size, pockets, maxTerritory,
@@ -305,7 +314,7 @@ function compare(ref, names = [...cases, ...airCases, ...botCases], seed = 7) {
 const DUEL_CASES = ["equal", "superior", "mobile", "salient", "islands", "blockade", "archipelago", ...airCases, ...botCases];
 function outcome(r) { // from the attacker's side: a win is worth more the sooner it comes; division losses break ties
   const win = r.winner === "attacker" || r.winner === "rescued" ? 1 + (1 - (r.days || 0) / 300) : r.winner === "defender" ? -1 - (1 - (r.days || 0) / 300) : 0;
-  return win * 10 + ((r.lostD || 0) - (r.lostA || 0)) * 0.2 + ((r.fleetLostD || 0) - (r.fleetLostA || 0)) * 0.01;
+  return win * 10 + ((r.lostD || 0) - (r.lostA || 0)) * 0.2 + ((r.fleetLostD || 0) - (r.fleetLostA || 0)) * 0.01 - r.bombed * 0.1;
 }
 function duel(feature, names = DUEL_CASES, seeds = [7, 3, 11, 5, 21, 42]) {
   const rows = [];
