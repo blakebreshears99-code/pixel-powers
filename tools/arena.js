@@ -5,10 +5,29 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const root = path.join(__dirname, "..");
 const cases = ["equal", "mirror", "superior", "mobile", "salient", "islands", "blockade", "withdrawal", "archipelago"];
+// Air and sea scenarios: the same two maps with air wings (zones West and East, the strait between) and fleets.
+//   airfront   - equal armies; the attacker alone has fighters and dive bombers: it should win the land war
+//   airduel    - equal armies and equal fighters; the attacker also has dive bombers: it should still win
+//   aircover   - the island landing against an enemy air force over its coast; the attacker has fighters too
+//   navalstrike- the island landing; the defender has no fleet worth the name but land-based bombers: they should
+//                strike the invasion fleet (fleet strength lost is measured)
+//   fleetodds  - the island landing against a medium fleet: the outmatched fleet should not fight to the death
+//   raid       - equal armies; the defender's bombers raid the attacker's arms works; the attacker has fighters
+const airCases = ["airfront", "airduel", "aircover", "navalstrike", "fleetodds", "raid"];
+const BASE = { airfront: "equal", airduel: "equal", raid: "equal", aircover: "islands", navalstrike: "islands", fleetodds: "islands" };
+const AIR = {
+  airfront: [{ fighter_1: 120, cas_1: 120 }, {}],
+  airduel: [{ fighter_1: 120, cas_1: 120 }, { fighter_1: 120 }],
+  aircover: [{ fighter_1: 160 }, { fighter_1: 120, cas_1: 80 }],
+  navalstrike: [{ fighter_1: 40 }, { cas_1: 160, bomber_1: 160 }],
+  fleetodds: [{}, {}],
+  raid: [{ fighter_1: 120 }, { bomber_1: 240, fighter_1: 40 }],
+};
 
-function setup(name, engine = path.join(root, "src/game"), seed = 7) {
+function setup(scenario, engine = path.join(root, "src/game"), seed = 7) {
   const { createGame } = require(path.join(engine, "game.js"));
   const defaults = require(path.join(engine, "start1936.js"));
+  const name = BASE[scenario] || scenario, air = AIR[scenario];
   const islands = ["islands", "blockade", "withdrawal", "archipelago"].includes(name);
   const mobile = name === "mobile" || name === "salient";
   const width = 8, height = 5, size = width * height;
@@ -29,7 +48,7 @@ function setup(name, engine = path.join(root, "src/game"), seed = 7) {
     centre[p] = [x * 90 + (islands && x >= 4 ? 220 : 0), y * 90];
     vp[p] = caps.includes(p) ? 30 : outlyingIsland && coast[p] ? 16 : coast[p] && y === 2 ? 6 : 0;
     states.push({ id: p, name: "Sector " + p, owner: tags[owner[p]], infra: 5, manpower: 2000,
-      civ: 0, mil: 0, vp: [[p, vp[p]]] });
+      civ: 0, mil: scenario === "raid" && owner[p] === 0 ? 2 : 0, vp: [[p, vp[p]]] });
     for (const q of [x > 0 && !(islands && x === 4) && p - 1, y > 0 && !(name === "archipelago" && x >= 4 && y === 1) && p - width]) {
       if (q) { adj[p].push(q); adj[q].push(p); }
     }
@@ -39,6 +58,12 @@ function setup(name, engine = path.join(root, "src/game"), seed = 7) {
   const pgraph = { ...graph, provinces: true, state: points, main: points, provsOf: points.map(p => [p]),
     terrain: points.map(() => "plains"), vp, regions: islands ? [{ name: "Strait", centre: [420, 180], adj: [], provs: [] }] : [],
     coastRegions: coast.map(c => c ? [1] : []) };
+  if (air) {
+    // two air zones close enough for every wing to reach the other side and the strait
+    const west = points.filter(p => p && (p - 1) % width < 4), east = points.filter(p => p && (p - 1) % width >= 4);
+    pgraph.zones = [{ name: "West", centre: [380, 180], provs: west }, { name: "East", centre: [460, 180], provs: east }];
+    pgraph.zoneOf = points.map(p => (!p ? 0 : (p - 1) % width < 4 ? 1 : 2));
+  }
   const oob = { ENG: mobile ? [["infantry", 12], ["mobile_infantry", 4], ["medium_mobile", 2]] :
     [["infantry", islands ? 54 : name === "superior" ? 18 : 12]], ITA: [["infantry", name === "withdrawal" ? 30 : islands ? 8 : 12]] };
   const start = { ...defaults, nations: {}, factions: [], oob };
@@ -57,8 +82,15 @@ function setup(name, engine = path.join(root, "src/game"), seed = 7) {
     g.navy.fleets.length = 0;
     for (const n of [0, 1]) {
       const strong = n === Number(name === "blockade");
-      g.navy.makeFleet(n, 1, strong ? { battleship_0: 12, destroyer_0: 40, carrier_0: 3 } : { destroyer_0: 4 });
+      const medium = n === 1 && scenario === "fleetodds";
+      g.navy.makeFleet(n, 1, strong ? { battleship_0: 12, destroyer_0: 40, carrier_0: scenario === "aircover" || scenario === "navalstrike" ? 0 : 3 } :
+        medium ? { battleship_0: 4, destroyer_0: 14 } : { destroyer_0: 4 });
     }
+  }
+  if (air && g.air) {
+    g.air.wings.length = 0;
+    const home = [1, 2];
+    air.forEach((set, n) => { for (const [id, count] of Object.entries(set)) g.air.makeWing(n, id.replace(/_[0-9]+$/, ""), home[n], { [id]: count }); });
   }
   const stranded = new Set();
   if (name === "withdrawal") {
@@ -86,6 +118,10 @@ function run(name, engine, seed) {
   const A = g.army, returned = new Set();
   let day = 0, pockets = 0, pocketUnits = new Set(), waveSize = 0, control = 0, counter = false;
   const lost = [0, 0], waves = new Set(), ordered = new Set(), ferried = new Set();
+  const fleetPower = n => g.navy ? g.navy.fleets.filter(f => f.owner === n).reduce((a, f) => a + g.navy.strength(f), 0) : 0;
+  const fleet0 = [fleetPower(0), fleetPower(1)];
+  let bombed = 0;
+  g.air?.on?.("bombed", e => { if (e.owner === 1) bombed += e.hits.length; });
   A.on("division", (d, why) => { if (why === "destroyed") lost[d.owner]++; });
   A.on("battle", e => {
     if (e.type !== "landing" || e.owner !== 0) return;
@@ -130,7 +166,9 @@ function run(name, engine, seed) {
     }
     pocketUnits = current;
   }
-  return { scenario: name, winner, days: winner === "draw" ? null : day, lostA: lost[0], lostD: lost[1],
+  const sunk = n => fleet0[n] ? Math.round(100 * (1 - fleetPower(n) / fleet0[n])) : null;
+  return { scenario: arguments[0], winner, days: winner === "draw" ? null : day, lostA: lost[0], lostD: lost[1],
+    fleetLostA: sunk(0), fleetLostD: sunk(1), bombed,
     waves: waves.size, firstWave: waveSize, ferried: ferried.size, pockets, maxTerritory,
     evacuated: returned.size, control: islands ? Math.round(control * 100) : null, counter };
 }
@@ -140,13 +178,14 @@ function compare(ref) {
   try {
     fs.cpSync(path.join(root, "src/game"), dir, { recursive: true });
     const sha = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], { cwd: root, encoding: "utf8" }).trim();
-    for (const file of ["army.js", "navy.js"]) fs.writeFileSync(path.join(dir, file),
+    for (const file of ["army.js", "navy.js", "air.js"]) fs.writeFileSync(path.join(dir, file),
       execFileSync("git", ["show", sha + ":src/game/" + file], { cwd: root }));
-    return cases.flatMap(name => [{ version: ref, ...run(name, dir) }, { version: "working", ...run(name) }]);
+    return [...cases, ...airCases].flatMap(name => [{ version: ref, ...run(name, dir) }, { version: "working", ...run(name) }]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 if (require.main === module) {
   const ref = process.argv.find(s => s.startsWith("--against="))?.slice(10);
-  console.table(ref ? compare(ref) : cases.map(n => run(n)));
+  const only = process.argv.find(s => s.startsWith("--only="))?.slice(7).split(",");
+  console.table(ref ? compare(ref) : (only || [...cases, ...airCases]).map(n => run(n)));
 }
-module.exports = { cases, setup, run, compare };
+module.exports = { cases, airCases, setup, run, compare };

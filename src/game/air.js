@@ -192,11 +192,21 @@
         let ours = 0; for (const id of [...b.attackers, ...b.defenders]) { const d = ctx.army.byId(id); if (d && d.owner === nId) ours++; } // its own men, not an ally's
         if (ours) fights.set(z, (fights.get(z) || 0) + ours);
       }
+      // no battle yet: half the fighters and the dive bombers contest the sky over the enemy ground our troops face, ready for the attack
+      const staged = !fights.size;
+      if (staged && ctx.army) for (const d of ctx.army.divisions) {
+        if (d.owner !== nId || d.path?.length) continue;
+        for (const q of G.adj[d.prov] || []) {
+          const st = states[G.state[q] - 1], z = zoneOfProv(q);
+          if (st && z && enemies(nId, st.owner)) { fights.set(z, (fights.get(z) || 0) + 1); break; }
+        }
+      }
       const front = [...fights].sort((a, b) => b[1] - a[1]).map(([z]) => z);
       const target = enemyIndustry(nId);
-      let fi = 0;
+      let fi = 0, guard = 0;
       for (const w of mine.sort((a, b) => b.org - a.org)) {
         if (w.org < 40) { w.mission = "rest"; continue; }
+        if (staged && w.type === "fighter" && guard++ % 2 === 0) { w.zone = home || w.zone; w.mission = "superiority"; continue; }
         if (w.type === "bomber" && target && inRange(nId, "bomber", target)) { w.zone = target; w.mission = "bomb"; continue; }
         const z = front.length ? front[fi++ % Math.min(3, front.length)] : home;
         if (!z || !inRange(nId, w.type, z)) { w.zone = home || w.zone; w.mission = w.type === "fighter" ? "superiority" : "rest"; continue; }
