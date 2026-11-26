@@ -24,7 +24,7 @@ const AIR = {
   raid: [{ fighter_1: 120 }, { bomber_1: 240, fighter_1: 40 }],
 };
 
-function setup(scenario, engine = path.join(root, "src/game"), seed = 7) {
+function setup(scenario, engine = path.join(root, "src/game"), seed = 7, without = null) {
   const { createGame } = require(path.join(engine, "game.js"));
   const defaults = require(path.join(engine, "start1936.js"));
   const name = BASE[scenario] || scenario, air = AIR[scenario];
@@ -70,6 +70,7 @@ function setup(scenario, engine = path.join(root, "src/game"), seed = 7) {
   const g = createGame({ map, states, start, player: 0,
     aiPlayer: true, graph, pgraph, seed, focusData: { trees: {} } });
   const A = g.army;
+  if (without) A.disable(without.side, without.feature); // a head-to-head: this side plays without the feature
   for (const n of [0, 1]) {
     const posts = points.filter(p => owner[p] === n && (islands ? !coast[p] : adj[p].some(q => owner[q] !== n)));
     A.divisions.filter(d => d.owner === n).forEach((d, i) => A.place(d, posts[i % posts.length]));
@@ -113,8 +114,8 @@ function setup(scenario, engine = path.join(root, "src/game"), seed = 7) {
   return { g, loadOptions, caps, adj, coast, owner, points, islands, stranded };
 }
 
-function run(name, engine, seed) {
-  const { g, caps, adj, coast, owner, points, islands, stranded } = setup(name, engine, seed);
+function run(name, engine, seed, without) {
+  const { g, caps, adj, coast, owner, points, islands, stranded } = setup(name, engine, seed, without);
   const A = g.army, returned = new Set();
   let day = 0, pockets = 0, pocketUnits = new Set(), waveSize = 0, control = 0, counter = false;
   const lost = [0, 0], waves = new Set(), ordered = new Set(), ferried = new Set();
@@ -183,9 +184,24 @@ function compare(ref) {
     return [...cases, ...airCases].flatMap(name => [{ version: ref, ...run(name, dir) }, { version: "working", ...run(name) }]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
+// Head to head: the same map with one side playing without `feature`, then the other; over several seeds.
+// The feature is better if the side using it wins more often, as attacker and as defender.
+function duel(feature, names = ["equal", "mobile", "airfront"], seeds = [7, 3, 11]) {
+  const rows = [];
+  for (const name of names) for (const seed of seeds) for (const side of [1, 0, null]) {
+    const r = run(name, undefined, seed, side === null ? null : { side, feature });
+    const winnerSide = r.winner === "attacker" ? 0 : r.winner === "defender" ? 1 : null;
+    rows.push({ scenario: name, seed, newAI: side === null ? "both" : side === 1 ? "attacker" : "defender",
+      winner: r.winner, days: r.days, lostA: r.lostA, lostD: r.lostD,
+      newWon: side === null || winnerSide === null ? "" : winnerSide === 1 - side ? "yes" : "no" });
+  }
+  return rows;
+}
 if (require.main === module) {
+  const feature = process.argv.find(s => s.startsWith("--duel="))?.slice(7);
+  if (feature) { console.table(duel(feature)); return; }
   const ref = process.argv.find(s => s.startsWith("--against="))?.slice(10);
   const only = process.argv.find(s => s.startsWith("--only="))?.slice(7).split(",");
   console.table(ref ? compare(ref) : (only || [...cases, ...airCases]).map(n => run(n)));
 }
-module.exports = { cases, airCases, setup, run, compare };
+module.exports = { cases, airCases, setup, run, compare, duel };

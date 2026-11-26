@@ -1399,6 +1399,10 @@
       }
       return held;
     }
+    // AI behaviours that can be switched off for one nation, so the arena can pit the new against the old head to head
+    // (tools/arena.js --duel=<feature>; a feature checks uses(nId, "<feature>"))
+    const disabled = new Map(); // nId -> Set of feature names
+    const uses = (nId, feature) => !disabled.get(nId)?.has(feature); // eslint-disable-line no-unused-vars
     function coordinatedOffensives(nId, today = campaignDay()) {
       const phases = new Map();
       for (const [leader, op] of expeditions) {
@@ -2313,7 +2317,7 @@
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
-      aiWar, aiRecruit, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
+      aiWar, aiRecruit, disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); }, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, exhaustionOf, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
       expeditionOf: nId => expeditions.get(nId) || null, // a naval invasion being prepared or fought (air cover follows it)
