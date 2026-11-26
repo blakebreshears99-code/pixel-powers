@@ -678,7 +678,7 @@
           if (G.coast && G.coast[i] && list.length < 24) list.push(i);
           for (const j of neighbours(i)) if (lbl[j] < 0 && F.has(ctrl[j])) { lbl[j] = id; q.push(j); }
         }
-        ports.set(id, list.sort((a, b) => (G.vp[b] || 0) - (G.vp[a] || 0)).slice(0, 8));
+        ports.set(id, list.sort((a, b) => (G.vp[b] || 0) - (G.vp[a] || 0))); // (up to 24, the biggest first)
       }
       for (let p = 1; p <= P; p++) if (lbl[p] >= 0) (members[lbl[p]] ??= []).push(p);
       c = { day: dn, ver: ctrlVer, lbl, ports, members };
@@ -690,14 +690,15 @@
       const day = tickDate || clock.now(), dn = tickDate ? dayNumber : day.year * 372 + day.month * 31 + day.day;
       const c = supplyCache.get(nId);
       if (fresh(c, dn, nId)) return c.set;
-      const start = capProv(nId), bySea = new Map(), linked = new Set();
+      const start = capProv(nId), bySea = new Map(), linked = new Set(), seaPort = new Map();
       let lbl = null, home = -1, members = [];
       if (start && G) {
         const side = sideLabels(sideOf(nId), dn);
         lbl = side.lbl; members = side.members; home = lbl[start];
         // land beyond the sea (colonies, a bridgehead, an ally's coast) is supplied through a port, if the lane is safe
         if (navy && home >= 0) {
-          const homePorts = side.ports.get(home) || [], tried = new Set([home]);
+          // (from the eight biggest home ports to any of the far piece's: a colony whose only safe harbour is small still counts)
+          const homePorts = (side.ports.get(home) || []).slice(0, 8), tried = new Set([home]);
           for (const d of divsOf(nId)) {
             const L = lbl[d.prov]; if (L < 0 || tried.has(L)) continue;
             tried.add(L);
@@ -705,7 +706,7 @@
             for (const a of side.ports.get(L) || []) { for (const h of homePorts) if (navy.seaLane(nId, h, a)) { link = a; break; } if (link) break; }
             if (!link) continue;
             const loss = Math.max(...(G.coastRegions[link] || [0]).map(r => (r ? navy.raidLoss(r, nId) : 0)));
-            linked.add(L); bySea.set(L, 0.8 * (1 - loss)); // a long way round: never quite full
+            linked.add(L); bySea.set(L, 0.8 * (1 - loss)); seaPort.set(L, link); // a long way round: never quite full
           }
         }
       }
@@ -715,7 +716,7 @@
         if (!linked.size) { yield* members[home]; return; }
         for (let p = 1; p <= P; p++) if (has(p)) yield p;
       } };
-      supplyCache.set(nId, { ver: ctrlVer, day: dn, set, bySea, lbl });
+      supplyCache.set(nId, { ver: ctrlVer, day: dn, set, bySea, lbl, seaPort });
       return set;
     }
     // a state's roads and depots feed so many divisions; crowd more into it and all go hungry
@@ -759,7 +760,8 @@
       if (!G || !G.hubs || !G.hubs.length) return 1;
       const d0 = clock.now(), week = Math.floor((d0.year * 372 + d0.month * 31 + d0.day + nId) / 14); // every two weeks, staggered
       let c = logiCache.get(nId);
-      if (!c || c.week !== week) { c = { week, dist: hubDistances(nId) }; logiCache.set(nId, c); }
+      const cap = capProv(nId); // (a fallen capital: the roads now run from the new one)
+      if (!c || c.week !== week || c.cap !== cap) { c = { week, cap, dist: hubDistances(nId) }; logiCache.set(nId, c); }
       const k = c.dist[p];
       return k === undefined || !isFinite(k) ? 0.45 : Math.max(0.45, Math.min(1, 1.1 - 0.06 * k));
     }
@@ -771,6 +773,8 @@
       for (const h of G.hubs) start(h);
       const cap = capProv(nId); if (cap) start(cap);
       for (const p of coastalHubs) start(p);
+      // land supplied over the sea is fed from the port its convoys use (else an island with no big port sat at the floor)
+      for (const p of supplyCache.get(nId)?.seaPort?.values() || []) start(p);
       while (open.size) {
         const [c, i] = open.pop(); if (c > best[i]) continue;
         for (const j of G.adj[i]) {
