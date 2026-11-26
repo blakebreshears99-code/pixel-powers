@@ -195,7 +195,7 @@
     nations: {
       XSP: { ideology: "fascist", warSupport: 0.6, surrender: 0.9, laws: { conscription: "extensive", economy: "war" } },
       XDE: { ideology: "communist" },
-      GER: { name: "Germany", surrender: 0.70, exhaustion: { ratio: 3, rate: 0.1, cap: 0.3 }, /* outproduced three to one, its will to fight lasted into 1945 */ popGrowth: 0.006, /* fought on until Berlin fell */ laws: { conscription: "limited", economy: "partial" },
+      GER: { name: "Germany", surrender: 0.70, popGrowth: 0.006, /* fought on until Berlin fell */ laws: { conscription: "limited", economy: "partial" },
         // Protect the allied flank and the Romanian oil fields if both countries are fighting there.
         ai: { prefer: ["doc_armour", "air_support", "concentrated_1"], rearm: 1936, supportFronts: { ROM: 0.18 } } },
       SOV: { name: "Soviet Union", surrender: 0.9, popGrowth: 0.017, laws: { conscription: "limited", economy: "partial" },
@@ -205,7 +205,6 @@
       ROM: { name: "Romania", surrender: 0.85 },
       // Preparations for an opposed crossing to the Italian homeland run on the coalition's war clock.
       ITA: { name: "Italy", surrender: 0.55, homeLandingPrep: 1030, popGrowth: 0.008, laws: { conscription: "limited", economy: "partial" },
-        exhaustion: { ratio: 3, rate: 0.1, cap: 0.3 }, // deposed Mussolini once the war was plainly lost
         armistice: { id: "italy_armistice", threshold: 0.12, regionalLoss: 0.32, region: [8, 35, 19, 41.2], homeland: [6, 35, 19, 48], ideology: "nonaligned" },
         spirits: [{ id: "ita_autarky_strain", name: "Autarky Strain", modifiers: { civOutput: -0.8, civBuild: -0.85, milBuild: -0.6 }, until: 19400101, text: "Sanctions and the drive for self-sufficiency leave little coal, steel or credit for new plant." }],
         ai: { prefer: ["doc_fire", "air_superiority", "concentrated_1"], rearm: 1938 } },

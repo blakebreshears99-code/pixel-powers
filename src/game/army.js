@@ -1920,10 +1920,12 @@
       if (!ctx.canLeadLanding?.(nId)) return;
       let op = expeditions.get(nId);
       const contested = op && enemies(nId, ctrl[op.target]);
-      // Once the beachhead can be handed to the field army, release the expedition and its escort.
-      if (op && (!friendly(nId, op.base) || (!contested && !friendly(nId, op.target)) ||
+      // A landed expedition stays open while its beachhead holds: the sea lane keeps feeding it (Normandy was
+      // reinforced for months, not landed once and left). It ends when the beach is lost or after a year and a half.
+      const beachLost = op && op.landed && !friendly(nId, op.target) && today - op.landed > 10;
+      if (op && (!friendly(nId, op.base) || (!op.landed && !contested && !friendly(nId, op.target)) ||
           (!op.landed && (!contested || coastPlan(nId, op.target)?.hold || today - op.started > 170)) ||
-          (op.landed && today - op.landed > 65 && (!battles.has(op.target) || today - op.landed > 100)))) {
+          (op.landed && (beachLost || today - op.landed > 540)))) {
         if (enemies(nId, ctrl[op.target])) {
           const history = (failedLandings.get(nId) || []).filter(f => f.until > today);
           history.push({ target: op.target, until: today + 440 });
@@ -1945,9 +1947,11 @@
       }
       navy.requestLanding(nId, op.region);
       const beachhead = friendly(nId, op.target);
-      const rally = beachhead ? op.target : op.base;
-      const waveSize = Math.min(36, Math.max(LANDING_FORCE, Math.floor(mine.length * 0.36)));
-      const stationed = mine.filter(d => d.prov === rally || d.path.at(-1) === rally).length;
+      // everything gathers at the embarkation port; after the landing the port ferries it across
+      const rally = op.base;
+      const waveSize = Math.min(60, Math.max(LANDING_FORCE, Math.floor(mine.length * 0.4)));
+      const ashore = op.landed ? mine.filter(d => labels[d.prov] === labels[op.target] && G.dist(d.prov, op.target) <= 600).length : 0;
+      const stationed = mine.filter(d => d.prov === rally || d.path.at(-1) === rally).length + ashore;
       const date = clock.now();
       const ports = sideLabels(sideOf(nId), date.year * 372 + date.month * 31 + date.day).ports;
       const support = [];
@@ -1967,7 +1971,9 @@
           d.path = path; d.prog = 0; help--;
         }
       }
-      let needed = (beachhead ? waveSize * 2 : waveSize) - stationed - support.length;
+      // a held beachhead is built up to twice the first wave (more as the enemy commits more)
+      const enemyNear = op.landed ? enemyDivsIn(nId, op.target).length + G.adj[op.target].reduce((n, q) => n + enemyDivsIn(nId, q).length, 0) : 0;
+      let needed = (op.landed ? Math.max(waveSize * 2, Math.ceil(enemyNear * 1.3)) : waveSize) - stationed - support.length;
       rear.sort((a, b) => G.dist(a.prov, rally) - G.dist(b.prov, rally));
       const reserve = alliedReserves.get(nId);
       for (const d of rear) {
@@ -1977,7 +1983,13 @@
         if (!path?.length) continue;
         d.path = path; d.prog = 0; needed--;
       }
-      if (beachhead || op.landed || today - op.started < LANDING_ASSEMBLY_DAYS || !navy.canSupportLanding(nId, op.region) ||
+      // the ferry: while the beachhead holds and the sea lane is ours, ready divisions at the port cross to it
+      if (op.landed) {
+        if (!beachhead || !navy.canSupportLanding(nId, op.region) || !navy.canLand(nId, op.base, op.target)) return;
+        for (const d of mine) if (d.prov === op.base && !d.path.length && !d.rest && !battleOf(d) && d.org >= stats(d).maxOrg * 0.6) { d.path = [op.target]; d.prog = 0; }
+        return;
+      }
+      if (beachhead || today - op.started < LANDING_ASSEMBLY_DAYS || !navy.canSupportLanding(nId, op.region) ||
           !navy.canLand(nId, op.base, op.target) || walkableTheater(nId, op.target, []).has(op.base)) return;
       const wave = [...mine, ...support].filter(d => d.prov === op.base && !d.path.length && !d.rest && !battleOf(d) &&
         d.org >= stats(d).maxOrg * 0.8 && (d.owner === nId || navy.canLand(d.owner, op.base, op.target)));
