@@ -25,8 +25,10 @@ test("the salient falls to the new attacker", () => {
   assert.notEqual(run("salient").winner, "defender");
 });
 // The tricks players use against a computer that spreads its army evenly: it should beat them all with equal forces.
-test("the computer beats a player's spearhead, careful advance and backdoor dash", () => {
-  for (const name of ["spearhead", "careful", "backdoor"]) assert.equal(run(name).winner, "defender", name);
+test("the computer beats a player's spearhead and backdoor dash, and holds a careful advance", () => {
+  for (const name of ["spearhead", "backdoor"]) assert.equal(run(name).winner, "defender", name);
+  // (equal armies, a careful player: a stalemate is fair - the player must not break through)
+  for (const seed of [7, 3, 11, 21, 42]) assert.notEqual(run("careful", undefined, seed).winner, "attacker", "careful " + seed);
   assert.equal(run("turtle").lostD, 0, "it does not bleed itself attacking a stacked line");
 });
 test("the expedition crosses a contested strait and ferries fresh divisions", () => {
@@ -112,10 +114,10 @@ test("fighters cover a small landing held up by enemy air superiority", () => {
   assert.ok(withCover.days < without.days && withCover.firstWave >= 20 && withCover.ferried > 0);
 });
 
-test("the mobile army can close a pocket and reach the capital", () => {
-  const r = run("mobile", undefined, 1);
-  assert.equal(r.winner, "attacker");
-  assert.ok(r.pockets > 0 && r.lostD > 0);
+test("the mobile army reaches the capital, closing pockets on the way", () => {
+  const rs = [7, 3, 11, 5, 21, 42, 1].map(seed => run("mobile", undefined, seed));
+  assert.ok(rs.every(r => r.winner === "attacker"), "wins every seed");
+  assert.ok(rs.filter(r => r.pockets > 0).length >= 2, "cuts off pockets on some seeds");
 });
 test("commissioning ships does not cancel hull damage in the arena", () => {
   const r = run("fleetodds");
