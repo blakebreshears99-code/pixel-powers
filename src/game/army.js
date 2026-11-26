@@ -1616,7 +1616,9 @@
         let spare = left - fronts.filter(f => !f.quota && !abroad(f)).length;
         // when there are not enough to go round, every threatened sector gets its share in proportion to the threat
         // (all on the biggest stack leaves the rest of the line at one division, which a broad attack walks through)
-        const asks = fronts.map(f => ({ f, base: Math.max(1, f.quota), extra: Math.max(0, want(f) - Math.max(1, f.quota)) })).filter(x => x.extra > 0);
+        // (a sector being given up for the home crisis asks for nothing: its one division was never set aside)
+        const asks = fronts.filter(f => f.quota || !abroad(f))
+          .map(f => ({ f, base: Math.max(1, f.quota), extra: Math.max(0, want(f) - Math.max(1, f.quota)) })).filter(x => x.extra > 0);
         const total = asks.reduce((n, x) => n + x.extra, 0), share = total > spare ? Math.max(0, spare) / total : 1;
         for (const x of asks) x.add = Math.floor(x.extra * share);
         let rest = Math.max(0, Math.min(spare, total)) - asks.reduce((n, x) => n + x.add, 0);
