@@ -324,6 +324,98 @@ module.exports = {
       modifiers: {  },
       reward: { mil: 1, spirit: 1 },
       text: "The final naval engagements sink the last of the Japanese battle fleet and secure the sea routes for the peace."
-    }
+    },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "ast_coldwar_settlement", name: "The Cold War Settlement", days: 70, x: 8, y: 8, branch: "political",
+      icon: "f-flag", requiresAny: ["ast_victory_alliance","ast_war_production","ast_final_offensive","ast_air_victory","ast_navy_victory"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "With the war ended and the fleet standing down, the Commonwealth of Australia turns its eyes to the peace, and the new government lays out a plan for the postwar world, choosing Australia's place in the new alliance of the west.",
+    },
+    {
+      id: "ast_postwar_economy", name: "The Postwar Economy", days: 70, x: 4, y: 9, branch: "economy",
+      icon: "f-factory", requires: ["ast_coldwar_settlement"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The factories and farms that fed the war effort are turned to peace, and the new government opens the country's wheat and wool to world markets again, while the ports of Sydney and Brisbane fill with the ships of the rebuilding world.",
+    },
+    {
+      id: "ast_renewal_programs", name: "The Renewal Programs", days: 70, x: 4, y: 10, branch: "economy",
+      icon: "f-farm", requires: ["ast_postwar_economy"], year: 1948,
+      modifiers: {"civOutput":0.01},
+      text: "The war-worn villages of the interior are reopened, and the new rural programs bring roads and electricity to the outback, binding the scattered settlements of the continent into a single peacetime nation.",
+    },
+    {
+      id: "ast_stable_finances", name: "Stable Finances", days: 70, x: 4, y: 11, branch: "economy",
+      icon: "f-bank", requires: ["ast_renewal_programs"], year: 1951,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The national debt of the war years begins to come down, and the banks of Sydney and Melbourne settle into a new confidence, opening their ledgers to a steady stream of foreign capital.",
+    },
+    {
+      id: "ast_army_modernization", name: "Army Modernization", days: 70, x: 8, y: 9, branch: "army",
+      icon: "f-soldier", requires: ["ast_coldwar_settlement"], year: 1946,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "American arms and training teams arrive in Canberra, and the army is equipped with modern rifles and jeeps, replacing the war-worn weapons of the long campaign in the west.",
+    },
+    {
+      id: "ast_united_nations_force", name: "The United Nations Force", days: 70, x: 8, y: 10, branch: "army",
+      icon: "f-soldier", requires: ["ast_army_modernization"], year: 1950,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The army commits one of its best divisions to the United Nations in Korea, and the soldiers of Australia fight in the far north, earning a place at the table of the great powers.",
+    },
+    {
+      id: "ast_pacific_defence_pact", name: "The Defence Pact", days: 70, x: 8, y: 11, branch: "army",
+      icon: "f-flag", requires: ["ast_united_nations_force"], year: 1952,
+      modifiers: {"milBuild":0.01,"stability":0.01},
+      text: "Canberra joins the new Pacific defence arrangement, and the fleets and airfields of the dominion are opened to the combined defence of the western sea, binding Australia to the alliance of the west.",
+    },
+    {
+      id: "ast_air_force_rebuild", name: "The Air Force Rebuild", days: 70, x: 12, y: 9, branch: "air",
+      icon: "f-airplane", requires: ["ast_coldwar_settlement"], year: 1946,
+      modifiers: {"milBuild":0.01,"trainingTime":-0.01},
+      text: "The airfields of the war are reopened, and the air force is equipped with American trainers and transport planes, and the pilots who flew the long campaign now train the next generation at home.",
+    },
+    {
+      id: "ast_jet_program", name: "The Jet Program", days: 70, x: 12, y: 10, branch: "air",
+      icon: "f-airplane", requires: ["ast_air_force_rebuild"], year: 1949,
+      modifiers: {"milBuild":0.01,"researchSpeed":0.01},
+      text: "The best pilots of the air force fly west to learn the new jet aircraft, and the country's airfields are fitted with the new hangars and the long runways that the jets will need.",
+    },
+    {
+      id: "ast_airbase_network", name: "The Airbase Network", days: 70, x: 12, y: 11, branch: "air",
+      icon: "f-radar", requires: ["ast_jet_program"], year: 1954,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "A network of airfields is spread across the continent and the islands, so that the new jets can be anywhere in the hour and the radar of the country is never left without an eye.",
+    },
+    {
+      id: "ast_navy_rebuild", name: "The Navy Rebuild", days: 70, x: 16, y: 9, branch: "navy",
+      icon: "f-ship", requires: ["ast_coldwar_settlement"], year: 1947,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The ships that guarded the western sea in the war years are refitted in the yards of Sydney and Fremantle, and a new fleet of modern frigates and destroyers is laid down for the long peace that follows.",
+    },
+    {
+      id: "ast_merchant_fleet", name: "The Merchant Fleet", days: 70, x: 16, y: 10, branch: "navy",
+      icon: "f-ship", requires: ["ast_navy_rebuild"], year: 1951,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The merchant ships that carried the war supplies resume their regular service in the western sea, and the new ports of the northern islands are opened to the trade that binds the continent to the world.",
+    },
+    {
+      id: "ast_commonwealth_council", name: "The Commonwealth Council", days: 70, x: 0, y: 9, branch: "diplomacy",
+      icon: "f-handshake", requires: ["ast_coldwar_settlement"], year: 1947,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The dominion takes a leading role in the Commonwealth, and the ministers of the British Empire meet at London to discuss the new world order, with Australia speaking with the weight of the west.",
+    },
+    {
+      id: "ast_pacific_alliance", name: "The Pacific Alliance", days: 70, x: 0, y: 10, branch: "diplomacy",
+      icon: "f-flag", requires: ["ast_commonwealth_council"], year: 1953,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "Canberra joins the new Pacific alliance, and the fleets and airfields of the dominion are opened to the combined defence of the western sea, binding Australia to the great powers of the west.",
+    },
+    {
+      id: "ast_full_independence", name: "Full Independence", days: 70, x: 0, y: 11, branch: "political",
+      icon: "f-crown", requires: ["ast_pacific_alliance"], year: 1955,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "The last links to the old empire are cut, and Australia declares itself a fully independent nation, with its own foreign policy and its own seat at the table of the great powers.",
+    },
   ],
 };

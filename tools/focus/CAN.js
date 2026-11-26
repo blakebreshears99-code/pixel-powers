@@ -453,5 +453,103 @@ module.exports = {
       actions: [{ type: "faction_create", name: "Arctic Passage Accord" }],
       text: "Canada charters a northern maritime pact covering rescue and patrol coordination.",
     },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "can_postwar_settlement", name: "The Postwar Settlement", days: 70, x: 13, y: 5, branch: "political",
+      icon: "f-flag", requiresAny: ["can_machine_shop_courses","can_national_research","can_corps_staff","can_army_signals","can_escort_research","can_overseas_air_groups","can_commonwealth_war","can_nonbelligerent_supply","can_north_american_command","can_north_atlantic_patrol_pact","can_dominion_league_berlin","can_dominion_league_seaboard","can_relief_congress_soviet","can_relief_congress_labour","can_dominion_independence_neutral","can_dominion_independence_arctic"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "With the war ended and the fleet standing down, the Dominion turns its eyes to the peace, and the new government lays out a plan for the postwar world, choosing Canada's place at the table of the great powers.",
+    },
+    {
+      id: "can_reconstruction", name: "Rebuilding the Nation", days: 70, x: 0, y: 6, branch: "economy",
+      icon: "f-factory", requires: ["can_postwar_settlement"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The factories and railroads that fed the war effort are turned to peace, and the provinces open their doors to veterans returning from the long campaign, rebuilding the homes the war had left behind.",
+    },
+    {
+      id: "can_renewal_programs", name: "The Renewal Programs", days: 70, x: 0, y: 7, branch: "economy",
+      icon: "f-farm", requires: ["can_reconstruction"], year: 1948,
+      modifiers: {"civOutput":0.01},
+      text: "The prairie provinces open their grain to world markets again, and the new rural programs bring electricity and roads to the villages that the war had overlooked, binding the country together in peace.",
+    },
+    {
+      id: "can_railway_reform", name: "The Railway Reform", days: 70, x: 0, y: 8, branch: "economy",
+      icon: "f-rail", requires: ["can_renewal_programs"], year: 1949,
+      modifiers: {"civOutput":0.01},
+      text: "The great rail lines of the west are rebuilt for the peace, and new engines and rolling stock are turned out of the shops, binding the provinces to one another on the tracks that the war had nearly broken.",
+    },
+    {
+      id: "can_stable_finances", name: "Stable Finances", days: 70, x: 0, y: 9, branch: "economy",
+      icon: "f-bank", requires: ["can_railway_reform"], year: 1951,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The national debt of the war years begins to come down, and the banks of Ottawa and Toronto settle into a new confidence, opening their ledgers to a steady stream of foreign capital.",
+    },
+    {
+      id: "can_army_modernization", name: "Army Modernization", days: 70, x: 5, y: 6, branch: "army",
+      icon: "f-soldier", requires: ["can_postwar_settlement"], year: 1946,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "American arms and training teams arrive in Ottawa, and the army is equipped with modern rifles and jeeps, replacing the war-worn weapons of the campaigns that have just ended.",
+    },
+    {
+      id: "can_peacekeeping_force", name: "The Peacekeeping Force", days: 70, x: 5, y: 7, branch: "army",
+      icon: "f-soldier", requires: ["can_army_modernization"], year: 1950,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The Dominion commits one of its best divisions to the United Nations, and the soldiers of Canada train in the north, ready to stand at the gates of peace and keep the order that the great powers have promised.",
+    },
+    {
+      id: "can_defence_pact", name: "The Defence Pact", days: 70, x: 5, y: 8, branch: "army",
+      icon: "f-flag", requires: ["can_peacekeeping_force"], year: 1952,
+      modifiers: {"milBuild":0.01,"stability":0.01},
+      text: "Ottawa and Washington sign a mutual defence treaty, and the two nations agree to stand together along the long border, sharing their forces and their radar so that no surprise can fall on the continent again.",
+    },
+    {
+      id: "can_navy_rebuild", name: "The Navy Rebuild", days: 70, x: 9, y: 6, branch: "navy",
+      icon: "f-ship", requires: ["can_postwar_settlement"], year: 1947,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The ships that patrolled the Atlantic in the war years are refitted in the yards of Halifax and Quebec, and a new fleet of modern frigates and destroyers is laid down for the long peace that follows.",
+    },
+    {
+      id: "can_arctic_patrol", name: "The Arctic Patrol", days: 70, x: 9, y: 7, branch: "navy",
+      icon: "f-ship", requires: ["can_navy_rebuild"], year: 1951,
+      modifiers: {"milBuild":0.01},
+      text: "The fleet is sent north to the ice, and the Canadian Navy establishes a permanent patrol of the Arctic approaches, guarding the shipping lanes and the radar stations that watch the far north.",
+    },
+    {
+      id: "can_air_rebuild", name: "The Air Force Rebuild", days: 70, x: 13, y: 6, branch: "air",
+      icon: "f-airplane", requires: ["can_postwar_settlement"], year: 1946,
+      modifiers: {"milBuild":0.01,"trainingTime":-0.01},
+      text: "The airfields of the war are reopened, and the air force is equipped with American trainers and transport planes, and the pilots who flew the long campaign now train the next generation at home.",
+    },
+    {
+      id: "can_jet_training", name: "The Jet Training Program", days: 70, x: 13, y: 7, branch: "air",
+      icon: "f-airplane", requires: ["can_air_rebuild"], year: 1952,
+      modifiers: {"milBuild":0.01,"researchSpeed":0.01},
+      text: "The best pilots of the air force fly west to learn the new jet aircraft, and the country's airfields are fitted with the new hangars and the long runways that the jets will need.",
+    },
+    {
+      id: "can_airbase_network", name: "The Airbase Network", days: 70, x: 13, y: 8, branch: "air",
+      icon: "f-radar", requires: ["can_jet_training"], year: 1954,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "A network of airfields is spread across the continent, from the Pacific coast to the Arctic, so that the new jets can be anywhere in the hour and the radar of the country is never left without an eye.",
+    },
+    {
+      id: "can_commonwealth_council", name: "The Commonwealth Council", days: 70, x: 21, y: 6, branch: "diplomacy",
+      icon: "f-handshake", requires: ["can_postwar_settlement"], year: 1947,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The Dominion takes a leading role in the Commonwealth, and the ministers of the British Empire meet at Ottawa to discuss the new world order, with Canada speaking with the weight of the North.",
+    },
+    {
+      id: "can_north_atlantic_pact", name: "The North Atlantic Pact", days: 70, x: 21, y: 7, branch: "diplomacy",
+      icon: "f-flag", requires: ["can_commonwealth_council"], year: 1953,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "Ottawa joins the new North Atlantic alliance, and the fleets and airfields of Canada are opened to the combined defence of the west, binding the Dominion to the Atlantic that its ships have always guarded.",
+    },
+    {
+      id: "can_full_independence", name: "Full Independence", days: 70, x: 21, y: 8, branch: "political",
+      icon: "f-crown", requires: ["can_north_atlantic_pact"], year: 1955,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "The last links to the old empire are cut, and Canada declares itself a fully independent nation, with its own foreign policy and its own seat at the table of the great powers.",
+    },
   ],
 };

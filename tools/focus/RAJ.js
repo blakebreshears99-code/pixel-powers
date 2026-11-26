@@ -324,6 +324,104 @@ module.exports = {
       modifiers: {  },
       reward: { mil: 1, spirit: 1 },
       text: "The decisive naval action of the war, the Battle of the Bay of Bengal, repels the Japanese advance and secures the sea routes for the peace."
-    }
+    },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "raj_postwar_settlement", name: "The Postwar Settlement", days: 70, x: 8, y: 8, branch: "political",
+      icon: "f-flag", requiresAny: ["raj_liberation","raj_peak_production","raj_final_burma","raj_air_victory","raj_navy_victory"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "With the war ended and the army standing down, the subcontinent turns its eyes to the peace, and the new government lays out a plan for the postwar world, choosing India's place at the table of the great powers.",
+    },
+    {
+      id: "raj_reconstruction", name: "Rebuilding the Nation", days: 70, x: 4, y: 9, branch: "economy",
+      icon: "f-factory", requires: ["raj_postwar_settlement"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The railways and factories that fed the war effort are turned to peace, and the provinces open their doors to veterans returning from the long campaigns, rebuilding the villages the war had left behind.",
+    },
+    {
+      id: "raj_agriculture_reform", name: "The Agriculture Reform", days: 70, x: 4, y: 10, branch: "economy",
+      icon: "f-farm", requires: ["raj_reconstruction"], year: 1948,
+      modifiers: {"civOutput":0.01,"popGrowth":0.01},
+      text: "The plains open their grain to world markets again, and the new rural programs bring canals and electricity to the villages that the war had overlooked, binding the country together in peace.",
+    },
+    {
+      id: "raj_railway_reform", name: "The Railway Reform", days: 70, x: 4, y: 11, branch: "economy",
+      icon: "f-rail", requires: ["raj_agriculture_reform"], year: 1949,
+      modifiers: {"civOutput":0.01},
+      text: "The great rail lines of the subcontinent are rebuilt for the peace, and new engines and rolling stock are turned out of the yards, binding the provinces to one another on the tracks that the war had nearly broken.",
+    },
+    {
+      id: "raj_stable_finances", name: "Stable Finances", days: 70, x: 4, y: 12, branch: "economy",
+      icon: "f-bank", requires: ["raj_railway_reform"], year: 1951,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The national debt of the war years begins to come down, and the banks of Bombay and Calcutta settle into a new confidence, opening their ledgers to a steady stream of foreign capital.",
+    },
+    {
+      id: "raj_army_modernization", name: "Army Modernization", days: 70, x: 8, y: 9, branch: "army",
+      icon: "f-soldier", requires: ["raj_postwar_settlement"], year: 1946,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "American arms and training teams arrive in Delhi, and the army is equipped with modern rifles and jeeps, replacing the war-worn weapons of the campaigns that have just ended.",
+    },
+    {
+      id: "raj_peacekeeping_force", name: "The Peacekeeping Force", days: 70, x: 8, y: 10, branch: "army",
+      icon: "f-soldier", requires: ["raj_army_modernization"], year: 1950,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The army commits one of its best brigades to the United Nations, and the soldiers of the subcontinent train in the plains, ready to stand at the gates of peace and keep the order that the great powers have promised.",
+    },
+    {
+      id: "raj_defence_pact", name: "The Defence Pact", days: 70, x: 8, y: 11, branch: "army",
+      icon: "f-flag", requires: ["raj_peacekeeping_force"], year: 1952,
+      modifiers: {"milBuild":0.01,"stability":0.01},
+      text: "Delhi and Washington sign a mutual defence treaty, and the two nations agree to stand together along the long frontier, sharing their forces and their radar so that no surprise can fall on the subcontinent again.",
+    },
+    {
+      id: "raj_navy_rebuild", name: "The Navy Rebuild", days: 70, x: 12, y: 9, branch: "navy",
+      icon: "f-ship", requires: ["raj_postwar_settlement"], year: 1947,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The ships that patrolled the western sea in the war years are refitted in the yards of Bombay and Calcutta, and a new fleet of modern frigates and destroyers is laid down for the long peace that follows.",
+    },
+    {
+      id: "raj_coastal_patrol", name: "The Coastal Patrol", days: 70, x: 12, y: 10, branch: "navy",
+      icon: "f-ship", requires: ["raj_navy_rebuild"], year: 1951,
+      modifiers: {"milBuild":0.01},
+      text: "The fleet is spread along the long coast, and the navy establishes a permanent patrol of the approaches, guarding the shipping lanes and the radar stations that watch the sea.",
+    },
+    {
+      id: "raj_air_rebuild", name: "The Air Force Rebuild", days: 70, x: 16, y: 9, branch: "air",
+      icon: "f-airplane", requires: ["raj_postwar_settlement"], year: 1946,
+      modifiers: {"milBuild":0.01,"trainingTime":-0.01},
+      text: "The airfields of the war are reopened, and the air force is equipped with American trainers and transport planes, and the pilots who flew the long campaign now train the next generation at home.",
+    },
+    {
+      id: "raj_jet_training", name: "The Jet Training Program", days: 70, x: 16, y: 10, branch: "air",
+      icon: "f-airplane", requires: ["raj_air_rebuild"], year: 1952,
+      modifiers: {"milBuild":0.01,"researchSpeed":0.01},
+      text: "The best pilots of the air force fly to learn the new jet aircraft, and the country's airfields are fitted with the new hangars and the long runways that the jets will need.",
+    },
+    {
+      id: "raj_airbase_network", name: "The Airbase Network", days: 70, x: 16, y: 11, branch: "air",
+      icon: "f-radar", requires: ["raj_jet_training"], year: 1954,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "A network of airfields is spread across the subcontinent, from the northwest to the far south, so that the new jets can be anywhere in the hour and the radar of the country is never left without an eye.",
+    },
+    {
+      id: "raj_commonwealth_council", name: "The Commonwealth Council", days: 70, x: 0, y: 9, branch: "diplomacy",
+      icon: "f-handshake", requires: ["raj_postwar_settlement"], year: 1947,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The subcontinent takes a leading role in the Commonwealth, and the ministers of the British Empire meet at London to discuss the new world order, with India speaking with the weight of the south.",
+    },
+    {
+      id: "raj_north_atlantic_pact", name: "The North Atlantic Pact", days: 70, x: 0, y: 10, branch: "diplomacy",
+      icon: "f-flag", requires: ["raj_commonwealth_council"], year: 1953,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "Delhi joins the new North Atlantic alliance, and the fleets and airfields of the dominion are opened to the combined defence of the west, binding the subcontinent to the alliance of the great powers.",
+    },
+    {
+      id: "raj_full_independence", name: "Full Independence", days: 70, x: 0, y: 11, branch: "political",
+      icon: "f-crown", requires: ["raj_north_atlantic_pact"], year: 1955,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "The last links to the old empire are cut, and India declares itself a fully independent nation, with its own foreign policy and its own seat at the table of the great powers.",
+    },
   ],
 };

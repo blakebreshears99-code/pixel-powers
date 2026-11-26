@@ -202,6 +202,110 @@ module.exports = {
       year: 1945,
       modifiers: { civOutput: 0.03, ppPerDay: 0.03 },
       text: "After the war, Brazil turns to rebuilding the ports, railways and cities, preparing for a long recovery and a new era as a major power in South America."
-    }
+    },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "bra_coldwar_settlement", name: "The Postwar Settlement", days: 70, x: 16, y: 8, branch: "political",
+      icon: "f-flag", requiresAny: ["bra_railways","bra_education","bra_rubber_crisis","bra_american_aid","bra_industrialisation2","bra_expeditionary_force","bra_home_front","bra_navy","bra_air_defence","bra_vargas_resignation","bra_rebuild"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "With the state's emergency government dissolved and the coast secure, Brazil lays out the plan for the postwar years, weighing her place in the new world order against the long tradition of the Rio treaty and the great river's trade.",
+    },
+    {
+      id: "bra_vargas_return", name: "The Government Returns", days: 70, x: 8, y: 8, branch: "political",
+      icon: "f-flag", year: 1946,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "The president, having stepped down from the state's dictatorship, returns to a country in flux, facing the task of rebuilding the nation and choosing its place in the new world order.",
+    },
+    {
+      id: "bra_rio_treaty", name: "The Rio Treaty", days: 70, x: 0, y: 9, branch: "diplomacy",
+      icon: "f-handshake", requiresAny: ["bra_vargas_return","bra_coldwar_settlement"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "Brazil leads the drafting of a treaty of friendship, commerce and mutual assistance among the nations of the western hemisphere, binding her to a new system of collective defence that keeps the northern border and the south free from outside domination.",
+    },
+    {
+      id: "bra_hemispheric_defence", name: "Hemispheric Defence", days: 70, x: 0, y: 10, branch: "diplomacy",
+      icon: "f-handshake", requires: ["bra_rio_treaty"], year: 1948,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "The army of the hemisphere commits to the defence of the shared border, and the bases of the southern states are opened to joint exercises, binding Brazil to the security of the whole western hemisphere.",
+    },
+    {
+      id: "bra_interamerican_council", name: "The Inter-American Council", days: 70, x: 0, y: 11, branch: "diplomacy",
+      icon: "f-handshake", requires: ["bra_hemispheric_defence"], year: 1954,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The ministers of the western hemisphere meet in Rio to discuss the new world order, with Brazil speaking with the weight of the south and her river trade, and the councils settle their disputes through negotiation.",
+    },
+    {
+      id: "bra_resource_policy", name: "The National Resource Policy", days: 70, x: 4, y: 9, branch: "economy",
+      icon: "f-oil", requiresAny: ["bra_vargas_return","bra_coldwar_settlement"], year: 1947,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The government takes the first steps to bring the country's oil and mineral wealth under national control, laying the groundwork for a state company that will develop the petroleum reserves for the benefit of the nation.",
+    },
+    {
+      id: "bra_petrobras", name: "Petrobras", days: 70, x: 4, y: 10, branch: "economy",
+      icon: "f-oil", requires: ["bra_resource_policy"], year: 1953,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The state oil company is created, and the engineers and geologists of the country are put to work drilling for the petroleum that sleeps beneath the coast, beginning a long campaign to make Brazil self-reliant in oil.",
+    },
+    {
+      id: "bra_refinery", name: "The Refinery at Maua", days: 70, x: 4, y: 11, branch: "economy",
+      icon: "f-factory", requires: ["bra_petrobras"], year: 1955,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The first great refinery is built on the coast, and the crude oil of the nation is turned into fuel and asphalt, freeing Brazil from the imports that had bound her economy to the old powers.",
+    },
+    {
+      id: "bra_constitution", name: "The 1946 Constitution", days: 70, x: 8, y: 9, branch: "political",
+      icon: "f-flag", requiresAny: ["bra_vargas_return","bra_coldwar_settlement"], year: 1946,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "The assembly of the republic drafts a new constitution, abolishing the dictatorship and restoring the powers of the people, with a bill of rights and a system of government that promises freedom of speech and the press.",
+    },
+    {
+      id: "bra_second_term", name: "The Return of Vargas", days: 70, x: 8, y: 10, branch: "political",
+      icon: "f-flag", requires: ["bra_constitution"], year: 1951,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The president, having served one term, returns to the office after a decisive election, and the workers and the military of the country rally behind him for a second term in the leadership of the nation.",
+    },
+    {
+      id: "bra_welfare_state", name: "The Welfare State", days: 70, x: 8, y: 11, branch: "political",
+      icon: "f-flag", requires: ["bra_second_term"], year: 1954,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The government extends the rights of the worker, with the eight-hour day, the minimum wage, and the pension for the old, and the factories of the south are bound to the welfare of the nation.",
+    },
+    {
+      id: "bra_army_modernization", name: "Army Modernization", days: 70, x: 12, y: 9, branch: "army",
+      icon: "f-soldier", requiresAny: ["bra_vargas_return","bra_coldwar_settlement"], year: 1946,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "American arms and training teams arrive in the capital, and the army is equipped with modern rifles and jeeps, replacing the war-worn weapons of the long campaign in the north with the new equipment of the postwar world.",
+    },
+    {
+      id: "bra_jungle_forces", name: "The Jungle Forces", days: 70, x: 12, y: 10, branch: "army",
+      icon: "f-soldier", requires: ["bra_army_modernization"], year: 1950,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The army of the river is trained for the jungle, and the forces of the south are equipped with the equipment that can survive the wet and the heat, so that the border of the continent is kept free from outside threats.",
+    },
+    {
+      id: "bra_national_guard", name: "The National Guard", days: 70, x: 12, y: 11, branch: "army",
+      icon: "f-soldier", requires: ["bra_jungle_forces"], year: 1954,
+      modifiers: {"milBuild":0.01,"stability":0.01},
+      text: "The guard of the capital is raised, and the troops of the cities are trained to keep the order, binding the army to the protection of the republic and the peace of the streets.",
+    },
+    {
+      id: "bra_air_force_rebuild", name: "The Air Force Rebuild", days: 70, x: 16, y: 9, branch: "air",
+      icon: "f-airplane", requiresAny: ["bra_vargas_return","bra_coldwar_settlement"], year: 1946,
+      modifiers: {"milBuild":0.01,"trainingTime":-0.01},
+      text: "The airfields of the war are reopened, and the air force is equipped with American trainers and transport planes, and the pilots who flew the long campaign now train the next generation at home.",
+    },
+    {
+      id: "bra_jet_program", name: "The Jet Program", days: 70, x: 16, y: 10, branch: "air",
+      icon: "f-airplane", requires: ["bra_air_force_rebuild"], year: 1949,
+      modifiers: {"milBuild":0.01,"researchSpeed":0.01},
+      text: "The best pilots of the air force fly west to learn the new jet aircraft, and the country's airfields are fitted with the new hangars and the long runways that the jets will need.",
+    },
+    {
+      id: "bra_coastal_watch", name: "The Coastal Defence", days: 70, x: 16, y: 11, branch: "air",
+      icon: "f-radar", requires: ["bra_jet_program"], year: 1954,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The coasts of the nation are fortified, and the radar of the south is spread across the shores, so that the fleet of the western hemisphere is never left without an eye on the water.",
+    },
   ],
 };

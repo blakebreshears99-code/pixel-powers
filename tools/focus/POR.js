@@ -254,6 +254,104 @@ module.exports = {
       year: 1945,
       modifiers: { stability: 0.02 },
       text: "After the war, Portugal faces the challenge of a changed political landscape, with pressure for reform and a new direction for the nation."
-    }
+    },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "por_coldwar_settlement", name: "The Postwar Settlement", days: 70, x: 8, y: 8, branch: "political",
+      icon: "f-flag", requiresAny: ["por_army","por_coastal","por_cork","por_phosphates","por_merchant_fleet","por_battle_atlantic","por_refuse_azores","por_accept_azores","por_gulf_guinea","por_italy","por_homefront","por_blockade","por_war_economy","por_anti_air","por_navy_guard","por_resistance","por_liberation_azores","por_reconstruction","por_postwar_politics"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "With the guns silent and the coast at last free from threat, Portugal lays out the plan for the postwar years, weighing her place in the new world order against the long tradition of the Estado Novo and her colonial empire.",
+    },
+    {
+      id: "por_estado_novo_reform", name: "The Estado Novo Reform", days: 70, x: 0, y: 9, branch: "political",
+      icon: "f-crown", requires: ["por_coldwar_settlement"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The Estado Novo is given a new lease on life, and the institutions of the regime are modernised, binding the country to a steady hand as the cold war takes shape across the world.",
+    },
+    {
+      id: "por_neutrality_pact", name: "The Neutrality Pact", days: 70, x: 0, y: 10, branch: "diplomacy",
+      icon: "f-dove", requires: ["por_estado_novo_reform"], excludes: ["por_nato_membership"], year: 1947,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The government signs a pact of armed neutrality with the nations of the west, keeping the coasts and the coasts unoccupied by any great power, holding the balance in the new world order.",
+    },
+    {
+      id: "por_iberian_council", name: "The Iberian Council", days: 70, x: 0, y: 11, branch: "diplomacy",
+      icon: "f-handshake", requires: ["por_neutrality_pact"], year: 1953,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "The nations of the Iberian peninsula take a leading role in the new council, and the ministers of Lisbon meet to discuss the new world order, with Portugal speaking with the weight of the west.",
+    },
+    {
+      id: "por_postwar_reconstruction", name: "Postwar Reconstruction", days: 70, x: 4, y: 9, branch: "economy",
+      icon: "f-factory", requires: ["por_coldwar_settlement"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The ports of the coast are reopened to the trade that binds the country to the world, and the great works of the south and north are reborn under a steady flow of public capital.",
+    },
+    {
+      id: "por_economic_liberalization", name: "Economic Liberalization", days: 70, x: 4, y: 10, branch: "economy",
+      icon: "f-bank", requires: ["por_postwar_reconstruction"], year: 1948,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The national debt of the war years begins to come down, and the banks of Lisbon settle into a new confidence, opening their ledgers to a steady stream of foreign capital.",
+    },
+    {
+      id: "por_industrial_growth", name: "Industrial Growth", days: 70, x: 4, y: 11, branch: "economy",
+      icon: "f-gears", requires: ["por_economic_liberalization"], year: 1951,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The wartime industries are turned to the peacetime needs of the nation, and the mines and forests of the interior are reopened under modern management and a steady flow of foreign capital.",
+    },
+    {
+      id: "por_army_modernization", name: "Army Modernization", days: 70, x: 8, y: 9, branch: "army",
+      icon: "f-soldier", requires: ["por_coldwar_settlement"], year: 1946,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "American arms and training teams arrive at the barracks, and the army is equipped with modern rifles and jeeps, replacing the war-worn weapons of the long campaign against the occupier.",
+    },
+    {
+      id: "por_nato_membership", name: "The North Atlantic Pact", days: 70, x: 8, y: 10, branch: "military",
+      icon: "f-flag", requires: ["por_army_modernization"], excludes: ["por_neutrality_pact"], year: 1949,
+      modifiers: {"milBuild":0.01,"stability":0.01},
+      text: "Portugal joins the new North Atlantic defence arrangement as a founding member, and the fleets and airfields of the country are opened to the combined defence of the western sea, binding Portugal to the alliance of the west.",
+    },
+    {
+      id: "por_nato_commitment", name: "The NATO Commitment", days: 70, x: 8, y: 11, branch: "army",
+      icon: "f-soldier", requires: ["por_nato_membership"], year: 1952,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The army commits one of its best divisions to the United Nations and to the alliance in the west, and the soldiers of Portugal fight alongside their western neighbours, earning a place at the table of the great powers.",
+    },
+    {
+      id: "por_merchant_fleet_rebuild", name: "The Merchant Fleet", days: 70, x: 12, y: 9, branch: "navy",
+      icon: "f-ship", requires: ["por_coldwar_settlement"], year: 1947,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The merchant ships that carried the war supplies resume their regular service in the Atlantic, and the new ports of the country are opened to the trade that binds the coast to the world.",
+    },
+    {
+      id: "por_navy_rebuild", name: "The Navy Rebuild", days: 70, x: 12, y: 10, branch: "navy",
+      icon: "f-ship", requires: ["por_merchant_fleet_rebuild"], year: 1950,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The ships that guarded the coast in the war years are refitted in the yards of Lisbon, and a new fleet of modern frigates and destroyers is laid down for the long peace that follows.",
+    },
+    {
+      id: "por_azores_garrison", name: "The Azores Garrison", days: 70, x: 12, y: 11, branch: "navy",
+      icon: "f-anchor", requires: ["por_navy_rebuild"], year: 1952,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "A permanent garrison is established in the Azores, so that the new ships can be anywhere in the hour and the radar of the country is never left without an eye over the Atlantic.",
+    },
+    {
+      id: "por_azores_base", name: "The Azores Base", days: 70, x: 16, y: 9, branch: "diplomacy",
+      icon: "f-anchor", requires: ["por_coldwar_settlement"], year: 1947,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The United States requests and is granted a base in the Azores, and the islands become the southern anchor of the western alliance, holding the line between the Atlantic and the world.",
+    },
+    {
+      id: "por_colonial_reform", name: "The Colonial Reform", days: 70, x: 16, y: 10, branch: "diplomacy",
+      icon: "f-map", requires: ["por_azores_base"], year: 1948,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The colonies of the west and of the north are given new governors and new roads, and the trade of the empire is reopened to the commerce of the new world order.",
+    },
+    {
+      id: "por_colonial_defence", name: "The Colonial Defence", days: 70, x: 16, y: 11, branch: "military",
+      icon: "f-fort", requires: ["por_colonial_reform"], year: 1951,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The garrisons of the colonies are modernised, and the forts of the west and the north are rebuilt to hold the line against any threat that would come from the long way round.",
+    },
   ],
 };
