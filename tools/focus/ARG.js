@@ -202,6 +202,110 @@ module.exports = {
       year: 1945,
       modifiers: { civOutput: 0.03, ppPerDay: 0.03 },
       text: "After the war, Argentina turns to rebuilding the ports, railways and cities, preparing for a long recovery and a new era as a major power in South America."
-    }
+    },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "arg_coldwar_settlement", name: "The Postwar Settlement", days: 70, x: 16, y: 8, branch: "political",
+      icon: "f-flag", requiresAny: ["arg_oil","arg_railways","arg_education","arg_crisis","arg_american_aid","arg_steel","arg_coup","arg_expeditionary_force","arg_home_front","arg_air_defence","arg_navy","arg_election","arg_rebuild"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "With the war in the west settled and the coast secure, the republic lays out the plan for the postwar years, weighing its place in the new world order against the long tradition of the river trade and the oil that lies beneath the pampas.",
+    },
+    {
+      id: "arg_peron_presidency", name: "The Peron Presidency", days: 70, x: 8, y: 8, branch: "political",
+      icon: "f-flag", year: 1946,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "The president, having won the election by a landslide, returns to power with the support of the workers and the farmers, and the government of the republic takes up the task of rebuilding the nation and choosing its place in the new world order.",
+    },
+    {
+      id: "arg_interamerican_council", name: "The Inter-American Council", days: 70, x: 0, y: 9, branch: "diplomacy",
+      icon: "f-handshake", requiresAny: ["arg_coldwar_settlement","arg_peron_presidency"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The ministers of the western hemisphere meet in Washington to discuss the new world order, with Argentina speaking with the weight of the south and her river trade, and the councils settle their disputes through negotiation.",
+    },
+    {
+      id: "arg_hemispheric_defence", name: "Hemispheric Defence", days: 70, x: 0, y: 10, branch: "diplomacy",
+      icon: "f-handshake", requires: ["arg_interamerican_council"], year: 1950,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "The armies of the hemisphere commit to the defence of the shared border, and the bases of the southern states are opened to joint exercises, binding Argentina to the security of the whole western hemisphere.",
+    },
+    {
+      id: "arg_five_year_plan", name: "The Five-Year Plan", days: 70, x: 4, y: 9, branch: "economy",
+      icon: "f-factory", requiresAny: ["arg_coldwar_settlement","arg_peron_presidency"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The government sets out the plan for the first five years of the new order, and the engineers and the planners of the country are put to work on the works that will build the nation, from the rail to the port.",
+    },
+    {
+      id: "arg_railway_nationalisation", name: "The Railway Nationalisation", days: 70, x: 4, y: 10, branch: "economy",
+      icon: "f-rail", requires: ["arg_five_year_plan"], year: 1948,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The government takes up the railways of the country, and the lines of the north and the ports of the south are brought under the control of the state, so that the wealth of the nation stays within the country.",
+    },
+    {
+      id: "arg_industrialisation", name: "The Industrialisation", days: 70, x: 4, y: 11, branch: "economy",
+      icon: "f-factory", requires: ["arg_railway_nationalisation"], year: 1953,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The factories of the republic are opened to the new manufacture, and the workers of the south are trained on the lines that will make Argentina self-reliant in the goods the old powers once supplied.",
+    },
+    {
+      id: "arg_peron_policy", name: "The Peron Policy", days: 70, x: 8, y: 9, branch: "political",
+      icon: "f-flag", requiresAny: ["arg_coldwar_settlement","arg_peron_presidency"], year: 1947,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The president sets out the policy of the nation, with the rights of the worker and the power of the state, and the workers and the farmers of the country rally behind the government for the long postwar years.",
+    },
+    {
+      id: "arg_labor_rights", name: "The Labor Rights", days: 70, x: 8, y: 10, branch: "political",
+      icon: "f-flag", requires: ["arg_peron_policy"], year: 1950,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The government extends the rights of the worker, with the eight-hour day, the minimum wage, and the pension for the old, and the factories of the south are bound to the welfare of the nation.",
+    },
+    {
+      id: "arg_peron_continues", name: "Peron Continues", days: 70, x: 10, y: 11, branch: "political",
+      icon: "f-flag", requires: ["arg_labor_rights"], excludes: ["arg_military_coup"], year: 1955,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "The president holds on to power, and the workers and the farmers of the country rally behind him for the long postwar years, so that the government of the republic is carried by the hand of the leader.",
+    },
+    {
+      id: "arg_military_coup", name: "The Revolution of Liberation", days: 70, x: 14, y: 11, branch: "political",
+      icon: "f-flag", requires: ["arg_labor_rights"], excludes: ["arg_peron_continues"], year: 1955,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The military takes up the lead of the nation, and the president is forced to step down from power, so that the government of the republic is carried by the hand of the generals.",
+    },
+    {
+      id: "arg_army_reform", name: "Army Reform", days: 70, x: 12, y: 9, branch: "army",
+      icon: "f-soldier", requiresAny: ["arg_coldwar_settlement","arg_peron_presidency"], year: 1946,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "The American arms and training teams arrive in the capital, and the army is equipped with modern rifles and jeeps, replacing the war-worn weapons of the long campaign in the north with the new equipment of the postwar world.",
+    },
+    {
+      id: "arg_military_academy", name: "The Military Academy", days: 70, x: 12, y: 10, branch: "army",
+      icon: "f-soldier", requires: ["arg_army_reform"], year: 1949,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The officers of the republic are gathered at the academy to learn the new ways of war, and the soldiers of the border are trained to guard the long frontier against the northern powers.",
+    },
+    {
+      id: "arg_military_industrial", name: "The Military Industry", days: 70, x: 12, y: 11, branch: "army",
+      icon: "f-soldier", requires: ["arg_military_academy"], year: 1953,
+      modifiers: {"milBuild":0.01,"stability":0.01},
+      text: "The arsenals of the republic are opened to the new manufacture, and the guns and the tanks of the army are made within the country, so that the army is no longer dependent on the imports of the old powers.",
+    },
+    {
+      id: "arg_air_force_rebuild", name: "The Air Force Rebuild", days: 70, x: 16, y: 9, branch: "air",
+      icon: "f-airplane", requiresAny: ["arg_coldwar_settlement","arg_peron_presidency"], year: 1946,
+      modifiers: {"milBuild":0.01,"trainingTime":-0.01},
+      text: "The airfields of the war are reopened, and the air force is equipped with American trainers and transport planes, and the pilots who flew the long campaign now train the next generation at home.",
+    },
+    {
+      id: "arg_jet_program", name: "The Jet Program", days: 70, x: 16, y: 10, branch: "air",
+      icon: "f-airplane", requires: ["arg_air_force_rebuild"], year: 1949,
+      modifiers: {"milBuild":0.01,"researchSpeed":0.01},
+      text: "The best pilots of the air force fly west to learn the new jet aircraft, and the country's airfields are fitted with the new hangars and the long runways that the jets will need.",
+    },
+    {
+      id: "arg_air_watch", name: "The Air Defence", days: 70, x: 16, y: 11, branch: "air",
+      icon: "f-radar", requires: ["arg_jet_program"], year: 1954,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The radar of the republic is spread across the borders of the country, so that the fleet of the western hemisphere is never left without an eye on the sky, and the air fields of the north are guarded by the new gun batteries.",
+    },
   ],
 };

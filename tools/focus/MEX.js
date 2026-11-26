@@ -210,6 +210,110 @@ module.exports = {
       year: 1945,
       modifiers: { stability: 0.03 },
       text: "The war ends, and Mexico returns to its long tradition of democratic politics. The country chooses its leaders in free elections, and the post-war era begins."
-    }
+    },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "mex_coldwar_settlement", name: "The Postwar Settlement", days: 70, x: 16, y: 8, branch: "political",
+      icon: "f-flag", requiresAny: ["mex_railways","mex_education","mex_oil_embargo","mex_american_aid","mex_steel","mex_lend_lease","mex_army_field","mex_home_front","mex_oil_blockade","mex_air_defence","mex_navy","mex_rebuild","mex_democracy"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "With the war in the west settled and the coasts safe, the republic lays out the plan for the postwar years, weighing its place in the new world order against the long tradition of the shared border and the great oil that lies beneath the soil.",
+    },
+    {
+      id: "mex_democratic_transition", name: "The Democratic Transition", days: 70, x: 8, y: 8, branch: "political",
+      icon: "f-flag", year: 1946,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "The old party order steps aside for a new generation of leaders, and the country chooses its direction in a free election, opening the door to the long postwar years ahead.",
+    },
+    {
+      id: "mex_oas_council", name: "The Inter-American Council", days: 70, x: 0, y: 9, branch: "diplomacy",
+      icon: "f-handshake", requiresAny: ["mex_coldwar_settlement","mex_democratic_transition"], year: 1948,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The ministers of the western hemisphere gather in Washington to found a new council of nations, with Mexico speaking with the weight of her oil and her border, and the council settles its disputes through negotiation.",
+    },
+    {
+      id: "mex_hemispheric_defence", name: "Hemispheric Defence", days: 70, x: 0, y: 10, branch: "diplomacy",
+      icon: "f-handshake", requires: ["mex_oas_council"], year: 1951,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "The armies of the hemisphere commit to the defence of the shared border, and the bases of the northern states are opened to joint exercises, binding Mexico to the security of the whole western hemisphere.",
+    },
+    {
+      id: "mex_diplomatic_lobby", name: "The Diplomatic Lobby", days: 70, x: 0, y: 11, branch: "diplomacy",
+      icon: "f-handshake", requires: ["mex_hemispheric_defence"], year: 1954,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The ambassadors of the republic move through the courts of the new world order, and the treaties of the southern states are settled with the north, so that Mexico's place in the hemisphere is never left to chance.",
+    },
+    {
+      id: "mex_import_substitution", name: "Import Substitution", days: 70, x: 4, y: 9, branch: "economy",
+      icon: "f-factory", requiresAny: ["mex_coldwar_settlement","mex_democratic_transition"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The government takes up the craft of import substitution, turning the customs and the tariffs to the protection of the home factories, so that the country builds its own steel and its own cloth and is no longer bound to the old powers.",
+    },
+    {
+      id: "mex_pemex_expansion", name: "The Growth of Pemex", days: 70, x: 4, y: 10, branch: "economy",
+      icon: "f-oil", requires: ["mex_import_substitution"], year: 1947,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The state oil company takes up the drilling of the new wells, and the engineers of the republic are put to work on the petroleum that sleeps beneath the gulf, so that Mexico's wealth stays within the country.",
+    },
+    {
+      id: "mex_mechanization", name: "The Mexican Miracle", days: 70, x: 4, y: 11, branch: "economy",
+      icon: "f-factory", requires: ["mex_pemex_expansion"], year: 1953,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The economy of the republic begins to rise, and the factories of the south and the oil of the gulf draw in the capital of the nation, so that Mexico enters the long years of the postwar boom.",
+    },
+    {
+      id: "mex_pri_founding", name: "The Founding of the PRI", days: 70, x: 8, y: 9, branch: "political",
+      icon: "f-flag", requiresAny: ["mex_coldwar_settlement","mex_democratic_transition"], year: 1946,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "The party of the revolution is reborn under a new name, and the men of the old movement and the men of the new order gather under one banner, so that the government of the republic is carried by a single hand.",
+    },
+    {
+      id: "mex_pri_mobilization", name: "The Mobilization of the Party", days: 70, x: 8, y: 10, branch: "political",
+      icon: "f-flag", requires: ["mex_pri_founding"], year: 1949,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The party of the revolution spreads its branches through the cities and the towns, and the workers and the farmers of the country are brought under its banner, so that the government of the republic is carried by the whole of the people.",
+    },
+    {
+      id: "mex_labor_laws", name: "The Labor Laws", days: 70, x: 8, y: 11, branch: "political",
+      icon: "f-flag", requires: ["mex_pri_mobilization"], year: 1952,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The government extends the rights of the worker, with the eight-hour day, the minimum wage, and the union that is recognized by law, and the factories of the south are bound to the welfare of the nation.",
+    },
+    {
+      id: "mex_army_reform", name: "Army Reform", days: 70, x: 12, y: 9, branch: "army",
+      icon: "f-soldier", requiresAny: ["mex_coldwar_settlement","mex_democratic_transition"], year: 1946,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "The American arms and training teams arrive in the capital, and the army is equipped with the modern rifles and jeeps, replacing the war-worn weapons of the long campaign with the new equipment of the postwar world.",
+    },
+    {
+      id: "mex_military_academy", name: "The Military Academy", days: 70, x: 12, y: 10, branch: "army",
+      icon: "f-soldier", requires: ["mex_army_reform"], year: 1949,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The officers of the republic are gathered at the academy to learn the new ways of war, and the soldiers of the border are trained to guard the long frontier against the northern powers.",
+    },
+    {
+      id: "mex_military_industrial", name: "The Military Industry", days: 70, x: 12, y: 11, branch: "army",
+      icon: "f-soldier", requires: ["mex_military_academy"], year: 1953,
+      modifiers: {"milBuild":0.01,"stability":0.01},
+      text: "The arsenals of the republic are opened to the new manufacture, and the guns and the tanks of the army are made within the country, so that the army is no longer dependent on the imports of the old powers.",
+    },
+    {
+      id: "mex_air_force_rebuild", name: "The Air Force Rebuild", days: 70, x: 16, y: 9, branch: "air",
+      icon: "f-airplane", requiresAny: ["mex_coldwar_settlement","mex_democratic_transition"], year: 1946,
+      modifiers: {"milBuild":0.01,"trainingTime":-0.01},
+      text: "The airfields of the war are reopened, and the air force is equipped with the American trainers and transport planes, and the pilots who flew the long campaign now train the next generation at home.",
+    },
+    {
+      id: "mex_jet_program", name: "The Jet Program", days: 70, x: 16, y: 10, branch: "air",
+      icon: "f-airplane", requires: ["mex_air_force_rebuild"], year: 1949,
+      modifiers: {"milBuild":0.01,"researchSpeed":0.01},
+      text: "The best pilots of the air force fly west to learn the new jet aircraft, and the country's airfields are fitted with the new hangars and the long runways that the jets will need.",
+    },
+    {
+      id: "mex_air_watch", name: "The Air Defence", days: 70, x: 16, y: 11, branch: "air",
+      icon: "f-radar", requires: ["mex_jet_program"], year: 1954,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The radar of the republic is spread across the borders of the country, so that the fleet of the western hemisphere is never left without an eye on the sky, and the air fields of the north are guarded by the new gun batteries.",
+    },
   ],
 };

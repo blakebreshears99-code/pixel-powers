@@ -226,6 +226,110 @@ module.exports = {
       year: 1945,
       modifiers: { civOutput: 0.03, ppPerDay: 0.03 },
       text: "After the war, Norway focuses on rebuilding the country, repairing the damage of occupation and preparing for a peaceful future."
-    }
+    },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "nor_coldwar_settlement", name: "The Postwar Settlement", days: 70, x: 16, y: 8, branch: "political",
+      icon: "f-flag", requiresAny: ["nor_british_ties","nor_armour","nor_oil","nor_nuclear_knowledge","nor_army_occupied","nor_navy_fight","nor_quisling","nor_intelligence","nor_supply_lines","nor_anti_air","nor_coastal_defence2","nor_homefront","nor_resistance_uprising","nor_postwar","nor_soviet_aid"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "With the occupation ended and the coast secured, Norway lays out the plan for the postwar years, weighing her place in the new world order against the long tradition of the northern defence pact.",
+    },
+    {
+      id: "nor_return_from_exile", name: "The Government Returns", days: 70, x: 8, y: 8, branch: "political",
+      icon: "f-flag", year: 1946,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "The crown and the cabinet, having ruled from London through the long years of occupation, return to Oslo to face the task of rebuilding the nation and choosing its place in the new world order.",
+    },
+    {
+      id: "nor_lapland_reconstruction", name: "The Lapland Rebuild", days: 70, x: 4, y: 9, branch: "economy",
+      icon: "f-factory", requiresAny: ["nor_return_from_exile","nor_coldwar_settlement"], year: 1946,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The northern provinces of Finnmark and Lapland, long scarred by the war against Germany, are reopened and the railways and ports of the far north are rebuilt for the peace.",
+    },
+    {
+      id: "nor_railway_reform", name: "The Railway Reform", days: 70, x: 4, y: 10, branch: "economy",
+      icon: "f-rail", requires: ["nor_lapland_reconstruction"], year: 1948,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The great rail lines of the north are rebuilt for the peace, and the mines and forests of the interior are reopened to the trade that binds the country to the world.",
+    },
+    {
+      id: "nor_stable_finances", name: "Stable Finances", days: 70, x: 4, y: 11, branch: "economy",
+      icon: "f-bank", requires: ["nor_railway_reform"], year: 1951,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The national debt of the war years begins to come down, and the banks of Oslo settle into a new confidence, opening their ledgers to a steady stream of foreign capital.",
+    },
+    {
+      id: "nor_army_modernization", name: "Army Modernization", days: 70, x: 8, y: 9, branch: "army",
+      icon: "f-soldier", requiresAny: ["nor_return_from_exile","nor_coldwar_settlement"], year: 1946,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "American arms and training teams arrive in Oslo, and the army is equipped with modern rifles and jeeps, replacing the war-worn weapons of the long campaign against the occupier.",
+    },
+    {
+      id: "nor_nato_membership", name: "The North Atlantic Pact", days: 70, x: 8, y: 10, branch: "military",
+      icon: "f-flag", requires: ["nor_army_modernization"], excludes: ["nor_nordic_neutrality"], year: 1949,
+      modifiers: {"milBuild":0.01,"stability":0.01},
+      text: "Norway joins the new North Atlantic defence arrangement, and the fleets and airfields of the country are opened to the combined defence of the western sea, binding Norway to the alliance of the west.",
+    },
+    {
+      id: "nor_nato_commitment", name: "The NATO Commitment", days: 70, x: 8, y: 11, branch: "army",
+      icon: "f-soldier", requires: ["nor_nato_membership"], year: 1952,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The army commits one of its best divisions to the United Nations and to the alliance in the north, and the soldiers of Norway fight alongside their western neighbours, earning a place at the table of the great powers.",
+    },
+    {
+      id: "nor_air_force_rebuild", name: "The Air Force Rebuild", days: 70, x: 12, y: 9, branch: "air",
+      icon: "f-airplane", requiresAny: ["nor_return_from_exile","nor_coldwar_settlement"], year: 1946,
+      modifiers: {"milBuild":0.01,"trainingTime":-0.01},
+      text: "The airfields of the war are reopened, and the air force is equipped with American trainers and transport planes, and the pilots who flew the long campaign now train the next generation at home.",
+    },
+    {
+      id: "nor_jet_program", name: "The Jet Program", days: 70, x: 12, y: 10, branch: "air",
+      icon: "f-airplane", requires: ["nor_air_force_rebuild"], year: 1949,
+      modifiers: {"milBuild":0.01,"researchSpeed":0.01},
+      text: "The best pilots of the air force fly west to learn the new jet aircraft, and the country's airfields are fitted with the new hangars and the long runways that the jets will need.",
+    },
+    {
+      id: "nor_airbase_network", name: "The Airbase Network", days: 70, x: 12, y: 11, branch: "air",
+      icon: "f-radar", requires: ["nor_jet_program"], year: 1954,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "A network of airfields is spread across the country and the islands of the north, so that the new jets can be anywhere in the hour and the radar of the country is never left without an eye.",
+    },
+    {
+      id: "nor_merchant_fleet", name: "The Merchant Fleet", days: 70, x: 16, y: 9, branch: "navy",
+      icon: "f-ship", requiresAny: ["nor_return_from_exile","nor_coldwar_settlement"], year: 1947,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The merchant ships that carried the war supplies resume their regular service in the North Sea, and the new ports of the country are opened to the trade that binds the north to the world.",
+    },
+    {
+      id: "nor_navy_rebuild", name: "The Navy Rebuild", days: 70, x: 16, y: 10, branch: "navy",
+      icon: "f-ship", requires: ["nor_merchant_fleet"], year: 1950,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The ships that guarded the coast in the war years are refitted in the yards of Bergen, and a new fleet of modern frigates and destroyers is laid down for the long peace that follows.",
+    },
+    {
+      id: "nor_arctic_patrol", name: "The Arctic Patrol", days: 70, x: 16, y: 11, branch: "navy",
+      icon: "f-ship", requires: ["nor_navy_rebuild"], year: 1953,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The fleets of the north are put on a long patrol of the Arctic sea, and the coasts of the north are kept safe from any power that would threaten the freedom of the nation.",
+    },
+    {
+      id: "nor_nordic_neutrality", name: "The Nordic Neutrality", days: 70, x: 0, y: 9, branch: "diplomacy",
+      icon: "f-dove", requiresAny: ["nor_return_from_exile","nor_coldwar_settlement"], excludes: ["nor_nato_membership"], year: 1947,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "Norway signs a pact of armed neutrality with its Scandinavian neighbours, and the coast and the coasts are kept unoccupied by any great power, holding the balance in the new world order.",
+    },
+    {
+      id: "nor_scandinavian_council", name: "The Scandinavian Council", days: 70, x: 0, y: 10, branch: "diplomacy",
+      icon: "f-handshake", requires: ["nor_nordic_neutrality"], year: 1953,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "The nations of the north take a leading role in the Scandinavian council, and the ministers of the kingdom meet to discuss the new world order, with Norway speaking with the weight of the north.",
+    },
+    {
+      id: "nor_finnmark_ties", name: "The Finnmark Ties", days: 70, x: 0, y: 11, branch: "diplomacy",
+      icon: "f-handshake", requires: ["nor_scandinavian_council"], year: 1955,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The border with Finland is opened to trade and to the free movement of people, and the long history of the two nations is renewed in the spirit of the north.",
+    },
   ],
 };

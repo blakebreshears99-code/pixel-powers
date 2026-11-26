@@ -236,6 +236,98 @@ module.exports = {
       year: 1945,
       modifiers: { civOutput: 0.03, ppPerDay: 0.03 },
       text: "Sweden focuses on rebuilding the country and its economy after the war, investing in industry, infrastructure and social welfare."
-    }
+    },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "swe_coldwar_settlement", name: "The Postwar Settlement", days: 70, x: 8, y: 8, branch: "political",
+      icon: "f-flag", requiresAny: ["swe_forestry","swe_scandinavia","swe_defend_coast","swe_join_allies","swe_army_ready","swe_homefront","swe_navy_baltic","swe_blockade","swe_resistance_idea","swe_anti_air","swe_nuclear_idea","swe_war_economy","swe_reconstruction","swe_war_end"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "With the guns silent and the occupation never fully come upon her, Sweden lays out the plan for the postwar years, weighing her place in the new world order against the long tradition of armed neutrality.",
+    },
+    {
+      id: "swe_folkhemmet", name: "The Folkhemmet Program", days: 70, x: 4, y: 9, branch: "economy",
+      icon: "f-house", requires: ["swe_coldwar_settlement"], year: 1946,
+      modifiers: {"civOutput":0.01,"popGrowth":0.02},
+      text: "The new postwar government extends the welfare state, opening housing, pensions and public works to every citizen and binding the scattered towns of the south and north into a single prosperous nation.",
+    },
+    {
+      id: "swe_industrial_reform", name: "Industrial Reform", days: 70, x: 4, y: 10, branch: "economy",
+      icon: "f-factory", requires: ["swe_folkhemmet"], year: 1948,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The wartime industries are turned to the peacetime needs of the nation, and the great works of the south and the mines of the north are reborn under modern management and a steady flow of public capital.",
+    },
+    {
+      id: "swe_stable_finances", name: "Stable Finances", days: 70, x: 4, y: 11, branch: "economy",
+      icon: "f-bank", requires: ["swe_industrial_reform"], year: 1951,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The national debt of the war years begins to come down, and the banks of Stockholm settle into a new confidence, opening their ledgers to a steady stream of foreign capital.",
+    },
+    {
+      id: "swe_army_modernization", name: "Army Modernization", days: 70, x: 8, y: 9, branch: "army",
+      icon: "f-soldier", requires: ["swe_coldwar_settlement"], year: 1946,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "American arms and training teams arrive at the barracks, and the army is equipped with modern rifles and jeeps, replacing the war-worn weapons of the long campaign against the occupier.",
+    },
+    {
+      id: "swe_defence_commitment", name: "The Defence Commitment", days: 70, x: 8, y: 10, branch: "army",
+      icon: "f-soldier", requires: ["swe_army_modernization"], year: 1950,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The army commits one of its best divisions to the United Nations in Korea, and the soldiers of the north fight in the far east, earning a place at the table of the great powers.",
+    },
+    {
+      id: "swe_nordic_defence_union", name: "The Nordic Defence Union", days: 70, x: 8, y: 11, branch: "military",
+      icon: "f-flag", requires: ["swe_defence_commitment"], excludes: ["swe_neutrality_pact"], year: 1952,
+      modifiers: {"milBuild":0.01,"stability":0.01},
+      text: "The Scandinavian nations open their coasts and bases to the combined defence of the north, binding Sweden to the western alliance and ending the long tradition of armed neutrality.",
+    },
+    {
+      id: "swe_air_force_rebuild", name: "The Air Force Rebuild", days: 70, x: 12, y: 9, branch: "air",
+      icon: "f-airplane", requires: ["swe_coldwar_settlement"], year: 1946,
+      modifiers: {"milBuild":0.01,"trainingTime":-0.01},
+      text: "The airfields of the war are reopened, and the air force is equipped with American trainers and transport planes, and the pilots who flew the long campaign now train the next generation at home.",
+    },
+    {
+      id: "swe_saab_jet_program", name: "The Saab Jet Program", days: 70, x: 12, y: 10, branch: "air",
+      icon: "f-airplane", requires: ["swe_air_force_rebuild"], year: 1949,
+      modifiers: {"milBuild":0.01,"researchSpeed":0.01},
+      text: "The best engineers of the country build the first Swedish jet in the foundries of the south, and the airforce is equipped with a homegrown fighter that will carry the national colour into the skies.",
+    },
+    {
+      id: "swe_airbase_network", name: "The Airbase Network", days: 70, x: 12, y: 11, branch: "air",
+      icon: "f-radar", requires: ["swe_saab_jet_program"], year: 1954,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "A network of airfields is spread across the country, so that the new jets can be anywhere in the hour and the radar of the country is never left without an eye.",
+    },
+    {
+      id: "swe_navy_rebuild", name: "The Navy Rebuild", days: 70, x: 16, y: 9, branch: "navy",
+      icon: "f-ship", requires: ["swe_coldwar_settlement"], year: 1947,
+      modifiers: {"milBuild":0.01,"milOutput":0.01},
+      text: "The ships that guarded the Baltic in the war years are refitted in the yards of Gothenburg, and a new fleet of modern frigates and destroyers is laid down for the long peace that follows.",
+    },
+    {
+      id: "swe_merchant_fleet", name: "The Merchant Fleet", days: 70, x: 16, y: 10, branch: "navy",
+      icon: "f-ship", requires: ["swe_navy_rebuild"], year: 1951,
+      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
+      text: "The merchant ships that carried the war supplies resume their regular service in the Baltic and the North Sea, and the new ports of the country are opened to the trade that binds the north to the world.",
+    },
+    {
+      id: "swe_neutrality_pact", name: "The Neutrality Pact", days: 70, x: 0, y: 9, branch: "diplomacy",
+      icon: "f-dove", requires: ["swe_coldwar_settlement"], excludes: ["swe_nordic_defence_union"], year: 1947,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "The government signs a pact of armed neutrality with its Scandinavian neighbours, and the coast and the coasts are kept unoccupied by any great power, holding the balance in the new world order.",
+    },
+    {
+      id: "swe_scandinavian_council", name: "The Scandinavian Council", days: 70, x: 0, y: 10, branch: "diplomacy",
+      icon: "f-handshake", requires: ["swe_neutrality_pact"], year: 1953,
+      modifiers: {"stability":0.01,"milOutput":0.01},
+      text: "The nations of the north take a leading role in the Scandinavian council, and the ministers of the kingdom meet to discuss the new world order, with Sweden speaking with the weight of the north.",
+    },
+    {
+      id: "swe_north_sea_trade", name: "North Sea Trade", days: 70, x: 0, y: 11, branch: "economy",
+      icon: "f-ship", requires: ["swe_scandinavian_council"], year: 1955,
+      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
+      text: "The ports of the coast are opened to the trade of the North Sea, and the merchants of the country carry the goods of the world across the water, binding the north to the wealth of the west.",
+    },
   ],
 };

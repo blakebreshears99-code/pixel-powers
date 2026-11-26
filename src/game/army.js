@@ -914,6 +914,11 @@
       }
       ctrl[p] = receiver;
       if (ctrl[p] === prev) return;
+      // An amphibious force needs a current route to its new port on the first day ashore.
+      if (expeditions.get(by)?.landed && G.coast[p] && !G.adj[p].some(q => friendly(by, q))) {
+        sideCache.delete([...sideOf(by)].sort((a, b) => a - b).join(","));
+        supplyCache.delete(by);
+      }
       ctrlVer++; // supply lines notice within a few days (connected); clearing every cache on each capture was ruinous
       fire("province", p, ctrl[p], prev);
       recount(stOf(p));
@@ -1438,6 +1443,25 @@
         for (const p of G.adj[d.prov]) nearby.add(p);
       }
       const operation = expeditions.get(nId);
+      if (!only && operation?.landed && friendly(nId, operation.base) && friendly(nId, operation.target) &&
+          !G.adj[operation.target].some(p => friendly(nId, p)) && navy?.seaLane(nId, operation.target, operation.base)) {
+        const shore = divsAt(operation.target).filter(d => d.owner === nId);
+        const foe = G.adj[operation.target].flatMap(p => enemyDivsIn(nId, p));
+        if (shore.length && power(foe) > 2 * power(divsAt(operation.target).filter(d => friendOf(nId, d.owner)))) {
+          operation.withdrawing = true;
+        }
+        if (operation.withdrawing) {
+          for (const d of mine) {
+            if (battleOf(d)) continue;
+            if (d.prov === operation.target && d.path.at(-1) !== operation.base) {
+              d.path = [operation.base]; d.prog = 0;
+            } else if (d.prov === operation.base && d.path.at(-1) === operation.target) {
+              d.path = []; d.prog = 0;
+            }
+          }
+        }
+      }
+      if (operation?.withdrawing && G.adj[operation.target].some(p => friendly(nId, p))) delete operation.withdrawing;
       const alliedAssembly = !only && !operation && ctx.canSupportLanding?.(nId) ?
         [...allies(nId)].map(id => expeditions.get(id)).filter(op => op && !op.landed && enemies(nId, ctrl[op.target])) : [];
       const overseas = operation && friendly(nId, operation.target) ? labels?.[operation.target] : -1;
@@ -1674,9 +1698,11 @@
         const phase = coordination.get(ctrl[j]);
         const pace = phase === "attack" ? 1 / 1.35 : phase === "prepare" && def.length ? 1.22 : 1;
         const needed = boldness * pace * (a.planned ? 0.75 : veteran && support >= 2 ? 0.72 : ownerOfProv(j) === nId ? 0.85 : 1);
+        const objective = strategicValue(j, ctrl[j]);
+        const direction = veteran ? objective : Math.min(2, vpOf(j) / 12) + 0.5 * objective;
         const advantage = ratio(units);
         if (advantage >= needed) options.push({ ...a, ratio, needed, minimum, origins, defenders, support,
-          score: Math.min(4, advantage) + (veteran ? strategicValue(j, ctrl[j]) : Math.min(2, vpOf(j) / 12)) + Math.min(1, support / 4) + (closesPocket ? 1.5 : 0) - fort * 0.15 });
+          score: Math.min(4, advantage) + direction + Math.min(1, support / 4) + (closesPocket ? 1.5 : 0) - fort * 0.15 });
       }
       options.sort((a, b) => b.score - a.score || a.j - b.j);
       for (const a of options) {
@@ -1796,7 +1822,7 @@
           const core = owner === foe && onHomeCoast(foe, p);
           const homeland = onHomeCoast(foe, p);
           const liberated = owner >= 0 && owner !== foe && !enemies(nId, owner);
-          const needed = liberated ? 1060 : core ? (walk.size >= 160 && G.adj[p].length >= 2 ? 690 : 570) : homeland ? 590 : 0;
+          const needed = liberated ? 1060 : core ? 570 : homeland ? 590 : 0;
           if ((enemySince.get(foe) ?? -Infinity) + needed > today) continue;
           if (!homeCoastPrepared(foe, p, today, coalitionSince)) continue;
           const distance = G.dist(base, p);
@@ -1807,7 +1833,7 @@
           const alliedTheater = reserves && available >= 8 && G.dist(reserves, p) <= 1700 ? 3 : 0;
           const nearbyCities = G.adj[p].reduce((sum, q) => sum + Math.min(6, vpOf(q)), 0);
           const score = 12 + (plan ? plan.weight : 0) + Math.min(20, vpOf(p)) / 2 + Math.min(4, inland) + garrison + alliedTheater +
-            (core ? 11 + 4 * coalitionPressure(nId, foe) : 0) +
+            (core ? 11 + 4 * coalitionPressure(nId, foe) + (walk.has(capProv(foe)) ? 7 : 0) : 0) +
             (liberated && friendsAtWar(nId, owner, foe) ? 14 : 0) + nearbyCities * 0.55 -
             distance / 260 - defenders * 2.5 -
             fortLevel(p, true) * 1.5 - sailing.length * 0.55 - openSea(r) * 0.15;
@@ -1922,10 +1948,14 @@
       const contested = op && enemies(nId, ctrl[op.target]);
       // A landed expedition stays open while its beachhead holds: the sea lane keeps feeding it (Normandy was
       // reinforced for months, not landed once and left). It ends when the beach is lost or after a year and a half.
+      // An island with no remaining land front is a staging port for the next operation.
+      const secured = op?.landed && today - op.landed > 28 && labels[op.target] >= 0 && friendly(nId, op.target) &&
+        ![...fAt.values()].some(f => f.foeNb?.length && labels[f.i] === labels[op.target]) &&
+        ![...walkableTheater(nId, op.target, [])].some(p => enemies(nId, ctrl[p]));
       const beachLost = op && op.landed && !friendly(nId, op.target) && today - op.landed > 10;
       if (op && (!friendly(nId, op.base) || (!op.landed && !contested && !friendly(nId, op.target)) ||
           (!op.landed && (!contested || coastPlan(nId, op.target)?.hold || today - op.started > 170)) ||
-          (op.landed && (beachLost || today - op.landed > 540)))) {
+          (op.landed && (beachLost || secured || today - op.landed > 540)))) {
         if (enemies(nId, ctrl[op.target])) {
           const history = (failedLandings.get(nId) || []).filter(f => f.until > today);
           history.push({ target: op.target, until: today + 440 });
@@ -1946,6 +1976,7 @@
         planningSupply?.clear();
       }
       navy.requestLanding(nId, op.region);
+      if (op.withdrawing) return;
       const beachhead = friendly(nId, op.target);
       // everything gathers at the embarkation port; after the landing the port ferries it across
       const rally = op.base;
@@ -1977,7 +2008,7 @@
       rear.sort((a, b) => G.dist(a.prov, rally) - G.dist(b.prov, rally));
       const reserve = alliedReserves.get(nId);
       for (const d of rear) {
-        if (needed <= 0 || d.prov === rally || G.adj[d.prov].some(p => enemies(nId, ctrl[p]))) continue;
+        if (needed <= 0 || d.prov === rally || (beachhead && labels[d.prov] === labels[op.target]) || G.adj[d.prov].some(p => enemies(nId, ctrl[p]))) continue;
         if (reserve && G.dist(reserve, d.prov) <= 1700 && G.dist(reserve, rally) > 1700) continue;
         const path = expeditionRoute(d, rally, labels, ports);
         if (!path?.length) continue;
