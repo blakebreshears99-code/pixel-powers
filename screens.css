@@ -1217,6 +1217,17 @@ body[data-mapstyle="atlas"] #world { filter: none; } /* Atlas is drawn by the ma
 .diff-tip b { text-transform: uppercase; letter-spacing: 0.06em; }
 .diff-tip[hidden] { display: none; }
 @media (max-height: 760px) { .diff-pick { margin: 6px 0 2px; } .diff-row button { min-height: 34px; padding: 3px 2px; } }
+/* history: historical or alternate world, chosen with the nation (paper buttons like the difficulty row) */
+.hist-pick { margin: 6px 0 4px; }
+.hist-pick .seg.hist-row { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; border: 0; box-shadow: none; }
+.hist-pick .seg.hist-row button { min-height: 32px; padding: 4px 2px; cursor: pointer; border: 2px solid #8f7952; box-shadow: none;
+  font: 700 10px "Courier New", Courier, var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: #30271d; background: #d9ccaa; }
+.hist-pick .seg.hist-row button + button { border-left: 2px solid #8f7952; }
+.hist-pick .seg.hist-row button:hover { background: #e6dab9; color: #30271d; }
+.hist-pick .seg.hist-row button[aria-checked="true"] { background: #30271d; color: #ebe1c6; border-color: #30271d; }
+.hist-pick .seg.hist-row button:focus-visible { outline: 3px dashed #8b2b22; outline-offset: 2px; }
+.hist-note { margin: 4px 0 0; font: 11px/1.3 "Courier New", Courier, var(--mono); color: #5a4e3c; min-height: 2.6em; }
+@media (max-height: 760px) { .hist-pick { margin: 4px 0 2px; } .hist-pick .seg.hist-row button { min-height: 28px; } .hist-note { min-height: 0; } }
 
 /* custom difficulty: 3 x 2 choices, and the paper form with sliders */
 .diff-row { grid-template-columns: repeat(3, 1fr); }

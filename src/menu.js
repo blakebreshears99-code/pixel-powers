@@ -127,7 +127,13 @@
     saveSettings(); syncSegs(); syncMotion();
   });
 
+  const HIST_NOTE = {
+    on: "Nations follow their real 1936-45 paths: the same war, where you can change it.",
+    off: "Nations may take other political paths: a different war every game.",
+  };
   function applySettings(changed) {
+    const histNote = document.getElementById("hist-note");
+    if (histNote) histNote.textContent = HIST_NOTE[settings.histai] || "";
     body.classList.toggle("no-ticker", settings.ticker === "off");
     body.dataset.mapstyle = settings.mapstyle; // "atlas": the map as a faded printed atlas
     map?.setBaseFilter(settings.mapstyle === "atlas" ? "sepia(0.5) saturate(0.6) contrast(0.88) brightness(1.12)" : "none");
