@@ -1670,6 +1670,23 @@
       const reserves = only ? [] : reservePosts(nId, fronts, reach, new Set(guards.map(g => g.i)),
         Math.max(0, Math.min(left - fronts.length, Math.round(mine.length * RESERVE_RATIO))));
       left -= reserves.reduce((n, post) => n + post.quota, 0);
+      // occupied land where the people are rising (resistance 40+, so before an uprising can fire at 70): one division a
+      // state, from what is spare after the line and the reserves, at most a tenth of the army, worst first
+      const garrisons = [];
+      if (occupation && !only && uses(nId, "garrison")) {
+        const budget = Math.min(left - fronts.filter(f => !f.quota && !abroad(f)).length, Math.ceil(mine.length * 0.1));
+        const taken = new Set([...guards, ...fronts, ...reserves].map(f => f.i));
+        const manned = new Set(mine.map(d => stOf(d.path.at(-1) ?? d.prov)));
+        const unrest = [];
+        for (const s of budget > 0 ? states : []) {
+          const h = occupation.held(s), r = h && h.occupier === nId ? occupation.of(s.index) : 0;
+          if (r < 40 || manned.has(s.index)) continue;
+          const p = provsOf(s.index).filter(q => ctrl[q] === nId && reach.has(q) && !taken.has(q)).sort((a, b) => vpOf(b) - vpOf(a))[0];
+          if (p) unrest.push({ p, r });
+        }
+        for (const { p } of unrest.sort((a, b) => b.r - a.r).slice(0, Math.max(0, budget))) garrisons.push({ i: p, quota: 1, has: 0, guard: true });
+        left -= garrisons.length;
+      }
       const spearheads = fronts.filter(f => !f.quota && (f.planned || f.landing ||
         (mine.length >= 35 && f.opportunity >= 1.5 &&
           f.foeNb.some(j => fortLevel(j, false) <= 2 && today - contact.get(ctrl[j]) >= FRONT_EXPERIENCE_DAYS))))
@@ -1713,7 +1730,7 @@
         if (!best) break;
         best.quota++; left--;
       }
-      const posts = [...guards, ...fronts.filter(f => f.quota), ...reserves];
+      const posts = [...guards, ...fronts.filter(f => f.quota), ...reserves, ...garrisons];
       const fAt = new Map(posts.map(f => [f.i, f]));
       const relief = only ? new Set() : rotateFront(nId, mine, fronts, fAt, reach, cap);
       const free = [];
