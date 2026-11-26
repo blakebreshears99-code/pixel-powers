@@ -207,4 +207,23 @@ assert.ok(one.n.control(1, ENG) > 0.9, "Britain controls the North Sea");
   for (let i = 0; i < 40; i++) b.clock.advanceHours(24);
   assert.ok(n.tradeLoss(ENG) < 0.2, "escorts bring the losses down: " + n.tradeLoss(ENG));
 }
+// ---- the computer's raiders: hunt off the enemy's coast, but not under a battle fleet that outguns them; refit when worn ----
+{
+  const raid = (homeFleet, org = 100) => {
+    const b = createGame({ map, states, start: { ...START, oob }, player: ENG, graph, pgraph, seed: 3 }), n = b.navy;
+    n.fleets.length = 0;
+    b.diplomacy.declare(GER, ENG);
+    const u = n.makeFleet(GER, 2, { submarine_0: 20 }, "U-boats"); u.mission = "raid"; u.org = org;
+    if (homeFleet) n.makeFleet(ENG, 1, { battleship_0: 10, destroyer_0: 20 }, "Home Fleet").mission = "patrol";
+    for (let i = 0; i < 35 && !u.path.length && u.region === 2 && u.mission === "raid"; i++) b.clock.advanceHours(24);
+    return u;
+  };
+  const free = raid(false);
+  assert.ok(free.region === 1 || free.path.at(-1) === 1, "with the sea clear, the U-boats head for Britain's coast");
+  const watched = raid(true);
+  assert.ok(watched.region === 2 && !watched.path.length, "under the Home Fleet's guns they stay out");
+  const worn = raid(false, 30);
+  assert.equal(worn.mission, "port", "a worn-out raider goes home to refit");
+}
+
 console.log("navy tests passed");

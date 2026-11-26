@@ -315,6 +315,29 @@
     // AI behaviours that can be switched off for one nation (the arena's head-to-head; "all" switches off every new one)
     const disabled = new Map();
     const uses = (nId, feature) => { const d = disabled.get(nId); return !d || (!d.has(feature) && !d.has("all")); };
+    // the seas along the enemy's coasts: where its trade and its sea supply run (what raiders sink there costs it)
+    function enemyCoasts(nId) {
+      const seas = new Set();
+      for (const n of nations) if (n.states.length && enemies(nId, n.id))
+        for (const s of n.states) for (const p of (G.provsOf[s.index] || [])) for (const r of (G.coastRegions[p] || [])) if (r) seas.add(r);
+      return seas;
+    }
+    // where a raider does most harm and lives longest: an enemy coastal sea with few escorts, no enemy battle fleet
+    // near that outguns it, not too far, and not already worked by another of our raiders
+    function raidTarget(nId, f, plan) {
+      const s = strength(f), here = r => at(r).filter(x => enemies(nId, x.owner) && x.mission !== "port");
+      let best = 0, score = -Infinity;
+      for (const r of plan.seas) {
+        const p = r === f.region ? [] : seaPath(f.region, r); if (!p || p.length > 10) continue;
+        const escorts = here(r).reduce((a, x) => a + shipStats(x).screens, 0);
+        const hunters = [r, ...R[r - 1].adj].flatMap(here).filter(x => x.mission !== "raid").reduce((a, x) => a + strength(x), 0);
+        const v = 1 / (1 + escorts / 10) - 0.04 * p.length - (hunters > s ? 5 : 0) - 0.3 * (plan.taken.get(r) || 0);
+        if (v > score || (v === score && r < best)) { score = v; best = r; }
+      }
+      if (score < -1) return 0; // every reachable sea is a death trap: stay out of it
+      if (best) plan.taken.set(best, (plan.taken.get(best) || 0) + 1);
+      return best;
+    }
     function admiral(nId) {
       const atWar = nations.some(x => x.states.length && enemies(nId, x.id));
       if (atWar) detachHomeFleet(nId);
@@ -331,6 +354,7 @@
         const esc = invasionFleet(e);
         return !!esc && (esc.region === r || (seaPath(esc.region, r)?.length ?? 99) <= 4);
       })?.[1];
+      let raidPlan = null;
       for (const f of mine) {
         // a fleet in being: an outgunned fleet stays in harbour rather than sail out into the enemy's battle line
         if (f.mission === "port" && f.org >= 90 && uses(nId, "fleets") && strength(f) < at(f.region).filter(x => enemies(nId, x.owner)).reduce((a, x) => a + strength(x), 0) * OUTGUNNED) continue;
@@ -341,6 +365,13 @@
           if (p && p.length <= 10) { if (f.region !== threat) order(f, threat); continue; }
         }
         if (f.mission === "raid") {
+          if (uses(nId, "raiding")) {
+            // worn out: home to refit (a raider in battle fights its way out first)
+            if (f.org < 45 && !battleOf(f.region)) { f.back = "raid"; f.mission = "port"; if (f.region !== f.home) order(f, f.home, "port"); continue; }
+            const t = raidTarget(nId, f, raidPlan || (raidPlan = { seas: enemyCoasts(nId), taken: new Map() }));
+            if (t && t !== f.region) order(f, t);
+            continue;
+          }
           // the busiest enemy sea lane we can reach: an enemy's home waters
           const t = foes.map(x => x.home).find(r => seaPath(f.region, r)); if (t && t !== f.region) order(f, t);
           continue;
