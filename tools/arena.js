@@ -4,12 +4,12 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const root = path.join(__dirname, "..");
-const cases = ["equal", "mirror", "superior", "mobile", "salient", "islands", "blockade"];
+const cases = ["equal", "mirror", "superior", "mobile", "salient", "islands", "blockade", "withdrawal", "archipelago"];
 
-function run(name, engine = path.join(root, "src/game"), seed = 7) {
+function setup(name, engine = path.join(root, "src/game"), seed = 7) {
   const { createGame } = require(path.join(engine, "game.js"));
   const defaults = require(path.join(engine, "start1936.js"));
-  const islands = name === "islands" || name === "blockade";
+  const islands = ["islands", "blockade", "withdrawal", "archipelago"].includes(name);
   const mobile = name === "mobile" || name === "salient";
   const width = 8, height = 5, size = width * height;
   const id = (x, y) => 1 + y * width + x;
@@ -22,14 +22,15 @@ function run(name, engine = path.join(root, "src/game"), seed = 7) {
   const coast = [false], owner = [-1], vp = [0];
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const p = id(x, y);
+    const outlyingIsland = name === "archipelago" && x >= 4 && y === 0;
     const salient = name === "salient" && y === 2 && x >= 2;
     owner[p] = Number(salient || x >= 4) ^ Number(name === "mirror");
     coast[p] = islands && (x === 3 || x === 4);
     centre[p] = [x * 90 + (islands && x >= 4 ? 220 : 0), y * 90];
-    vp[p] = caps.includes(p) ? 30 : coast[p] && y === 2 ? 6 : 0;
+    vp[p] = caps.includes(p) ? 30 : outlyingIsland && coast[p] ? 16 : coast[p] && y === 2 ? 6 : 0;
     states.push({ id: p, name: "Sector " + p, owner: tags[owner[p]], infra: 5, manpower: 2000,
       civ: 0, mil: 0, vp: [[p, vp[p]]] });
-    for (const q of [x > 0 && !(islands && x === 4) && p - 1, y > 0 && p - width]) {
+    for (const q of [x > 0 && !(islands && x === 4) && p - 1, y > 0 && !(name === "archipelago" && x >= 4 && y === 1) && p - width]) {
       if (q) { adj[p].push(q); adj[q].push(p); }
     }
   }
@@ -39,8 +40,9 @@ function run(name, engine = path.join(root, "src/game"), seed = 7) {
     terrain: points.map(() => "plains"), vp, regions: islands ? [{ name: "Strait", centre: [420, 180], adj: [], provs: [] }] : [],
     coastRegions: coast.map(c => c ? [1] : []) };
   const oob = { ENG: mobile ? [["infantry", 12], ["mobile_infantry", 4], ["medium_mobile", 2]] :
-    [["infantry", islands ? 54 : name === "superior" ? 18 : 12]], ITA: [["infantry", islands ? 8 : 12]] };
-  const g = createGame({ map, states, start: { ...defaults, nations: {}, factions: [], oob }, player: 0,
+    [["infantry", islands ? 54 : name === "superior" ? 18 : 12]], ITA: [["infantry", name === "withdrawal" ? 30 : islands ? 8 : 12]] };
+  const start = { ...defaults, nations: {}, factions: [], oob };
+  const g = createGame({ map, states, start, player: 0,
     aiPlayer: true, graph, pgraph, seed, focusData: { trees: {} } });
   const A = g.army;
   for (const n of [0, 1]) {
@@ -58,6 +60,30 @@ function run(name, engine = path.join(root, "src/game"), seed = 7) {
       g.navy.makeFleet(n, 1, strong ? { battleship_0: 12, destroyer_0: 40, carrier_0: 3 } : { destroyer_0: 4 });
     }
   }
+  const stranded = new Set();
+  if (name === "withdrawal") {
+    // Start after the perimeter has collapsed to its last port. The escorts still hold the strait.
+    const base = id(3, 2), beach = id(4, 2);
+    A.occupyProv(beach, 0);
+    const trapped = A.divisions.filter(d => !d.owner).slice(0, 6);
+    for (const d of trapped) {
+      A.place(d, beach);
+      d.org *= 0.55;
+      stranded.add(d.id);
+    }
+    const ring = adj[beach];
+    A.divisions.filter(d => d.owner === 1).forEach((d, i) => A.place(d, ring[i % ring.length]));
+    const date = g.clock.now();
+    const today = Date.UTC(date.year, date.month - 1, date.day) / 86400000;
+    A.load({ ...A.toSave(), expeditions: [[0, { base, target: beach, foe: 1, region: 1, started: today - 90, landed: today - 20 }]] });
+  }
+  const loadOptions = { map, states, graph, pgraph, starts: { [start.id]: start }, focusData: { trees: {} } };
+  return { g, loadOptions, caps, adj, coast, owner, points, islands, stranded };
+}
+
+function run(name, engine, seed) {
+  const { g, caps, adj, coast, owner, points, islands, stranded } = setup(name, engine, seed);
+  const A = g.army, returned = new Set();
   let day = 0, pockets = 0, pocketUnits = new Set(), waveSize = 0, control = 0, counter = false;
   const lost = [0, 0], waves = new Set(), ordered = new Set(), ferried = new Set();
   A.on("division", (d, why) => { if (why === "destroyed") lost[d.owner]++; });
@@ -79,12 +105,14 @@ function run(name, engine = path.join(root, "src/game"), seed = 7) {
     if (islands) {
       control = Math.max(control, g.navy.control(1, 0));
       for (const d of A.divisions) {
+        if (stranded.has(d.id) && owner[d.prov] === 0) returned.add(d.id);
         if (!d.owner && owner[d.prov] === 1 && !ordered.has(d.id) && waves.size) ferried.add(d.id);
         const goal = d.path[0];
-        if (d.owner === 1 && owner[goal] === 1 && coast[goal] && A.provCtrl(goal) === 0) counter = true;
+        if (d.owner === 1 && owner[goal] === 1 && (coast[goal] || adj[goal].some(q => coast[q])) && A.provCtrl(goal) === 0) counter = true;
       }
     }
     maxTerritory = Math.max(maxTerritory, points.filter(p => p && A.provCtrl(p) !== owner[p]).length);
+    if (stranded.size && returned.size === stranded.size) winner = "rescued";
     if (winner !== "draw") break;
     // Count newly disconnected, occupied inland components once, including multi-province pockets.
     const current = new Set();
@@ -104,7 +132,7 @@ function run(name, engine = path.join(root, "src/game"), seed = 7) {
   }
   return { scenario: name, winner, days: winner === "draw" ? null : day, lostA: lost[0], lostD: lost[1],
     waves: waves.size, firstWave: waveSize, ferried: ferried.size, pockets, maxTerritory,
-    control: islands ? Math.round(control * 100) : null, counter };
+    evacuated: returned.size, control: islands ? Math.round(control * 100) : null, counter };
 }
 
 function compare(ref) {
@@ -121,4 +149,4 @@ if (require.main === module) {
   const ref = process.argv.find(s => s.startsWith("--against="))?.slice(10);
   console.table(ref ? compare(ref) : cases.map(n => run(n)));
 }
-module.exports = { cases, run, compare };
+module.exports = { cases, setup, run, compare };
