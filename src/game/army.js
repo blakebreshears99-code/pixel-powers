@@ -1455,7 +1455,7 @@
     // (tools/arena.js --duel=<feature>; a feature checks uses(nId, "<feature>"))
     const disabled = new Map(); // nId -> Set of feature names
     const uses = (nId, feature) => { const d = disabled.get(nId); return !d || (!d.has(feature) && !d.has("all")); }; // eslint-disable-line no-unused-vars
-    const BREAKOUT_DAYS = +(process.env.BREAKOUT_DAYS || 5); // cut off this long: break out
+    const BREAKOUT_DAYS = 5; // cut off this long: break out
     // the way out of a pocket: the cheapest land route to a supplied province (friendly ground 1, empty enemy ground
     // 1.5, a defended province 3 + 2 a division in it); null when there is none within reach of the search
     function breakout(d, reach) {
