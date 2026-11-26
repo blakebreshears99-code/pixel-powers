@@ -784,7 +784,13 @@
     }
     // at war and no friendly road home to the capital: no supply, no replacements
     const vpOf = p => (G && G.vp ? G.vp[p] || 0 : 0);
-    const cutOff = d => !!G && atWarAny(d.owner) && !connected(d.owner).has(d.prov);
+    // (the supply map is redrawn every few days: land taken since then that borders supplied ground of ours is supplied
+    // through it - else a spearhead a day ahead of the map would count as a pocket and waste away)
+    const cutOff = d => {
+      if (!G || !atWarAny(d.owner)) return false;
+      const set = connected(d.owner);
+      return !set.has(d.prov) && !(friendly(d.owner, d.prov) && G.adj[d.prov].some(j => set.has(j) && friendly(d.owner, j)));
+    };
     const atWarAny = nId => warNations ? warNations.has(nId) : wars.some(w => w.attackers.has(nId) || w.defenders.has(nId));
 
     // ---- battles ----
@@ -1228,7 +1234,9 @@
       // cut off, a division wastes away: men fall sick, desert or are picked off, equipment breaks (as in HOI4,
       // a pocket can still fight and grab empty land, but not for long)
       for (const d of [...divisions]) {
-        if (d.train || !cutOff(d)) continue;
+        if (d.train) continue;
+        if (!cutOff(d)) { if (d.cut) d.cut = 0; continue; }
+        d.cut = (d.cut || 0) + 1; // days in a row without supply: a pocket, not a spearhead a day ahead of its trucks
         const T = TPL[d.tpl], loss = d.men * 0.015;
         d.men -= loss; lost[d.owner] += loss;
         for (const held of Object.values(d.eq)) for (const id of Object.keys(held)) held[id] *= 0.99;
@@ -1443,6 +1451,24 @@
     // (tools/arena.js --duel=<feature>; a feature checks uses(nId, "<feature>"))
     const disabled = new Map(); // nId -> Set of feature names
     const uses = (nId, feature) => { const d = disabled.get(nId); return !d || (!d.has(feature) && !d.has("all")); }; // eslint-disable-line no-unused-vars
+    const BREAKOUT_DAYS = +(process.env.BREAKOUT_DAYS || 5); // cut off this long: break out
+    // the way out of a pocket: the cheapest land route to a supplied province (friendly ground 1, empty enemy ground
+    // 1.5, a defended province 3 + 2 a division in it); null when there is none within reach of the search
+    function breakout(d, reach) {
+      const cost = new Map([[d.prov, 0]]), prev = new Map(), open = new Heap();
+      open.push(0, d.prov);
+      for (let n = 0; open.size && n < 600; n++) {
+        const [c, i] = open.pop(); if (c > cost.get(i)) continue;
+        if (i !== d.prov && reach.has(i)) { const path = []; for (let p = i; p !== d.prov; p = prev.get(p)) path.push(p); return path.reverse(); }
+        for (const j of G.adj[i]) {
+          if (!canEnter(d.owner, i, j)) continue;
+          const foes = enemies(d.owner, ctrl[j]) ? enemyDivsIn(d.owner, j).length : 0;
+          const w = c + (friendly(d.owner, j) ? 1 : foes ? 3 + 2 * foes : 1.5);
+          if (w < (cost.get(j) ?? Infinity)) { cost.set(j, w); prev.set(j, i); open.push(w, j); }
+        }
+      }
+      return null;
+    }
     function coordinatedOffensives(nId, today = campaignDay()) {
       const phases = new Map();
       for (const [leader, op] of expeditions) {
@@ -1477,6 +1503,12 @@
         return;
       }
       const reach = connected(nId), labels = supplyCache.get(nId)?.lbl, targets = plannedOpponents(nId);
+      // a pocket breaks out: cut off, a division wastes away (1.5% of its men a day), so it heads for the nearest
+      // supplied ground - through empty enemy land, or through the weakest enemy in the way - instead of holding a post
+      const brokeOut = new Set();
+      if (uses(nId, "breakout")) for (const d of mine) if (!battleOf(d) && !d.path.length && (d.cut || 0) >= BREAKOUT_DAYS && cutOff(d) && !(expeditions.get(nId) && labels?.[d.prov] === labels?.[expeditions.get(nId).target])) {
+        const path = breakout(d, reach); if (path) { d.path = path; d.prog = 0; d.attack = 0; brokeOut.add(d); }
+      }
       const originalCap = mainOf(capitalOf(nId)), fallback = capProv(nId);
       // A distant fallback capital is the headquarters of a new defensive line.
       const cap = fallback && G.dist(originalCap, fallback) > 700 ? fallback : originalCap;
@@ -1682,7 +1714,7 @@
       const relief = only ? new Set() : rotateFront(nId, mine, fronts, fAt, reach, cap);
       const free = [];
       for (const d of mine) {
-        if (d.rest) continue;
+        if (d.rest || brokeOut.has(d)) continue;
         if (relief.has(d)) {
           const goal = d.path.at(-1) || d.prov, post = fAt.get(goal);
           if (post) post.has++;
@@ -2421,7 +2453,7 @@
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
-      aiWar, aiRecruit, disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); }, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
+      aiWar, aiRecruit, cutOff, disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); }, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, exhaustionOf, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
       expeditionOf: nId => expeditions.get(nId) || null, // a naval invasion being prepared or fought (air cover follows it)
