@@ -1801,6 +1801,38 @@
         if (!path) continue;
         d.path = path; d.prog = 0; depot.has++;
       }
+      // quarters: what has no post must not pile up where it was raised (a whole army in the capital starves: a state
+      // feeds so many divisions) - spread it over our own states with room, nearest first
+      if (uses(nId, "quarters")) {
+        const load = new Map(), room = s => supplyCapacity(states[s - 1], nId);
+        for (const x of divisions) if (!x.train && friendOf(nId, x.owner)) { const s = stOf(x.path.at(-1) ?? x.prov); load.set(s, (load.get(s) || 0) + 1); }
+        const homes = nations[nId].states.map(s => s.index).filter(s => { const m = mainOf(s); return ctrl[m] === nId && reach.has(m); });
+        // (idle beyond what the post where it stands wants: the capital's guard is two divisions, not the army)
+        // (and a worn-out division resting where nothing reaches it never recovers: it goes back to where supply is)
+        const starving = mine.filter(d => d.rest && !d.path.length && !battleOf(d) && supplyOf(d) < 0.5);
+        const kept = new Map(), extra = starving.concat(free.filter(d => {
+          if (d.path.length || battleOf(d)) return false;
+          const n = kept.get(d.prov) || 0, post = fAt.get(d.prov);
+          if (post && !post.reserve && n < post.quota) { kept.set(d.prov, n + 1); return false; }
+          return true;
+        }));
+        for (const d of extra) {
+          const here = stOf(d.prov);
+          if ((load.get(here) || 0) <= room(here) && !(d.rest && supplyOf(d) < 0.5)) continue;
+          let best = 0, dist = Infinity;
+          for (const s of homes) {
+            const m = mainOf(s);
+            if ((load.get(s) || 0) + 1 > room(s) || (labels && labels[m] !== labels[d.prov])) continue;
+            const dd = G.dist(d.prov, m);
+            if (dd < dist) { dist = dd; best = s; }
+          }
+          if (!best) continue;
+          const path = route(d, mainOf(best), true);
+          if (!path) continue;
+          d.path = path; d.prog = 0;
+          load.set(here, load.get(here) - 1); load.set(best, (load.get(best) || 0) + 1);
+        }
+      }
       const homeUnderAttack = fronts.some(f => f.home && labels?.[f.i] === labels?.[cap]);
       if (navy && !only && ctx.canLeadLanding?.(nId) && (operation || !homeUnderAttack))
         landOps(nId, mine, fAt, labels, today);
@@ -1920,7 +1952,7 @@
     }
     function coastPlan(nId, p) {
       const origin = originalOwners[stOf(p) - 1];
-      return ctx.landingPlan?.(nId, origin, origin >= 0 && onHomeCoast(origin, p));
+      return ctx.landingPlan?.(nId, origin, origin >= 0 && onHomeCoast(origin, p), stOf(p));
     }
     function homeCoastPrepared(foe, p, today, coalitionSince) {
       const days = ctx.homeLandingPrep?.[foe] || 0;

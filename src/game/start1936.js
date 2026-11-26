@@ -172,22 +172,45 @@
     recruitWorks: 14,
     strategies: {
       ENG: [
+        { invade: ["ITA"], region: [12, 36.5, 15.8, 38.4], from: 19430501, until: 19431001, weight: 40 }, // Husky: Sicily, summer 1943
+        { invade: ["ITA"], region: [14, 37.8, 18.6, 41.2], from: 19430801, until: 19440601, weight: 30 }, // then Salerno, Calabria, Taranto
         { invade: ["ITA"], home: true, from: 19420601, until: 19440601, weight: 30 },
         { invade: ["ITA", "ALB", "GRE", "YUG"], from: 19420601, until: 19440601, weight: 14 }, // Torch, Sicily, Italy first
         { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], home: true, until: 19431201, hold: true },    // no return to France before late 1943
         { invade: ["FRA"], home: true, from: 19431201, weight: 65 },
         { invade: ["BEL", "HOL"], home: true, from: 19431201, weight: 34 },                          // Overlord
         { invade: ["JAP"], until: 19440601, hold: true },
+        { invade: ["ITA"], until: 19420601, hold: true },                                         // no Italian landings before Torch
+        { invade: ["ITA"], outside: [6, 35, 19, 48], hold: true },                                // Italy itself: Libya and the Aegean were fought from land
+        { invade: ["GRE"], until: 19440901, hold: true },                                         // Greece: autumn 1944
+        { invade: ["HOL", "BEL"], outside: [-10, 35, 30, 60], hold: true },                         // their colonies were not fought for by sea
+        { invade: ["*"], except: ["ITA", "GRE", "FRA", "BEL", "HOL", "GER", "JAP", "IRQ", "PER"], hold: true },  // the Allies landed nowhere else
       ],
       USA: [
+        { invade: ["ITA"], region: [12, 36.5, 15.8, 38.4], from: 19430501, until: 19431001, weight: 36 }, // Husky: Sicily, summer 1943
+        { invade: ["ITA"], region: [14, 37.8, 18.6, 41.2], from: 19430801, until: 19440601, weight: 26 }, // then Salerno, Calabria, Taranto
         { invade: ["ITA"], home: true, from: 19420601, until: 19440601, weight: 25 },
         { invade: ["ITA", "ALB", "GRE", "YUG"], from: 19420601, until: 19440601, weight: 12 },
         { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], home: true, until: 19431201, hold: true },
         { invade: ["FRA"], home: true, from: 19431201, weight: 65 },
         { invade: ["BEL", "HOL"], home: true, from: 19431201, weight: 34 },
         { invade: ["JAP"], from: 19440101, weight: 22 },                                          // the islands, then Japan
+        { invade: ["ITA"], until: 19420601, hold: true },
+        { invade: ["ITA"], outside: [6, 35, 19, 48], hold: true },                                // Italy itself: Libya and the Aegean were fought from land
+        { invade: ["GRE"], until: 19440901, hold: true },                                         // Greece: autumn 1944
+        { invade: ["HOL", "BEL"], outside: [-10, 35, 30, 60], hold: true },                         // their colonies were not fought for by sea
+        { invade: ["JAP"], region: [118, 20, 147, 46], until: 19450301, hold: true },               // Taiwan, Okinawa, Korea: not before 1945
+        { invade: ["JAP"], region: [129, 30, 146, 46], until: 19451101, hold: true },               // the home islands: Olympic, November 1945
+        { invade: ["*"], except: ["ITA", "GRE", "FRA", "BEL", "HOL", "GER", "JAP", "IRQ", "PER"], hold: true },
       ],
-      SOV: [{ invade: ["JAP"], until: 19450801, hold: true }],
+      SOV: [{ invade: ["JAP"], until: 19450801, hold: true }, { invade: ["*"], except: ["JAP", "FIN", "EST", "LAT", "LIT", "ROM"], hold: true }],
+      // the Axis by sea: Norway and Denmark (Weserubung); Albania and the Balkans; China, then the Pacific of 1941-42
+      GER: [{ invade: ["*"], except: ["NOR", "DEN"], hold: true }],
+      ITA: [{ invade: ["*"], except: ["ALB", "GRE", "YUG"], hold: true }],
+      JAP: [
+        { invade: ["*"], except: ["CHI", "MAN"], until: 19411201, hold: true },
+        { invade: ["*"], except: ["CHI", "MAN", "USA", "ENG", "HOL", "AST"], from: 19411201, hold: true },
+      ],
     },
     historicalSkip: ["ger_rome_pact", "ita_military_pact", "ita_italian_pact", "usa_pacific_declaration"],
     // population growth per year (fraction) for nations the list below doesn't name: the 1930s world average

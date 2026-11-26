@@ -1199,7 +1199,7 @@
     }
     let occ = null; // occupation.js, below
     // the historical AI's invasion priorities (start.strategies, HOI4's ai_strategy): weight and hold for a target country
-    function landingPlan(nId, targetId, homeland) {
+    function landingPlan(nId, targetId, homeland, stateIndex = 0) {
       if (!history.length || !computer(nId) || targetId < 0 || !nations[targetId]) return null;
       const plans = start.strategies || {}, f = factionOf(nId);
       const list = plans[nations[nId].tag] || (f && f.leader !== nId && plans[nations[f.leader].tag]) || null;
@@ -1207,7 +1207,12 @@
       const today = dateKey(clock.now()), t = nations[targetId].tag;
       let weight = 0, hold = false;
       for (const p of list) {
-        if (!p.invade.includes(t) || (p.home && !homeland) || (p.from && today < p.from) || (p.until && today >= p.until)) continue;
+        // ("*" with except: every other country - how a plan says "nowhere else")
+        const named = p.invade.includes(t) || (p.invade.includes("*") && !(p.except || []).includes(t));
+        if (!named || (p.home && !homeland) || (p.from && today < p.from) || (p.until && today >= p.until)) continue;
+        // (a [west, south, east, north] box: Sicily, Normandy; outside: everywhere but the box)
+        if (p.region && !(stateIndex && inOriginalRegion(targetId, stateIndex, p.region))) continue;
+        if (p.outside && stateIndex && inOriginalRegion(targetId, stateIndex, p.outside)) continue;
         if (p.hold) hold = true; else weight += p.weight || 0;
       }
       return { weight, hold };
