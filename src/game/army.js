@@ -1643,8 +1643,10 @@
       if (uses(nId, "mass") && !spearheads.length && !homeCrisis && mine.length >= 8) {
         const facing = new Set(fronts.flatMap(f => f.foeNb.filter(j => !isSea(f.i, j))));
         const foes = [...facing].reduce((n, j) => n + foesAt(j).length, 0);
-        // (an enemy bulge - a sector with our ground on three sides - is cut off by attacks from all round instead)
-        const bulge = [...facing].some(j => G.adj[j].filter(k => friendly(nId, k)).length >= 3);
+        // (an enemy corner or bulge - our ground on half its land borders or more - is pinched off by attacks from both
+        // sides instead: massing on one sector there let the salient stand - the arena showed it)
+        const pocketed = j => { const land = G.adj[j].filter(k => !isSea(j, k)); return land.length && land.filter(k => friendly(nId, k)).length * 2 >= land.length; };
+        const bulge = [...facing].some(pocketed);
         if (foes && mine.length >= foes * MASS_EDGE && !bulge) {
           const open = fronts.filter(f => !f.home && f.quota < f.capacity && f.foeNb.some(j => fortLevel(j, false) <= 2 && today - contact.get(ctrl[j]) >= MASS_PREP_DAYS));
           // (a sector facing an enemy corner - ground of ours on two sides of it - is where a pincer can close)
