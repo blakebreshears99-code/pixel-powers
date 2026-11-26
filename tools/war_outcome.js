@@ -1,10 +1,15 @@
 // How the war ends: capitulations, who holds Moscow/Berlin/Rome/Tokyo/Paris each December, and the governments of Europe at the end.
-// Run: node tools/war_outcome.js [seeds=1,7,1936] [end=1946-01-01]
+// Run: node tools/war_outcome.js [seeds=1,7,1936] [end=1946-01-01] [--score]
 const P = require("path").join(__dirname, "..") + "/";
 const { setup, date } = require(P + "tools/sim_setup.js");
 const { make } = setup();
 const MAJOR = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
-const seeds = (process.argv[2] || "1,7,1936").split(",").map(Number), END = process.argv[3] || "1946-01-01";
+const positional = process.argv.slice(2).filter(a => !a.startsWith("--"));
+const seeds = (positional[0] || "1,7,1936").split(",").map(Number), END = positional[1] || "1946-01-01";
+const score = process.argv.includes("--score"), scores = [];
+// Benchmark dates are used only after simulation. Missing events cost 900 points each.
+const targets = { FRA: "1940-06-22", ITA: "1943-09-08", GER: "1945-05-08", JAP: "1945-09-02",
+  ROM: "1944-08-23", landingFRA: "1944-06-06", landingITA: "1943-07-10" };
 for (const seed of seeds) {
   const start = performance.now();
   const g = make({ seed });
@@ -31,7 +36,13 @@ for (const seed of seeds) {
   const eng = g.nations.find(n => n.tag === "ENG")?.id, usa = g.nations.find(n => n.tag === "USA")?.id;
   const westernAlly = id => id === eng || id === usa || (eng !== undefined && g.allies(eng).has(id));
   const caps = [], operations = new Map(), landings = [], changes = [], majorLandings = new Map(), alliedLandings = new Map();
-  g.onDiplomacy(e => { if (e.type === "capitulate") caps.push(date(g.clock.now()) + " " + tag(e.actor) + "->" + tag(e.target)); });
+  const firstEvents = new Map();
+  g.onDiplomacy(e => {
+    if (e.type !== "capitulate") return;
+    const loser = tag(e.target), when = date(g.clock.now());
+    caps.push(when + " " + tag(e.actor) + "->" + loser);
+    if (!firstEvents.has(loser)) firstEvents.set(loser, when);
+  });
   g.army.on("battle", e => {
     if (e.type !== "landing") return;
     const state = g.states[e.state - 1], origin = original[e.state - 1];
@@ -77,6 +88,18 @@ for (const seed of seeds) {
       " German army:" + german.length + " (" + rifles + "% equipped) US in Europe:" + inEurope + " wars:" + g.wars.length);
   }
   const eu = ["GER", "POL", "CZE", "HUN", "ROM", "BUL", "YUG", "ITA", "FRA", "AUS", "FIN", "GRE"].map(t => { const n = g.nations.find(x => x.tag === t); return n && n.states.length ? t + ":" + n.ideology.slice(0, 4) + (n.overlord !== undefined ? "/" + tag(n.overlord) : "") + "(" + n.states.length + ")" : t + ":gone"; });
+  if (score) {
+    for (const country of ["FRA", "ITA"]) {
+      const landing = alliedLandings.get(country);
+      if (landing) firstEvents.set("landing" + country, landing.slice(0, 10));
+    }
+    const errors = Object.fromEntries(Object.entries(targets).map(([event, target]) => {
+      const actual = firstEvents.get(event);
+      return [event, actual ? Math.abs(Date.parse(actual) - Date.parse(target)) / 86400000 : 900];
+    }));
+    const sovietPenalty = firstEvents.has("SOV") ? 2000 : 0;
+    scores.push({ seed, ...errors, sovietPenalty, total: Object.values(errors).reduce((a, b) => a + b, sovietPenalty) });
+  }
   const landingsByMajor = ["ITA", "FRA", "JAP"].map(t => t + " " + (majorLandings.get(t) || "none")).join(", ");
   console.log("=== seed " + seed + " (" + ((performance.now() - start) / 1000).toFixed(2) + " s)\n  " + snaps.join("\n  ") +
     "\n  capitulations (victor -> defeated): " + caps.join(", ") + "\n  capital changes: " + changes.join(", ") + "\n  landings: " + landings.join(", ") +
@@ -84,4 +107,9 @@ for (const seed of seeds) {
     "\n  First major landings: " + landingsByMajor + "\n  First Western Allied landings: " +
     ["FRA", "ITA"].map(t => t + " " + (alliedLandings.get(t) || "none")).join(", ") + "\n  US Europe peak (weekly): " + peakUS + (peakUSDay ? " on " + peakUSDay : "") + ", first battle: " + (usCombat || "none") +
     "\n  Europe at end: " + eu.join(" "));
+}
+if (score) {
+  console.table(scores);
+  const mean = scores.reduce((sum, row) => sum + row.total, 0) / scores.length;
+  console.log("Mean campaign error:", mean.toFixed(2));
 }
