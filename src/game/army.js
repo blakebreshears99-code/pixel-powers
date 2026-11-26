@@ -207,9 +207,32 @@
     }
 
     // a division's combat numbers, from its template, its equipment and its men
+    // ---- what a nation's doctrine and army techs add in battle (techs.js lists them as each tech's "combat" line) ----
+    const DOCTRINE = {
+      support_wpn_1: { infSoft: 0.05 }, support_wpn_2: { infSoft: 0.05 }, night_vision: { weather: 0.10 },
+      doc_root: { org: 0.05 }, doc_armour: { tank: 0.10, speed: 0.10 }, doc_armour_2: { tankBt: 0.15 },
+      doc_fire: { art: 0.10, losses: -0.05 }, doc_fire_2: { support: 0.15 }, doc_plan: { plan: 0.15 }, doc_plan_2: { def: 0.15 },
+      doc_mass: { orgRegen: 0.15 }, doc_mass_2: { reinforce: -0.10 },
+    };
+    const doctrineMemo = new Map(); // nId -> totals (cleared daily: research finishes between days)
+    function doctrineOf(nId) {
+      let b = doctrineMemo.get(nId);
+      if (b) return b;
+      b = { key: "" };
+      for (const [id, fx] of Object.entries(DOCTRINE)) {
+        if (!ctx.hasTech?.(nId, id)) continue;
+        b.key += id + ",";
+        for (const [k, v] of Object.entries(fx)) b[k] = (b[k] || 0) + v;
+      }
+      doctrineMemo.set(nId, b);
+      return b;
+    }
+    const docOf = (nId, k) => doctrineOf(nId)[k] || 0;
     function stats(d) {
-      if (d._stats && d._statsDay === d._ver) return d._stats;
+      const doc = doctrineOf(d.owner);
+      if (d._stats && d._statsDay === d._ver && d._statsDoc === doc.key) return d._stats;
       const T = TPL[d.tpl];
+      const inf = 1 + (doc.infSoft || 0), art = 1 + (doc.art || 0) + (doc.support || 0), sup = 1 + (doc.support || 0), tank = 1 + (doc.tank || 0);
       let soft = 0, hard = 0, defense = 0, breakthrough = 0, armourSum = 0, armourMax = 0, piercing = 0, hardness = 0, speed = 99, nb = 0, air = 0;
       for (const [b, c] of Object.entries(T.battalions)) {
         const B = BATTALIONS[b];
@@ -217,16 +240,16 @@
         let bSoft = 0, bHard = 0, bDef = 0, bBt = 0, bArm = 0, bPierce = 0, bSpeed = B.speed;
         for (const [f, per] of Object.entries(B.eq)) {
           const need = per * c, s = famStats(d.eq[f], need);
-          if (f === "infantry_equipment") { bSoft += s.soft; bHard += s.hard; bDef += s.defense; bBt += s.soft * 0.6; bPierce = Math.max(bPierce, s.hard * 5); }
-          else if (f === "artillery") { bSoft += s.soft; bHard += s.hard; bDef += 10 * s.fill; bBt += s.soft * 0.2; bPierce = Math.max(bPierce, 5); }
-          else if (f === "anti_tank") { bHard += s.hard; bSoft += s.hard * 0.15; bDef += 4 * s.fill; bBt += s.hard * 0.2; bPierce = Math.max(bPierce, s.piercing); }
-          else if (f === "anti_air") { bSoft += s.air * 0.25; bHard += s.air * 0.25; bDef += 4 * s.fill; bBt += 1 * s.fill; air += s.air; }
+          if (f === "infantry_equipment") { bSoft += s.soft * inf; bHard += s.hard; bDef += s.defense; bBt += s.soft * 0.6; bPierce = Math.max(bPierce, s.hard * 5); }
+          else if (f === "artillery") { bSoft += s.soft * art; bHard += s.hard * art; bDef += 10 * s.fill; bBt += s.soft * 0.2; bPierce = Math.max(bPierce, 5); }
+          else if (f === "anti_tank") { bHard += s.hard * sup; bSoft += s.hard * 0.15 * sup; bDef += 4 * s.fill; bBt += s.hard * 0.2; bPierce = Math.max(bPierce, s.piercing); }
+          else if (f === "anti_air") { bSoft += s.air * 0.25 * sup; bHard += s.air * 0.25 * sup; bDef += 4 * s.fill; bBt += 1 * s.fill; air += s.air; }
           else if (f === "truck" || f === "apc") {
             if (s.fill > 0.5 && s.speed) bSpeed = s.speed;
             bSoft += s.soft; bDef += s.defense;
           }
           else { // tanks
-            bSoft += s.soft; bHard += s.hard; bDef += 4 * s.fill; bBt += s.soft * 2.5 + s.hard; bArm = s.armour; bPierce = Math.max(bPierce, s.hard * 3);
+            bSoft += s.soft * tank; bHard += s.hard * tank; bDef += 4 * s.fill; bBt += (s.soft * 2.5 + s.hard) * tank * (1 + (doc.tankBt || 0)); bArm = s.armour; bPierce = Math.max(bPierce, s.hard * 3);
             if (s.speed) bSpeed = s.speed;
           }
         }
@@ -237,11 +260,11 @@
       }
       const men = T.men ? d.men / T.men : 0; // fewer men, weaker attacks
       const out = {
-        soft: soft * men, hard: hard * men, defense: defense * men, breakthrough: breakthrough * men,
-        armour: 0.6 * (armourSum / nb) + 0.4 * armourMax, piercing, hardness: hardness / nb, speed, air,
-        maxOrg: T.maxOrg, width: T.width, strength: men,
+        soft: soft * men, hard: hard * men, defense: defense * men * (1 + (doc.def || 0)), breakthrough: breakthrough * men,
+        armour: 0.6 * (armourSum / nb) + 0.4 * armourMax, piercing, hardness: hardness / nb, speed: speed * (1 + (doc.speed || 0)), air,
+        maxOrg: T.maxOrg * (1 + (doc.org || 0)), width: T.width, strength: men,
       };
-      d._stats = out; d._statsDay = d._ver;
+      d._stats = out; d._statsDay = d._ver; d._statsDoc = doc.key;
       return out;
     }
     const touch = d => { d._ver = (d._ver || 0) + 1; };
@@ -457,7 +480,7 @@
         if (cutOff(d)) continue; // nothing gets through to a pocket
         const T = TPL[d.tpl];
         let changed = false;
-        if (d.men < T.men && free > 0) { const add = Math.min(T.men - d.men, T.men * REINFORCE * days, free); d.men += add; free -= add; changed = true; }
+        if (d.men < T.men && free > 0) { const cost = 1 + docOf(nId, "reinforce"), add = Math.min(T.men - d.men, T.men * REINFORCE * days, free / cost); d.men += add; free -= add * cost; changed = true; }
         for (const [f, need] of T.equipment) {
           const held = d.eq[f] || (d.eq[f] = {});
           const availableRank = bestInStock.get(f) ?? -1;
@@ -813,7 +836,7 @@
       const A = sideNumbers(att), D = sideNumbers(def);
       const sea = att.every(d => !G || !G.adj[d.prov].includes(i)) ? 0.5 : 1; // crossing water (a strait or a landing): -50%
       const rollA = 0.85 + rng() * 0.3, rollD = 0.85 + rng() * 0.3;
-      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, flanks) * preparation(att, i) * sea * terrainOf(i)[1] * riverAt(att, i) * (weather ? weather.attack(i) : 1) * rollA;
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, flanks) * preparation(att, i) * sea * terrainOf(i)[1] * riverAt(att, i) * weatherFor(att[0].owner, i) * rollA;
       const navalFire = navy && G.coast[i] ? navy.shoreFire(att[0].owner, i) : 0;
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1) * rollD * (1 - navalFire);
       let hitsOnD = defendedHits(atkA, D.def, att, i, flanks);
@@ -862,7 +885,7 @@
         const share = stats(d).width / w, T = TPL[d.tpl];
         d.org = Math.max(0, d.org - hits * K_ORG * armourK * share);
         const hp = hits * K_HP * armourK * share, frac = Math.min(1, hp / T.hp);
-        const deadMen = Math.min(d.men, frac * T.men);
+        const deadMen = Math.min(d.men, frac * T.men * (1 + docOf(d.owner, "losses")));
         d.men -= deadMen; lost[d.owner] += deadMen;
         for (const x of by) { const k = x.owner * 4096 + d.owner; dealt.set(k, (dealt.get(k) || 0) + deadMen * stats(x).width / bw); }
         for (const held of Object.values(d.eq)) for (const id of Object.keys(held)) held[id] = Math.max(0, held[id] * (1 - frac * 0.6)); // some equipment is lost with them
@@ -1124,7 +1147,7 @@
 
     // ---- the day ----
     function day() {
-      friendMemo = new Map(); battleIdx = null;
+      friendMemo = new Map(); battleIdx = null; doctrineMemo.clear();
       // movement and attacks
       for (const d of divisions) {
         if (d.train) {
@@ -1137,6 +1160,9 @@
         if (d.retreat) { d.retreat--; d.dug = 0; continue; }
         // digging in: standing still (or holding under attack) entrenches; marching or attacking leaves the trenches behind
         const fight = battleOf(d) ? battles.get(battleOf(d)) : null;
+        // (with the Deep Planning doctrine an attack launched from dug-in positions starts with its planning bonus, which wears off)
+        if (fight?.attackers.includes(d.id) && d.dug) d.plan = Math.max(d.plan || 0, d.dug);
+        else if (d.plan) d.plan = d.plan > 0.05 ? d.plan * 0.9 : 0;
         d.dug = (d.path.length && !fight) || fight?.attackers.includes(d.id) ? 0 : Math.min(1, (d.dug || 0) + 1 / ENTRENCH_DAYS);
         if (d.rest && d.path.some(p => !friendly(d.owner, p))) { d.path = []; d.prog = 0; }
         if (!d.path.length || battleOf(d)) continue;
@@ -1174,8 +1200,8 @@
           sup = supplyOf(d);
           localSupply.set(key, sup);
         }
-        const maxOrg = TPL[d.tpl].maxOrg;
-        const rate = maxOrg * 0.07 * (d.path.length ? 0.4 : 1) * (sup < 0.5 ? sup : 1);
+        const maxOrg = stats(d).maxOrg;
+        const rate = maxOrg * 0.07 * (1 + docOf(d.owner, "orgRegen")) * (d.path.length ? 0.4 : 1) * (sup < 0.5 ? sup : 1);
         d.org = Math.min(maxOrg, d.org + rate);
         if (sup < 0.3) d.org = Math.max(0, d.org - maxOrg * 0.02);
         if (d.rest && !d.path.length && d.org >= maxOrg * READY_ORG && fillOf(d) >= 0.8) d.rest = false;
@@ -1242,11 +1268,14 @@
     }
     const preparation = (att, target) => {
       const owner = att[0].owner, contact = frontContact.get(owner)?.get(ctrl[target]);
-      if (contact === undefined || campaignDay() - contact < FRONT_EXPERIENCE_DAYS) return 1;
+      const planned = att.length ? 1 + docOf(owner, "plan") * att.reduce((a, d) => a + (d.plan ?? d.dug ?? 0), 0) / att.length : 1;
+      if (contact === undefined || campaignDay() - contact < FRONT_EXPERIENCE_DAYS) return planned;
       const locations = approaches(att);
       const coordination = Math.min(0.65, 0.10 * (att.length - 1) + 0.20 * (locations - 1));
-      return 1 + coordination * (1 + coalitionPressure(owner, ctrl[target]));
+      return planned * (1 + coordination * (1 + coalitionPressure(owner, ctrl[target])));
     };
+    // bad weather blunts an attack; night-fighting drill takes a tenth of that penalty off
+    const weatherFor = (owner, p) => { const w = weather ? weather.attack(p) : 1; return w < 1 ? 1 - (1 - w) * (1 - docOf(owner, "weather")) : w; };
     const campaignDay = () => {
       if (tickDate) return calendarDay;
       const d = clock.now();
@@ -1258,7 +1287,7 @@
       // expected hits each way for a day, as fightDay would count them
       const A = sideNumbers(att), D = sideNumbers(def);
       const sea = att.every(d => !G || !G.adj[d.prov].includes(j)) ? 0.5 : 1;
-      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, Math.max(0, approaches(att) - 1)) * preparation(att, j) * sea * terrainOf(j)[1] * riverAt(att, j) * (weather ? weather.attack(j) : 1);
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, Math.max(0, approaches(att) - 1)) * preparation(att, j) * sea * terrainOf(j)[1] * riverAt(att, j) * weatherFor(att[0].owner, j);
       const navalFire = navy && G.coast[j] ? navy.shoreFire(att[0].owner, j) : 0;
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1) * (1 - navalFire);
       const onD = defendedHits(atkA, D.def, att, j, Math.max(0, approaches(att) - 1));
@@ -2333,7 +2362,7 @@
         // exact values, the dice and the battles under way, so a loaded game plays on exactly as it would have
         next: nextId, rng: rng.state(), ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost],
         divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, d.men, d.org, d.train, d.retreat || 0, d.path, d.prog, d.name,
-          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0]),
+          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0, d.plan || 0]),
         battles: [...battles].map(([i, b]) => [i, b]), expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
@@ -2356,7 +2385,7 @@
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
       weariness.clear(); for (const [id, d] of s.weariness || []) weariness.set(id, d);
       peaceDay.clear(); for (const [id, d] of s.peace || []) peaceDay.set(id, d);
-      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug] of s.divs || []) {
+      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug, plan] of s.divs || []) {
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
         if (!(prov >= 1 && prov <= P)) continue; // a position this map doesn't have
@@ -2365,6 +2394,7 @@
         if (deployTo) d.deployTo = deployTo;
         if (rest) d.rest = true;
         if (dug && same) d.dug = dug; // (dug in on this map's provinces only)
+        if (plan && same) d.plan = plan;
         divisions.push(d); idIndex.set(id, d);
       }
       // older saves carry no dice (0) and no battles: those start afresh, as they always did
@@ -2387,7 +2417,7 @@
       expeditionOf: nId => expeditions.get(nId) || null, // a naval invasion being prepared or fought (air cover follows it)
       on(type, fn) { hooks[type].push(fn); },
       remove: (d, how) => removeDivision(d, how),
-      place: (d, p) => relocate(d, p), // put a division somewhere outright (scenarios, tests)
+      place: (d, p) => { d.dug = d.plan = 0; relocate(d, p); }, // put a division somewhere outright (scenarios, tests): not dug in
       bindDiplomacy(access, plans) { accessCheck = access; planCheck = plans; friendMemo = new Map(); },
       bindNavy(n) { navy = n; supplyCache.clear(); },
       bindAir(a) { air = a; },

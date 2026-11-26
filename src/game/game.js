@@ -1502,7 +1502,7 @@
       });
     }
     // ---- navies: fleets in named seas (navy.js); the army asks them about landings and supply by sea ----
-    const navy = Navy && army && pgraph && pgraph.regions && pgraph.regions.length ? Navy.createNavy({ nations, G: pgraph, equipById, equipList, canMake, atWarWith, allies, announce, clock, seed,
+    const navy = Navy && army && pgraph && pgraph.regions && pgraph.regions.length ? Navy.createNavy({ nations, G: pgraph, equipById, equipList, canMake, hasTech: (id, t) => !!econ[id]?.researched.has(t), atWarWith, allies, announce, clock, seed,
       mapWidth: map.width, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; } }) : null;
     if (navy) {
       army.bindNavy(navy);
@@ -1520,7 +1520,7 @@
     const weather = Weather && army && pgraph && pgraph.zones && pgraph.zones.length ? Weather.createWeather({ G: pgraph, clock, seed, lonLat }) : null;
     if (weather) army.bindWeather(weather);
     // ---- the air war: wings over land zones and seas (air.js) ----
-    const air = Air && army && pgraph && pgraph.zones && pgraph.zones.length ? Air.createAir({ nations, G: pgraph, equipById, equipList, canMake, atWarWith, allies, clock, seed,
+    const air = Air && army && pgraph && pgraph.zones && pgraph.zones.length ? Air.createAir({ nations, G: pgraph, equipById, equipList, canMake, hasTech: (id, t) => !!econ[id]?.researched.has(t), atWarWith, allies, clock, seed,
       states: stateList, mapWidth: map.width, army, navy, weather, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; }, provCtrl: p => army.provCtrl(p) }) : null;
     if (air) { army.bindAir(air); army.on("capitulate", nId => air.surrender(nId)); }
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);

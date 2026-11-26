@@ -202,7 +202,8 @@
     // ---- battles: a day's fighting in every sea where enemies meet ----
     function fight(r) {
       // raiders are hard to find: a submarine flotilla is only brought to battle when the enemy's escorts spot it
-      const escorts = nId => at(r).filter(f => enemies(nId, f.owner)).reduce((a, f) => a + shipStats(f).screens, 0);
+      // (radar: escorts that carry it find raiders more often)
+      const escorts = nId => at(r).filter(f => enemies(nId, f.owner)).reduce((a, f) => a + shipStats(f).screens * (ctx.hasTech?.(f.owner, "radar") ? 1.15 : 1), 0);
       const here = at(r).filter(f => shipStats(f).ships > 0.5 && (f.mission !== "raid" || battleOf(r) || rng() < Math.min(0.85, escorts(f.owner) / (escorts(f.owner) + 25))));
       if (here.length < 2) return;
       // sides: the first fleet's friends against everyone at war with them

@@ -108,8 +108,8 @@ assert.ok(!A.order(r.division, 2).ok, "a division in training can't move");
     return a.estimate([attacker], [defender], 1);
   };
   const open = make();
-  assert.ok(estimate(game, 2, 1) <= 0.7 * estimate(open, 2, 1), "level two land forts reduce attack by 30%");
-  assert.ok(estimate(game, 6, 2) <= 0.7 * estimate(open, 6, 2), "level two coastal forts reduce amphibious attack by 30%");
+  assert.ok(estimate(game, 2, 1) <= 0.7 * estimate(open, 2, 1) * (1 + 1e-9), "level two land forts reduce attack by 30%"); // (exactly 30%: allow for rounding)
+  assert.ok(estimate(game, 6, 2) <= 0.7 * estimate(open, 6, 2) * (1 + 1e-9), "level two coastal forts reduce amphibious attack by 30%");
 
   for (let level = 2; level < 10; level++) assert.ok(game.build("fort", 1).ok);
   assert.ok(!game.build("fort", 1).ok, "pending levels count against the limit");
