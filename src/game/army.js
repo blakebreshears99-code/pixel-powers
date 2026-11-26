@@ -2316,6 +2316,7 @@
       aiWar, aiRecruit, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, exhaustionOf, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
+      expeditionOf: nId => expeditions.get(nId) || null, // a naval invasion being prepared or fought (air cover follows it)
       on(type, fn) { hooks[type].push(fn); },
       remove: (d, how) => removeDivision(d, how),
       place: (d, p) => relocate(d, p), // put a division somewhere outright (scenarios, tests)

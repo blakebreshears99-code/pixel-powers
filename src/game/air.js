@@ -185,9 +185,13 @@
       const mine = wings.filter(w => w.owner === nId), home = homeZone(nId);
       const atWar = nations.some(x => x.states.length && enemies(nId, x.id));
       if (!atWar) { for (const w of mine) { w.zone = home || w.zone; w.mission = w.type === "fighter" ? "superiority" : "rest"; } return; }
-      // the busiest front: our battles by zone
+      // the busiest front: our divisions in battle, by zone (a big battle outweighs a skirmish)
       const fights = new Map();
-      if (ctx.army) for (const [p, b] of ctx.army.battles) { const z = zoneOfProv(p); if (!z) continue; const ours = b.attackers.some(id => { const d = ctx.army.byId(id); return d && d.owner === nId; }) || b.defenders.some(id => { const d = ctx.army.byId(id); return d && d.owner === nId; }); /* its own men, not an ally's */ if (ours) fights.set(z, (fights.get(z) || 0) + 1); }
+      if (ctx.army) for (const [p, b] of ctx.army.battles) {
+        const z = zoneOfProv(p); if (!z) continue;
+        let ours = 0; for (const id of [...b.attackers, ...b.defenders]) { const d = ctx.army.byId(id); if (d && d.owner === nId) ours++; } // its own men, not an ally's
+        if (ours) fights.set(z, (fights.get(z) || 0) + ours);
+      }
       const front = [...fights].sort((a, b) => b[1] - a[1]).map(([z]) => z);
       const target = enemyIndustry(nId);
       let fi = 0;
