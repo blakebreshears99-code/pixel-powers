@@ -202,7 +202,8 @@ function spearheadBot(g, A, adj, points, caps, memo, careful) {
   if (ready.length >= Math.max(3, Math.floor(mass.length * 0.6)) || A.battles.get(target)) for (const d of ready) A.order(d, target);
 }
 
-function run(name, engine, seed, without) {
+// watch(day, game, points): called after every simulated day (replays, debugging)
+function run(name, engine, seed, without, watch) {
   const { g, caps, adj, coast, owner, points, islands, stranded } = setup(name, engine, seed, without);
   const botMemo = {};
   const A = g.army, returned = new Set();
@@ -235,6 +236,7 @@ function run(name, engine, seed, without) {
     if (process.env.TRACE && day % (+process.env.TRACE || 6) === 1 % (+process.env.TRACE || 6)) console.log("D", day, "target", botMemo.target, "ctrl", points.filter(p => p).map(p => A.provCtrl(p)).join(""), "B", A.divisions.filter(d => !d.owner).map(d => d.prov + (A.battleOf(d) ? "*" : "") + ":" + Math.round(d.org)).join(" "), "AI", A.divisions.filter(d => d.owner === 1).map(d => d.prov).join(" "));
     g.clock.advanceHours(24);
     if (g.wars.length) fleetNow = [fleetPower(0), fleetPower(1)];
+    watch?.(day, g, points);
     if (islands) {
       control = Math.max(control, g.navy.control(1, 0));
       for (const d of A.divisions) {
