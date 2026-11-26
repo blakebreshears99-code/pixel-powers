@@ -69,3 +69,33 @@ test("an evacuation in progress plays identically after loading", () => {
     assert.deepEqual(copy.navy.toSave(), g.navy.toSave());
   }
 });
+
+test("shore-based aircraft damage an exposed invasion fleet after launch", () => {
+  const disabled = run("navalstrike", undefined, 7, { side: 1, feature: "jointAir" });
+  let launched = false, sawStrike = false;
+  const active = run("navalstrike", undefined, 7, undefined, (day, g) => {
+    launched ||= g.army.toSave().expeditions.some(([, op]) => op.landed);
+    if (g.air.wings.some(w => w.owner === 1 && w.zone === -1 && w.mission === "naval")) {
+      assert.ok(launched, "the air marshal needs an observed landing");
+      sawStrike = true;
+    }
+  });
+  assert.ok(sawStrike);
+  assert.ok(active.fleetLostA > disabled.fleetLostA && active.days > disabled.days);
+});
+
+test("an ordered naval strike resumes from a save with the same damage", () => {
+  const { setup } = require("../tools/arena");
+  const { loadGame } = require("../src/game/game");
+  const { g, loadOptions } = setup("navalstrike");
+  const striking = () => g.air.wings.some(w => w.mission === "naval");
+  for (let day = 0; day < 240 && !striking(); day++) g.clock.advanceHours(24);
+  assert.ok(striking());
+  const copy = loadGame(g.serialize(), loadOptions).game;
+  for (let day = 0; day < 10; day++) {
+    g.clock.advanceHours(24);
+    copy.clock.advanceHours(24);
+    assert.deepEqual(copy.air.toSave(), g.air.toSave());
+    assert.deepEqual(copy.navy.toSave(), g.navy.toSave());
+  }
+});

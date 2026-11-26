@@ -2148,6 +2148,9 @@
       }
       op.foe = ctrl[op.target];
       op.landed = today;
+      if (!carrierCover && escort?.region === op.region && !escort.path.length && ctx.computer?.(op.foe)) {
+        air?.interceptLanding?.(op.foe, op.region);
+      }
       planningSupply?.clear();
       const main = split ? Math.ceil(force.length * 0.65) : force.length;
       fire("battle", { type: "landing", owner: nId, prov: op.target, state: stOf(op.target), divisions: main });

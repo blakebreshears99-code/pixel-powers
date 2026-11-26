@@ -222,6 +222,12 @@
         w.zone = z; w.mission = w.type === "fighter" ? "superiority" : "cas";
       }
     }
+    // A surface escort without carrier cover is exposed while the transports unload.
+    function interceptLanding(nId, region) {
+      if (!region || !uses(nId, "jointAir")) return;
+      const wing = wings.find(w => w.owner === nId && w.type === "cas" && w.org >= 40 && inRange(nId, w.type, -region));
+      if (wing) { wing.zone = -region; wing.mission = "naval"; }
+    }
     // the enemy zone with the most factories that our bombers can reach
     function enemyIndustry(nId) {
       let best = 0, bv = 0;
@@ -261,6 +267,7 @@
     function surrender(nId) { for (let i = wings.length - 1; i >= 0; i--) if (wings[i].owner === nId) wings.splice(i, 1); }
 
     return {
+      interceptLanding,
       disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); },
       TYPES, RANGE, MISSIONS, AIR_1936, wings, deploy1936, launch, day, monthly, superiority, battle, order, inRange, homeZone, refreshBases,
       planes, fightPower, power, makeWing, zoneName, centreOf, zoneOfProv, toSave, load, surrender, enemyIndustry,
