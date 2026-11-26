@@ -1236,7 +1236,7 @@
     const exhaustion = nations.map(n => (start.nations?.[n.tag] || start.nations?.[n.name])?.exhaustion || null);
     const army = Army ? Army.createArmy({ landingPlan, upcomingWars, allyFronts, homeLandingPrep, exhaustion, navalPower: id => NAVAL.has(nations[id].tag), recruitWorks: start.recruitWorks || 12, trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
       capitalOf, fortLevel, canLeadLanding: id => !nations[id].exile && (isMajor(id) || factionOf(id)?.leader === id),
-      canSupportLanding: id => computer(id) && !nations[id].exile, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: armisticeFor, canSurrender }) : null;
+      canSupportLanding: id => computer(id) && !nations[id].exile, canMake, hasTech: (id, t) => !!econ[id]?.researched.has(t), removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: armisticeFor, canSurrender }) : null;
     if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }
 
     const provincesOf = s => army?.provsOf(s) || [s];

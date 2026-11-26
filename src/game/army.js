@@ -774,7 +774,8 @@
       let soft = 0, hard = 0, def = 0, bt = 0, armour = 0, pierce = 0, w = 0, hardness = 0;
       for (const d of list) {
         const s = stats(d), sup = supplyOf(d), o = s.maxOrg ? Math.max(0.25, d.org / s.maxOrg) : 1;
-        soft += s.soft * sup * o; hard += s.hard * sup * o; def += s.defense * sup; bt += s.breakthrough * sup;
+        // a division that has held its ground digs in: up to +10% defence after ENTRENCH_DAYS standing still (+30% with Deep Planning)
+        soft += s.soft * sup * o; hard += s.hard * sup * o; def += s.defense * sup * (1 + entrenchMax(d.owner) * (d.dug || 0)); bt += s.breakthrough * sup;
         armour += s.armour * s.width; hardness += s.hardness * s.width; w += s.width; pierce = Math.max(pierce, s.piercing);
       }
       return { soft, hard, def, bt, armour: w ? armour / w : 0, hardness: w ? hardness / w : 0, pierce };
@@ -1133,7 +1134,10 @@
           if (!d.train) { const st = d.deployTo || stOf(d.prov), p = mainOf(st); const ok = sctrl[st] === d.owner && friendly(d.owner, p); relocate(d, ok ? p : (capProv(d.owner) || d.prov)); d.deployTo = 0; fire("division", d, "deployed"); }
           continue;
         }
-        if (d.retreat) { d.retreat--; continue; }
+        if (d.retreat) { d.retreat--; d.dug = 0; continue; }
+        // digging in: standing still (or holding under attack) entrenches; marching or attacking leaves the trenches behind
+        const fight = battleOf(d) ? battles.get(battleOf(d)) : null;
+        d.dug = (d.path.length && !fight) || fight?.attackers.includes(d.id) ? 0 : Math.min(1, (d.dug || 0) + 1 / ENTRENCH_DAYS);
         if (d.rest && d.path.some(p => !friendly(d.owner, p))) { d.path = []; d.prog = 0; }
         if (!d.path.length || battleOf(d)) continue;
         // a day's march may cover more than one small province (what is left of the day carries on)
@@ -1214,6 +1218,10 @@
     // ---- the computer at war: man the fronts by threat, attack where it is stronger, take empty land ----
     const FRONT_PREP_DAYS = 7, FORT_PREP_DAYS_PER_LEVEL = 23;
     const FRONT_EXPERIENCE_DAYS = 540;
+    // digging in, as HOI4 counts it (2% defence a level): about five levels in ten days standing still, +10%;
+    // the Deep Planning doctrine's trench drill takes it to +30%
+    const ENTRENCH_DAYS = 10, ENTRENCH_MAX = 0.10, ENTRENCH_DOCTRINE = 0.30;
+    const entrenchMax = nId => (ctx.hasTech?.(nId, "doc_plan") ? ENTRENCH_DOCTRINE : ENTRENCH_MAX);
     const MASS_EDGE = 1.25, MASS_PREP_DAYS = 14, MASS_HOLD_DAYS = 60; // massing: our edge in numbers, a settled front, kept two months
     const massAt = new Map(); // nId -> { i, until }: the sector being massed on
     const DEFEND_RATIO = 0.5;      // defenders held opposite an enemy stack, per enemy division (the defence has the edge)
@@ -1548,6 +1556,10 @@
       fronts.sort((a, b) => (b.home - a.home) || (b.threat - a.threat));
       let left = mine.length - guards.reduce((n, f) => n + f.quota, 0);
       const homeCrisis = enemies(nId, ctrl[originalCap]) || fronts.some(f => f.home && G.dist(cap, f.i) <= 350);
+      // the enemy inside our land near the capital: sectors held on the enemy's own ground are left (their divisions and
+      // any attack not yet joined come home) so the breach is met in strength
+      const recall = uses(nId, "danger") && homeCrisis && !only;
+      const abroad = f => recall && ownerOfProv(f.i) !== nId && !f.home;
       if (alliedFronts && !homeCrisis) for (const [ally, share] of alliedFronts) {
         const alliedLine = fronts.filter(f => f.ally === ally);
         let aid = Math.min(left, Math.floor(mine.length * share));
@@ -1563,14 +1575,16 @@
       // full once the enemy is inside our own land - while every other sector
       // keeps its one division (an empty flank is the way round). Only what is left goes to reserves and offensives.
       if (uses(nId, "danger")) {
-        const stack = f => Math.max(0, ...f.foeNb.filter(j => !isSea(f.i, j)).map(j => foesAt(j).length));
+        // (enemies in a bulge - our ground on three sides - are a pocket to close, not a threat to match)
+        const trapped = j => G.adj[j].filter(k => friendly(nId, k)).length >= 3;
+        const stack = f => Math.max(0, ...f.foeNb.filter(j => !isSea(f.i, j) && !trapped(j)).map(j => foesAt(j).length));
         const full = f => f.foeNb.some(j => homeland(j) && foesAt(j).length);
         // (an army that outnumbers the enemy facing it can afford a thinner guard and keeps more for the attack)
         const facing = new Set(fronts.flatMap(f => f.foeNb.filter(j => !isSea(f.i, j))));
         const foes = [...facing].reduce((n, j) => n + foesAt(j).length, 0);
         const guard = DEFEND_RATIO * Math.min(1, Math.max(0.3, foes / Math.max(1, mine.length)) ** 2);
         const want = f => Math.min(f.capacity, Math.ceil(stack(f) * (full(f) ? 1 : guard)));
-        let spare = left - fronts.filter(f => !f.quota).length;
+        let spare = left - fronts.filter(f => !f.quota && !abroad(f)).length;
         // when there are not enough to go round, every threatened sector gets its share in proportion to the threat
         // (all on the biggest stack leaves the rest of the line at one division, which a broad attack walks through)
         const asks = fronts.map(f => ({ f, base: Math.max(1, f.quota), extra: Math.max(0, want(f) - Math.max(1, f.quota)) })).filter(x => x.extra > 0);
@@ -1602,9 +1616,11 @@
         const bulge = [...facing].some(j => G.adj[j].filter(k => friendly(nId, k)).length >= 3);
         if (foes && mine.length >= foes * MASS_EDGE && !bulge) {
           const open = fronts.filter(f => !f.home && f.quota < f.capacity && f.foeNb.some(j => fortLevel(j, false) <= 2 && today - contact.get(ctrl[j]) >= MASS_PREP_DAYS));
+          // (a sector facing an enemy corner - ground of ours on two sides of it - is where a pincer can close)
+          const corner = f => f.foeNb.some(j => !isSea(f.i, j) && foesAt(j).length && G.adj[j].filter(k => friendly(nId, k)).length >= 2) ? 1 : 0;
           const kept = massAt.get(nId);
           const focus = (kept && today < kept.until && open.find(f => f.i === kept.i)) ||
-            open.sort((a, b) => b.opportunity - a.opportunity || a.i - b.i)[0] || null;
+            open.sort((a, b) => corner(b) - corner(a) || b.opportunity - a.opportunity || a.i - b.i)[0] || null;
           if (focus && focus.i !== kept?.i) massAt.set(nId, { i: focus.i, until: today + MASS_HOLD_DAYS });
           const force = focus ? Math.min(left, focus.capacity - focus.quota, Math.ceil((mine.length - foes) * 0.8)) : 0;
           if (force > 0) { focus.quota += force; left -= force; }
@@ -1617,11 +1633,11 @@
         const force = Math.min(commitment, f.planned ? 3 : 4 + Math.min(2, f.capacity - 5));
         f.quota = force; commitment -= force; left -= force;
       }
-      for (const f of fronts) if (left > 0 && !f.quota) { f.quota = 1; left--; }
+      for (const f of fronts) if (left > 0 && !f.quota && !abroad(f)) { f.quota = 1; left--; }
       while (left > 0 && fronts.length) {
         let best = null, score = 0;
         for (const f of fronts) {
-          if (f.quota >= f.capacity) continue;
+          if (f.quota >= f.capacity || (abroad(f) && !f.quota)) continue;
           const s = f.opportunity / (f.quota * f.quota);
           if (s > score) { score = s; best = f; }
         }
@@ -1648,7 +1664,7 @@
         const attack = d.path.length && enemies(nId, ctrl[goal]);
         const f = fAt.get(goal) || (attack ? fAt.get(d.prov) : null);
         if (f && !f.reserve && f.has < f.quota) { f.has++; continue; }
-        if (attack) continue;
+        if (attack && !(recall && !battleOf(d))) continue;
         free.push(d);
       }
       const capitalPost = fAt.get(cap);
@@ -2317,7 +2333,7 @@
         // exact values, the dice and the battles under way, so a loaded game plays on exactly as it would have
         next: nextId, rng: rng.state(), ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost],
         divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, d.men, d.org, d.train, d.retreat || 0, d.path, d.prog, d.name,
-          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0]),
+          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0]),
         battles: [...battles].map(([i, b]) => [i, b]), expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
@@ -2340,7 +2356,7 @@
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
       weariness.clear(); for (const [id, d] of s.weariness || []) weariness.set(id, d);
       peaceDay.clear(); for (const [id, d] of s.peace || []) peaceDay.set(id, d);
-      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest] of s.divs || []) {
+      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug] of s.divs || []) {
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
         if (!(prov >= 1 && prov <= P)) continue; // a position this map doesn't have
@@ -2348,6 +2364,7 @@
           eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 };
         if (deployTo) d.deployTo = deployTo;
         if (rest) d.rest = true;
+        if (dug && same) d.dug = dug; // (dug in on this map's provinces only)
         divisions.push(d); idIndex.set(id, d);
       }
       // older saves carry no dice (0) and no battles: those start afresh, as they always did
