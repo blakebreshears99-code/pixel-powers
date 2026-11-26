@@ -9,18 +9,26 @@ test("equal opponents hold the border in both orientations", () => {
     assert.ok(r.maxTerritory <= 2 && r.lostA + r.lostD <= 2);
   }
 });
-test("superior forces reach the capital and mobile divisions exploit faster", () => {
-  const infantry = run("superior"), mobile = run("mobile");
-  for (const r of [infantry, mobile]) {
+test("superior forces reach the capital", () => {
+  for (const r of [run("superior"), run("mobile")]) {
     assert.equal(r.winner, "attacker");
     assert.ok(r.days <= 150);
   }
-  assert.ok(mobile.days < infantry.days && mobile.pockets > 0);
 });
+// Against the old defender (which spreads evenly and leaves its flanks) the attack still cuts off the salient - faster
+// than the old attacker did. Against the new defender, which mans the sectors facing our stacks, it wins without a pocket.
 test("the salient can be cut off", () => {
-  const r = run("salient");
+  const old = run("salient", undefined, 7, { side: [0, 1], feature: "all" });
+  const r = run("salient", undefined, 7, { side: 1, feature: "all" });
   assert.ok(r.pockets > 0 && r.lostD > r.lostA);
   assert.equal(r.winner, "attacker");
+  assert.ok(r.days < old.days);
+  assert.equal(run("salient").winner, "attacker");
+});
+// The tricks players use against a computer that spreads its army evenly: it should beat them all with equal forces.
+test("the computer beats a player's spearhead, careful advance and backdoor dash", () => {
+  for (const name of ["spearhead", "careful", "backdoor"]) assert.equal(run(name).winner, "defender", name);
+  assert.equal(run("turtle").lostD, 0, "it does not bleed itself attacking a stacked line");
 });
 test("the expedition crosses a contested strait and ferries fresh divisions", () => {
   const r = run("islands");

@@ -1214,6 +1214,9 @@
     // ---- the computer at war: man the fronts by threat, attack where it is stronger, take empty land ----
     const FRONT_PREP_DAYS = 7, FORT_PREP_DAYS_PER_LEVEL = 23;
     const FRONT_EXPERIENCE_DAYS = 540;
+    const MASS_EDGE = 1.25, MASS_PREP_DAYS = 14, MASS_HOLD_DAYS = 60; // massing: our edge in numbers, a settled front, kept two months
+    const massAt = new Map(); // nId -> { i, until }: the sector being massed on
+    const DEFEND_RATIO = 0.5;      // defenders held opposite an enemy stack, per enemy division (the defence has the edge)
     const frontContact = new Map();
     const battlePlans = new Map();
     function coalitionPressure(owner, foe) {
@@ -1402,7 +1405,7 @@
     // AI behaviours that can be switched off for one nation, so the arena can pit the new against the old head to head
     // (tools/arena.js --duel=<feature>; a feature checks uses(nId, "<feature>"))
     const disabled = new Map(); // nId -> Set of feature names
-    const uses = (nId, feature) => !disabled.get(nId)?.has(feature); // eslint-disable-line no-unused-vars
+    const uses = (nId, feature) => { const d = disabled.get(nId); return !d || (!d.has(feature) && !d.has("all")); }; // eslint-disable-line no-unused-vars
     function coordinatedOffensives(nId, today = campaignDay()) {
       const phases = new Map();
       for (const [leader, op] of expeditions) {
@@ -1556,6 +1559,33 @@
           aid -= f.quota;
         }
       }
+      // meet the enemy's stacks before anything else: a sector facing a concentration is manned in proportion to it - in
+      // full once the enemy is inside our own land - while every other sector
+      // keeps its one division (an empty flank is the way round). Only what is left goes to reserves and offensives.
+      if (uses(nId, "danger")) {
+        const stack = f => Math.max(0, ...f.foeNb.filter(j => !isSea(f.i, j)).map(j => foesAt(j).length));
+        const full = f => f.foeNb.some(j => homeland(j) && foesAt(j).length);
+        // (an army that outnumbers the enemy facing it can afford a thinner guard and keeps more for the attack)
+        const facing = new Set(fronts.flatMap(f => f.foeNb.filter(j => !isSea(f.i, j))));
+        const foes = [...facing].reduce((n, j) => n + foesAt(j).length, 0);
+        const guard = DEFEND_RATIO * Math.min(1, Math.max(0.3, foes / Math.max(1, mine.length)) ** 2);
+        const want = f => Math.min(f.capacity, Math.ceil(stack(f) * (full(f) ? 1 : guard)));
+        let spare = left - fronts.filter(f => !f.quota).length;
+        // when there are not enough to go round, every threatened sector gets its share in proportion to the threat
+        // (all on the biggest stack leaves the rest of the line at one division, which a broad attack walks through)
+        const asks = fronts.map(f => ({ f, base: Math.max(1, f.quota), extra: Math.max(0, want(f) - Math.max(1, f.quota)) })).filter(x => x.extra > 0);
+        const total = asks.reduce((n, x) => n + x.extra, 0), share = total > spare ? Math.max(0, spare) / total : 1;
+        for (const x of asks) x.add = Math.floor(x.extra * share);
+        let rest = Math.max(0, Math.min(spare, total)) - asks.reduce((n, x) => n + x.add, 0);
+        for (const x of asks.slice().sort((a, b) => full(b.f) - full(a.f) || (b.extra * share - b.add) - (a.extra * share - a.add) || a.f.i - b.f.i)) {
+          if (rest <= 0) break;
+          if (x.add < x.extra) { x.add++; rest--; }
+        }
+        for (const { f, base, add } of asks) {
+          if (!add) continue;
+          left -= base + add - f.quota; f.quota = base + add; // (an unmanned sector's one division was already set aside)
+        }
+      }
       const reserves = only ? [] : reservePosts(nId, fronts, reach, new Set(guards.map(g => g.i)),
         Math.max(0, Math.min(left - fronts.length, Math.round(mine.length * RESERVE_RATIO))));
       left -= reserves.reduce((n, post) => n + post.quota, 0);
@@ -1563,6 +1593,23 @@
         (mine.length >= 35 && f.opportunity >= 1.5 &&
           f.foeNb.some(j => fortLevel(j, false) <= 2 && today - contact.get(ctrl[j]) >= FRONT_EXPERIENCE_DAYS))))
         .sort((a, b) => (b.landing - a.landing) || (b.planned - a.planned) || b.opportunity - a.opportunity);
+      // Schwerpunkt: an army that outnumbers the enemy facing it masses its surplus on one open sector and keeps it there
+      // (with no edge, massing only thins the line for the enemy to walk through - the arena showed it)
+      if (uses(nId, "mass") && !spearheads.length && !homeCrisis && mine.length >= 8) {
+        const facing = new Set(fronts.flatMap(f => f.foeNb.filter(j => !isSea(f.i, j))));
+        const foes = [...facing].reduce((n, j) => n + foesAt(j).length, 0);
+        // (an enemy bulge - a sector with our ground on three sides - is cut off by attacks from all round instead)
+        const bulge = [...facing].some(j => G.adj[j].filter(k => friendly(nId, k)).length >= 3);
+        if (foes && mine.length >= foes * MASS_EDGE && !bulge) {
+          const open = fronts.filter(f => !f.home && f.quota < f.capacity && f.foeNb.some(j => fortLevel(j, false) <= 2 && today - contact.get(ctrl[j]) >= MASS_PREP_DAYS));
+          const kept = massAt.get(nId);
+          const focus = (kept && today < kept.until && open.find(f => f.i === kept.i)) ||
+            open.sort((a, b) => b.opportunity - a.opportunity || a.i - b.i)[0] || null;
+          if (focus && focus.i !== kept?.i) massAt.set(nId, { i: focus.i, until: today + MASS_HOLD_DAYS });
+          const force = focus ? Math.min(left, focus.capacity - focus.quota, Math.ceil((mine.length - foes) * 0.8)) : 0;
+          if (force > 0) { focus.quota += force; left -= force; }
+        }
+      }
       const veterans = spearheads.some(f => !f.planned && !f.landing);
       let commitment = Math.min(left, Math.floor(mine.length * (veterans ? 0.49 : 0.32)));
       for (const f of spearheads) {

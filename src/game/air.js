@@ -181,6 +181,9 @@
     }
     // the computer: fighters and dive bombers over the zone where its armies fight most, bombers at the enemy's
     // industry within range, wings in the sea zone where its fleets meet the enemy; at peace, at home
+    // AI behaviours that can be switched off for one nation (the arena's head-to-head; "all" switches off every new one)
+    const disabled = new Map();
+    const uses = (nId, feature) => { const d = disabled.get(nId); return !d || (!d.has(feature) && !d.has("all")); };
     function marshal(nId) {
       const mine = wings.filter(w => w.owner === nId), home = homeZone(nId);
       const atWar = nations.some(x => x.states.length && enemies(nId, x.id));
@@ -193,7 +196,7 @@
         if (ours) fights.set(z, (fights.get(z) || 0) + ours);
       }
       // no battle yet: half the fighters and the dive bombers contest the sky over the enemy ground our troops face, ready for the attack
-      const staged = !fights.size;
+      const staged = !fights.size && uses(nId, "staging");
       if (staged && ctx.army) for (const d of ctx.army.divisions) {
         if (d.owner !== nId || d.path?.length) continue;
         for (const q of G.adj[d.prov] || []) {
@@ -252,6 +255,7 @@
     function surrender(nId) { for (let i = wings.length - 1; i >= 0; i--) if (wings[i].owner === nId) wings.splice(i, 1); }
 
     return {
+      disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); },
       TYPES, RANGE, MISSIONS, AIR_1936, wings, deploy1936, launch, day, monthly, superiority, battle, order, inRange, homeZone, refreshBases,
       planes, fightPower, power, makeWing, zoneName, centreOf, zoneOfProv, toSave, load, surrender, enemyIndustry,
       wingsOf: nId => wings.filter(w => w.owner === nId),
