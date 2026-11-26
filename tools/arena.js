@@ -1,4 +1,4 @@
-// Run node tools/arena.js [--against=<git ref>]. Each column uses the same game and fixtures.
+// Run node tools/arena.js [--against=<git ref>] [--only=equal,islands] [--seed=7].
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -9,10 +9,12 @@ const cases = ["equal", "mirror", "superior", "mobile", "salient", "islands", "b
 //   airfront   - equal armies; the attacker alone has fighters and dive bombers: it should win the land war
 //   airduel    - equal armies and equal fighters; the attacker also has dive bombers: it should still win
 //   aircover   - the island landing against an enemy air force over its coast; the attacker has fighters too
+//   beachcover - a small carrierless wave needs fighters over the beach to sail
 //   navalstrike- the island landing; the defender has no fleet worth the name but land-based bombers: they should
 //                strike the invasion fleet (fleet strength lost is measured)
 //   fleetodds  - the island landing against a medium fleet: the outmatched fleet should not fight to the death
 //   raid       - equal armies; the defender's bombers raid the attacker's arms works; the attacker has fighters
+//   intercept  - home industry under bombing while two fighter wings support a land offensive
 // Player tactics: side 0 is a scripted human-style player, side 1 the computer. A good AI should not lose these with equal forces.
 //   spearhead     - thin screen on the line, everything else massed on the weakest enemy sector, attacking without pause
 //                   toward the capital (the classic way to beat a computer that spreads its army evenly)
@@ -24,14 +26,16 @@ const cases = ["equal", "mirror", "superior", "mobile", "salient", "islands", "b
 //                   (a bay washes both rear coasts; the player rules the sea)
 const botCases = ["spearhead", "spearheadwide", "careful", "turtle", "backdoor"];
 const BOT = { spearhead: "spearhead", spearheadwide: "spearhead", careful: "careful", turtle: "turtle", backdoor: "backdoor" };
-const airCases = ["airfront", "airduel", "aircover", "navalstrike", "fleetodds", "raid"];
-const BASE = { airfront: "equal", airduel: "equal", raid: "equal", aircover: "islands", navalstrike: "islands", fleetodds: "islands" };
+const airCases = ["airfront", "airduel", "aircover", "beachcover", "navalstrike", "fleetodds", "raid", "intercept"];
+const BASE = { airfront: "equal", airduel: "equal", raid: "equal", intercept: "superior", aircover: "islands", beachcover: "islands", navalstrike: "islands", fleetodds: "islands" };
 const AIR = {
   airfront: [{ fighter_1: 120, cas_1: 120 }, {}],
   airduel: [{ fighter_1: 120, cas_1: 120 }, { fighter_1: 120 }],
   aircover: [{ fighter_1: 160 }, { fighter_1: 120, cas_1: 80 }],
+  beachcover: [{ fighter_1: 200 }, { fighter_1: 100 }],
   navalstrike: [{ fighter_1: 40 }, { cas_1: 160, bomber_1: 160 }],
   fleetodds: [{}, {}],
+  intercept: [{ fighter_1: 120 }, { bomber_1: 200 }],
   raid: [{ fighter_1: 120 }, { bomber_1: 240, fighter_1: 40 }],
 };
 
@@ -60,7 +64,7 @@ function setup(scenario, engine = path.join(root, "src/game"), seed = 7, without
     centre[p] = [x * 90 + (islands && x >= 4 ? 220 : 0), y * 90];
     vp[p] = caps.includes(p) ? 30 : outlyingIsland && coast[p] ? 16 : coast[p] && y === 2 ? 6 : 0;
     states.push({ id: p, name: "Sector " + p, owner: tags[owner[p]], infra: 5, manpower: 2000,
-      civ: 0, mil: scenario === "raid" && owner[p] === 0 ? 2 : 0, vp: [[p, vp[p]]] });
+      civ: 0, mil: ["raid", "intercept"].includes(scenario) && owner[p] === 0 ? 2 : 0, vp: [[p, vp[p]]] });
     for (const q of [x > 0 && !(islands && x === 4) && p - 1, y > 0 && !(name === "archipelago" && x >= 4 && y === 1) && p - width]) {
       if (q) { adj[p].push(q); adj[q].push(p); }
     }
@@ -79,7 +83,7 @@ function setup(scenario, engine = path.join(root, "src/game"), seed = 7, without
   }
   const per = wide ? 24 : 12;
   const oob = BOT[scenario] ? { ENG: [["infantry", scenario === "backdoor" ? 14 : per]], ITA: [["infantry", scenario === "backdoor" ? 14 : per]] } : { ENG: mobile ? [["infantry", 12], ["mobile_infantry", 4], ["medium_mobile", 2]] :
-    [["infantry", islands ? 54 : name === "superior" ? 18 : 12]], ITA: [["infantry", name === "withdrawal" ? 30 : islands ? 8 : 12]] };
+    [["infantry", scenario === "beachcover" ? 28 : islands ? 54 : name === "superior" ? 18 : 12]], ITA: [["infantry", name === "withdrawal" ? 30 : islands ? 8 : 12]] };
   const start = { ...defaults, nations: {}, factions: [], oob };
   const g = createGame({ map, states, start, player: 0,
     aiPlayer: !BOT[scenario], graph, pgraph, seed, focusData: { trees: {} } });
@@ -104,7 +108,7 @@ function setup(scenario, engine = path.join(root, "src/game"), seed = 7, without
     for (const n of [0, 1]) {
       const strong = n === Number(name === "blockade");
       const medium = n === 1 && scenario === "fleetodds";
-      g.navy.makeFleet(n, 1, strong ? { battleship_0: 12, destroyer_0: 40, carrier_0: scenario === "aircover" || scenario === "navalstrike" ? 0 : 3 } :
+      g.navy.makeFleet(n, 1, strong ? { battleship_0: 12, destroyer_0: 40, carrier_0: ["aircover", "beachcover", "navalstrike"].includes(scenario) ? 0 : 3 } :
         medium ? { battleship_0: 4, destroyer_0: 14 } : { destroyer_0: 4 });
     }
   }
@@ -112,6 +116,18 @@ function setup(scenario, engine = path.join(root, "src/game"), seed = 7, without
     g.air.wings.length = 0;
     const home = [1, 2];
     air.forEach((set, n) => { for (const [id, count] of Object.entries(set)) g.air.makeWing(n, id.replace(/_[0-9]+$/, ""), home[n], { [id]: count }); });
+  }
+  if (scenario === "intercept") {
+    // Two fighter wings are available as the ground offensive begins under an ongoing bombing raid.
+    g.air.makeWing(0, "fighter", 1, { fighter_1: 120 });
+    for (const wing of g.air.wings.filter(w => w.type === "fighter")) g.air.order(wing, 2, "superiority");
+    const bomber = g.air.wings.find(w => w.type === "bomber");
+    g.air.order(bomber, 1, "bomb");
+    const p = id(mid, 2);
+    for (const d of A.divisions.filter(d => d.owner === 0).slice(0, 6)) {
+      A.place(d, id(mid - 1, 2));
+      A.order(d, p);
+    }
   }
   const stranded = new Set();
   if (name === "withdrawal") {
@@ -272,14 +288,14 @@ function run(name, engine, seed, without, watch) {
     evacuated: returned.size, control: islands ? Math.round(control * 100) : null, counter };
 }
 
-function compare(ref) {
+function compare(ref, names = [...cases, ...airCases, ...botCases], seed = 7) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pixel-arena-"));
   try {
     fs.cpSync(path.join(root, "src/game"), dir, { recursive: true });
     const sha = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], { cwd: root, encoding: "utf8" }).trim();
     for (const file of ["army.js", "navy.js", "air.js"]) fs.writeFileSync(path.join(dir, file),
       execFileSync("git", ["show", sha + ":src/game/" + file], { cwd: root }));
-    return [...cases, ...airCases].flatMap(name => [{ version: ref, ...run(name, dir) }, { version: "working", ...run(name) }]);
+    return names.flatMap(name => [{ version: ref, ...run(name, dir, seed) }, { version: "working", ...run(name, undefined, seed) }]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 // Head to head: every scenario and seed is played four ways - new attacker against old defender, old against new,
@@ -308,17 +324,21 @@ function tally(rows) {
   return t;
 }
 if (require.main === module) {
+  const names = [...cases, ...airCases, ...botCases];
+  const only = process.argv.find(s => s.startsWith("--only="))?.slice(7).split(",");
+  if (only?.some(name => !names.includes(name))) throw new Error("Unknown scenario in --only");
+  const seedArg = process.argv.find(s => s.startsWith("--seed="))?.slice(7);
+  const seed = seedArg === undefined ? undefined : Number(seedArg);
+  if (seedArg !== undefined && (!seedArg || !Number.isSafeInteger(seed))) throw new Error("--seed requires an integer");
   const feature = process.argv.find(s => s.startsWith("--duel="))?.slice(7);
   if (feature) {
-    const only = process.argv.find(s => s.startsWith("--only="))?.slice(7).split(",");
-    const rows = duel(feature, only || undefined);
+    const rows = duel(feature, only, seed === undefined ? undefined : [seed]);
     console.table(rows); console.log("new AI as attacker and defender, against the same opponent:", tally(rows));
     const out = process.argv.find(s => s.startsWith("--json="))?.slice(7);
     if (out) fs.writeFileSync(out, JSON.stringify({ feature, rows, tally: tally(rows), commit: execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim() }, null, 1));
     return;
   }
   const ref = process.argv.find(s => s.startsWith("--against="))?.slice(10);
-  const only = process.argv.find(s => s.startsWith("--only="))?.slice(7).split(",");
-  console.table(ref ? compare(ref) : (only || [...cases, ...airCases, ...botCases]).map(n => run(n)));
+  console.table(ref ? compare(ref, only, seed) : (only || names).map(n => run(n, undefined, seed)));
 }
 module.exports = { cases, airCases, setup, run, compare, duel, tally };

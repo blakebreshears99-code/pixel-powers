@@ -2126,7 +2126,10 @@
       const escort = navy.invasionFleet(nId);
       const carrierCover = escort && escort.region === op.region && !escort.path.length && navy.shipStats(escort).air > 0;
       const airShare = zone ? air.superiority(zone, nId) : 0.5;
-      if (airShare < 0.35 && !carrierCover && wave.length < LANDING_FORCE * 1.5) return;
+      if (airShare < 0.35 && !carrierCover && wave.length < LANDING_FORCE * 1.5) {
+        if (ctx.computer?.(nId)) air.coverLanding?.(nId, zone);
+        return;
+      }
       const { coalitionSince } = expeditionWarDates(nId);
       if (!homeCoastPrepared(ctrl[op.target], op.target, today, coalitionSince)) return;
       const defenders = enemyDivsIn(nId, op.target);

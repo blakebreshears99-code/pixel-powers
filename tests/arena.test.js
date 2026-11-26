@@ -99,3 +99,15 @@ test("an ordered naval strike resumes from a save with the same damage", () => {
     assert.deepEqual(copy.navy.toSave(), g.navy.toSave());
   }
 });
+
+test("fighters cover a small landing held up by enemy air superiority", () => {
+  const without = run("beachcover", undefined, 7, { side: 0, feature: "landingCover" });
+  let covered = false;
+  const withCover = run("beachcover", undefined, 7, undefined, (day, g) => {
+    if (g.air.wings.some(w => !w.owner && w.zone === 2 && w.mission === "superiority") &&
+        g.army.toSave().expeditions.some(([, op]) => !op.landed)) covered = true;
+  });
+  assert.ok(covered);
+  assert.equal(withCover.winner, "attacker");
+  assert.ok(withCover.days < without.days && withCover.firstWave >= 20 && withCover.ferried > 0);
+});
