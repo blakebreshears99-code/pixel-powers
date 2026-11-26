@@ -453,5 +453,97 @@ module.exports = {
       actions: [{ type: "faction_create", name: "Scheldt Accord" }, { type: "guarantee", target: "BEL" }],
       text: "The Netherlands establishes a regional pact and guarantees Belgian independence.",
     },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "hol_national_reconstruction", name: "Wederopbouw Reconstruction", days: 70, x: 1, y: 10, branch: "economy",
+      icon: "f-factory", year: 1946,
+      modifiers: {"civOutput":0.01,"civBuild":0.02},
+      text: "A coordinated national recovery plan begins repairing flooded farmlands, ruined bridges, and battered urban centers.",
+    },
+    {
+      id: "hol_indonesian_question", name: "The Indonesian Question", days: 70, x: 16, y: 10, branch: "political",
+      icon: "f-scales", requiresAny: ["hol_join_british_allies","hol_armed_dutch_neutrality","hol_found_low_countries_compact","hol_found_pacific_defence","hol_corporate_directorate_berlin","hol_corporate_directorate_delta","hol_dockworkers_congress_moscow","hol_dockworkers_congress_maritime","hol_crown_commission_neutral","hol_crown_commission_scheldt","hol_regional_drainage","hol_grebbe_reserves","hol_two_ocean_dispatch"], year: 1946,
+      modifiers: {"stability":0.01},
+      text: "The government deliberates its post-war policy toward the East Indies, balancing diplomatic concessions against preservation of trade ties.",
+    },
+    {
+      id: "hol_armed_forces_rebuild", name: "Armed Forces Reconstruction", days: 70, x: 5, y: 10, branch: "military",
+      icon: "f-soldier", requires: ["hol_national_reconstruction"], year: 1946,
+      modifiers: {"trainingTime":-0.01,"manpowerRate":0.004},
+      text: "Returning veterans and wartime recruits are reorganised into standard modern divisions for homeland defence.",
+    },
+    {
+      id: "hol_marshall_plan_funds", name: "Marshall Plan Recovery", days: 70, x: 1, y: 11, branch: "economy",
+      icon: "f-coin", requires: ["hol_national_reconstruction"], year: 1947,
+      modifiers: {"civOutput":0.015,"civBuild":0.01},
+      text: "American recovery loans accelerate industrial modernisation, harbour repair, and import of high-grade raw materials.",
+    },
+    {
+      id: "hol_linggadjati_negotiations", name: "Diplomatic Settlement in the Indies", days: 70, x: 16, y: 11, branch: "political",
+      icon: "f-handshake", requires: ["hol_indonesian_question"], year: 1947,
+      modifiers: {"ppPerDay":0.015,"stability":0.01},
+      text: "Negotiations establish a structured diplomatic framework to address colonial devolution while safeguarding economic investments.",
+    },
+    {
+      id: "hol_rotterdam_europort_restoration", name: "Restore Port of Rotterdam", days: 70, x: 9, y: 10, branch: "navy",
+      icon: "f-anchor", requires: ["hol_national_reconstruction"], year: 1947,
+      modifiers: {"civOutput":0.01,"milOutput":0.01},
+      text: "Dredging and reconstruction clear the Maas estuary, reviving Rotterdam as the premiere trade gateway to northwestern Europe.",
+    },
+    {
+      id: "hol_koninklijke_marine", name: "Royal Netherlands Navy Renewal", days: 70, x: 9, y: 11, branch: "navy",
+      icon: "f-ship", requires: ["hol_rotterdam_europort_restoration"], year: 1947,
+      modifiers: {"milOutput":0.01},
+      text: "Commissioning modernised destroyers and escort carriers guarantees sea lane protection and colonial communication.",
+    },
+    {
+      id: "hol_benelux_customs_union", name: "Benelux Customs Union", days: 70, x: 16, y: 12, branch: "diplomacy",
+      icon: "f-handshake", requires: ["hol_linggadjati_negotiations"], year: 1948,
+      modifiers: {"civOutput":0.015,"ppPerDay":0.01},
+      text: "Belgium, the Netherlands, and Luxembourg establish a pioneer customs union eliminating tariffs and fostering economic solidarity.",
+    },
+    {
+      id: "hol_brussels_treaty", name: "The Treaty of Brussels", days: 70, x: 16, y: 13, branch: "diplomacy",
+      icon: "f-shield", requires: ["hol_benelux_customs_union"], year: 1948,
+      modifiers: {"stability":0.015,"milOutput":0.01},
+      text: "The Hague enters a collective Western European mutual defence alliance against external aggression.",
+    },
+    {
+      id: "hol_eindhoven_philips_expansion", name: "Eindhoven Technology Hub", days: 70, x: 1, y: 12, branch: "industry",
+      icon: "f-flask", requires: ["hol_marshall_plan_funds"], year: 1948,
+      modifiers: {"researchSpeed":0.015,"civOutput":0.01},
+      text: "The electronics and optics laboratories in Eindhoven expand research into telecommunications, radar, and consumer electronics.",
+    },
+    {
+      id: "hol_fokker_revival", name: "Fokker Aviation Resumption", days: 70, x: 13, y: 10, branch: "air",
+      icon: "f-plane", requires: ["hol_armed_forces_rebuild"], year: 1948,
+      modifiers: {"milOutput":0.01,"researchSpeed":0.01},
+      text: "Fokker aircraft plants resume production of training and transport aircraft for the post-war air service.",
+    },
+    {
+      id: "hol_nato_charter", name: "Founding Member of NATO", days: 70, x: 16, y: 14, branch: "diplomacy",
+      icon: "f-flag", requires: ["hol_brussels_treaty"], year: 1949,
+      modifiers: {"stability":0.02,"milOutput":0.01},
+      text: "The Netherlands signs the North Atlantic Treaty in Washington as a founding member, cementing its transatlantic defence commitment.",
+    },
+    {
+      id: "hol_hague_round_table", name: "Hague Round Table Conference", days: 70, x: 18, y: 12, branch: "political",
+      icon: "f-handshake", requires: ["hol_linggadjati_negotiations"], year: 1949,
+      modifiers: {"ppPerDay":0.015,"stability":0.015},
+      text: "The formal transfer of sovereignty concludes overseas conflict, enabling Dutch resources to concentrate fully on European development.",
+    },
+    {
+      id: "hol_ijmuiden_steel_modernisation", name: "IJmuiden Steel Modernisation", days: 70, x: 1, y: 13, branch: "industry",
+      icon: "f-steel", requires: ["hol_eindhoven_philips_expansion"], year: 1949,
+      modifiers: {"milBuild":0.015,"milOutput":0.01},
+      text: "Hoogovens expands blast furnaces and rolling mills along the North Sea Canal to supply shipbuilding and heavy industry.",
+    },
+    {
+      id: "hol_zuiderzee_works_continuation", name: "Polder Drainage & Zuiderzee Works", days: 70, x: 1, y: 14, branch: "economy",
+      icon: "f-farm", requires: ["hol_ijmuiden_steel_modernisation"], year: 1950,
+      modifiers: {"popGrowth":0.01,"civOutput":0.015},
+      text: "Massive land reclamation schemes drain fertile agricultural polders, expanding national territory and food security.",
+    },
   ],
 };

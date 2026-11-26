@@ -405,5 +405,97 @@ module.exports = {
       actions: [{ type: "faction_create", name: "Balkan Labour Pact" }],
       text: "The government creates a regional workers' alliance centered on the northern rail corridor.",
     },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "gre_postwar_reconstruction", name: "Post-War Reconstruction", days: 70, x: 1, y: 10, branch: "economy",
+      icon: "f-factory", year: 1946,
+      modifiers: {"civOutput":0.01,"civBuild":0.02},
+      text: "A national reconstruction program repairs destroyed transport arteries, power networks, and village infrastructure across Greece.",
+    },
+    {
+      id: "gre_civil_war_question", name: "The National Division Question", days: 70, x: 16, y: 10, branch: "political",
+      icon: "f-scales", requiresAny: ["gre_join_british_defence","gre_offer_harbour_compromise","gre_found_salonica_pact","gre_neutral_parliamentary_greece","gre_national_directorate_italy","gre_national_directorate_aegean","gre_workers_amnesty_moscow","gre_workers_amnesty_balkan","gre_inland_repair","gre_mountain_command"], year: 1946,
+      modifiers: {"stability":0.01},
+      text: "Athens confronts ideological fragmentation and rural unrest, charting a course between national reconciliation and internal security.",
+    },
+    {
+      id: "gre_army_reorganization", name: "Hellenic Army Reorganisation", days: 70, x: 5, y: 10, branch: "military",
+      icon: "f-soldier", requires: ["gre_postwar_reconstruction"], year: 1946,
+      modifiers: {"trainingTime":-0.01,"manpowerRate":0.004},
+      text: "Peacetime military reforms professionalise brigade commands and reorganise division depots.",
+    },
+    {
+      id: "gre_truman_doctrine", name: "The Truman Doctrine", days: 70, x: 16, y: 11, branch: "diplomacy",
+      icon: "f-handshake", requires: ["gre_civil_war_question"], year: 1947,
+      modifiers: {"ppPerDay":0.015,"civOutput":0.01},
+      text: "The United States pledges decisive financial and military assistance to safeguard Hellenic sovereignty against regional subversion.",
+    },
+    {
+      id: "gre_us_military_mission", name: "Joint US Military Advisory Group", days: 70, x: 5, y: 11, branch: "military",
+      icon: "f-gun", requires: ["gre_army_reorganization"], year: 1947,
+      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
+      text: "American advisers assist in revamping tactics, logistics, and weapons standardization for frontline units.",
+    },
+    {
+      id: "gre_piraeus_port_rebuilding", name: "Rebuild Piraeus and Salonica", days: 70, x: 1, y: 11, branch: "economy",
+      icon: "f-anchor", requires: ["gre_postwar_reconstruction"], year: 1947,
+      modifiers: {"civOutput":0.015,"civBuild":0.01},
+      text: "Restoration of war-wrecked quays and dry docks restores vital international shipping lines to Piraeus and Thessaloniki.",
+    },
+    {
+      id: "gre_aegean_naval_command", name: "Aegean Fleet Renewal", days: 70, x: 9, y: 10, branch: "navy",
+      icon: "f-ship", requires: ["gre_army_reorganization"], year: 1947,
+      modifiers: {"milOutput":0.01},
+      text: "Surplus escort vessels and minesweepers re-establish naval security and island patrols across the Aegean Sea.",
+    },
+    {
+      id: "gre_marshall_plan_aid", name: "Marshall Plan Implementation", days: 70, x: 1, y: 12, branch: "economy",
+      icon: "f-coin", requires: ["gre_piraeus_port_rebuilding"], year: 1948,
+      modifiers: {"civOutput":0.02,"civBuild":0.01},
+      text: "Capital grants under the European Recovery Program modernise agricultural methods, hydro projects, and electrical grids.",
+    },
+    {
+      id: "gre_mountain_counter_insurgency", name: "Mountain Tactics Doctrine", days: 70, x: 5, y: 12, branch: "military",
+      icon: "f-rifle", requires: ["gre_us_military_mission"], year: 1948,
+      modifiers: {"milOutput":0.015,"stability":0.01},
+      text: "Elite mountain raider squadrons master rugged terrain operations to suppress mountain insurgencies and pacify the highlands.",
+    },
+    {
+      id: "gre_hellenic_air_force", name: "Hellenic Air Force Expansion", days: 70, x: 13, y: 10, branch: "air",
+      icon: "f-plane", requires: ["gre_us_military_mission"], year: 1948,
+      modifiers: {"milOutput":0.01,"researchSpeed":0.01},
+      text: "Allied aircraft deliveries replace obsolete inventory, equipping fighter-bomber wings at Larissa and Eleusis.",
+    },
+    {
+      id: "gre_internal_pacification", name: "National Reconciliation & Order", days: 70, x: 16, y: 12, branch: "political",
+      icon: "f-shield", requires: ["gre_truman_doctrine"], year: 1949,
+      modifiers: {"stability":0.02,"ppPerDay":0.01},
+      text: "With peace restored, emergency measures yield to civic reconstruction, refugee resettlement, and stable governance.",
+    },
+    {
+      id: "gre_agricultural_mechanization", name: "Thessalian Agricultural Yields", days: 70, x: 1, y: 13, branch: "economy",
+      icon: "f-farm", requires: ["gre_marshall_plan_aid"], year: 1949,
+      modifiers: {"civOutput":0.01,"popGrowth":0.01},
+      text: "Imported tractors, fertilizers, and river management bring Thessalian plains back to bountiful peacetime yields.",
+    },
+    {
+      id: "gre_hellenic_arms_industry", name: "Pyrkal Ordnance Revival", days: 70, x: 5, y: 13, branch: "industry",
+      icon: "f-factory", requires: ["gre_mountain_counter_insurgency"], year: 1949,
+      modifiers: {"milOutput":0.01,"milBuild":0.01},
+      text: "The historic Pyrkal munitions facilities expand output of small arms cartridges, mortars, and light field equipment.",
+    },
+    {
+      id: "gre_balkan_cooperation", name: "Mediterranean Security Ties", days: 70, x: 16, y: 13, branch: "diplomacy",
+      icon: "f-handshake", requires: ["gre_internal_pacification"], year: 1950,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "Athens repairs relations with neighboring non-aligned and western-aligned states to stabilize the southern Balkans.",
+    },
+    {
+      id: "gre_nato_accession", name: "Accession to NATO", days: 70, x: 16, y: 14, branch: "diplomacy",
+      icon: "f-flag", requires: ["gre_balkan_cooperation"], year: 1952,
+      modifiers: {"stability":0.015,"milOutput":0.01},
+      text: "Greece formally signs the North Atlantic Treaty in 1952, anchoring national defence in the western mutual alliance.",
+    },
   ],
 };

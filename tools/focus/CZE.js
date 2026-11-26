@@ -468,5 +468,97 @@ module.exports = {
       actions: [{ type: "faction_create", name: "Carpathian Frontier Charter" }],
       text: "The caretaker cabinet opens an independent regional defence pact to neighboring states.",
     },
+
+    // Cold War branch (1946-1955)
+    {
+      id: "cze_postwar_national_front", name: "National Front Coalition", days: 70, x: 13, y: 10, branch: "political",
+      icon: "f-ballot", requiresAny: ["cze_munich_withdrawal","cze_hold_munich_frontier","cze_ratify_french_defence","cze_ratify_soviet_defence","cze_found_little_entente","cze_armed_federal_neutrality","cze_national_directorate_axis","cze_national_directorate_march","cze_works_congress_comintern","cze_works_congress_danube","cze_frontier_caretakers_neutral","cze_frontier_caretakers_carpathian","cze_apprentice_exchange","cze_reserves_call"], year: 1946,
+      modifiers: {"stability":0.01,"ppPerDay":0.01},
+      text: "Parties unite under the National Front programme to reconstruct the democratic state after the hardships of foreign occupation and world conflict.",
+    },
+    {
+      id: "cze_postwar_reconstruction", name: "Post-War Industrial Recovery", days: 70, x: 1, y: 10, branch: "economy",
+      icon: "f-factory", year: 1946,
+      modifiers: {"civOutput":0.01,"civBuild":0.02},
+      text: "A clean slate for post-war reconstruction allows factories in Bohemia and Moravia to restart peacetime production without wartime constraints.",
+    },
+    {
+      id: "cze_military_reorganization", name: "Armed Forces Reorganisation", days: 70, x: 5, y: 10, branch: "military",
+      icon: "f-soldier", requires: ["cze_postwar_reconstruction"], year: 1946,
+      modifiers: {"trainingTime":-0.01,"manpowerRate":0.004},
+      text: "Veteran legionnaires and partisan fighters are reorganised into a cohesive peacetime army structure.",
+    },
+    {
+      id: "cze_benes_decrees", name: "The Beneš Decrees", days: 70, x: 13, y: 11, branch: "political",
+      icon: "f-book", requires: ["cze_postwar_national_front"], year: 1946,
+      modifiers: {"stability":0.015,"civOutput":0.01},
+      text: "Presidential decrees confiscate enemy property, resettle borderlands, and lay down legal foundations for the restored republic.",
+    },
+    {
+      id: "cze_two_year_plan", name: "The Two-Year Plan", days: 70, x: 1, y: 11, branch: "economy",
+      icon: "f-gears", requires: ["cze_postwar_reconstruction"], year: 1947,
+      modifiers: {"civOutput":0.015,"milOutput":0.01},
+      text: "State economic planners launch a targeted two-year investment initiative to surpass pre-war industrial output.",
+    },
+    {
+      id: "cze_aviation_corps", name: "Military Aviation Modernisation", days: 70, x: 5, y: 11, branch: "air",
+      icon: "f-plane", requires: ["cze_military_reorganization"], year: 1947,
+      modifiers: {"milOutput":0.01,"researchSpeed":0.01},
+      text: "The Avia works and Aero factories supply domestic piston and turbine aircraft to equip modernised air squadrons.",
+    },
+    {
+      id: "cze_elections_1946_aftermath", name: "The 1946 Mandate", days: 70, x: 13, y: 12, branch: "political",
+      icon: "f-ballot", requires: ["cze_benes_decrees"], year: 1947,
+      modifiers: {"ppPerDay":0.015},
+      text: "Following the watershed 1946 parliamentary elections, rival factions maneuver for supreme influence over the nation.",
+    },
+    {
+      id: "cze_democratic_republic", name: "Preserve Democratic Republic", days: 70, x: 11, y: 13, branch: "political",
+      icon: "f-flag", requires: ["cze_elections_1946_aftermath"], excludes: ["cze_peoples_republic"], year: 1948,
+      modifiers: {"stability":0.015,"ppPerDay":0.01},
+      text: "Democratic cabinet ministers rally constitutional support to defend parliamentary institutions against single-party takeover.",
+    },
+    {
+      id: "cze_peoples_republic", name: "Victorious February Coup", days: 70, x: 15, y: 13, branch: "political",
+      icon: "f-star", requires: ["cze_elections_1946_aftermath"], excludes: ["cze_democratic_republic"], year: 1948,
+      modifiers: {"stability":0.01,"milOutput":0.015},
+      text: "Action committees and armed workers militias seize key ministries, establishing a people s republic allied with the eastern bloc.",
+    },
+    {
+      id: "cze_plzen_skoda_expansion", name: "Škoda Heavy Engineering", days: 70, x: 1, y: 12, branch: "industry",
+      icon: "f-steel", requires: ["cze_two_year_plan"], year: 1948,
+      modifiers: {"milBuild":0.015,"milOutput":0.01},
+      text: "The heavy engineering complexes in Plzeň and Brno expand production of locomotives, turbines, and artillery.",
+    },
+    {
+      id: "cze_five_year_plan", name: "First Five-Year Plan", days: 70, x: 1, y: 13, branch: "economy",
+      icon: "f-factory", requires: ["cze_plzen_skoda_expansion"], year: 1949,
+      modifiers: {"civOutput":0.01,"milOutput":0.01},
+      text: "Central planners direct immense capital towards metallurgy, coal mining, and heavy manufacturing.",
+    },
+    {
+      id: "cze_parliamentary_constitution", name: "Constitutional Guarantees", days: 70, x: 11, y: 14, branch: "political",
+      icon: "f-book", requires: ["cze_democratic_republic"], year: 1949,
+      modifiers: {"stability":0.02,"researchSpeed":0.01},
+      text: "A revised democratic constitution safeguards judicial independence, civil rights, and free trade with the wider world.",
+    },
+    {
+      id: "cze_cominform_alignment", name: "Eastern Bloc Integration", days: 70, x: 15, y: 14, branch: "diplomacy",
+      icon: "f-handshake", requires: ["cze_peoples_republic"], year: 1949,
+      modifiers: {"stability":0.015,"milOutput":0.01},
+      text: "Prague harmonises state planning and security apparatus with fraternal socialist republics.",
+    },
+    {
+      id: "cze_ckd_armour_works", name: "ČKD Armoured Production", days: 70, x: 5, y: 12, branch: "military",
+      icon: "f-tank", requires: ["cze_aviation_corps"], year: 1949,
+      modifiers: {"milOutput":0.015,"milBuild":0.01},
+      text: "Upgraded tank lines at ČKD Praha churn out reliable modern tracked armour for mechanised brigades.",
+    },
+    {
+      id: "cze_tatras_defense_network", name: "Carpathian Border Bastion", days: 70, x: 5, y: 13, branch: "military",
+      icon: "f-fort", requires: ["cze_ckd_armour_works"], year: 1950,
+      modifiers: {"stability":0.01,"milBuild":0.02},
+      text: "Frontier positions and communications along the southern and eastern approaches are secured by modern fortifications.",
+    },
   ],
 };
