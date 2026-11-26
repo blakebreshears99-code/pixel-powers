@@ -228,7 +228,7 @@
       ROM: { name: "Romania", surrender: 0.85 },
       // Preparations for an opposed crossing to the Italian homeland run on the coalition's war clock.
       ITA: { name: "Italy", surrender: 0.55, homeLandingPrep: 1030, popGrowth: 0.008, laws: { conscription: "limited", economy: "partial" },
-        armistice: { id: "italy_armistice", threshold: 0.12, regionalLoss: 0.32, region: [8, 35, 19, 41.2], homeland: [6, 35, 19, 48], ideology: "nonaligned" },
+        armistice: { id: "italy_armistice", threshold: 0.08, regionalLoss: 0.2, region: [8, 35, 19, 41.2], homeland: [6, 35, 19, 48], ideology: "nonaligned" },
         spirits: [{ id: "ita_autarky_strain", name: "Autarky Strain", modifiers: { civOutput: -0.8, civBuild: -0.85, milBuild: -0.6 }, until: 19400101, text: "Sanctions and the drive for self-sufficiency leave little coal, steel or credit for new plant." }],
         ai: { prefer: ["doc_fire", "air_superiority", "concentrated_1"], rearm: 1938 } },
       JAP: { name: "Japan", surrender: 0.55, homeLandingPrep: 1020, popGrowth: 0.012,

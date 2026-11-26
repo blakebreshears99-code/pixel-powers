@@ -155,7 +155,9 @@
       const cached = landRoutes?.forces.get(key);
       if (cached) return cached;
       let mine = 0, theirs = 0;
-      for (const f of at(r)) { const s = strength(f); if (friends(nId, f.owner)) mine += s; else if (enemies(nId, f.owner)) theirs += s; }
+      // (raiders slip about sinking shipping - that is raidLoss; they do not hold a sea against a battle line, as HOI4's
+      // submarines count little toward naval supremacy)
+      for (const f of at(r)) { const s = strength(f) * (f.mission === "raid" ? 0.25 : 1); if (friends(nId, f.owner)) mine += s; else if (enemies(nId, f.owner)) theirs += s; }
       const answer = { mine, theirs };
       landRoutes?.forces.set(key, answer);
       return answer;
