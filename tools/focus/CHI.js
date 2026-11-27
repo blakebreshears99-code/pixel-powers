@@ -43,6 +43,7 @@ module.exports = {
     },
     {
       id: "chi_kunming_terminal", name: "Kunming Freight Terminal", days: 35, x: 0, y: 2, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "chi_ev_burma_road" }],
       icon: "f-rail", requires: ["chi_southwest_road"], year: 1938,
       modifiers: {}, reward: { civ: 1 },
       text: "Cargo from the Burmese frontier changes vehicles at new depots outside Kunming.",
@@ -87,6 +88,7 @@ module.exports = {
     },
     {
       id: "chi_central_divisions", name: "Refit Central Divisions", days: 70, x: 5, y: 1, branch: "military",
+      actions: [{ type: "event", target: "self", event: "chi_ev_shanghai" }],
       icon: "f-soldier", requires: ["chi_whampoa_cadres"],
       modifiers: {}, reward: { mil: 2, tech: ["inf_eq_1"] },
       text: "The central army pools imported and domestic rifles at permanent depots.",
@@ -187,12 +189,14 @@ module.exports = {
     },
     {
       id: "chi_soviet_aircraft", name: "Aircraft via Lanzhou", days: 35, x: 12, y: 1, branch: "air",
+      actions: [{ type: "event", target: "self", event: "chi_ev_soviet_aid" }],
       icon: "f-plane", requires: ["chi_hangzhou_school"], year: 1937,
       modifiers: {}, reward: { tech: ["bmb_1"] },
       text: "Aircraft from the Soviet Union reach inland stations where Chinese crews can train on them.",
     },
     {
       id: "chi_volunteer_airmen", name: "American Volunteer Pilots", days: 35, x: 14, y: 3, branch: "air",
+      actions: [{ type: "event", target: "self", event: "chi_ev_flying_tigers" }],
       icon: "f-plane", requires: ["chi_kunming_maintenance"], year: 1941,
       modifiers: {}, reward: { tech: ["ftr_2"] },
       text: "Contract pilots arrive to protect supply links and Chinese cities.",
@@ -213,6 +217,7 @@ module.exports = {
     },
     {
       id: "chi_xian_truce", name: "Pause the Civil War", days: 35, x: 16, y: 1, branch: "political", path: "united_front",
+      actions: [{ type: "event", target: "self", event: "chi_ev_xian" }],
       icon: "f-dove", requires: ["chi_xian_bargain"], excludes: ["chi_central_division_command"],
       modifiers: {}, reward: { spirit: { id: "chi_xian_truce_spirit", name: "Pause the Civil War", modifiers: { stability: 0.05, manpowerRate: 0.003 } } },
       text: "The army suspends its campaigns against the Communists to prepare a national front.",
@@ -232,6 +237,7 @@ module.exports = {
     },
     {
       id: "chi_inland_war_council", name: "Defend from the Interior", days: 35, x: 16, y: 3, branch: "political", path: "united_front",
+      actions: [{ type: "event", target: "self", event: "chi_ev_yellow_river" }],
       icon: "f-fort", requires: ["chi_organize_united_front"], excludes: ["chi_allied_war_mission"], year: 1938,
       modifiers: { milOutput: 0.04 },
       text: "The war council prepares to continue resistance from the upper Yangtze.",
