@@ -221,6 +221,7 @@
     nations: {
       XSP: { ideology: "fascist", warSupport: 0.6, surrender: 0.9, laws: { conscription: "extensive", economy: "war" } },
       XDE: { ideology: "communist" },
+      CHI: { surrender: 0.9 }, // China traded space for time and never gave in (HOI4's vast-country resilience, as the USSR)
       GER: { name: "Germany", surrender: 0.70, popGrowth: 0.006, /* fought on until Berlin fell */ laws: { conscription: "limited", economy: "partial" },
         // Protect the allied flank and the Romanian oil fields if both countries are fighting there.
         ai: { prefer: ["doc_armour", "air_support", "concentrated_1"], rearm: 1936, supportFronts: { ROM: 0.18 } } },
@@ -236,7 +237,7 @@
         ai: { prefer: ["doc_fire", "air_superiority", "concentrated_1"], rearm: 1938 } },
       JAP: { name: "Japan", surrender: 0.55, homeLandingPrep: 1020, popGrowth: 0.012,
         // gave up in August 1945 with the home islands unconquered: blockaded, bombed and outproduced more than three to one
-        exhaustion: { ratio: 2.5, rate: 0.18, cap: 0.55 }, laws: { conscription: "limited", economy: "partial" },
+        exhaustion: { ratio: 2.5, rate: 0.15, cap: 0.55 }, laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "jap_budget_feud", name: "Army-Navy Budget Feud", modifiers: { civOutput: -0.3, milBuild: -0.7 }, until: 19400101, text: "The services fight over every yen of steel; arms works are planned twice and built once." }],
         ai: { prefer: ["doc_plan", "air_support", "concentrated_1"], rearm: 1937 } },
       FRA: { name: "France", surrender: 0.60, popGrowth: 0.001, laws: { conscription: "limited" },
