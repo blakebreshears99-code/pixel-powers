@@ -179,9 +179,9 @@
         { invade: ["ITA"], region: [14, 37.8, 18.6, 41.2], from: 19430801, until: 19440601, weight: 30 }, // then Salerno, Calabria, Taranto
         { invade: ["ITA"], home: true, from: 19420601, until: 19440601, weight: 30 },
         { invade: ["ITA", "ALB", "GRE", "YUG"], from: 19420601, until: 19440601, weight: 14 }, // Torch, Sicily, Italy first
-        { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], home: true, until: 19431201, hold: true },    // no return to France before late 1943
-        { invade: ["FRA"], home: true, from: 19431201, weight: 65 },
-        { invade: ["BEL", "HOL"], home: true, from: 19431201, weight: 34 },                          // Overlord
+        { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], home: true, until: 19440301, hold: true },    // no return to France before late 1943
+        { invade: ["FRA"], home: true, from: 19440301, weight: 65 },
+        { invade: ["BEL", "HOL"], home: true, from: 19440301, weight: 34 },                          // Overlord
         { invade: ["JAP"], until: 19440601, hold: true },
         { invade: ["ITA"], until: 19420601, hold: true },                                         // no Italian landings before Torch
         { invade: ["ITA"], outside: [6, 35, 19, 48], hold: true },                                // Italy itself: Libya and the Aegean were fought from land
@@ -194,9 +194,9 @@
         { invade: ["ITA"], region: [14, 37.8, 18.6, 41.2], from: 19430801, until: 19440601, weight: 26 }, // then Salerno, Calabria, Taranto
         { invade: ["ITA"], home: true, from: 19420601, until: 19440601, weight: 25 },
         { invade: ["ITA", "ALB", "GRE", "YUG"], from: 19420601, until: 19440601, weight: 12 },
-        { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], home: true, until: 19431201, hold: true },
-        { invade: ["FRA"], home: true, from: 19431201, weight: 65 },
-        { invade: ["BEL", "HOL"], home: true, from: 19431201, weight: 34 },
+        { invade: ["FRA", "BEL", "HOL", "DEN", "NOR", "GER"], home: true, until: 19440301, hold: true },
+        { invade: ["FRA"], home: true, from: 19440301, weight: 65 },
+        { invade: ["BEL", "HOL"], home: true, from: 19440301, weight: 34 },
         { invade: ["JAP"], from: 19440101, weight: 22 },                                          // the islands, then Japan
         { invade: ["ITA"], until: 19420601, hold: true },
         { invade: ["ITA"], outside: [6, 35, 19, 48], hold: true },                                // Italy itself: Libya and the Aegean were fought from land
@@ -222,7 +222,7 @@
       XSP: { ideology: "fascist", warSupport: 0.6, surrender: 0.9, laws: { conscription: "extensive", economy: "war" } },
       XDE: { ideology: "communist" },
       CHI: { surrender: 0.9 }, // China traded space for time and never gave in (HOI4's vast-country resilience, as the USSR)
-      GER: { name: "Germany", surrender: 0.70, popGrowth: 0.006, /* fought on until Berlin fell */ laws: { conscription: "limited", economy: "partial" },
+      GER: { name: "Germany", surrender: 0.75, popGrowth: 0.006, /* fought on until Berlin fell */ laws: { conscription: "limited", economy: "partial" },
         // Protect the allied flank and the Romanian oil fields if both countries are fighting there.
         ai: { prefer: ["doc_armour", "air_support", "concentrated_1"], rearm: 1936, supportFronts: { ROM: 0.18 } } },
       SOV: { name: "Soviet Union", surrender: 0.9, popGrowth: 0.017, laws: { conscription: "limited", economy: "partial" },

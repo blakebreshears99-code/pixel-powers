@@ -13,6 +13,7 @@ const WINDOWS = { // [from, to] months (YYYYMM) in which each event is watched
   GER: [194410, 194512], JAP: [194501, 194512],
 };
 const ym = d => d.year * 100 + d.month;
+const TARGET = { landingITA: 194307, landingFRA: 194406, ITA: 194309, ROM: 194408, GER: 194505, JAP: 194509 }; // the real months
 
 function child(seed) {
   const { setup } = require(path.join(__dirname, "sim_setup.js"));
@@ -120,7 +121,10 @@ function parent() {
           count.set(key, (count.get(key) || 0) + 1); months++;
         }
       }
-      console.log(`\n${e}: missed on ${missed} of ${results.length} seeds; what held it back (months, all seeds):`);
+      const target = TARGET[e], monthsOf = r => Math.floor(r / 100) * 12 + (r % 100);
+      const offs = results.filter(r => r.done[e]).map(r => monthsOf(r.done[e]) - monthsOf(target)).sort((a, b) => a - b);
+      const timing = offs.length ? `early ${offs.filter(x => x < -1).length}, on time ${offs.filter(x => Math.abs(x) <= 1).length}, late ${offs.filter(x => x > 1).length}; months off: ${offs.join(" ")}` : "";
+      console.log(`\n${e}: missed on ${missed} of ${results.length} seeds; ${timing}\n  what held it back (months, all seeds):`);
       for (const [k, v] of [...count].sort((a, b) => b[1] - a[1]).slice(0, 7)) console.log(`  ${String(v).padStart(4)}  ${k}`);
     }
     console.log(`\n(${results.length} seeds, ${jobs} jobs, ${Math.round((Date.now() - started) / 1000)} s; detail for one seed: --seed=N)`);
