@@ -149,7 +149,10 @@
       { date: 19410301, actor: "BUL", actions: [{ type: "faction_join", target: "GER" }], text: "Bulgaria joins the Tripartite Pact" },
       { date: 19410413, actor: "JAP", actions: [{ type: "nap", target: "SOV" }], text: "Japan and the Soviet Union sign a neutrality pact" },
       { date: 19410622, actor: "GER", focus: "ger_eastern_invasion", stage: ["SOV"],
-        actions: [{ type: "end_nap", target: "SOV" }, { type: "war", target: "SOV" }] }, // the Axis answers the call (Japan is bound by its pact)
+        actions: [{ type: "end_nap", target: "SOV" }, { type: "war", target: "SOV" },
+        // the Red Army caught unready: purged officers, units mid-reorganisation, no orders to resist (HOI4's purge spirits)
+        { type: "spirit", target: "SOV", spirit: { id: "sov_unready_1941", name: "Caught Unready", until: 19411201,
+          army: { attack: -0.2, def: -0.1, org: -0.2 }, text: "Purged officers and half-formed corps meet the invasion; Stavka needs months to recover." } }] }, // the Axis answers the call (Japan is bound by its pact)
       { date: 19410625, actor: "FIN", afterWar: ["GER", "SOV"], text: "Finland joins the war on the Soviet Union", actions: [{ type: "war", target: "SOV", support: "GER" }] },
       { date: 19411207, actor: "JAP", focus: "jap_break_with_washington", actions: [{ type: "war", target: "USA", separate: true }, { type: "war", target: "ENG", separate: true }] },
       { date: 19411211, actor: "GER", afterWar: ["JAP", "USA"], actions: [{ type: "war", target: "USA" }] }, // with the whole Axis, as in December 1941

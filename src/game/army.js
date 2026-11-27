@@ -224,6 +224,11 @@
         b.key += id + ",";
         for (const [k, v] of Object.entries(fx)) b[k] = (b[k] || 0) + v;
       }
+      // national spirits with army effects (start data or history: the Red Army unready in June 1941)
+      for (const sp of ctx.armySpirits?.(nId) || []) {
+        b.key += sp.id + ",";
+        for (const [k, v] of Object.entries(sp.army)) b[k] = (b[k] || 0) + v;
+      }
       doctrineMemo.set(nId, b);
       return b;
     }
@@ -260,7 +265,8 @@
       }
       const men = T.men ? d.men / T.men : 0; // fewer men, weaker attacks
       const out = {
-        soft: soft * men, hard: hard * men, defense: defense * men * (1 + (doc.def || 0)), breakthrough: breakthrough * men,
+        soft: soft * men * (1 + (doc.attack || 0)), hard: hard * men * (1 + (doc.attack || 0)), defense: defense * men * (1 + (doc.def || 0)),
+        breakthrough: breakthrough * men * (1 + (doc.attack || 0)),
         armour: 0.6 * (armourSum / nb) + 0.4 * armourMax, piercing, hardness: hardness / nb, speed: speed * (1 + (doc.speed || 0)), air,
         maxOrg: T.maxOrg * (1 + (doc.org || 0)), width: T.width, strength: men,
       };
