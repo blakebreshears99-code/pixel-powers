@@ -1813,6 +1813,7 @@
         const load = new Map(), room = s => supplyCapacity(states[s - 1], nId);
         for (const x of divisions) if (!x.train && friendOf(nId, x.owner)) { const s = stOf(x.path.at(-1) ?? x.prov); load.set(s, (load.get(s) || 0) + 1); }
         const homes = nations[nId].states.map(s => s.index).filter(s => { const m = mainOf(s); return ctrl[m] === nId && reach.has(m); });
+        let seaPorts = null;
         // (idle beyond what the post where it stands wants: the capital's guard is two divisions, not the army)
         // (and a worn-out division resting where nothing reaches it never recovers: it goes back to where supply is)
         const starving = mine.filter(d => d.rest && !d.path.length && !battleOf(d) && supplyOf(d) < 0.5);
@@ -1825,15 +1826,17 @@
         for (const d of extra) {
           const here = stOf(d.prov);
           if ((load.get(here) || 0) <= room(here) && !(d.rest && supplyOf(d) < 0.5)) continue;
+          // (the same land first; else home by a safe sea lane - an army left on a conquered island starves there)
           let best = 0, dist = Infinity;
+          const ship = d.rest && supplyOf(d) < 0.5; // (only an army wasting away goes to sea; crowding alone is sorted out on land)
           for (const s of homes) {
-            const m = mainOf(s);
-            if ((load.get(s) || 0) + 1 > room(s) || (labels && labels[m] !== labels[d.prov])) continue;
-            const dd = G.dist(d.prov, m);
+            const m = mainOf(s), across = labels && labels[m] !== labels[d.prov];
+            if ((load.get(s) || 0) + 1 > room(s) || (across && !ship)) continue;
+            const dd = G.dist(d.prov, m) + (across ? 3000 : 0);
             if (dd < dist) { dist = dd; best = s; }
           }
           if (!best) continue;
-          const path = route(d, mainOf(best), true);
+          const path = labels && labels[mainOf(best)] !== labels[d.prov] ? (seaPorts ??= sideLabels(sideOf(nId), clock.now().year * 372 + clock.now().month * 31 + clock.now().day).ports, expeditionRoute(d, mainOf(best), labels, seaPorts)) : route(d, mainOf(best), true);
           if (!path) continue;
           d.path = path; d.prog = 0;
           load.set(here, load.get(here) - 1); load.set(best, (load.get(best) || 0) + 1);
