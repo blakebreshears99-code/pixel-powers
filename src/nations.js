@@ -27,7 +27,7 @@ window.NATIONS = {
   ],
   // known ideologies for minor nations (everyone else is non-aligned)
   minors: {
-    Poland: "nonaligned", Spain: "nonaligned", Portugal: "fascist", Hungary: "fascist", Romania: "nonaligned",
+    Poland: "nonaligned", Spain: "nonaligned", Portugal: "nonaligned", Hungary: "fascist", Romania: "nonaligned",
     Yugoslavia: "nonaligned", Czechoslovakia: "democratic", Sweden: "democratic", Norway: "democratic",
     Denmark: "democratic", Finland: "democratic", Netherlands: "democratic", Belgium: "democratic",
     Switzerland: "democratic", Ireland: "democratic", Canada: "democratic", Australia: "democratic",
