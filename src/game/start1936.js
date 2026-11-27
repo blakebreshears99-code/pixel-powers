@@ -241,7 +241,7 @@
         // gave up in August 1945 with the home islands unconquered: blockaded, bombed and outproduced more than three to one
         exhaustion: { ratio: 2.5, rate: 0.15, cap: 0.55 }, laws: { conscription: "limited", economy: "partial" },
         spirits: [{ id: "jap_budget_feud", name: "Army-Navy Budget Feud", modifiers: { civOutput: -0.3, milBuild: -0.7 }, until: 19400101, text: "The services fight over every yen of steel; arms works are planned twice and built once." }],
-        ai: { prefer: ["doc_plan", "air_support", "concentrated_1"], rearm: 1937 } },
+        ai: { prefer: ["doc_plan", "air_support", "concentrated_1"], rearm: 1937, overseasAid: false } }, // (no army sent to Europe)
       FRA: { name: "France", surrender: 0.60, popGrowth: 0.001, laws: { conscription: "limited" },
         spirits: [{ id: "fra_inefficient_economy", name: "Inefficient Economy", modifiers: { civOutput: -0.3, civBuild: -0.8, milBuild: -0.2 }, until: 19400101, text: "Strikes, the forty-hour week and a falling franc slow every new works." }],
         ai: { prefer: ["doc_plan", "air_superiority", "dispersed_1"], rearm: 1938 } },

@@ -2056,7 +2056,7 @@
       });
     }
     function sendAlliedReserve(nId, mine, posts, labels, cap) {
-      if (!labels) return;
+      if (!labels || ctx.overseasAid?.(nId) === false) return; // (historical Japan sent no army to Europe)
       const home = labels[cap], date = clock.now();
       const { ports, members } = sideLabels(sideOf(nId), date.year * 372 + date.month * 31 + date.day);
       const common = nations.filter(n => enemies(nId, n.id) && n.states.length).map(n => [n.id, capProv(n.id)]);
