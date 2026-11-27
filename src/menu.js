@@ -345,13 +345,13 @@
       } else {
         // minor nations: rough figures scaled from land area
         const area = map ? map.areaOf(id) : null; // land area comes from the map; unknown without it
-        $("card-leader").textContent = "-";
-        $("card-gov").textContent = "Minor nation";
+        const ch = (window.PP_CHALLENGE || {})[(WM.info && WM.info[id] && WM.info[id].tag) || ""];
+        $("card-leader").textContent = (ch && ch.leader) || "-";
+        $("card-gov").textContent = (ch && ch.government) || "Minor nation";
         $("card-faction").textContent = "None";
         $("card-civ").textContent = area === null ? "-" : Math.max(1, Math.round(Math.sqrt(area) / 4));
         $("card-mil").textContent = area === null ? "-" : Math.max(1, Math.round(Math.sqrt(area) / 9));
         $("card-man").textContent = area === null ? "-" : Math.max(0.1, area / 9000).toFixed(1) + "M";
-        const ch = (window.PP_CHALLENGE || {})[(WM.info && WM.info[id] && WM.info[id].tag) || ""];
         setPips(ch ? ch.level : 3);
         typeBlurb(ch ? ch.note : "A minor nation. Survive, pick a side, or carve out your own path.");
         showReal();
