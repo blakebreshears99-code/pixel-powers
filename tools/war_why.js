@@ -4,7 +4,8 @@
 //   - Italy's and Romania's armistice: which condition is unmet (home losses, the region's losses, the earliest date)
 //   - Germany's and Japan's surrender: core lost against the limit (Japan's limit falls with war-weariness)
 // Every core runs one seed; the summary counts, over all seeds, the months each blocker held an event back.
-// Run: node tools/war_why.js [seeds=1,3,5,7,11,21,2,4,6,8,9,10] [--seed=N for one seed's month-by-month detail]
+// Run: node tools/war_why.js [seeds=1,3,5,7,11,21,2,4,6,8,9,10] [--seed=N for one seed's month-by-month detail] [--deep]
+//      [--snap=load: start each seed from its 1943 snapshot (tools/war_parallel.js --snap=save makes them)]
 // (needs the imported HOI4 map in local/hoi4, like war_outcome)
 const path = require("path"), os = require("os"), { spawn } = require("child_process");
 const args = process.argv.slice(2);
@@ -17,9 +18,10 @@ const TARGET = { landingITA: 194307, landingFRA: 194406, ITA: 194309, ROM: 19440
 
 function child(seed) {
   const { setup } = require(path.join(__dirname, "sim_setup.js"));
-  const g = setup().make({ seed }), A = g.army;
+  const sim = setup(), snap = args.includes("--snap=load") ? JSON.parse(require("fs").readFileSync(path.join(__dirname, "../local/measure/snap", seed + ".json"), "utf8")) : null;
+  const g = snap ? sim.load(snap.text) : sim.make({ seed }), A = g.army;
   const id = t => g.nations.find(n => n.tag === t)?.id, tag = i => g.nations[i]?.tag || "-";
-  const original = g.states.map(s => tag(s.owner));
+  const original = snap ? snap.track.original : g.states.map(s => tag(s.owner));
   const allies = ["ENG", "USA"].map(id);
   let month = null;
   const beaches = new Map(); // `${nation}|${country}` -> Map(reason -> count), this month
@@ -75,14 +77,33 @@ function child(seed) {
     }
     rows.push(row);
   }
+  // --deep: who holds a nation's land when it gives up (or at the end), Japan's war-weariness, the eastern front
+  const deep = { at: {}, east: [], japan: [] };
+  const holders = n => { const out = {}; for (const s of g.states) if (original[s.index - 1] === tag(n)) { const c = tag(A.ctrlOf(s.index)); if (c !== tag(n)) out[c] = (out[c] || 0) + 1; } return out; };
+  const front = () => { const ger = id("GER"), sov = id("SOV"); const lost = g.states.filter(s => original[s.index - 1] === "SOV" && A.ctrlOf(s.index) !== sov).length;
+    return { sov: A.divisions.filter(x => x.owner === sov && !x.train).length, ger: A.divisions.filter(x => x.owner === ger && !x.train).length, sovLost: lost,
+      sovMil: Math.round(g.resourcesOf(sov).mil), gerMil: Math.round(g.resourcesOf(ger).mil) }; };
+  const record = t => { const n = id(t); if (n === undefined) return null; return { m: ym(g.clock.now()), lost: Math.round(A.coreShareLost(n) * 100), limit: Math.round((A.surrenderLimit(n) - (A.exhaustionOf?.(n) || 0)) * 100), held: holders(n), ...front() }; };
+  // (the state on the day before it gave up: a capitulation hands its land over at once)
+  const last = {};
+  const capOf = n => { const c = g.capitalOf(n); return c ? tag(A.ctrlOf(c)) : "-"; };
+  const keep = () => { for (const t of ["GER", "JAP", "ROM", "SOV"]) { const n = id(t); if (n !== undefined && !deep.at[t] && g.nations[n].states.length) last[t] = { ...record(t), capital: capOf(n) }; } };
+  g.onDiplomacy(e => { const t = tag(e.target); if (e.type === "capitulate" && last[t] && !deep.at[t]) deep.at[t] = { ...last[t], m: ym(g.clock.now()), victor: tag(e.actor) }; });
   const end = { year: 1946, month: 1 };
   for (let d = 0; d < 366 * 11; d++) {
     g.clock.advanceHours(24);
     const now = g.clock.now();
-    if (ym(now) >= ym(end)) break;
-    if (now.day === 1) { if (month) snapshot(month); month = ym(now); beaches.clear(); notes.clear(); }
+    if (ym(now) >= ym(end)) { for (const t of ["GER", "JAP", "ROM"]) if (!deep.at[t] && last[t]) deep.at[t] = { ...last[t], never: true }; break; }
+    keep();
+    if (now.day === 1) {
+      if (month) snapshot(month); month = ym(now); beaches.clear(); notes.clear();
+      if (month >= 194106 && month % 100 % 3 === 1) deep.east.push({ m: month, ...front() });
+      const jap = id("JAP");
+      if (month >= 194112 && g.nations[jap]?.states.length) { let theirs = 0; for (const f of g.nations) if (f.states.length && !f.exile && A.enemies(jap, f.id)) theirs += g.resourcesOf(f.id).mil;
+        deep.japan.push({ m: month, ratio: +(theirs / Math.max(1, g.resourcesOf(jap).mil)).toFixed(2), weary: Math.round((A.exhaustionOf?.(jap) || 0) * 100), lost: Math.round(A.coreShareLost(jap) * 100) }); }
+    }
   }
-  process.stdout.write(JSON.stringify({ seed, rows, done }));
+  process.stdout.write(JSON.stringify({ seed, rows, done, deep }));
 }
 
 function parent() {
@@ -96,13 +117,14 @@ function parent() {
     if (seed === undefined) return Promise.resolve();
     return new Promise(done => {
       let out = "";
-      const p = spawn(process.execPath, [__filename, "--child=" + seed], { cwd: path.join(__dirname, "..") });
+      const p = spawn(process.execPath, [__filename, "--child=" + seed, ...args.filter(a => a === "--snap=load")], { cwd: path.join(__dirname, "..") });
       p.stdout.on("data", d => (out += d)); p.stderr.on("data", d => (out += d));
       p.on("close", () => { try { results.push(JSON.parse(out.slice(out.indexOf("{")))); } catch { console.error("seed " + seed + " failed:\n" + out.slice(-500)); } done(); });
     }).then(next);
   };
   Promise.all(Array.from({ length: Math.min(jobs, seeds.length) }, next)).then(() => {
     const events = ["landingITA", "landingFRA", "ITA", "ROM", "GER", "JAP"];
+    if (args.includes("--deep")) return deepReport(results);
     if (one) { // one seed: the month-by-month detail
       const r = results[0];
       console.log("seed " + r.seed + " - events: " + JSON.stringify(r.done));
@@ -129,6 +151,27 @@ function parent() {
     }
     console.log(`\n(${results.length} seeds, ${jobs} jobs, ${Math.round((Date.now() - started) / 1000)} s; detail for one seed: --seed=N)`);
   });
+}
+
+function deepReport(results) {
+  const months = r => Math.floor(r / 100) * 12 + (r % 100);
+  const off = (t, m) => months(m) - months(TARGET[t]);
+  for (const t of ["GER", "JAP", "ROM"]) {
+    console.log(`\n${t}: when it gave up (or 1946 if never) - months off, core lost vs limit, who held its land, the eastern front`);
+    for (const r of results.sort((a, b) => (a.deep.at[t]?.m || 0) - (b.deep.at[t]?.m || 0))) {
+      const a = r.deep.at[t]; if (!a) continue;
+      const held = Object.entries(a.held).sort((x, y) => y[1] - x[1]).map(([k, v]) => k + " " + v).join(", ");
+      console.log(`  seed ${String(r.seed).padStart(3)} ${a.never ? "NEVER " : String(off(t, a.m)).padStart(4) + "m  "} lost ${a.lost}% / limit ${a.limit}%  capital: ${a.capital}  to ${a.victor || "-"}  held by: ${held || "-"}  | SOV ${a.sov} divs (${a.sovMil} mil) GER ${a.ger} divs (${a.gerMil} mil), Soviet states lost ${a.sovLost}`);
+    }
+  }
+  console.log("\nJapan, every 6 months (enemy arms works / Japan's, war-weariness %, core lost %): first the seeds where it never gave up");
+  for (const r of results.sort((a, b) => (b.deep.at.JAP?.never ? 1 : 0) - (a.deep.at.JAP?.never ? 1 : 0)).slice(0, 12))
+    console.log(`  seed ${String(r.seed).padStart(3)} ${r.deep.at.JAP?.never ? "never" : "gave up"}: ` + r.deep.japan.filter(x => x.m % 100 === 1 || x.m % 100 === 7).map(x => `${x.m}: x${x.ratio} w${x.weary} l${x.lost}`).join("  "));
+  const sov = results.filter(r => r.deep.at.SOV);
+  console.log(`\nSoviet collapses: ${sov.length} of ${results.length}. Eastern front every quarter (Soviet / German divisions, Soviet states lost, arms works SOV/GER):`);
+  const line = r => r.deep.east.filter(x => x.m <= 194401).map(x => `${x.m}: ${x.sov}/${x.ger} lost ${x.sovLost} mil ${x.sovMil}/${x.gerMil}`).join("  ");
+  for (const r of sov) console.log(`  COLLAPSE seed ${r.seed} (${r.deep.at.SOV.m}): ` + line(r));
+  for (const r of results.filter(r => !r.deep.at.SOV).slice(0, 3)) console.log(`  normal   seed ${r.seed}: ` + line(r));
 }
 
 const c = args.find(a => a.startsWith("--child="));

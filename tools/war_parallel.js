@@ -1,5 +1,5 @@
 // war_outcome.js --score on every CPU core: one process per seed, then the per-seed rows and the mean.
-// Run: node tools/war_parallel.js [seeds=1,3,5,7,11,21,2,4,6,8,9,10] [end=1946-01-01] [--jobs=N]
+// Run: node tools/war_parallel.js [seeds=1,3,5,7,11,21,2,4,6,8,9,10] [end=1946-01-01] [--jobs=N] [--snap=save|load]
 // (needs the imported HOI4 map in local/hoi4 like war_outcome itself; it silently uses the bundled map without it)
 const { spawn } = require("child_process");
 const os = require("os"), path = require("path"), fs = require("fs");
@@ -16,7 +16,7 @@ function next() {
   if (seed === undefined) return Promise.resolve();
   return new Promise(done => {
     let out = "";
-    const p = spawn(process.execPath, [path.join(__dirname, "war_outcome.js"), String(seed), end, "--score"], { cwd: root });
+    const p = spawn(process.execPath, [path.join(__dirname, "war_outcome.js"), String(seed), end, "--score", ...args.filter(a => a.startsWith("--snap="))], { cwd: root });
     p.stdout.on("data", d => (out += d));
     p.stderr.on("data", d => (out += d));
     p.on("close", () => {

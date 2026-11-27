@@ -12,7 +12,7 @@ function setup(root = path.join(__dirname, ".."), bundled = false) {
   require(path.join(source, "worldstates.js"));
   require(path.join(root, "src/nations.js"));
   const map = window.WORLDMAP, world = window.WORLDSTATES;
-  const { createGame } = require(path.join(root, "src/game/game.js"));
+  const { createGame, loadGame } = require(path.join(root, "src/game/game.js"));
   const { buildGraph, provinceGraph } = require(path.join(root, "src/game/graph.js"));
   const start = require(path.join(root, "src/game/start1936.js"));
   const graph = buildGraph(world, map.width), pgraph = provinceGraph(world, map.width, graph);
@@ -26,7 +26,9 @@ function setup(root = path.join(__dirname, ".."), bundled = false) {
   };
   return { map, world, start, imported, make: options => createGame({
     map, world, states: world.states, graph, pgraph, start, player: 0, aiPlayer: true, estimate, ...options,
-  }) };
+  }),
+  // a saved game (g.serialize()) back on the same map: the 1943 snapshots of tools/war_outcome.js --snap
+  load: text => loadGame(text, { map, world, states: world.states, graph, pgraph, starts: { [start.id]: start }, estimate }).game };
 }
 
 const date = d => [d.year, String(d.month).padStart(2, "0"), String(d.day).padStart(2, "0")].join("-");

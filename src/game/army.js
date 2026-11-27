@@ -755,6 +755,7 @@
       let f = Math.min(1, cap / Math.max(1, here));
       f *= logistics(d.owner, d.prov);
       if (occupation) f *= occupation.supply(d.owner, d.prov); // partisans on the supply lines
+      if (weather?.supply) f *= weather.supply(d.prov);           // mud, snow and storms choke the roads
       if (cutOff(d)) f *= 0.25;
       else if (navy) { const c = supplyCache.get(d.owner), s = c && c.bySea && c.lbl && c.bySea.get(c.lbl[d.prov]); if (s !== undefined) f *= s; }
       return s.stronghold && friendOf(d.owner, sctrl[st]) ? Math.min(1, f * 1.1) : f;

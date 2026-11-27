@@ -187,7 +187,7 @@
         { invade: ["ITA"], outside: [6, 35, 19, 48], hold: true },                                // Italy itself: Libya and the Aegean were fought from land
         { invade: ["GRE"], until: 19440901, hold: true },                                         // Greece: autumn 1944
         { invade: ["HOL", "BEL"], outside: [-10, 35, 30, 60], hold: true },                         // their colonies were not fought for by sea
-        { invade: ["*"], except: ["ITA", "GRE", "FRA", "BEL", "HOL", "GER", "JAP", "IRQ", "PER"], hold: true },  // the Allies landed nowhere else
+        { invade: ["*"], except: ["ITA", "GRE", "FRA", "BEL", "HOL", "JAP", "IRQ", "PER"], hold: true },  // the Allies landed nowhere else
       ],
       USA: [
         { invade: ["ITA"], region: [12, 36.5, 15.8, 38.4], from: 19430301, until: 19431001, weight: 36 }, // Husky: Sicily, summer 1943
@@ -204,7 +204,7 @@
         { invade: ["HOL", "BEL"], outside: [-10, 35, 30, 60], hold: true },                         // their colonies were not fought for by sea
         { invade: ["JAP"], region: [118, 20, 147, 46], until: 19450301, hold: true },               // Taiwan, Okinawa, Korea: not before 1945
         { invade: ["JAP"], region: [129, 30, 146, 46], until: 19451101, hold: true },               // the home islands: Olympic, November 1945
-        { invade: ["*"], except: ["ITA", "GRE", "FRA", "BEL", "HOL", "GER", "JAP", "IRQ", "PER"], hold: true },
+        { invade: ["*"], except: ["ITA", "GRE", "FRA", "BEL", "HOL", "JAP", "IRQ", "PER"], hold: true },
       ],
       SOV: [{ invade: ["JAP"], until: 19450801, hold: true }, { invade: ["*"], except: ["JAP", "FIN", "EST", "LAT", "LIT", "ROM"], hold: true }],
       // the Axis by sea: Norway and Denmark (Weserubung); Albania and the Balkans; China, then the Pacific of 1941-42
