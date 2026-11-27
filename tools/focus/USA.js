@@ -30,6 +30,7 @@ module.exports = {
     },
     {
       id: "usa_recovery", name: "Sustain the Recovery", days: 35, x: 1, y: 5, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "usa_ev_recession" }],
       icon: "f-factory", requires: ["usa_end_depression"], requiresAny: [], excludes: [],
       modifiers: {}, reward: { civ: 3 },
       text: "The government renews infrastructure contracts in districts where private employment is slow to recover.",
@@ -66,6 +67,7 @@ module.exports = {
     },
     {
       id: "usa_research_partnership", name: "Defense Research Contracts", days: 70, x: 0, y: 5, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "usa_ev_ndrc" }],
       icon: "f-flask", requires: ["usa_bonds"], requiresAny: [], excludes: [], year: 1940,
       modifiers: {}, reward: { researchSlot: 1 },
       text: "Federal contracts give university and industrial laboratories a way to share large research programs.",
@@ -210,6 +212,7 @@ module.exports = {
     },
     {
       id: "usa_two_ocean_navy", name: "Two-Ocean Navy Act", days: 70, x: 8, y: 2, branch: "navy",
+      actions: [{ type: "event", target: "self", event: "usa_ev_destroyers_bases" }],
       icon: "f-ship", requires: ["usa_escort_program"], requiresAny: [], excludes: [], year: 1940,
       modifiers: {}, reward: { mil: 2, tech: ["dd_2"] },
       text: "Congress funds a larger fleet able to respond to commitments in both oceans.",
@@ -258,6 +261,7 @@ module.exports = {
     },
     {
       id: "usa_heavy_bomber_board", name: "Heavy Bomber Board", days: 35, x: 12, y: 1, branch: "air",
+      actions: [{ type: "event", target: "self", event: "usa_ev_bomber_choice" }],
       icon: "f-bomber", requires: ["usa_air_corps_review"], requiresAny: [], excludes: [], year: 1937,
       modifiers: {}, reward: { tech: ["air_strategic"] },
       text: "A separate board sets performance and training requirements for heavy bomber units.",
@@ -294,6 +298,7 @@ module.exports = {
     },
     {
       id: "usa_newdeal", name: "Renew the New Deal", days: 35, x: 16, y: 0, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "usa_ev_court_plan" }],
       icon: "f-ballot", excludes: ["usa_neutral2", "usa_labor_federation", "usa_rally_emergency_leagues", "usa_recovery_conference"],
       modifiers: {}, reward: { ideology: "democratic", civ: 1 },
       text: "The administration asks Congress to renew federal relief and jobs programmes.",
@@ -391,6 +396,7 @@ module.exports = {
     },
     {
       id: "usa_prepare_selective_service", name: "Prepare the Draft", days: 35, x: 16, y: 14, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "usa_ev_peacetime_draft" }],
       icon: "f-soldier", requires: ["usa_arsenal"], year: 1940,
       modifiers: { manpowerRate: 0.005 },
       text: "Local boards begin administering the first peacetime draft.",
