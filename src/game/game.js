@@ -1174,6 +1174,14 @@
         },
       };
     }
+    // diagnostics (tools/war_why.js): how near a nation is to its armistice, with no side effects
+    function armisticeStatus(id) {
+      const rule = armisticeRules[id];
+      if (!rule || !army) return null;
+      const home = rule.homeland ? army.coreShareLost(id, index => inOriginalRegion(id, index, rule.homeland)) : army.coreShareLost(id);
+      return { lost: home, threshold: rule.threshold, regional: army.coreShareLost(id, index => inOriginalRegion(id, index, rule.region)),
+        regionalLoss: rule.regionalLoss, from: rule.from || 0, signed: historyDone.has("armistice:" + nations[id].tag) };
+    }
     function frenchArmistice(id, lost) {
       const n = nations[id];
       // HOI4's Vichy: when France has lost enough to capitulate to Germany, it signs an armistice instead (no fixed date)
@@ -1661,7 +1669,7 @@
       // production
       equipmentList: equipList, equipById, canMake, addLine, setLineFactories, switchLine, freeMil, freeDock, isShip, coastalState,
       // armies
-      army, navy, air, weather, graph, capitalOf, diplomacy: diplo, occupation: occ, settlePeace, stateWorth, peaceValue, peaceSubmit, peaceTurn, peaceLeave,
+      armisticeStatus, army, navy, air, weather, graph, capitalOf, diplomacy: diplo, occupation: occ, settlePeace, stateWorth, peaceValue, peaceSubmit, peaceTurn, peaceLeave,
       get conference() { return conference; },
       get production() { return econ[game.player.id].production; },
       productionOf: id => econ[id].production,

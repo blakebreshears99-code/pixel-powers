@@ -1989,7 +1989,8 @@
       for (let r = 1; r <= regions.length; r++) {
         const nearSea = regions[r - 1].adj;
         const ports = [...new Set([r, ...nearSea, ...nearSea.flatMap(q => regions[q - 1].adj)].flatMap(q => bases[q]))];
-        if (!ports.length || !navy.canSupportLanding(nId, r, escort)) continue;
+        const sea = !ports.length ? "no port to sail from" : !navy.canSupportLanding(nId, r, escort) ? "navy too weak at sea " + r : null;
+        if (sea) { if (landingTrace) for (const p of navy.shore(r)) if (enemies(nId, ctrl[p])) landingTrace(nId, p, sea); continue; }
         const sailing = navy.seaPath(escort.region, r);
         if (!sailing) continue;
         for (const p of navy.shore(r)) {
@@ -1997,12 +1998,12 @@
           if (!enemies(nId, foe) || (!vpOf(p) && !G.hubs?.includes(p))) continue;
           const plan = coastPlan(nId, p);
           // A priority theatre can bring its escorts in from another ocean.
-          if (plan?.hold || (sailing.length > 11 && !(plan?.weight > 0))) continue;
+          if (plan?.hold || (sailing.length > 11 && !(plan?.weight > 0))) { why(nId, p, plan?.hold ? "plan says hold" : "too far, no plan weight"); continue; }
           if ([...expeditions].some(([id, op]) => id !== nId && nations[id].states.length && !nations[id].exile &&
-              allies(nId).has(id) && G.dist(op.target, p) < 700)) continue;
+              allies(nId).has(id) && G.dist(op.target, p) < 700)) { why(nId, p, "an ally lands nearby"); continue; }
           const walk = walkableTheater(nId, p, theaters);
-          if (mine.some(d => walk.has(d.prov) && friendly(nId, d.prov) && G.dist(d.prov, p) <= 1000)) continue;
-          if ((failedLandings.get(nId) || []).some(f => f.until > today && G.dist(f.target, p) <= 320)) continue;
+          if (mine.some(d => walk.has(d.prov) && friendly(nId, d.prov) && G.dist(d.prov, p) <= 1000)) { why(nId, p, "reachable by land"); continue; }
+          if ((failedLandings.get(nId) || []).some(f => f.until > today && G.dist(f.target, p) <= 320)) { why(nId, p, "failed here recently"); continue; }
           // An overseas foothold can support another island, but it does not make a coastal flank a naval invasion.
           let base = 0, baseCost = Infinity;
           for (const port of ports) {
@@ -2012,13 +2013,13 @@
             const cost = distance + (available >= LANDING_FORCE ? 0 : 650);
             if (cost < baseCost && distance <= 2800) { base = port; baseCost = cost; }
           }
-          if (!base) continue;
+          if (!base) { why(nId, p, "no base within 2800 km"); continue; }
           const core = owner === foe && onHomeCoast(foe, p);
           const homeland = onHomeCoast(foe, p);
           const liberated = owner >= 0 && owner !== foe && !enemies(nId, owner);
           const needed = liberated ? 1060 : core ? 570 : homeland ? 590 : 0;
-          if ((enemySince.get(foe) ?? -Infinity) + needed > today) continue;
-          if (!homeCoastPrepared(foe, p, today, coalitionSince)) continue;
+          if ((enemySince.get(foe) ?? -Infinity) + needed > today) { why(nId, p, "too soon in the war"); continue; }
+          if (!homeCoastPrepared(foe, p, today, coalitionSince)) { why(nId, p, "home coast not yet prepared"); continue; }
           const distance = G.dist(base, p);
           const defenders = enemyDivsIn(nId, p).length;
           const inland = G.adj[p].filter(q => enemies(nId, ctrl[q])).length;
@@ -2031,13 +2032,18 @@
             (liberated && friendsAtWar(nId, owner, foe) ? 14 : 0) + nearbyCities * 0.55 -
             distance / 260 - defenders * 2.5 -
             fortLevel(p, true) * 1.5 - sailing.length * 0.55 - openSea(r) * 0.15;
-          if (score > high && navy.seaLane(nId, base, p)) {
+          const lane = score > high && navy.seaLane(nId, base, p, navy.strength(escort));
+          if (lane) {
             best = { base, target: p, region: r, started: today }; high = score;
           }
+          if (landingTrace) landingTrace(nId, p, score <= high ? (high > 0 ? "another beach scored higher" : "score too low (" + Math.round(score) + ")") : lane ? "candidate" : "no safe sea lane from " + (states[stOf(base) - 1]?.name || "the base"));
         }
       }
       return best;
     }
+    // diagnostics (tools/war_why.js): why each enemy beach was not chosen; null in play
+    let landingTrace = null;
+    const why = (nId, p, reason) => { if (landingTrace) landingTrace(nId, p, reason); };
     function expeditionRoute(d, to, labels, ports) {
       const local = labels[d.prov];
       if (local === labels[to]) return route(d, to, true);
@@ -2162,8 +2168,10 @@
       }
       const rear = expeditionReserves(mine, fAt).filter(d => d.org >= stats(d).maxOrg * 0.8);
       if (!op) {
-        if (rear.length < LANDING_FORCE || (((today + nId) % 28) + 28) % 28 > 2) return;
+        if ((((today + nId) % 28) + 28) % 28 > 2) return;
+        if (rear.length < LANDING_FORCE) { landingTrace?.(nId, 0, "only " + rear.length + " rested spare divisions (need " + LANDING_FORCE + ")"); return; }
         op = planLanding(nId, today, labels, mine, rear);
+        if (op) landingTrace?.(nId, op.target, "chosen");
         if (!op) return;
         op.foe = ctrl[op.target];
         expeditions.set(nId, op);
@@ -2515,7 +2523,7 @@
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
-      aiWar, aiRecruit, cutOff, disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); }, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
+      aiWar, aiRecruit, cutOff, setLandingTrace(fn) { landingTrace = fn; }, disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); }, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, exhaustionOf, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
       expeditionOf: nId => expeditions.get(nId) || null, // a naval invasion being prepared or fought (air cover follows it)

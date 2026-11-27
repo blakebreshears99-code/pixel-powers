@@ -176,15 +176,18 @@
       return false;
     }
     // can supplies cross from coast `from` to coast `to` (own ports), without passing a sea the enemy holds?
-    function seaLane(nId, from, to) {
+    // escort: the strength of a fleet that sails with the convoy (a landing's escort clears its own way - planning a
+    // landing must count it here as canSupportLanding does, or a beach 90 km from Malta has "no safe lane")
+    function seaLane(nId, from, to, escort = 0) {
       const a = G.coastRegions[from] || [], b = G.coastRegions[to] || [];
       const width = R.length + 1;
+      const holds = escort ? r => { const { mine, theirs } = presence(r, nId); return theirs > 0 && theirs >= (mine + escort) * 1.5; } : r => enemyHolds(r, nId);
       for (const ra of a) for (const rb of b) {
         const key = (nId * width + ra) * width + rb;
-        let safe = landRoutes?.lanes.get(key);
+        let safe = escort ? undefined : landRoutes?.lanes.get(key);
         if (safe === undefined) {
-          safe = !enemyHolds(ra, nId) && !enemyHolds(rb, nId) && (ra === rb || !!seaPath(ra, rb, r => enemyHolds(r, nId)));
-          landRoutes?.lanes.set(key, safe);
+          safe = !holds(ra) && !holds(rb) && (ra === rb || !!seaPath(ra, rb, holds));
+          if (!escort) landRoutes?.lanes.set(key, safe);
         }
         if (safe) return true;
       }

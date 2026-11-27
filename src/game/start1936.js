@@ -175,7 +175,7 @@
     recruitWorks: 14,
     strategies: {
       ENG: [
-        { invade: ["ITA"], region: [12, 36.5, 15.8, 38.4], from: 19430501, until: 19431001, weight: 40 }, // Husky: Sicily, summer 1943
+        { invade: ["ITA"], region: [12, 36.5, 15.8, 38.4], from: 19430301, until: 19431001, weight: 40 }, // Husky: Sicily, summer 1943
         { invade: ["ITA"], region: [14, 37.8, 18.6, 41.2], from: 19430801, until: 19440601, weight: 30 }, // then Salerno, Calabria, Taranto
         { invade: ["ITA"], home: true, from: 19420601, until: 19440601, weight: 30 },
         { invade: ["ITA", "ALB", "GRE", "YUG"], from: 19420601, until: 19440601, weight: 14 }, // Torch, Sicily, Italy first
@@ -190,7 +190,7 @@
         { invade: ["*"], except: ["ITA", "GRE", "FRA", "BEL", "HOL", "GER", "JAP", "IRQ", "PER"], hold: true },  // the Allies landed nowhere else
       ],
       USA: [
-        { invade: ["ITA"], region: [12, 36.5, 15.8, 38.4], from: 19430501, until: 19431001, weight: 36 }, // Husky: Sicily, summer 1943
+        { invade: ["ITA"], region: [12, 36.5, 15.8, 38.4], from: 19430301, until: 19431001, weight: 36 }, // Husky: Sicily, summer 1943
         { invade: ["ITA"], region: [14, 37.8, 18.6, 41.2], from: 19430801, until: 19440601, weight: 26 }, // then Salerno, Calabria, Taranto
         { invade: ["ITA"], home: true, from: 19420601, until: 19440601, weight: 25 },
         { invade: ["ITA", "ALB", "GRE", "YUG"], from: 19420601, until: 19440601, weight: 12 },
