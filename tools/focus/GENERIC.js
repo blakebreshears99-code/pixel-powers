@@ -19,7 +19,7 @@ module.exports = [
    "civ": 2,
    "infra": 1
   },
-  "text": "The first workshop contracts turn idle corners into workbenches."
+  "text": "The state signs its first contracts with workshops and small factories, turning local craftsmen into a working industrial base."
  },
  {
   "id": "gen_ind_heavy",
@@ -42,7 +42,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "Big presses and wide lathes get priority for hard military orders."
+  "text": "The state channels orders toward heavy machine tools and presses so that heavy workshops can build large castings and machines."
  },
  {
   "id": "gen_ind_heavy_forge",
@@ -63,7 +63,7 @@ module.exports = [
    "mil": 2,
    "infra": 1
   },
-  "text": "A shared furnace molds durable parts instead of fragile shells."
+  "text": "A foundry and forge is built to cast large pieces, laying the foundation for heavy machinery."
  },
  {
   "id": "gen_ind_heavy_press",
@@ -83,7 +83,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "Common gauges let heavy shops fulfill each other's missing orders."
+  "text": "The state sets common gauges and standards across the heavy works so that parts, castings and tools fit together."
  },
  {
   "id": "gen_ind_heavy_final",
@@ -103,7 +103,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "A rail assembly line builds whole chassis from stacks of common parts."
+  "text": "A heavy assembly line brings parts together into vehicles and equipment, letting the factories deliver finished machines."
  },
  {
   "id": "gen_ind_light",
@@ -125,7 +125,7 @@ module.exports = [
   "reward": {
    "civ": 2
   },
-  "text": "Small shops ship small parts fast, then piece together big things."
+  "text": "Small workshops learn to make parts quickly, giving the state a steady supply of components for industry."
  },
  {
   "id": "gen_ind_light_components",
@@ -146,7 +146,7 @@ module.exports = [
    "civ": 2,
    "infra": 1
   },
-  "text": "Cataloging parts by function makes workshops talk to the same lists."
+  "text": "A national catalogue of standard parts lets every workshop build the same components without costly redesign."
  },
  {
   "id": "gen_ind_light_assembly",
@@ -166,7 +166,7 @@ module.exports = [
   "reward": {
    "civ": 2
   },
-  "text": "Between-workshop transfer lines keep output flowing end to end."
+  "text": "The light factories adopt moving assembly lines, raising the speed and volume of parts production."
  },
  {
   "id": "gen_ind_light_final",
@@ -187,7 +187,7 @@ module.exports = [
    "civ": 2,
    "researchSlot": 1
   },
-  "text": "Converging stages produce whole units from the same flow."
+  "text": "Light and heavy assembly lines are joined so that components become finished goods for the state's needs."
  },
  {
   "id": "gen_ind_supply",
@@ -208,7 +208,7 @@ module.exports = [
    "infra": 1,
    "civ": 2
   },
-  "text": "A dedicated courier corps keeps the heavy side supplied."
+  "text": "The state opens a transport office to move raw materials from mines and fields to the factories."
  },
  {
   "id": "gen_ind_supply_roads",
@@ -227,7 +227,7 @@ module.exports = [
    "mil": 2,
    "infra": 1
   },
-  "text": "Short reinforced stretches carry coal and metal to the mills."
+  "text": "Paved roads link the mines and mills, speeding the flow of ore and raw goods into the factories."
  },
  {
   "id": "gen_ind_supply_refined",
@@ -249,7 +249,7 @@ module.exports = [
    "mil": 1,
    "researchSlot": 1
   },
-  "text": "Standardized road schedules cut delays at every gate."
+  "text": "Railway and road timetables are coordinated so that shipments arrive at the mills on schedule."
  },
  {
   "id": "gen_ind_supply_hub",
@@ -269,7 +269,7 @@ module.exports = [
    "mil": 1,
    "infra": 1
   },
-  "text": "Hubs sort the big boxes before rail cars reach the end of the line."
+  "text": "Depots at rail junctions store raw materials and goods, ready to be forwarded to the factories."
  },
  {
   "id": "gen_army_mobilize",
@@ -289,7 +289,7 @@ module.exports = [
    "mil": 1,
    "civ": 1
   },
-  "text": "Mustering the militia turns idle barracks into an army."
+  "text": "The state calls up reserves and militia, turning the local population into a ready fighting force."
  },
  {
   "id": "gen_army_infantry",
@@ -309,7 +309,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "Trained infantry holds a defensive line at a fraction of the cost."
+  "text": "New infantry regiments are raised, giving the army a steady core of foot soldiers."
  },
  {
   "id": "gen_army_armor",
@@ -330,7 +330,7 @@ module.exports = [
    "mil": 2,
    "infra": 1
   },
-  "text": "Armored squads walk over soft ground where infantry cannot."
+  "text": "A first tank or armoured-car unit is formed, adding mobile armour to the army's front line."
  },
  {
   "id": "gen_army_artillery",
@@ -351,7 +351,7 @@ module.exports = [
    "mil": 1,
    "researchSlot": 1
   },
-  "text": "Field guns keep shells well ahead of the advancing line."
+  "text": "Field artillery batteries are organized, giving the army a sustained firepower for the battlefield."
  },
  {
   "id": "gen_army_final",
@@ -373,7 +373,7 @@ module.exports = [
    "mil": 2,
    "civ": 1
   },
-  "text": "A second army starts as a cadre and ends as a real formation."
+  "text": "A second field army is formed from cadres, giving the state a reserve force that can be committed later."
  },
  {
   "id": "gen_army_cavalry",
@@ -392,7 +392,7 @@ module.exports = [
    "mil": 2,
    "infra": 1
   },
-  "text": "Riders scale out into the flanks of the main body."
+  "text": "The cavalry is motorised into reconnaissance units, letting the army see the battlefield ahead of the advance."
  },
  {
   "id": "gen_army_wagons",
@@ -410,7 +410,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "Wagons guard the flank while the cavalry scans the horizon."
+  "text": "Horse-drawn wagon trains carry supplies and ammunition to the front, keeping the army fed and supplied."
  },
  {
   "id": "gen_army_bridgeheads",
@@ -428,7 +428,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "Pontoon teams hold fires while the bridges are assembled."
+  "text": "Pontoon and bridging engineers are fielded, allowing the army to cross rivers and hold bridgehead positions."
  },
  {
   "id": "gen_army_siege",
@@ -447,7 +447,7 @@ module.exports = [
    "mil": 2,
    "infra": 1
   },
-  "text": "Break-down teams assemble heavy tools where the engineers fail."
+  "text": "Heavy engineers and fortress-breaking guns are prepared, giving the army the means to breach strong defences."
  },
  {
   "id": "gen_army_training",
@@ -467,7 +467,7 @@ module.exports = [
   "reward": {
    "civ": 2
   },
-  "text": "Drill sergeants standardise the language of deployment."
+  "text": "A school for sergeants and junior officers turns raw recruits into disciplined soldiers."
  },
  {
   "id": "gen_army_instructors",
@@ -488,7 +488,7 @@ module.exports = [
    "civ": 2,
    "infra": 1
   },
-  "text": "Civilian engineers teach the armed forces a workable vocabulary."
+  "text": "Foreign military instructors and manuals are brought in to standardise training and drill across the army."
  },
  {
   "id": "gen_army_depots",
@@ -507,7 +507,7 @@ module.exports = [
    "civ": 2,
    "infra": 1
   },
-  "text": "Short-range depots carry more weight than long supply ladders."
+  "text": "Forward supply depots are placed near the front, keeping ammunition and food close to the troops."
  },
  {
   "id": "gen_army_camp_union",
@@ -525,7 +525,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "A single nursery depot replaces ten separate camp stores."
+  "text": "Many small training camps are merged into one central camp, giving the army simpler and deeper training."
  },
  {
   "id": "gen_air_hangars",
@@ -546,7 +546,7 @@ module.exports = [
    "mil": 1,
    "infra": 1
   },
-  "text": "Flat hangars at the edge of the plain turn fields into ramps."
+  "text": "Hangars and a first proper airfield are built, giving the air force a place to house and launch aircraft."
  },
  {
   "id": "gen_air_trainers",
@@ -564,7 +564,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "Student crews cycle through two roll-out courses per week."
+  "text": "A pilot training squadron is established, turning ground crews and recruits into qualified pilots."
  },
  {
   "id": "gen_air_bombers",
@@ -585,7 +585,7 @@ module.exports = [
    "mil": 2,
    "infra": 1
   },
-  "text": "Two bombers per flight cost less than one outsized aircraft."
+  "text": "A small bomber squadron is formed, adding reach and firepower to the air force's operations."
  },
  {
   "id": "gen_air_interceptors",
@@ -606,7 +606,7 @@ module.exports = [
    "mil": 3,
    "researchSlot": 1
   },
-  "text": "Fighter crews track intruders before they reach the coast."
+  "text": "A fighter squadron is formed to guard the skies, intercepting enemy aircraft and protecting the home territory."
  },
  {
   "id": "gen_air_base_expand",
@@ -625,7 +625,7 @@ module.exports = [
    "civ": 2,
    "infra": 1
   },
-  "text": "Expanding basins hold the bigger aircraft on a shorter turnaround."
+  "text": "Longer runways and more airfields are built, letting the air force operate from further and safer bases."
  },
  {
   "id": "gen_air_fuel",
@@ -644,7 +644,7 @@ module.exports = [
    "mil": 1,
    "infra": 1
   },
-  "text": "Underground fuel depots trim flight-time risk near the coast."
+  "text": "Protected aviation fuel stores are built near the airfields, keeping the aircraft supplied and ready for flight."
  },
  {
   "id": "gen_air_sky_control",
@@ -662,7 +662,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "Patrolling posts set the pattern far ahead of the front line."
+  "text": "Observer posts and a warning network are set up, giving the air force advance notice of enemy aircraft."
  },
  {
   "id": "gen_air_hangars_final",
@@ -681,7 +681,7 @@ module.exports = [
    "mil": 2,
    "researchSlot": 1
   },
-  "text": "Enclosed ramps protect the squadron from weather and surprise."
+  "text": "Dispersed, protected aircraft shelters are built, keeping the air force safe from bombing and ready to fly."
  },
  {
   "id": "gen_air_recon",
@@ -702,7 +702,7 @@ module.exports = [
    "mil": 2,
    "civ": 1
   },
-  "text": "Unmanned props scout targets at night where piloted aircraft lag."
+  "text": "A piloted reconnaissance flight is organised, using cameras and observers to report enemy positions and movements."
  },
  {
   "id": "gen_air_recon_patrols",
@@ -721,7 +721,7 @@ module.exports = [
    "mil": 2,
    "infra": 1
   },
-  "text": "Patrols build the sight lines that guide every later strike."
+  "text": "Regular reconnaissance patrols run along the borders, watching for enemy movement and reporting it to the army."
  },
  {
   "id": "gen_air_recon_final",
@@ -739,7 +739,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "Night patrols invent war plans the day crews cannot see yet."
+  "text": "Night flying training and night patrols are organised, giving the air force eyes in the dark."
  },
  {
   "id": "gen_navy_yards",
@@ -759,7 +759,7 @@ module.exports = [
    "mil": 1,
    "civ": 1
   },
-  "text": "Existing harbors are re-tooled into some of the first naval yards."
+  "text": "A naval dockyard is built in the main port, giving the navy a place to build and repair its ships."
  },
  {
   "id": "gen_navy_guns",
@@ -779,7 +779,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "Armament lines rank the heavy calibers the light fleet cannot share."
+  "text": "Naval and coastal guns are installed, giving the ports and coasts strong defence against enemy ships."
  },
  {
   "id": "gen_navy_ships",
@@ -798,7 +798,7 @@ module.exports = [
    "mil": 2,
    "infra": 1
   },
-  "text": "Warp-fitted hulls turn out in rotation instead of on one dock."
+  "text": "Small warships such as gunboats and torpedo boats are built, giving the navy fast, useful vessels for the coast."
  },
  {
   "id": "gen_navy_squadrons",
@@ -817,7 +817,7 @@ module.exports = [
    "mil": 2,
    "researchSlot": 1
   },
-  "text": "Small patrol squadrons link the battleships into a chain."
+  "text": "The ships are organised into patrol squadrons, giving the navy organised coverage of the coast and waters."
  },
  {
   "id": "gen_navy_final",
@@ -837,7 +837,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "A lone fleet of combined survivability goes to its own waters."
+  "text": "A small sea-going squadron is formed, giving the navy a presence beyond the coastal waters."
  },
  {
   "id": "gen_navy_docks",
@@ -856,7 +856,7 @@ module.exports = [
    "civ": 2,
    "infra": 1
   },
-  "text": "Dockyards receive the most ships that can still get out."
+  "text": "Repair docks are kept ready, letting the navy fix and refit its ships quickly when damage occurs."
  },
  {
   "id": "gen_navy_docks_train",
@@ -874,7 +874,7 @@ module.exports = [
   "reward": {
    "civ": 2
   },
-  "text": "Train crews deliver shell and stores faster than seafarers."
+  "text": "A rail link is built to the naval port, carrying stores and shells to the ships without delay."
  },
  {
   "id": "gen_navy_submarines",
@@ -894,7 +894,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "Small underwater boats scout and strike beyond the line of sight."
+  "text": "A few submarines are built, giving the navy a hidden weapon against enemy shipping."
  },
  {
   "id": "gen_navy_zones",
@@ -912,7 +912,7 @@ module.exports = [
   "reward": {
    "mil": 2
   },
-  "text": "Scout posts hold patrol waters between the battle and the fleet."
+  "text": "Coastal patrol zones and a coast watch are set up, giving the navy a system to guard the shoreline."
  },
 
  // fascist
