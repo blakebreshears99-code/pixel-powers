@@ -773,11 +773,16 @@
       return k === undefined || !isFinite(k) ? 0.45 : Math.max(0.45, Math.min(1, 1.1 - 0.06 * k));
     }
     let lBest = null;
+    const OVERSEA_HUB = 4;
     function hubDistances(nId) {
       if (!lBest) lBest = new Float32Array(P + 1);
       const best = new Float32Array(P + 1).fill(Infinity), open = new Heap();
-      const start = p => { if (friendly(nId, p) && best[p] > 0) { best[p] = 0; open.push(0, p); } };
-      for (const h of G.hubs) start(h);
+      const start = (p, c = 0) => { if (friendly(nId, p) && best[p] > c) { best[p] = c; open.push(c, p); } };
+      // (overseas - France in 1944, Libya, inland China - a railway town taken is no full depot: its lines wrecked and
+      // cut off from home, it feeds as if OVERSEA_HUB provinces further off; the ports carry the rest, as in HOI4)
+      connected(nId);
+      const sc = supplyCache.get(nId), home = sc?.lbl && capProv(nId) ? sc.lbl[capProv(nId)] : undefined;
+      for (const h of G.hubs) start(h, home === undefined || sc.lbl[h] === home ? 0 : OVERSEA_HUB);
       const cap = capProv(nId); if (cap) start(cap);
       for (const p of coastalHubs) start(p);
       // land supplied over the sea is fed from the port its convoys use (else an island with no big port sat at the floor)
@@ -2480,7 +2485,7 @@
         // exact values, the dice and the battles under way, so a loaded game plays on exactly as it would have
         next: nextId, rng: rng.state(), ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost],
         divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, d.men, d.org, d.train, d.retreat || 0, d.path, d.prog, d.name,
-          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0, d.plan || 0]),
+          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0, d.plan || 0, d.cut || 0]),
         battles: [...battles].map(([i, b]) => [i, b]), expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
@@ -2503,7 +2508,7 @@
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
       weariness.clear(); for (const [id, d] of s.weariness || []) weariness.set(id, d);
       peaceDay.clear(); for (const [id, d] of s.peace || []) peaceDay.set(id, d);
-      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug, plan] of s.divs || []) {
+      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug, plan, cut] of s.divs || []) {
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
         if (!(prov >= 1 && prov <= P)) continue; // a position this map doesn't have
@@ -2511,6 +2516,7 @@
           eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 };
         if (deployTo) d.deployTo = deployTo;
         if (rest) d.rest = true;
+        if (cut) d.cut = cut; // (days cut off: the breakout waits for five)
         if (dug && same) d.dug = dug; // (dug in on this map's provinces only)
         if (plan && same) d.plan = plan;
         divisions.push(d); idIndex.set(id, d);
