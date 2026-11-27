@@ -1655,7 +1655,9 @@
         const facing = new Set(fronts.flatMap(f => f.foeNb.filter(j => !isSea(f.i, j))));
         const foes = [...facing].reduce((n, j) => n + foesAt(j).length, 0);
         const guard = DEFEND_RATIO * Math.min(1, Math.max(0.3, foes / Math.max(1, mine.length)) ** 2);
-        const want = f => Math.min(f.capacity, Math.ceil(stack(f) * (full(f) ? 1 : guard)));
+        // (a sector facing a great stack may hold more than its usual width - half the stack - as a reserve behind it:
+        // eight divisions could not stop a forty-division breakout)
+        const want = f => Math.min(Math.max(f.capacity, Math.ceil(stack(f) / 2)), Math.ceil(stack(f) * (full(f) ? 1 : guard)));
         let spare = left - fronts.filter(f => !f.quota && !abroad(f)).length;
         // when there are not enough to go round, every threatened sector gets its share in proportion to the threat
         // (all on the biggest stack leaves the rest of the line at one division, which a broad attack walks through)
