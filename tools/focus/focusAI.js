@@ -1,5 +1,11 @@
 // AI focus plans (Inkling); later ideology paths from Sol added as rare alternatives
 module.exports = {
+ "NOR": {
+  "historical": "democratic",
+  "alternatives": { "nonaligned": 0.3, "fascist": 0.15, "communist": 0.1 },
+  "branchOrder": ["political", "industry", "economy", "military", "navy", "army", "air", "diplomacy"],
+  "avoid": ["nor_comm_first", "nor_fasc_first", "nor_nat_first"]
+ },
  "SWE": {
   "historical": "democratic",
   "alternatives": { "nonaligned": 0.35, "fascist": 0.15, "communist": 0.1 },
