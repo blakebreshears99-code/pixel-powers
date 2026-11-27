@@ -3,7 +3,7 @@
 module.exports = [
  {
   "id": "gen_ind_start",
-  "name": "Open the Shops",
+  "name": "State Workshop Contracts",
   "days": 35,
   "x": 1,
   "y": 0,
@@ -24,7 +24,7 @@ module.exports = [
  {
   "id": "gen_ind_heavy",
   "actions": [{"type": "event", "target": "self", "event": "gen_ev_machine_tools"}],
-  "name": "Heavy Machinery",
+  "name": "Heavy Machine Tooling",
   "days": 70,
   "x": 0,
   "y": 1,
@@ -46,7 +46,7 @@ module.exports = [
  },
  {
   "id": "gen_ind_heavy_forge",
-  "name": "Forge the Big Pieces",
+  "name": "The Big Foundry",
   "days": 70,
   "x": 0,
   "y": 2,
@@ -67,7 +67,7 @@ module.exports = [
  },
  {
   "id": "gen_ind_heavy_press",
-  "name": "Press Consolidated",
+  "name": "Common Gauges",
   "days": 35,
   "x": 0,
   "y": 3,
@@ -150,7 +150,7 @@ module.exports = [
  },
  {
   "id": "gen_ind_light_assembly",
-  "name": "Assembly Lines",
+  "name": "Moving Assembly Lines",
   "days": 70,
   "x": 2,
   "y": 3,
@@ -170,7 +170,7 @@ module.exports = [
  },
  {
   "id": "gen_ind_light_final",
-  "name": "Assembly Converge",
+  "name": "Joined Assembly Lines",
   "days": 35,
   "x": 2,
   "y": 4,
@@ -231,7 +231,7 @@ module.exports = [
  },
  {
   "id": "gen_ind_supply_refined",
-  "name": "Refined Routes",
+  "name": "Coordinated Timetables",
   "days": 35,
   "x": 3,
   "y": 3,
@@ -253,7 +253,7 @@ module.exports = [
  },
  {
   "id": "gen_ind_supply_hub",
-  "name": "Distributor Hubs",
+  "name": "Junction Depots",
   "days": 70,
   "x": 3,
   "y": 4,
@@ -274,7 +274,7 @@ module.exports = [
  {
   "id": "gen_army_mobilize",
   "actions": [{"type": "event", "target": "self", "event": "gen_ev_call_up"}],
-  "name": "Mobilize the Line",
+  "name": "Call Up the Reserves",
   "days": 35,
   "x": 5,
   "y": 0,
@@ -377,7 +377,7 @@ module.exports = [
  },
  {
   "id": "gen_army_cavalry",
-  "name": "Steel Cavalry",
+  "name": "Motorised Reconnaissance",
   "days": 35,
   "x": 6,
   "y": 1,
@@ -432,7 +432,7 @@ module.exports = [
  },
  {
   "id": "gen_army_siege",
-  "name": "Siege Kit",
+  "name": "Heavy Engineers",
   "days": 35,
   "x": 6,
   "y": 4,
@@ -471,7 +471,7 @@ module.exports = [
  },
  {
   "id": "gen_army_instructors",
-  "name": "Instructors",
+  "name": "Foreign Instructors",
   "days": 35,
   "x": 7,
   "y": 2,
@@ -511,7 +511,7 @@ module.exports = [
  },
  {
   "id": "gen_army_camp_union",
-  "name": "Camp Union",
+  "name": "Central Training Camp",
   "days": 35,
   "x": 7,
   "y": 4,
@@ -530,7 +530,7 @@ module.exports = [
  {
   "id": "gen_air_hangars",
   "actions": [{"type": "event", "target": "self", "event": "gen_ev_first_aircraft"}],
-  "name": "Build Hangar Bays",
+  "name": "Hangar Bays",
   "days": 35,
   "x": 8,
   "y": 0,
@@ -648,7 +648,7 @@ module.exports = [
  },
  {
   "id": "gen_air_sky_control",
-  "name": "Sky Control",
+  "name": "Aircraft Warning Network",
   "days": 35,
   "x": 9,
   "y": 3,
@@ -666,7 +666,7 @@ module.exports = [
  },
  {
   "id": "gen_air_hangars_final",
-  "name": "Enclosed Ramps",
+  "name": "Dispersed Shelters",
   "days": 35,
   "x": 9,
   "y": 4,
@@ -685,7 +685,7 @@ module.exports = [
  },
  {
   "id": "gen_air_recon",
-  "name": "Recon Drone",
+  "name": "Reconnaissance Flight",
   "days": 35,
   "x": 10,
   "y": 1,
@@ -802,7 +802,7 @@ module.exports = [
  },
  {
   "id": "gen_navy_squadrons",
-  "name": "Squadrons",
+  "name": "Patrol Squadrons",
   "days": 35,
   "x": 12,
   "y": 3,
@@ -821,7 +821,7 @@ module.exports = [
  },
  {
   "id": "gen_navy_final",
-  "name": "High Seas",
+  "name": "Sea-Going Squadron",
   "days": 35,
   "x": 12,
   "y": 4,
@@ -841,7 +841,7 @@ module.exports = [
  },
  {
   "id": "gen_navy_docks",
-  "name": "Dock Yards",
+  "name": "Repair Docks",
   "days": 35,
   "x": 13,
   "y": 1,
@@ -860,7 +860,7 @@ module.exports = [
  },
  {
   "id": "gen_navy_docks_train",
-  "name": "Dock Trains",
+  "name": "Naval Port Railway",
   "days": 35,
   "x": 13,
   "y": 2,
@@ -878,7 +878,7 @@ module.exports = [
  },
  {
   "id": "gen_navy_submarines",
-  "name": "Underwater Boats",
+  "name": "Submarine Flotilla",
   "days": 35,
   "x": 13,
   "y": 3,
