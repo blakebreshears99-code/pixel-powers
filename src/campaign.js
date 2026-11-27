@@ -743,12 +743,12 @@
     if (e.type === "conference") { openPeace(); }
     if (e.type === "letter" && e.target === me) { receiveLetter(e); return; }
     if (e.type === "leader" && e.actor !== me && (game.diplomacy.isMajor(e.actor) || game.diplomacy.neighbours(me).has(e.actor))) { telegram(e.text); recentNews.unshift(e.text.toUpperCase()); app.setHeadlines(recentNews, "World wire"); return; }
-    const big = ["war", "annex", "puppet", "faction", "peace", "capitulate"].includes(e.type);
+    const big = ["war", "annex", "puppet", "faction", "peace", "capitulate", "news"].includes(e.type);
     if (big || mine) {
       recentNews.unshift(e.text.toUpperCase()); recentNews.length = Math.min(recentNews.length, 8);
       app.setHeadlines(recentNews, "World wire");
     }
-    if (mine && e.type !== "event") telegram(e.text);
+    if (mine && e.type !== "event") telegram(e.type === "news" && e.detail ? e.text + " - " + e.detail : e.text);
     else if (e.type === "war" && game.atWarWith(me, e.actor)) telegram(e.text);
     renderBar();
   }

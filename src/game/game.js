@@ -560,6 +560,14 @@
     const dateKey = d => d.year * 10000 + d.month * 100 + d.day;
     const dayStamp = n => Date.UTC(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100) / 86400000;
     const stepKey = step => step.actor + ":" + step.date;
+    // a history step's news (start data news: { headline, text }): the world wire carries the headline, once
+    const newsDone = new Set(), stepByFocus = new Map();
+    for (const step of start.history || []) if (step.focus && step.news) stepByFocus.set(step.actor + ":" + step.focus, step);
+    function sayNews(step, actor) {
+      if (!step?.news || newsDone.has(stepKey(step))) return;
+      newsDone.add(stepKey(step));
+      announce({ type: "news", actor, text: step.news.headline, detail: step.news.text });
+    }
     const history = historySteps.filter(step => !convertedSteps.has(step)); // the world events still dated
     // a reaction (afterWar) keeps its historical delay after the war that sets it off: Britain 2 days after Poland is
     // attacked, the USSR 16; when that war comes early or late, so does the reaction
@@ -863,7 +871,7 @@
         const key = stepKey(step);
         if (historyDone.has(key)) continue;
         const n = tagged(step.actor);
-        if (step.civilWar) { historyDone.add(key); if (today < 19390401) startSpanishWar(n); continue; }
+        if (step.civilWar) { historyDone.add(key); if (today < 19390401) { startSpanishWar(n); sayNews(step, n?.id ?? -1); } continue; }
         if (!alive(n) || !computer(n.id)) { historyDone.add(key); continue; }
         if (step.afterWar) {
           const [a, b] = step.afterWar.map(tagged);
@@ -881,6 +889,7 @@
           if (alive(to)) armsAid(n, to, shipment.amount, shipment.months);
         }
         if (step.id) announce({ type: "history", id: step.id, actor: n.id, text: step.text });
+        sayNews(step, n.id);
       }
     }
     function armsAid(from, to, amount, months) {
@@ -979,6 +988,7 @@
       if (who === game.player.id && !fs.current) startQueued();
       const f = fs.dailyTick(year, dateKey(clock.now()));
       if (f) { applyFocus(who, f, !!f.historical); if (who === game.player.id) startQueued(); } // a historical focus carries out history (wars on computer nations too)
+      if (f?.historical) sayNews(stepByFocus.get(nations[who].tag + ":" + f.id), who);
     }
     // ---- the player's focus queue: what to work on next, in order ----
     let focusQueue = [];
@@ -1177,6 +1187,7 @@
             refreshEffects(id);
           }
           announce({ type: "history", id: rule.id || key, actor: id, text: n.name + " signs an armistice" });
+          if (rule.news) announce({ type: "news", actor: id, text: rule.news.headline, detail: rule.news.text });
         },
       };
     }
