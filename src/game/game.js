@@ -1156,6 +1156,7 @@
       if (!rule) return frenchArmistice(id, lost);
       const key = "armistice:" + n.tag;
       if (!computer(id) || historyDone.has(key) || lost < rule.threshold) return null;
+      if (rule.from && dateKey(clock.now()) < rule.from) return null; // (not while the war still seems winnable)
       const inRegion = index => inOriginalRegion(id, index, rule.region);
       if (army.coreShareLost(id, inRegion) < rule.regionalLoss) return null;
       return {
