@@ -1157,11 +1157,17 @@
       const key = "armistice:" + n.tag;
       // (the loss is measured over the rule's homeland box when it has one: Italy's islands are not joined to Rome by land,
       // so the plain homeland left out Sicily - the very loss that made Italy sign)
-      if (rule.homeland && army) lost = army.coreShareLost(id, index => inOriginalRegion(id, index, rule.homeland));
-      if (!computer(id) || historyDone.has(key) || lost < rule.threshold) return null;
+      if (!computer(id) || historyDone.has(key)) return null;
       if (rule.from && dateKey(clock.now()) < rule.from) return null; // (not while the war still seems winnable)
-      const inRegion = index => inOriginalRegion(id, index, rule.region);
-      if (army.coreShareLost(id, inRegion) < rule.regionalLoss) return null;
+      // (its senior partner beaten: a minor ally of a fallen power gives up whatever it still holds - Romania after Germany)
+      const patron = rule.afterFall && tagged(rule.afterFall);
+      const patronFallen = !!patron && !wars.some(w => w.attackers.has(patron.id) || w.defenders.has(patron.id));
+      if (!patronFallen) {
+        if (rule.homeland && army) lost = army.coreShareLost(id, index => inOriginalRegion(id, index, rule.homeland));
+        if (lost < rule.threshold) return null;
+        const inRegion = index => inOriginalRegion(id, index, rule.region);
+        if (army.coreShareLost(id, inRegion) < rule.regionalLoss) return null;
+      }
       return {
         isMetropolitan: index => inOriginalRegion(id, index, rule.homeland),
         apply() {

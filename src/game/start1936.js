@@ -231,7 +231,7 @@
       FIN: { name: "Finland", surrender: 0.90 },
       // Romania changed sides (23 August 1944) once the Red Army broke into Moldavia west of the Prut, not when conquered
       ROM: { name: "Romania", surrender: 0.85,
-        armistice: { id: "romania_armistice", from: 19440701, threshold: 0.12, regionalLoss: 0.3, region: [25.5, 45.4, 28.25, 48.4], homeland: [20, 43.5, 30, 48.5], ideology: "nonaligned" } },
+        armistice: { id: "romania_armistice", from: 19440701, afterFall: "GER", threshold: 0.12, regionalLoss: 0.3, region: [25.5, 45.4, 28.25, 48.4], homeland: [20, 43.5, 30, 48.5], ideology: "nonaligned" } },
       // Preparations for an opposed crossing to the Italian homeland run on the coalition's war clock.
       ITA: { name: "Italy", surrender: 0.55, homeLandingPrep: 1030, popGrowth: 0.008, laws: { conscription: "limited", economy: "partial" },
         armistice: { id: "italy_armistice", threshold: 0.08, regionalLoss: 0.2, region: [8, 35, 19, 41.2], homeland: [6, 35, 19, 48], ideology: "nonaligned" },
