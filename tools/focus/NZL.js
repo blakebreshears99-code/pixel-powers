@@ -57,7 +57,7 @@ module.exports = {
       requires: ["nzl_civil_defence"],
       year: 1945,
       modifiers: {  },
-      reward: { spirit: 1, civ: 1 },
+      reward: { spirit: {"id": "nzl_postwar_plan_spirit", "name": "Reconstruction Blueprint", "modifiers": {"civOutput": 0.04, "stability": 0.03}, "text": "A rebuilding plan raises civic output and stability."}, civ: 1 },
       text: "The government drafts a blueprint for rebuilding homes, farms and industry after the war, keeping the home front hopeful."
     },
     {
@@ -168,7 +168,7 @@ module.exports = {
       requires: ["nzl_nzef_crete"],
       year: 1942,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "nzl_nzef_north_africa_spirit", "name": "North African Campaign", "modifiers": {"milOutput": 0.04, "trainingTime": -0.04}, "text": "Campaigning in North Africa toughens the NZEF."} },
       text: "The NZEF fights in North Africa, helping to hold the vital supply lines to the Middle East and the Mediterranean."
     },
     {
@@ -177,7 +177,7 @@ module.exports = {
       requires: ["nzl_nzef_north_africa"],
       year: 1943,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "nzl_nzef_italy_spirit", "name": "Italian Campaign", "modifiers": {"milOutput": 0.04, "manpowerRate": 0.03}, "text": "Fighting up the peninsula builds endurance and manpower."} },
       text: "In 1943 the NZEF lands in Italy and fights up the peninsula, taking the cost of the campaign but holding the line."
     },
     {
@@ -251,7 +251,7 @@ module.exports = {
       requires: ["nzl_air_defence"],
       year: 1943,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "nzl_pacific_theatre_spirit", "name": "Pacific Commitment", "modifiers": {"milOutput": 0.04, "trainingTime": -0.03}, "text": "Committed Pacific forces remain combat-ready."} },
       text: "New Zealand commits forces and aircraft to the Pacific war, helping to secure the sea lanes to Australia."
     },
     {
@@ -300,7 +300,7 @@ module.exports = {
       requires: ["nzl_escort_force"],
       year: 1945,
       modifiers: {  },
-      reward: { spirit: 1, mil: 1 },
+      reward: { spirit: {"id": "nzl_pacific_victory_spirit", "name": "Pacific Victory", "modifiers": {"stability": 0.04, "civOutput": 0.03}, "text": "Victory brings stability and civilian recovery."}, mil: 1 },
       text: "As the Pacific war turns, New Zealand's forces contribute to the final campaigns, and the islands look to the peace that follows."
     }
   ],

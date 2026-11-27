@@ -177,7 +177,7 @@ module.exports = {
       requires: ["man_rebuild"],
       year: 1945,
       modifiers: { stability: 0.03 },
-      reward: { spirit: 1, civ: 1 },
+      reward: { spirit: {"id": "man_postwar_order_spirit", "name": "New Order", "modifiers": {"stability": 0.04, "civOutput": 0.03}, "text": "A rebuilt order stabilizes society and civilian output."}, civ: 1 },
       text: "With the old regime gone, a new order takes shape in the region. What it will be is left to the coming decades to decide."
     }
   ],

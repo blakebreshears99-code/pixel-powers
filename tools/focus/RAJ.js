@@ -65,7 +65,7 @@ module.exports = {
       requires: ["raj_defence_council"],
       year: 1945,
       modifiers: {  },
-      reward: { spirit: 2, civ: 2 },
+      reward: { spirit: {"id": "raj_liberation_spirit", "name": "Self-Determination", "modifiers": {"stability": 0.03, "ppPerDay": 0.04}, "text": "Movement toward self-determination strengthens the state."}, civ: 2 },
       text: "The long struggle reaches its climax as India moves toward self-determination, reshaping the empire for good."
     },
     {
@@ -164,7 +164,7 @@ module.exports = {
       requires: ["raj_training_camps"],
       year: 1942,
       modifiers: {  },
-      reward: { mil: 2, spirit: 1 },
+      reward: { mil: 2, spirit: {"id": "raj_burma_1942_spirit", "name": "Burma Front", "modifiers": {"milOutput": 0.04, "manpowerRate": 0.03}, "text": "Divisions in Burma build hardened field strength."} },
       text: "Indian divisions advance into Burma, tying down the Japanese and supporting the British forces in the northeast."
     },
     {
@@ -173,7 +173,7 @@ module.exports = {
       requires: ["raj_burma_1942"],
       year: 1942,
       modifiers: {  },
-      reward: { mil: 2, spirit: 1 },
+      reward: { mil: 2, spirit: {"id": "raj_imphal_spirit", "name": "Stand at Imphal", "modifiers": {"milOutput": 0.05, "trainingTime": -0.04}, "text": "The Imphal stand hardens the fighting force."} },
       text: "The decisive stand at Imphal halts the Japanese advance into the Indian heartland and saves the supply lines."
     },
     {
@@ -182,7 +182,7 @@ module.exports = {
       requires: ["raj_imphal"],
       year: 1942,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "raj_kohima_spirit", "name": "Kohima Hold", "modifiers": {"milOutput": 0.04, "stability": 0.02}, "text": "Holding Kohima keeps the line and resolve."} },
       text: "The fierce fighting at Kohima holds the road to Imphal open, in one of the bloodiest battles of the war."
     },
     {
@@ -200,7 +200,7 @@ module.exports = {
       requires: ["raj_burma_counter"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "raj_final_burma_spirit", "name": "Burma Liberated", "modifiers": {"milOutput": 0.04, "civOutput": 0.02}, "text": "Driving Japan from Burma frees output and resolve."} },
       text: "The last campaigns push the Japanese out of Burma, securing the northern frontier for the peace."
     },
     {
@@ -322,7 +322,7 @@ module.exports = {
       requires: ["raj_amphibious"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "raj_navy_victory_spirit", "name": "Bay of Bengal Secured", "modifiers": {"stability": 0.03, "ppPerDay": 0.03}, "text": "Secured Indian Ocean routes ease recovery and influence."} },
       text: "The decisive naval action of the war, the Battle of the Bay of Bengal, repels the Japanese advance and secures the sea routes for the peace."
     },
 

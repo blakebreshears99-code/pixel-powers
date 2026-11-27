@@ -63,7 +63,7 @@ module.exports = {
       requires: ["bel_army_mobilization"],
       year: 1939,
       modifiers: { stability: -0.01 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_leopold_vs_gov_spirit", "name": "Strained Unity", "modifiers": {"stability": 0.02}, "text": "A fractured path to war leaves a difficult political legacy."} },
       text: "Leopold III and the government pull in opposite directions over the road to war. The kingdom must choose whose cause it will fight for."
     },
     {
@@ -73,7 +73,7 @@ module.exports = {
       excludes: ["bel_govt_control"],
       year: 1939,
       modifiers: { stability: -0.01 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_king_alone_spirit", "name": "King's Authority", "modifiers": {"stability": 0.03}, "text": "Personal rule concentrates authority but strains institutions."} },
       text: "Leopold III dissolves the parliament and takes personal control of the state. The crown commands the army, and the old monarchy endures."
     },
     {
@@ -83,7 +83,7 @@ module.exports = {
       excludes: ["bel_king_alone"],
       year: 1939,
       modifiers: { stability: 0.01 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_govt_control_spirit", "name": "Government Command", "modifiers": {"stability": 0.04, "civOutput": 0.02}, "text": "An elected government in command restores order and civic output."} },
       text: "The cabinet prevails. Leopold III is set aside, and the elected government assumes full authority to lead Belgium through the coming storm."
     },
     {
@@ -93,7 +93,7 @@ module.exports = {
       excludes: ["bel_king_alone", "bel_govt_control"],
       year: 1940,
       modifiers: { stability: -0.01 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_exile_outlook_spirit", "name": "Road to Exile", "modifiers": {"stability": 0.02, "ppPerDay": 0.03}, "text": "Bracing for occupation keeps resolve high for the exile government."} },
       text: "With Brussels in the path of the inevitable, the kingdom prepares for the worst. The crown and the cabinet brace themselves for a government in exile."
     },
     {
@@ -174,7 +174,7 @@ module.exports = {
       requires: ["bel_coastal_defence"],
       year: 1940,
       modifiers: { manpowerRate: 0.001 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_exile_navy_spirit", "name": "Fleet Awaits", "modifiers": {"milOutput": 0.04}, "text": "A prepared fleet under foreign colors projects strength abroad."} },
       text: "The surviving fleet prepares to sail under a foreign flag, its crews trained for a war that may be fought on the other side of the sea."
     },
     {
@@ -201,7 +201,7 @@ module.exports = {
       requires: ["bel_mechanised_divisions"],
       year: 1940,
       modifiers: { manpowerRate: 0.002 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_exile_army_spirit", "name": "Soldiers Abroad", "modifiers": {"manpowerRate": 0.04, "trainingTime": -0.03}, "text": "Regiments training abroad maintain combat readiness."} },
       text: "Belgian regiments prepare to fight on foreign soil, training with the forces that will one day carry them home to a free Belgium."
     },
     {

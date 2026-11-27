@@ -65,7 +65,7 @@ module.exports = {
       requires: ["ast_allied_command"],
       year: 1945,
       modifiers: {  },
-      reward: { spirit: 2, civ: 2 },
+      reward: { spirit: {"id": "ast_victory_alliance_spirit", "name": "Pacific Ally", "modifiers": {"stability": 0.04, "civOutput": 0.03}, "text": "A post-war place in the Pacific strengthens stability and civilian output."}, civ: 2 },
       text: "The final campaigns conclude with Japanese surrender, and Australia secures its place in the post-war Pacific order."
     },
     {
@@ -156,7 +156,7 @@ module.exports = {
       requires: ["ast_2nd_aif_training"],
       year: 1941,
       modifiers: {  },
-      reward: { mil: 2, spirit: 1 },
+      reward: { mil: 2, spirit: {"id": "ast_tobruk_spirit", "name": "The Rats of Tobruk", "modifiers": {"milOutput": 0.04, "trainingTime": -0.05}, "text": "Hard-won defensive resolve steadies training and military output."} },
       text: "The 2nd AIF joins the stand at Tobruk, and Australian infantry hold the line against a numerically superior enemy."
     },
     {
@@ -165,7 +165,7 @@ module.exports = {
       requires: ["ast_tobruk"],
       year: 1942,
       modifiers: {  },
-      reward: { mil: 2, spirit: 1 },
+      reward: { mil: 2, spirit: {"id": "ast_kokoda_spirit", "name": "Kokoda Resolve", "modifiers": {"milOutput": 0.04, "manpowerRate": 0.03}, "text": "Holding the track builds endurance and manpower reserves."} },
       text: "Australian forces hold the Kokoda Track against the Japanese attempt to reach Port Moresby, in one of the fiercest campaigns of the war."
     },
     {
@@ -200,7 +200,7 @@ module.exports = {
       requires: ["ast_brisbane_command"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "ast_final_offensive_spirit", "name": "Drive to Victory", "modifiers": {"milOutput": 0.05, "trainingTime": -0.04}, "text": "The closing campaigns sharpen the edge of the fighting force."} },
       text: "The last major campaigns drive Japanese forces from the islands, securing the coast and the sea routes."
     },
     {
@@ -322,7 +322,7 @@ module.exports = {
       requires: ["ast_amphibious"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "ast_navy_victory_spirit", "name": "Secured Seas", "modifiers": {"stability": 0.03, "ppPerDay": 0.03}, "text": "Secured sea routes ease recovery and daily influence gains."} },
       text: "The final naval engagements sink the last of the Japanese battle fleet and secure the sea routes for the peace."
     },
 

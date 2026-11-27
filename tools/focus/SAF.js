@@ -66,7 +66,7 @@ module.exports = {
       requires: ["saf_neutral_defence"],
       year: 1945,
       modifiers: {  },
-      reward: { spirit: 2, civ: 2 },
+      reward: { spirit: {"id": "saf_neutral_ending_spirit", "name": "Isolation Preserved", "modifiers": {"stability": 0.04, "civOutput": 0.03}, "text": "Staying neutral preserves economy and stability."}, civ: 2 },
       text: "The war ends with South Africa untouched, its neutrality preserved and its economy undisturbed."
     },
     {
@@ -162,7 +162,7 @@ module.exports = {
       requires: ["saf_mechanised"],
       year: 1940,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "saf_east_africa_spirit", "name": "East African Campaign", "modifiers": {"milOutput": 0.04, "trainingTime": -0.03}, "text": "East African campaigning hardens South African divisions."} },
       text: "South African divisions march into Kenya and East Africa, securing the colonies and the coasts."
     },
     {
@@ -171,7 +171,7 @@ module.exports = {
       requires: ["saf_east_africa"],
       year: 1941,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "saf_north_africa_spirit", "name": "Suez Defense", "modifiers": {"milOutput": 0.04, "manpowerRate": 0.03}, "text": "Defending Egypt and the Suez approaches strengthens the force."} },
       text: "South African divisions enter the North African campaign, defending Egypt and the approaches to the Suez Canal against the advance from the east."
     },
     {
@@ -180,7 +180,7 @@ module.exports = {
       requires: ["saf_north_africa"],
       year: 1942,
       modifiers: {  },
-      reward: { mil: 2, spirit: 1 },
+      reward: { mil: 2, spirit: {"id": "saf_tobruk_spirit", "name": "Tobruk 1942", "modifiers": {"milOutput": 0.05, "trainingTime": -0.04}, "text": "The Tobruk stand builds battle-hardened resolve."} },
       text: "The South African forces help hold Tobruk and push the enemy back across the desert, in one of the war's great stands."
     },
     {
@@ -198,7 +198,7 @@ module.exports = {
       requires: ["saf_counter_offensive"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "saf_final_campaign_spirit", "name": "Africa Cleared", "modifiers": {"milOutput": 0.04, "civOutput": 0.02}, "text": "The last campaigns clear Africa and lift output."} },
       text: "The last campaigns push the enemy out of Africa, and South African troops stand among the victors."
     },
     {
@@ -311,7 +311,7 @@ module.exports = {
       requires: ["saf_amphibious"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "saf_navy_victory_spirit", "name": "Cape Secured", "modifiers": {"stability": 0.03, "ppPerDay": 0.03}, "text": "Secured routes around the Cape ease recovery."} },
       text: "The final naval engagements secure the sea routes around the Cape and the Indian Ocean, and the South African fleet stands among the victors."
     }
   ],

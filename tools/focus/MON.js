@@ -49,7 +49,7 @@ module.exports = {
       requires: ["mon_home_front"],
       year: 1945,
       modifiers: {  },
-      reward: { spirit: 1, civ: 1 },
+      reward: { spirit: {"id": "mon_reconstruction_spirit", "name": "Herds and Workshops Rebuilt", "modifiers": {"civOutput": 0.03, "stability": 0.02}, "text": "Peace lets Mongolia turn its war effort back to its herds, roads and first factories."}, civ: 1 },
       text: "With the war won, Mongolia looks to rebuild the country and secure a place among the post-war order."
     },
     {
@@ -144,7 +144,7 @@ module.exports = {
       requires: ["mon_tank_column"],
       year: 1943,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "mon_volunteer_spirit", "name": "Red Army Support", "modifiers": {"milOutput": 0.03, "manpowerRate": 0.04}, "text": "Units and supplies sent to the Red Army raise war output."} },
       text: "Mongolian units and supplies are committed in support of the Red Army on the Eastern Front."
     },
     {
@@ -153,7 +153,7 @@ module.exports = {
       requires: ["mon_volunteer"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "mon_japanese_war_spirit", "name": "Manchuria Liberated", "modifiers": {"milOutput": 0.05, "trainingTime": -0.04}, "text": "War against Japan hardens the fighting force."} },
       text: "In August 1945 Mongolia declares war on Japan and its troops invade Manchuria from the west."
     },
     {
@@ -194,7 +194,7 @@ module.exports = {
       requires: ["mon_air_defence"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "mon_patriotic_war_spirit", "name": "Pacific Air Campaign", "modifiers": {"milOutput": 0.04, "researchSpeed": 0.03}, "text": "Air participation in the final war sharpens capabilities."} },
       text: "Mongolian aircraft join the allied air campaigns over Manchuria in the final war against Japan."
     },
     {
@@ -235,7 +235,7 @@ module.exports = {
       requires: ["mon_soviet_alliance"],
       year: 1945,
       modifiers: {  },
-      reward: { spirit: 1, civ: 1 },
+      reward: { spirit: {"id": "mon_postwar_order_spirit", "name": "Post-War Settlement", "modifiers": {"stability": 0.04, "ppPerDay": 0.03}, "text": "A settled post-war place steadies the state and diplomacy."}, civ: 1 },
       text: "With Japan defeated, Mongolia signs the post-war settlement and secures its place in the new order."
     }
   ],
