@@ -7,7 +7,7 @@ globalThis.window = globalThis;
 const T = require("../src/game/focusData.js");
 const trees = T.trees || T;
 const ALL = ["fascist", "democratic", "communist", "nonaligned"];
-const PENDING = new Set(["AUS"]);
+const PENDING = new Set([]);
 
 const reach = t => {
   const got = new Set();
