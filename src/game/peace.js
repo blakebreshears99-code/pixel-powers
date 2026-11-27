@@ -83,13 +83,15 @@
       for (const i of open) {
         const h = holders.get(i); if (h && h.victor === victor) continue;
         const w = want(victor, i); if (!(w > 0)) continue;
-        if (h && w < 3) continue;                 // another's standing demand: only for its own core
+        if (h && w < 2) continue;                 // another's standing demand: only for land it holds or has a right to
         let best = null;
         const pref = prefer && prefer(victor, i);
         for (const type of pref && priceFor(victor, i, pref) !== null ? [pref] : ["take"]) { const p = priceFor(victor, i, type); if (p !== null && (!best || p < best.price || (p === best.price && type === "take"))) best = { type, price: p }; }
         if (!best) continue;
         if ((contests.get(i) || 0) > 0 && w < 2) continue; // a contest only for land it really wants
-        cands.push({ state: i, type: best.type, price: best.price, score: w * value(i) / best.price });
+        // (the price is the value times the asker's modifiers, so value / price alone would rank an industrial heartland
+        // with an empty desert: the square root keeps the rich state first while a cheap one still counts)
+        cands.push({ state: i, type: best.type, price: best.price, score: w * value(i) ** 1.5 / best.price });
       }
       cands.sort((a, b) => b.score - a.score);
       for (const c of cands) if (c.price <= left) { out.push({ state: c.state, type: c.type }); left -= c.price; }

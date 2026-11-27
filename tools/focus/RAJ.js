@@ -65,7 +65,7 @@ module.exports = {
       requires: ["raj_defence_council"],
       year: 1945,
       modifiers: {  },
-      reward: { spirit: 2, civ: 2 },
+      reward: { spirit: {"id": "raj_liberation_spirit", "name": "Self-Determination", "modifiers": {"stability": 0.03, "ppPerDay": 0.04}, "text": "Movement toward self-determination strengthens the state."}, civ: 2 },
       text: "The long struggle reaches its climax as India moves toward self-determination, reshaping the empire for good."
     },
     {
@@ -164,7 +164,7 @@ module.exports = {
       requires: ["raj_training_camps"],
       year: 1942,
       modifiers: {  },
-      reward: { mil: 2, spirit: 1 },
+      reward: { mil: 2, spirit: {"id": "raj_burma_1942_spirit", "name": "Burma Front", "modifiers": {"milOutput": 0.04, "manpowerRate": 0.03}, "text": "Divisions in Burma build hardened field strength."} },
       text: "Indian divisions advance into Burma, tying down the Japanese and supporting the British forces in the northeast."
     },
     {
@@ -173,7 +173,7 @@ module.exports = {
       requires: ["raj_burma_1942"],
       year: 1942,
       modifiers: {  },
-      reward: { mil: 2, spirit: 1 },
+      reward: { mil: 2, spirit: {"id": "raj_imphal_spirit", "name": "Stand at Imphal", "modifiers": {"milOutput": 0.05, "trainingTime": -0.04}, "text": "The Imphal stand hardens the fighting force."} },
       text: "The decisive stand at Imphal halts the Japanese advance into the Indian heartland and saves the supply lines."
     },
     {
@@ -182,7 +182,7 @@ module.exports = {
       requires: ["raj_imphal"],
       year: 1942,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "raj_kohima_spirit", "name": "Kohima Hold", "modifiers": {"milOutput": 0.04, "stability": 0.02}, "text": "Holding Kohima keeps the line and resolve."} },
       text: "The fierce fighting at Kohima holds the road to Imphal open, in one of the bloodiest battles of the war."
     },
     {
@@ -200,7 +200,7 @@ module.exports = {
       requires: ["raj_burma_counter"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "raj_final_burma_spirit", "name": "Burma Liberated", "modifiers": {"milOutput": 0.04, "civOutput": 0.02}, "text": "Driving Japan from Burma frees output and resolve."} },
       text: "The last campaigns push the Japanese out of Burma, securing the northern frontier for the peace."
     },
     {
@@ -322,7 +322,7 @@ module.exports = {
       requires: ["raj_amphibious"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "raj_navy_victory_spirit", "name": "Bay of Bengal Secured", "modifiers": {"stability": 0.03, "ppPerDay": 0.03}, "text": "Secured Indian Ocean routes ease recovery and influence."} },
       text: "The decisive naval action of the war, the Battle of the Bay of Bengal, repels the Japanese advance and secures the sea routes for the peace."
     },
 
@@ -483,5 +483,30 @@ module.exports = {
       modifiers: {"milBuild":0.01,"milBuild":0.01},
       text: "Graving docks and engineering workshops at Bombay are enlarged to refit cruisers and modern fleet destroyers locally.",
     },
+    {"id": "raj_political_crossroads", "name": "Linlithgow's Viceroyalty", "days": 35, "x": 22, "y": 1, "branch": "political", "requires": ["raj_act_1935"], "year": 1936, "modifiers": {"stability": 0.02}, "reward": {"civ": 1}, "text": "Lord Linlithgow arrives as Viceroy in April 1936 to bring in the 1935 Act, as Congress, the Muslim League and the left prepare for the 1937 elections.", "icon": "f-crown"},
+    {"id": "raj_viceroy_first", "name": "Elections in the Provinces", "days": 35, "x": 18, "y": 2, "branch": "political", "path": "nonaligned", "requires": ["raj_political_crossroads"], "excludes": ["raj_dem_first", "raj_fasc_first", "raj_comm_first"], "year": 1937, "modifiers": {"ppPerDay": 0.03}, "reward": {"civ": 1}, "text": "Linlithgow's government runs the 1937 provincial elections, with Congress winning several provinces.", "icon": "f-crown", "actions": [{"type": "event", "target": "self", "event": "raj_ev_ministries"}]},
+    {"id": "raj_viceroy_second", "name": "The Viceroy's Rule", "days": 35, "x": 19, "y": 3, "branch": "political", "path": "nonaligned", "requires": ["raj_viceroy_first"], "year": 1938, "modifiers": {"stability": 0.03}, "reward": {"civ": 1}, "text": "Linlithgow's government consolidates authority while Congress ministries govern provincial governments.", "icon": "f-crown"},
+    {"id": "raj_viceroy_third", "name": "India at War", "days": 35, "x": 19, "y": 4, "branch": "political", "path": "nonaligned", "requires": ["raj_viceroy_second"], "year": 1939, "modifiers": {"milOutput": 0.03}, "reward": {"mil": 1}, "text": "In September 1939 Linlithgow declares war for India without consulting Indian leaders.", "icon": "f-crown", "actions": [{"type": "event", "target": "self", "event": "raj_ev_war_declaration"}]},
+    {"id": "raj_viceroy_final", "name": "The August Offer", "days": 70, "x": 18, "y": 5, "branch": "political", "path": "nonaligned", "requires": ["raj_viceroy_third"], "year": 1940, "modifiers": {"stability": 0.02}, "reward": {"ideology": "nonaligned", "spirit": {"id": "raj_spirit_viceroy", "name": "Viceroy's Mandate", "modifiers": {"stability": 0.03, "ppPerDay": 0.02}}}, "text": "After the Congress ministries resign in protest, Linlithgow's August Offer of 1940 promises dominion status after the war while the Viceroy keeps control.", "icon": "f-crown"},
+    {"id": "raj_dem_first", "name": "Congress in Power", "days": 35, "x": 20, "y": 2, "branch": "political", "path": "democratic", "requires": ["raj_political_crossroads"], "excludes": ["raj_viceroy_first", "raj_fasc_first", "raj_comm_first"], "year": 1937, "modifiers": {"ppPerDay": 0.03}, "reward": {"civ": 1}, "text": "The Indian National Congress takes office in the provinces in 1937.", "icon": "f-ballot"},
+    {"id": "raj_dem_second", "name": "Constituent Assembly", "days": 35, "x": 21, "y": 3, "branch": "political", "path": "democratic", "requires": ["raj_dem_first"], "year": 1938, "modifiers": {"ppPerDay": 0.02}, "reward": {"civ": 1}, "text": "Congress presses for a constituent assembly to draw a new Indian constitution.", "icon": "f-ballot", "actions": [{"type": "event", "target": "self", "event": "raj_ev_constituent_assembly"}]},
+    {"id": "raj_dem_third", "name": "Dominion Demand", "days": 35, "x": 21, "y": 4, "branch": "political", "path": "democratic", "requires": ["raj_dem_second"], "year": 1939, "modifiers": {"stability": 0.02}, "reward": {"civ": 1}, "text": "Congress intensifies its demand for dominion self-government and a free India.", "icon": "f-ballot"},
+    {"id": "raj_dem_final", "name": "The Dominion Path", "days": 70, "x": 20, "y": 5, "branch": "political", "path": "democratic", "requires": ["raj_dem_third"], "year": 1940, "modifiers": {"stability": 0.02}, "reward": {"ideology": "democratic", "spirit": {"id": "raj_spirit_congress", "name": "Congress Resolve", "modifiers": {"stability": 0.03, "civOutput": 0.02}}}, "text": "An elected Congress government takes power at the centre and India becomes a self-governing dominion, choosing its own course in the war.", "icon": "f-ballot"},
+    {"id": "raj_fasc_first", "name": "Bose Steps Forward", "days": 35, "x": 23, "y": 2, "branch": "political", "path": "fascist", "requires": ["raj_political_crossroads"], "excludes": ["raj_viceroy_first", "raj_dem_first", "raj_comm_first"], "year": 1937, "modifiers": {"milOutput": 0.02}, "reward": {"civ": 1}, "text": "Subhas Chandra Bose's growing influence in Congress sets the stage for a break.", "icon": "f-fist"},
+    {"id": "raj_fasc_second", "name": "Congress President", "days": 35, "x": 24, "y": 3, "branch": "political", "path": "fascist", "requires": ["raj_fasc_first"], "year": 1938, "modifiers": {"milOutput": 0.03}, "reward": {"mil": 1}, "text": "Bose is elected Congress president in 1938 and pushes an assertive line.", "icon": "f-fist", "actions": [{"type": "event", "target": "self", "event": "raj_ev_tripuri"}]},
+    {"id": "raj_fasc_third", "name": "Forward Bloc", "days": 35, "x": 23, "y": 4, "branch": "political", "path": "fascist", "requires": ["raj_fasc_second"], "year": 1939, "modifiers": {"milOutput": 0.03}, "reward": {"mil": 1}, "text": "Bose founds the Forward Bloc in 1939, breaking with Gandhi and the Congress leadership.", "icon": "f-fist"},
+    {"id": "raj_fasc_final", "name": "Axis Gamble", "days": 70, "x": 24, "y": 5, "branch": "political", "path": "fascist", "requires": ["raj_fasc_third"], "year": 1940, "modifiers": {"milOutput": 0.03}, "reward": {"ideology": "fascist", "spirit": {"id": "raj_spirit_bose", "name": "Bose's Resolve", "modifiers": {"stability": 0.02, "milOutput": 0.03}}}, "text": "Bose's Forward Bloc, with Axis backing, takes power by force, ends British rule and governs by decree as a one-party state.", "icon": "f-fist"},
+    {"id": "raj_comm_first", "name": "Peasant Sabha", "days": 35, "x": 25, "y": 2, "branch": "political", "path": "communist", "requires": ["raj_political_crossroads"], "excludes": ["raj_viceroy_first", "raj_dem_first", "raj_fasc_first"], "year": 1937, "modifiers": {"ppPerDay": 0.03}, "reward": {"civ": 1}, "text": "The All India Kisan Sabha spreads in the countryside while the Communist Party grows under P. C. Joshi.", "icon": "f-star"},
+    {"id": "raj_comm_second", "name": "Left Wing Gathers", "days": 35, "x": 26, "y": 3, "branch": "political", "path": "communist", "requires": ["raj_comm_first"], "year": 1938, "modifiers": {"ppPerDay": 0.02}, "reward": {"civ": 1}, "text": "The Congress Socialist Party's left wing and trade-union organizing deepen in 1938.", "icon": "f-star", "actions": [{"type": "event", "target": "self", "event": "raj_ev_kisan_march"}]},
+    {"id": "raj_comm_third", "name": "Mass Mobilization", "days": 35, "x": 26, "y": 4, "branch": "political", "path": "communist", "requires": ["raj_comm_second"], "year": 1939, "modifiers": {"ppPerDay": 0.03}, "reward": {"civ": 1}, "text": "Peasant and worker mobilization intensifies across the provinces in 1939.", "icon": "f-star"},
+    {"id": "raj_comm_final", "name": "The Left Ascendant", "days": 70, "x": 25, "y": 5, "branch": "political", "path": "communist", "requires": ["raj_comm_third"], "year": 1940, "modifiers": {"ppPerDay": 0.03}, "reward": {"ideology": "communist", "spirit": {"id": "raj_spirit_left", "name": "Masses Resolve", "modifiers": {"stability": 0.02, "ppPerDay": 0.03}}}, "text": "A communist-led rising of peasants and workers ends British rule and sets up a people's government under the Communist Party.", "icon": "f-star"},
+    {"id": "raj_ind_steel", "name": "Tata Steel Expands", "days": 35, "x": 28, "y": 1, "branch": "industry", "requires": ["raj_act_1935"], "year": 1936, "modifiers": {"civOutput": 0.03}, "reward": {"civ": 2}, "text": "Tata Steel at Jamshedpur expands output for war and civilian use.", "icon": "f-factory"},
+    {"id": "raj_ind_cotton", "name": "Cotton Mills Grow", "days": 35, "x": 29, "y": 2, "branch": "industry", "requires": ["raj_ind_steel"], "year": 1937, "modifiers": {"civOutput": 0.03}, "reward": {"civ": 2}, "text": "Bombay and Ahmedabad cotton mills expand textile output.", "icon": "f-factory"},
+    {"id": "raj_ind_jute", "name": "Jute Mills Expand", "days": 35, "x": 28, "y": 3, "branch": "industry", "requires": ["raj_ind_cotton"], "year": 1938, "modifiers": {"civOutput": 0.03}, "reward": {"civ": 2}, "text": "Bengal jute mills expand output.", "icon": "f-factory"},
+    {"id": "raj_ind_rifle", "name": "Ishapore Rifles", "days": 35, "x": 29, "y": 4, "branch": "industry", "requires": ["raj_ind_jute"], "year": 1939, "modifiers": {"milOutput": 0.03}, "reward": {"mil": 2}, "text": "The Ishapore rifle factory expands military production.", "icon": "f-gears"},
+    {"id": "raj_ind_gun", "name": "Cossipore Guns", "days": 35, "x": 28, "y": 5, "branch": "industry", "requires": ["raj_ind_rifle"], "year": 1940, "modifiers": {"milOutput": 0.03}, "reward": {"mil": 3}, "text": "The Cossipore gun and shell works expand armament production.", "icon": "f-gears"},
+    {"id": "raj_ind_rail", "name": "Jamalpur Workshops", "days": 35, "x": 29, "y": 6, "branch": "industry", "requires": ["raj_ind_gun"], "year": 1940, "modifiers": {"civOutput": 0.02}, "reward": {"infra": 2}, "text": "Railway workshops at Jamalpur expand rolling stock and repair capacity.", "icon": "f-rail"},
+    {"id": "raj_ind_air", "name": "Hindustan Aircraft", "days": 35, "x": 28, "y": 7, "branch": "industry", "requires": ["raj_ind_rail"], "year": 1940, "modifiers": {"researchSpeed": 0.03}, "reward": {"mil": 1, "tech": ["art_1"]}, "text": "Hindustan Aircraft is founded at Bangalore in December 1940.", "icon": "f-star", "actions": [{"type": "event", "target": "self", "event": "raj_ev_hindustan_aircraft"}]},
+    {"id": "raj_ind_ship", "name": "Scindia Shipyard", "days": 35, "x": 29, "y": 8, "branch": "industry", "requires": ["raj_ind_air"], "year": 1941, "modifiers": {"milOutput": 0.02}, "reward": {"mil": 2}, "text": "The Scindia Steam Navigation Company begins its shipyard at Vizagapatam in 1941, India's first for large ocean-going ships.", "icon": "f-ship"}
   ],
 };

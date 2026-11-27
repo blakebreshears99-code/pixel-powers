@@ -166,6 +166,8 @@ def main(hoi4):
             "mil": num(b, "arms_factory", int, 0), "dock": num(b, "dockyard", int, 0),
             "infra": num(b, "infrastructure", int, 0), "provinces": len(plist), "vp": vps,
         }
+        if re.search(r"\bimpassable\s*=\s*yes", t):  # HOI4's wastes (deep Sahara, Amazonas, Sinkiang): no army crosses them
+            state_info[sid]["impassable"] = True
 
     # ---- countries: names and map colours ----
     files = {}
@@ -355,7 +357,10 @@ def provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D
             straits += [a, b]
         elif q[2] == "impassable":
             blocked.add(a * 65536 + b)
-    keys = np.array([k for k in keys.tolist() if k not in blocked], np.int64)
+    # (no border into an impassable state: its provinces stay on the map, owned, but nothing marches in or out)
+    shut = {i + 1 for i, pid in enumerate(land_ids) if state_info.get(int(prov_state[pid]), {}).get("impassable")}
+    print("impassable:", sum(1 for x in state_info.values() if x.get("impassable")), "states,", len(shut), "provinces closed")
+    keys = np.array([k for k in keys.tolist() if k not in blocked and k // 65536 not in shut and k % 65536 not in shut], np.int64)
     pairs = np.empty(keys.size * 2, np.int64)
     pairs[0::2], pairs[1::2] = keys // 65536, keys % 65536
     state = [sidx[int(prov_state[pid])] for pid in land_ids]

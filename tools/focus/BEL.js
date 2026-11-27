@@ -1,6 +1,6 @@
 'use strict';
 
-// BEL focus tree (generated from tree-BEL.fixed2.json).
+// BEL focus tree (generated from tree-BEL.fixed2.json; political paths and industry branch drafted by Inkling, batch 59).
 module.exports = {
   tag: "BEL",
   focuses: [
@@ -63,7 +63,7 @@ module.exports = {
       requires: ["bel_army_mobilization"],
       year: 1939,
       modifiers: { stability: -0.01 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_leopold_vs_gov_spirit", "name": "Strained Unity", "modifiers": {"stability": 0.02}, "text": "A fractured path to war leaves a difficult political legacy."} },
       text: "Leopold III and the government pull in opposite directions over the road to war. The kingdom must choose whose cause it will fight for."
     },
     {
@@ -73,7 +73,7 @@ module.exports = {
       excludes: ["bel_govt_control"],
       year: 1939,
       modifiers: { stability: -0.01 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_king_alone_spirit", "name": "King's Authority", "modifiers": {"stability": 0.03}, "text": "Personal rule concentrates authority but strains institutions."} },
       text: "Leopold III dissolves the parliament and takes personal control of the state. The crown commands the army, and the old monarchy endures."
     },
     {
@@ -83,7 +83,7 @@ module.exports = {
       excludes: ["bel_king_alone"],
       year: 1939,
       modifiers: { stability: 0.01 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_govt_control_spirit", "name": "Government Command", "modifiers": {"stability": 0.04, "civOutput": 0.02}, "text": "An elected government in command restores order and civic output."} },
       text: "The cabinet prevails. Leopold III is set aside, and the elected government assumes full authority to lead Belgium through the coming storm."
     },
     {
@@ -93,7 +93,7 @@ module.exports = {
       excludes: ["bel_king_alone", "bel_govt_control"],
       year: 1940,
       modifiers: { stability: -0.01 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_exile_outlook_spirit", "name": "Road to Exile", "modifiers": {"stability": 0.02, "ppPerDay": 0.03}, "text": "Bracing for occupation keeps resolve high for the exile government."} },
       text: "With Brussels in the path of the inevitable, the kingdom prepares for the worst. The crown and the cabinet brace themselves for a government in exile."
     },
     {
@@ -174,7 +174,7 @@ module.exports = {
       requires: ["bel_coastal_defence"],
       year: 1940,
       modifiers: { manpowerRate: 0.001 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_exile_navy_spirit", "name": "Fleet Awaits", "modifiers": {"milOutput": 0.04}, "text": "A prepared fleet under foreign colors projects strength abroad."} },
       text: "The surviving fleet prepares to sail under a foreign flag, its crews trained for a war that may be fought on the other side of the sea."
     },
     {
@@ -201,7 +201,7 @@ module.exports = {
       requires: ["bel_mechanised_divisions"],
       year: 1940,
       modifiers: { manpowerRate: 0.002 },
-      reward: { spirit: 2 },
+      reward: { spirit: {"id": "bel_exile_army_spirit", "name": "Soldiers Abroad", "modifiers": {"manpowerRate": 0.04, "trainingTime": -0.03}, "text": "Regiments training abroad maintain combat readiness."} },
       text: "Belgian regiments prepare to fight on foreign soil, training with the forces that will one day carry them home to a free Belgium."
     },
     {
@@ -221,6 +221,46 @@ module.exports = {
       modifiers: { stability: 0.02 },
       reward: { civ: 1 },
       text: "Belgium's neutrality is recognised by the great powers, though the isolation does little to prevent the coming storm."
-    }
+    },
+    {"id": "bel_political_crossroads", "name": "The Political Crossroads", "days": 70, "x": 12, "y": 1, "branch": "political", "requires": ["bel_return_to_neutrality"], "year": 1937, "modifiers": {"stability": 0.02}, "reward": {"civ": 1}, "text": "Belgium's political forces compete for control as neutrality is reaffirmed and the 1936 elections approach.", "icon": "f-star"},
+    {"id": "bel_dem_first", "name": "National Unity Government", "days": 35, "x": 9, "y": 2, "branch": "political", "path": "democratic", "requires": ["bel_political_crossroads"], "excludes": ["bel_fasc_first", "bel_comm_first", "bel_king_first"], "year": 1937, "modifiers": {"ppPerDay": 0.03}, "reward": {"civ": 1}, "text": "Paul-Henri Spaak forms a national-unity government to defend parliamentary democracy.", "icon": "f-ballot"},
+    {"id": "bel_dem_second", "name": "Defence of Parliament", "days": 35, "x": 10, "y": 3, "branch": "political", "path": "democratic", "requires": ["bel_dem_first"], "year": 1938, "modifiers": {"stability": 0.02}, "reward": {"civ": 1}, "text": "Democratic parties shore up parliamentary institutions against extremist pressure.", "icon": "f-ballot", "actions": [{"type": "event", "target": "self", "event": "bel_ev_army_language"}]},
+    {"id": "bel_dem_third", "name": "The Reform Program", "days": 35, "x": 9, "y": 4, "branch": "political", "path": "democratic", "requires": ["bel_dem_second"], "year": 1938, "modifiers": {"civOutput": 0.03}, "reward": {"civ": 1, "infra": 1}, "text": "A reform program modernizes the civil service and public administration.", "icon": "f-ballot"},
+    {"id": "bel_dem_final", "name": "The Democratic Settlement", "days": 70, "x": 10, "y": 5, "branch": "political", "path": "democratic", "requires": ["bel_dem_third"], "year": 1939, "modifiers": {"stability": 0.03}, "reward": {"ideology": "democratic", "spirit": {"id": "bel_sp_democratic", "name": "Democratic Spirit", "modifiers": {"civOutput": 0.04, "stability": 0.02}}, "civ": 1}, "text": "Belgium consolidates a parliamentary democracy that endures into the war years.", "icon": "f-ballot"},
+    {"id": "bel_fasc_first", "name": "The Rexist Rally", "days": 35, "x": 11, "y": 2, "branch": "political", "path": "fascist", "requires": ["bel_political_crossroads"], "excludes": ["bel_dem_first", "bel_comm_first", "bel_king_first"], "year": 1937, "modifiers": {"ppPerDay": 0.03}, "reward": {"mil": 1}, "text": "Leon Degrelle's Rexist movement fills halls in Brussels and Wallonia with its campaign against the old parties.", "icon": "f-fist", "actions": [{"type": "event", "target": "self", "event": "bel_ev_brussels_byelection"}]},
+    {"id": "bel_fasc_second", "name": "VNV Ascendancy", "days": 35, "x": 12, "y": 3, "branch": "political", "path": "fascist", "requires": ["bel_fasc_first"], "year": 1938, "modifiers": {"ppPerDay": 0.02}, "reward": {"mil": 1}, "text": "The Flemish VNV gains seats and influence over the state apparatus.", "icon": "f-fist"},
+    {"id": "bel_fasc_third", "name": "Rex's Cult of the Leader", "days": 35, "x": 11, "y": 4, "branch": "political", "path": "fascist", "requires": ["bel_fasc_second"], "year": 1938, "modifiers": {"milOutput": 0.03}, "reward": {"mil": 1}, "text": "The Rexist movement builds a cult of leadership around its charismatic figure.", "icon": "f-fist"},
+    {"id": "bel_fasc_final", "name": "The Rexist Order", "days": 70, "x": 12, "y": 5, "branch": "political", "path": "fascist", "requires": ["bel_fasc_third"], "year": 1939, "modifiers": {"milOutput": 0.03}, "reward": {"ideology": "fascist", "spirit": {"id": "bel_sp_fascist", "name": "Rexist Spirit", "modifiers": {"milOutput": 0.04, "stability": 0.02}}, "mil": 1}, "text": "Belgium shifts toward a Rexist order built on authoritarian rule.", "icon": "f-fist"},
+    {"id": "bel_comm_first", "name": "Walloon Industrial Strikes", "days": 35, "x": 13, "y": 2, "branch": "political", "path": "communist", "requires": ["bel_political_crossroads"], "excludes": ["bel_dem_first", "bel_fasc_first", "bel_king_first"], "year": 1937, "modifiers": {"ppPerDay": 0.03}, "reward": {"civ": 1}, "text": "Communist-led industrial strikes erupt in the Walloon industrial belt.", "icon": "f-star", "actions": [{"type": "event", "target": "self", "event": "bel_ev_june_strike"}]},
+    {"id": "bel_comm_second", "name": "The Workers' Councils", "days": 35, "x": 14, "y": 3, "branch": "political", "path": "communist", "requires": ["bel_comm_first"], "year": 1938, "modifiers": {"stability": 0.02}, "reward": {"infra": 1}, "text": "Workers' councils organize production and daily life in the industrial regions.", "icon": "f-star"},
+    {"id": "bel_comm_third", "name": "The Red Proclamation", "days": 35, "x": 13, "y": 4, "branch": "political", "path": "communist", "requires": ["bel_comm_second"], "year": 1938, "modifiers": {"ppPerDay": 0.02}, "reward": {"mil": 1}, "text": "The Communist Party declares its program for the working class.", "icon": "f-star"},
+    {"id": "bel_comm_final", "name": "The Communist Republic", "days": 70, "x": 14, "y": 5, "branch": "political", "path": "communist", "requires": ["bel_comm_third"], "year": 1939, "modifiers": {"stability": 0.03}, "reward": {"ideology": "communist", "spirit": {"id": "bel_sp_communist", "name": "Communist Spirit", "modifiers": {"ppPerDay": 0.04, "stability": 0.02}}, "civ": 1}, "text": "Belgium takes a communist turn under the workers' movement.", "icon": "f-star"},
+    {"id": "bel_king_first", "name": "Leopold's Personal Authority", "days": 35, "x": 15, "y": 2, "branch": "political", "path": "nonaligned", "requires": ["bel_political_crossroads"], "excludes": ["bel_dem_first", "bel_fasc_first", "bel_comm_first"], "year": 1937, "modifiers": {"stability": 0.02}, "reward": {"mil": 1}, "text": "King Leopold III asserts his personal authority over the state.", "icon": "f-crown"},
+    {"id": "bel_king_second", "name": "Armed Neutrality", "days": 35, "x": 16, "y": 3, "branch": "political", "path": "nonaligned", "requires": ["bel_king_first"], "year": 1938, "modifiers": {"milOutput": 0.02}, "reward": {"mil": 1}, "text": "Belgium arms itself while remaining neutral in European tensions.", "icon": "f-crown", "actions": [{"type": "event", "target": "self", "event": "bel_ev_royal_command"}]},
+    {"id": "bel_king_third", "name": "The King's Sovereignty", "days": 35, "x": 15, "y": 4, "branch": "political", "path": "nonaligned", "requires": ["bel_king_second"], "year": 1939, "modifiers": {"stability": 0.02}, "reward": {"infra": 1}, "text": "The monarch consolidates personal rule while the state holds the line.", "icon": "f-crown"},
+    {"id": "bel_king_final", "name": "Neutral Belgium", "days": 70, "x": 16, "y": 5, "branch": "political", "path": "nonaligned", "requires": ["bel_king_third"], "year": 1939, "modifiers": {"stability": 0.03}, "reward": {"ideology": "nonaligned", "spirit": {"id": "bel_sp_nonaligned", "name": "Neutral Spirit", "modifiers": {"stability": 0.04, "milOutput": 0.02}}, "mil": 1}, "text": "Belgium holds to armed neutrality under the King's personal authority.", "icon": "f-crown"},
+    {"id": "bel_ind_steel", "name": "Liege-Charleroi Steel", "days": 70, "x": 17, "y": 1, "branch": "industry", "requires": ["bel_return_to_neutrality"], "year": 1937, "modifiers": {"civOutput": 0.03}, "reward": {"civ": 2, "mil": 1}, "text": "Steel production expands in the Liege and Charleroi basins.", "icon": "f-factory"},
+    {"id": "bel_ind_port", "name": "Antwerp Port", "days": 35, "x": 18, "y": 2, "branch": "industry", "requires": ["bel_ind_steel"], "year": 1937, "reward": {"infra": 1}, "text": "The port of Antwerp expands its docks and warehousing capacity.", "icon": "f-ship"},
+    {"id": "bel_ind_congo", "name": "Congo Copper and Rubber", "days": 35, "x": 17, "y": 3, "branch": "industry", "requires": ["bel_ind_port"], "year": 1938, "modifiers": {"civOutput": 0.02}, "reward": {"civ": 2}, "text": "Belgium strengthens Congo copper and rubber exports.", "icon": "f-gears", "actions": [{"type": "event", "target": "self", "event": "bel_ev_katanga_copper"}]},
+    {"id": "bel_ind_canal", "name": "The Albert Canal", "days": 35, "x": 18, "y": 4, "branch": "industry", "requires": ["bel_ind_congo"], "year": 1938, "reward": {"infra": 1, "civ": 1}, "text": "The Albert Canal is modernized for heavy freight traffic.", "icon": "f-ship", "actions": [{"type": "event", "target": "self", "event": "bel_ev_albert_canal"}]},
+    {"id": "bel_ind_rail", "name": "Rail Electrification", "days": 35, "x": 17, "y": 5, "branch": "industry", "requires": ["bel_ind_canal"], "year": 1938, "reward": {"infra": 1}, "text": "Belgian rail lines are electrified to speed freight and passenger service.", "icon": "f-rail"},
+    {"id": "bel_ind_munitions", "name": "Munitions and Arms", "days": 35, "x": 18, "y": 6, "branch": "industry", "requires": ["bel_ind_rail"], "year": 1939, "modifiers": {"milOutput": 0.03}, "reward": {"mil": 2}, "text": "Belgian factories ramp up munitions and arms production.", "icon": "f-factory"},
+    {"id": "bel_ind_coal", "name": "Borinage Coal and Energy", "days": 35, "x": 17, "y": 7, "branch": "industry", "requires": ["bel_ind_munitions"], "year": 1939, "modifiers": {"civOutput": 0.02}, "reward": {"civ": 2}, "text": "The Borinage basin expands coal output and power generation.", "icon": "f-factory"},
+    {"id": "bel_ind_textile", "name": "Textile and Chemical Industry", "days": 35, "x": 18, "y": 8, "branch": "industry", "requires": ["bel_ind_coal"], "year": 1940, "modifiers": {"civOutput": 0.03}, "reward": {"civ": 1, "infra": 1}, "text": "Textile and chemical plants expand across Flanders and Wallonia.", "icon": "f-gears"},
+    {"id": "bel_air_gladiators", "name": "Gladiators from Britain", "days": 35, "x": 20, "y": 1, "branch": "air", "path": "air", "requires": ["bel_air_defence"], "year": 1937, "modifiers": {"researchSpeed": 0.02}, "reward": {"mil": 1}, "text": "Purchases Gloster Gladiator fighters from Britain to strengthen Belgium's air defence.", "icon": "f-star"},
+    {"id": "bel_air_r31", "name": "Renard R.31 Reconnaissance", "days": 35, "x": 20, "y": 2, "branch": "air", "path": "air", "requires": ["bel_air_gladiators"], "year": 1938, "modifiers": {"researchSpeed": 0.02}, "reward": {"mil": 1}, "text": "Expands the use of Renard R.31 reconnaissance planes to monitor activity along the eastern border.", "icon": "f-eye"},
+    {"id": "bel_air_battle", "name": "Fairey Battle Bombers", "days": 70, "x": 20, "y": 3, "branch": "air", "path": "air", "requires": ["bel_air_r31"], "year": 1939, "modifiers": {"milOutput": 0.02}, "reward": {"mil": 2}, "text": "Fields Fairey Battle bombers to strike enemy lines from Belgian airfields.", "icon": "f-star"},
+    {"id": "bel_air_hurricanes", "name": "Gosselies Hurricanes", "days": 70, "x": 20, "y": 4, "branch": "air", "path": "air", "requires": ["bel_air_battle"], "year": 1939, "modifiers": {"milBuild": 0.03}, "reward": {"mil": 2}, "text": "Builds Hawker Hurricanes under licence at Avions Fairey in Gosselies.", "icon": "f-gears"},
+    {"id": "bel_air_cr42", "name": "Fiat CR.42 Fighters", "days": 70, "x": 20, "y": 5, "branch": "air", "path": "air", "requires": ["bel_air_hurricanes"], "year": 1940, "modifiers": {"milOutput": 0.03}, "reward": {"mil": 2}, "text": "Acquires Fiat CR.42 fighters from Italy to bolster the air force.", "icon": "f-star"},
+    {"id": "bel_dip_independent", "name": "Independent Policy", "days": 35, "x": 22, "y": 1, "branch": "diplomacy", "path": "diplomacy", "requires": ["bel_return_to_neutrality"], "year": 1936, "modifiers": {"stability": 0.02}, "reward": {"civ": 1}, "text": "Leopold III announces Belgium's return to an independent policy and ends the military alliance with France.", "icon": "f-crown"},
+    {"id": "bel_dip_locarno", "name": "Locarno Release", "days": 35, "x": 22, "y": 2, "branch": "diplomacy", "path": "diplomacy", "requires": ["bel_dip_independent"], "year": 1937, "modifiers": {"stability": 0.03}, "reward": {"civ": 1}, "text": "Britain and France release Belgium from its Locarno obligations while still promising to defend it.", "icon": "f-ballot"},
+    {"id": "bel_dip_germany", "name": "German Reassurance", "days": 35, "x": 22, "y": 3, "branch": "diplomacy", "path": "diplomacy", "requires": ["bel_dip_locarno"], "year": 1937, "modifiers": {"stability": 0.02}, "reward": {"civ": 1}, "text": "Germany declares in October 1937 that it will respect Belgian inviolability.", "icon": "f-eye"},
+    {"id": "bel_dip_oslo", "name": "Oslo Group Cooperation", "days": 70, "x": 22, "y": 4, "branch": "diplomacy", "path": "diplomacy", "requires": ["bel_dip_germany"], "year": 1938, "modifiers": {"stability": 0.03}, "reward": {"civ": 2}, "text": "Belgium cooperates with the Oslo Group of small neutral states to protect its neutral position.", "icon": "f-flag"},
+    {"id": "bel_dip_peace", "name": "Peace Offer with Netherlands", "days": 70, "x": 22, "y": 5, "branch": "diplomacy", "path": "diplomacy", "requires": ["bel_dip_oslo"], "year": 1939, "modifiers": {"stability": 0.02}, "reward": {"civ": 2}, "text": "Leopold and Queen Wilhelmina of the Netherlands offer to mediate peace in November 1939.", "icon": "f-crown"},
+    {"id": "bel_army_chasseurs", "name": "Chasseurs Ardennais", "days": 35, "x": 24, "y": 1, "branch": "army", "path": "army", "requires": ["bel_army_mobilization"], "year": 1937, "modifiers": {"milBuild": 0.02}, "reward": {"mil": 1}, "text": "Reinforces the Chasseurs Ardennais in the Ardennes to guard the eastern border.", "icon": "f-fist"},
+    {"id": "bel_army_47mm", "name": "47 mm Anti-Tank Gun", "days": 35, "x": 24, "y": 2, "branch": "army", "path": "army", "requires": ["bel_army_chasseurs"], "year": 1938, "modifiers": {"milOutput": 0.02}, "reward": {"mil": 1, "tech": ["art_1"]}, "text": "Equips the army with the 47 mm anti-tank gun to counter mechanised attacks.", "icon": "f-gears"},
+    {"id": "bel_army_t13", "name": "T-13 Tank Destroyers", "days": 70, "x": 24, "y": 3, "branch": "army", "path": "army", "requires": ["bel_army_47mm"], "year": 1939, "modifiers": {"milBuild": 0.03}, "reward": {"mil": 2}, "text": "Deploys T-13 tank destroyers to break up enemy armoured advances.", "icon": "f-gears"},
+    {"id": "bel_army_frontier", "name": "Frontier Cyclist Units", "days": 35, "x": 24, "y": 4, "branch": "army", "path": "army", "requires": ["bel_army_t13"], "year": 1939, "modifiers": {"manpowerRate": 0.02}, "reward": {"mil": 1}, "text": "Organises cyclist and frontier units along the eastern border to respond quickly to incursions.", "icon": "f-flag"},
+    {"id": "bel_army_mobilisation", "name": "The 1939 Mobilisation", "days": 70, "x": 24, "y": 5, "branch": "army", "path": "army", "requires": ["bel_army_frontier"], "year": 1939, "modifiers": {"manpowerRate": 0.03}, "reward": {"mil": 2}, "text": "Belgium mobilises about 600,000 men in 1939 and holds them on the frontiers through the winter of the Phoney War.", "icon": "f-star"}
   ],
 };

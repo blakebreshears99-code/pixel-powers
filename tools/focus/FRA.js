@@ -24,12 +24,14 @@ module.exports = {
     },
     {
       id: "fra_devalue_franc", name: "Franc Adjustment", days: 35, x: 1, y: 3, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "fra_ev_devaluation" }],
       icon: "f-factory", requires: ["fra_industry2"], requiresAny: [], excludes: [], year: 1936,
       modifiers: { civOutput: 0.04 },
       text: "A cheaper franc gives manufacturers some room to compete abroad.",
     },
     {
       id: "fra_state_airframe_firms", name: "State Airframe Firms", days: 35, x: 1, y: 4, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "fra_ev_aircraft_nationalisation" }],
       icon: "f-plane", requires: ["fra_devalue_franc"], requiresAny: [], excludes: [], year: 1937,
       modifiers: {}, reward: { mil: 2 },
       text: "The government groups several airframe plants into companies with regional responsibilities.",
@@ -138,6 +140,7 @@ module.exports = {
     },
     {
       id: "fra_mobile", name: "Mobile Armor", days: 35, x: 4, y: 1, branch: "military",
+      actions: [{ type: "event", target: "self", event: "fra_ev_de_gaulle_armour" }],
       icon: "f-tank", requires: ["fra_army_review"], requiresAny: [], excludes: [],
       modifiers: {}, reward: { tech: ["lt_1"] },
       text: "The cavalry continues experimenting with armored formations outside infantry support commands.",
@@ -204,6 +207,7 @@ module.exports = {
     },
     {
       id: "fra_capital_ships", name: "Fast Capital Ships", days: 35, x: 8, y: 1, branch: "navy",
+      actions: [{ type: "event", target: "self", event: "fra_ev_richelieu" }],
       icon: "f-ship", requires: ["fra_marine_nationale"], requiresAny: [], excludes: [], year: 1937,
       modifiers: {}, reward: { tech: ["bb_1"] },
       text: "Construction work continues on ships fast enough to outrun earlier battleships.",
@@ -602,7 +606,7 @@ module.exports = {
       id: "fra_guarantee_czechs", name: "Guarantee Czechoslovakia", days: 35, x: 25, y: 5, branch: "diplomacy", path: "communist",
       icon: "f-shield", requires: ["fra_alpine_workers"], year: 1938,
       modifiers: {},
-      actions: [{ type: "guarantee", target: "CZE" }],
+      actions: [{ type: "event", target: "self", event: "fra_ev_munich" }, { type: "guarantee", target: "CZE" }],
       text: "Paris sends Prague a pledge to defend the Czech frontier.",
     },
     {
@@ -651,6 +655,7 @@ module.exports = {
     },
     {
       id: "fra_league_deputies", name: "Rally the Right", days: 35, x: 29, y: 1, branch: "political", path: "national_union",
+      actions: [{ type: "event", target: "self", event: "fra_ev_la_rocque" }],
       icon: "f-speech", requires: ["fra_veterans_leagues"], excludes: ["fra_league_stewards"],
       modifiers: { ppPerDay: 0.04 },
       text: "Conservative deputies lend the leagues their votes in exchange for provincial appointments.",

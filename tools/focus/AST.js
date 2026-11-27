@@ -65,7 +65,7 @@ module.exports = {
       requires: ["ast_allied_command"],
       year: 1945,
       modifiers: {  },
-      reward: { spirit: 2, civ: 2 },
+      reward: { spirit: {"id": "ast_victory_alliance_spirit", "name": "Pacific Ally", "modifiers": {"stability": 0.04, "civOutput": 0.03}, "text": "A post-war place in the Pacific strengthens stability and civilian output."}, civ: 2 },
       text: "The final campaigns conclude with Japanese surrender, and Australia secures its place in the post-war Pacific order."
     },
     {
@@ -156,7 +156,7 @@ module.exports = {
       requires: ["ast_2nd_aif_training"],
       year: 1941,
       modifiers: {  },
-      reward: { mil: 2, spirit: 1 },
+      reward: { mil: 2, spirit: {"id": "ast_tobruk_spirit", "name": "The Rats of Tobruk", "modifiers": {"milOutput": 0.04, "trainingTime": -0.05}, "text": "Hard-won defensive resolve steadies training and military output."} },
       text: "The 2nd AIF joins the stand at Tobruk, and Australian infantry hold the line against a numerically superior enemy."
     },
     {
@@ -165,7 +165,7 @@ module.exports = {
       requires: ["ast_tobruk"],
       year: 1942,
       modifiers: {  },
-      reward: { mil: 2, spirit: 1 },
+      reward: { mil: 2, spirit: {"id": "ast_kokoda_spirit", "name": "Kokoda Resolve", "modifiers": {"milOutput": 0.04, "manpowerRate": 0.03}, "text": "Holding the track builds endurance and manpower reserves."} },
       text: "Australian forces hold the Kokoda Track against the Japanese attempt to reach Port Moresby, in one of the fiercest campaigns of the war."
     },
     {
@@ -200,7 +200,7 @@ module.exports = {
       requires: ["ast_brisbane_command"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "ast_final_offensive_spirit", "name": "Drive to Victory", "modifiers": {"milOutput": 0.05, "trainingTime": -0.04}, "text": "The closing campaigns sharpen the edge of the fighting force."} },
       text: "The last major campaigns drive Japanese forces from the islands, securing the coast and the sea routes."
     },
     {
@@ -322,7 +322,7 @@ module.exports = {
       requires: ["ast_amphibious"],
       year: 1945,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "ast_navy_victory_spirit", "name": "Secured Seas", "modifiers": {"stability": 0.03, "ppPerDay": 0.03}, "text": "Secured sea routes ease recovery and daily influence gains."} },
       text: "The final naval engagements sink the last of the Japanese battle fleet and secure the sea routes for the peace."
     },
 
@@ -477,5 +477,30 @@ module.exports = {
       modifiers: {"milBuild":0.01,"milOutput":0.01},
       text: "Cockatoo Island and Williamstown dockyards lay keels for heavy fleet destroyers equipped with automatic main armament.",
     },
+    {"id": "ast_political_crossroads", "name": "Lyons and the Trade Diversion Dispute", "days": 35, "x": 22, "y": 0, "branch": "political", "requires": [], "year": 1936, "modifiers": {"stability": 0.02}, "reward": {"civ": 1}, "text": "Joseph Lyons's United Australia Party government raises tariffs on Japanese textiles in 1936, starting a trade war with Japan as Europe rearms.", "icon": "f-eye"},
+    {"id": "ast_dem_first", "name": "Lyons' United Australia Party", "days": 35, "x": 18, "y": 1, "branch": "political", "path": "democratic", "requires": ["ast_political_crossroads"], "excludes": ["ast_comm_first", "ast_fasc_first", "ast_nat_first"], "year": 1936, "modifiers": {"stability": 0.02, "ppPerDay": 0.03}, "reward": {"civ": 1}, "text": "Joseph Lyons' United Australia Party holds power and manages the trade diversion dispute with Japan through debate and diplomacy.", "icon": "f-ballot", "actions": [{"type": "event", "target": "self", "event": "ast_ev_trade_diversion"}]},
+    {"id": "ast_dem_second", "name": "Preparing for War", "days": 35, "x": 18, "y": 2, "branch": "political", "path": "democratic", "requires": ["ast_dem_first"], "year": 1937, "modifiers": {"milBuild": 0.03, "stability": 0.02}, "reward": {"mil": 1}, "text": "Lyons' government pushes defence planning and rearmament as the Japan threat deepens, holding a broad coalition together.", "icon": "f-ballot"},
+    {"id": "ast_dem_third", "name": "The 1938 Defence Debate", "days": 35, "x": 19, "y": 3, "branch": "political", "path": "democratic", "requires": ["ast_dem_second"], "year": 1938, "modifiers": {"stability": 0.03}, "reward": {"civ": 1}, "text": "Defence and conscription debates intensify in the Lyons government as war clouds gather over Asia.", "icon": "f-ballot", "actions": [{"type": "event", "target": "self", "event": "ast_ev_national_register"}]},
+    {"id": "ast_dem_final", "name": "Menzies Declares War", "days": 70, "x": 19, "y": 4, "branch": "political", "path": "democratic", "requires": ["ast_dem_third"], "year": 1939, "modifiers": {"stability": 0.03, "milBuild": 0.02}, "reward": {"ideology": "democratic", "spirit": {"id": "ast_spirit_democracy", "name": "Democracy", "modifiers": {"stability": 0.03}}}, "text": "After Lyons' death in April 1939, Robert Menzies becomes prime minister and declares war in September 1939.", "icon": "f-ballot", "actions": [{"type": "event", "target": "self", "event": "ast_ev_second_aif"}]},
+    {"id": "ast_comm_first", "name": "The Communist Party of Australia", "days": 35, "x": 20, "y": 1, "branch": "political", "path": "communist", "requires": ["ast_political_crossroads"], "excludes": ["ast_dem_first", "ast_fasc_first", "ast_nat_first"], "year": 1937, "modifiers": {"ppPerDay": 0.03, "civOutput": 0.02}, "reward": {"civ": 1}, "text": "The Communist Party of Australia, led by J. B. Miles and Lance Sharkey, organizes workers against war and imperialism.", "icon": "f-fist"},
+    {"id": "ast_comm_second", "name": "The Port Kembla Pig Iron Refusal", "days": 35, "x": 20, "y": 2, "branch": "political", "path": "communist", "requires": ["ast_comm_first"], "year": 1938, "modifiers": {"ppPerDay": 0.03}, "reward": {"civ": 1}, "text": "Waterside workers at Port Kembla refuse to load pig iron for Japan, disrupting exports and spreading solidarity.", "icon": "f-fist", "actions": [{"type": "event", "target": "self", "event": "ast_ev_dalfram"}]},
+    {"id": "ast_comm_third", "name": "The Workers' Movement Swells", "days": 35, "x": 21, "y": 3, "branch": "political", "path": "communist", "requires": ["ast_comm_second"], "year": 1939, "modifiers": {"ppPerDay": 0.04, "civOutput": 0.02}, "reward": {"civ": 2}, "text": "Strikes and organizing spread across Australian cities as the workers' movement gains strength.", "icon": "f-fist"},
+    {"id": "ast_comm_final", "name": "The Workers' Republic", "days": 70, "x": 21, "y": 4, "branch": "political", "path": "communist", "requires": ["ast_comm_third"], "year": 1940, "modifiers": {"civOutput": 0.04, "ppPerDay": 0.03}, "reward": {"ideology": "communist", "spirit": {"id": "ast_spirit_solidarity", "name": "Worker Solidarity", "modifiers": {"civOutput": 0.03}}}, "text": "The workers' movement takes control of industry and the state in a workers' republic.", "icon": "f-fist"},
+    {"id": "ast_fasc_first", "name": "The New Guard's Remnants", "days": 35, "x": 23, "y": 1, "branch": "political", "path": "fascist", "requires": ["ast_political_crossroads"], "excludes": ["ast_dem_first", "ast_comm_first", "ast_nat_first"], "year": 1936, "modifiers": {"milOutput": 0.03}, "reward": {"mil": 1}, "text": "Remnants of Eric Campbell's New Guard drift toward a nationalist revival, gathering followers in the early 1930s' wake.", "icon": "f-star"},
+    {"id": "ast_fasc_second", "name": "The Publicist Circle", "days": 35, "x": 23, "y": 2, "branch": "political", "path": "fascist", "requires": ["ast_fasc_first"], "year": 1937, "modifiers": {"milOutput": 0.03, "stability": 0.02}, "reward": {"mil": 1}, "text": "P. R. Stephensen's circle around The Publicist grows a nationalist movement among the young.", "icon": "f-star"},
+    {"id": "ast_fasc_third", "name": "The Authoritarian Movement Grows", "days": 35, "x": 24, "y": 3, "branch": "political", "path": "fascist", "requires": ["ast_fasc_second"], "year": 1938, "modifiers": {"milOutput": 0.04, "stability": 0.02}, "reward": {"mil": 2}, "text": "Authoritarian groups gain followers and press for a strong, centralized state.", "icon": "f-star"},
+    {"id": "ast_fasc_final", "name": "Terms with Japan", "days": 70, "x": 24, "y": 4, "branch": "political", "path": "fascist", "requires": ["ast_fasc_third"], "year": 1939, "modifiers": {"milOutput": 0.04, "stability": 0.03}, "reward": {"ideology": "fascist", "spirit": {"id": "ast_spirit_resolve", "name": "National Resolve", "modifiers": {"milOutput": 0.03}}}, "text": "An authoritarian government takes power and seeks a settlement with Japan rather than war on Britain's behalf.", "icon": "f-star"},
+    {"id": "ast_nat_first", "name": "Page's Country Party", "days": 35, "x": 25, "y": 1, "branch": "political", "path": "nonaligned", "requires": ["ast_political_crossroads"], "excludes": ["ast_dem_first", "ast_comm_first", "ast_fasc_first"], "year": 1937, "modifiers": {"stability": 0.02}, "reward": {"civ": 1}, "text": "Earle Page's Country Party calls for defence above party politics and a national emergency government.", "icon": "f-flag", "actions": [{"type": "event", "target": "self", "event": "ast_ev_page_menzies"}]},
+    {"id": "ast_nat_second", "name": "Calls for a Non-Party Government", "days": 35, "x": 25, "y": 2, "branch": "political", "path": "nonaligned", "requires": ["ast_nat_first"], "year": 1938, "modifiers": {"stability": 0.03}, "reward": {"civ": 1}, "text": "Country Party and non-party leaders press for a national emergency government that sets aside party lines.", "icon": "f-flag"},
+    {"id": "ast_nat_third", "name": "The National Emergency Government", "days": 35, "x": 26, "y": 3, "branch": "political", "path": "nonaligned", "requires": ["ast_nat_second"], "year": 1939, "modifiers": {"stability": 0.03, "milBuild": 0.02}, "reward": {"mil": 1}, "text": "A non-party national emergency government forms and puts defence above party politics.", "icon": "f-flag"},
+    {"id": "ast_nat_final", "name": "Defence Above Party", "days": 70, "x": 26, "y": 4, "branch": "political", "path": "nonaligned", "requires": ["ast_nat_third"], "year": 1940, "modifiers": {"stability": 0.03, "milBuild": 0.03}, "reward": {"ideology": "nonaligned", "spirit": {"id": "ast_spirit_selfreliance", "name": "Self-Reliance", "modifiers": {"stability": 0.02}}}, "text": "A non-party government rules for the emergency, putting home defence first and loosening Australia's ties with London.", "icon": "f-flag"},
+    {"id": "ast_ind_first", "name": "BHP's Newcastle Steelworks", "days": 35, "x": 28, "y": 0, "branch": "industry", "requires": [], "year": 1936, "modifiers": {"civBuild": 0.03}, "reward": {"infra": 2}, "text": "BHP's Newcastle steelworks expand output of steel for the Commonwealth.", "icon": "f-factory"},
+    {"id": "ast_ind_second", "name": "The Port Kembla Steelworks", "days": 35, "x": 28, "y": 1, "branch": "industry", "requires": ["ast_ind_first"], "year": 1937, "modifiers": {"civBuild": 0.03}, "reward": {"infra": 1, "tech": ["construction_1"]}, "text": "BHP's newly acquired Port Kembla steelworks expand, adding steel for shipbuilding and defence contracts.", "icon": "f-factory"},
+    {"id": "ast_ind_third", "name": "The Lithgow Small Arms Factory", "days": 35, "x": 29, "y": 2, "branch": "industry", "requires": ["ast_ind_second"], "year": 1938, "modifiers": {"milBuild": 0.04}, "reward": {"mil": 2, "tech": ["mt_1"]}, "text": "The Lithgow Small Arms Factory scales up production of small arms.", "icon": "f-gears"},
+    {"id": "ast_ind_fourth", "name": "The Maribyrnong Munitions Works", "days": 35, "x": 29, "y": 3, "branch": "industry", "requires": ["ast_ind_third"], "year": 1939, "modifiers": {"milBuild": 0.03}, "reward": {"mil": 2}, "text": "The Maribyrnong munitions works ramp up shell and explosive production.", "icon": "f-gears"},
+    {"id": "ast_ind_fifth", "name": "The Wirraway Trainer", "days": 35, "x": 28, "y": 4, "branch": "industry", "requires": ["ast_ind_fourth"], "year": 1940, "modifiers": {"milBuild": 0.04}, "reward": {"mil": 2, "tech": ["art_1"]}, "text": "The Commonwealth Aircraft Corporation, building Wirraway trainers since 1939, expands its Fishermans Bend works for the air force.", "icon": "f-star", "actions": [{"type": "event", "target": "self", "event": "ast_ev_cac_design"}]},
+    {"id": "ast_ind_sixth", "name": "The Cockatoo Island Dockyard", "days": 35, "x": 28, "y": 5, "branch": "industry", "requires": ["ast_ind_fifth"], "year": 1940, "modifiers": {"civBuild": 0.03, "milBuild": 0.02}, "reward": {"infra": 2, "mil": 1}, "text": "The Cockatoo Island dockyard expands naval ship repair and construction.", "icon": "f-ship"},
+    {"id": "ast_ind_seventh", "name": "The Whyalla Blast Furnace and Shipyard", "days": 35, "x": 29, "y": 6, "branch": "industry", "requires": ["ast_ind_sixth"], "year": 1941, "modifiers": {"civBuild": 0.04}, "reward": {"infra": 2, "tech": ["construction_1"]}, "text": "The Whyalla blast furnace and shipyard open in 1941, supporting steel and shipbuilding.", "icon": "f-ship"},
+    {"id": "ast_ind_eighth", "name": "General Motors-Holden's Vehicle Works", "days": 35, "x": 29, "y": 7, "branch": "industry", "requires": ["ast_ind_seventh"], "year": 1941, "modifiers": {"civBuild": 0.04}, "reward": {"civ": 2, "infra": 1}, "text": "General Motors-Holden's vehicle works scale up production of trucks and vehicles.", "icon": "f-gears"}
   ],
 };

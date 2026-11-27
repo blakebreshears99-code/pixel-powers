@@ -36,6 +36,7 @@ module.exports = {
     },
     {
       id: "jap_emergency_fuel", name: "Emergency Fuel Research", days: 35, x: 1, y: 5, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "jap_ev_oil_embargo" }],
       icon: "f-flask", requires: ["jap_contract_standards"], requiresAny: [], excludes: [], year: 1941,
       modifiers: {}, reward: { tech: ["synth_fuel"] },
       text: "Laboratories work on processing domestic coal as shipping losses tighten supplies.",
@@ -186,6 +187,7 @@ module.exports = {
     },
     {
       id: "jap_navy", name: "Expand the Japanese Fleet", days: 70, x: 9, y: 0, branch: "navy",
+      actions: [{ type: "event", target: "self", event: "jap_ev_super_battleships" }],
       icon: "f-ship", requires: [], requiresAny: [], excludes: [], year: 1937,
       modifiers: {}, reward: { mil: 2 },
       text: "The navy plans a larger force outside the building limits it once accepted under treaty.",
@@ -246,6 +248,7 @@ module.exports = {
     },
     {
       id: "jap_carrier_fighter_trials", name: "Carrier Fighter Trials", days: 35, x: 13, y: 1, branch: "air",
+      actions: [{ type: "event", target: "self", event: "jap_ev_carrier_fighter" }],
       icon: "f-plane", requires: ["jap_aviation_bureaus"], requiresAny: [], excludes: [],
       modifiers: {}, reward: { mil: 1, tech: ["ftr_1"] },
       text: "Air groups test aircraft light enough to use from ships without giving up much range.",
@@ -342,6 +345,7 @@ module.exports = {
     },
     {
       id: "jap_national_mobilization", name: "Pass the Mobilisation Law", days: 35, x: 16, y: 5, branch: "political", path: "fascist",
+      actions: [{ type: "event", target: "self", event: "jap_ev_mobilisation_law" }],
       icon: "f-fist", requiresAny: ["jap_summit", "jap_naval_construction_credits"], year: 1938,
       modifiers: {}, reward: { spirit: { id: "jap_controlled_economy", name: "Controlled Economy", modifiers: { milOutput: 0.08, stability: -0.045 } } },
       text: "Cabinet takes permanent control over the allocation of industrial labour.",
@@ -364,7 +368,7 @@ module.exports = {
       id: "jap_tripartite_agreement", name: "Join the German Pact", days: 35, x: 17, y: 4, branch: "diplomacy", path: "fascist",
       icon: "f-handshake", requires: ["jap_occupied_administration"], excludes: ["jap_pacific_military_pact"], year: 1940,
       modifiers: {},
-      actions: [{ type: "faction_join", target: "GER" }],
+      actions: [{ type: "event", target: "self", event: "jap_ev_tripartite" }, { type: "faction_join", target: "GER" }],
       text: "Tokyo applies for membership in Berlin’s military pact.",
     },
     {
@@ -593,7 +597,7 @@ module.exports = {
       id: "jap_frontier_claims", name: "Claim the Mongolian Frontier", days: 35, x: 25, y: 4, branch: "diplomacy", path: "northern_bloc",
       icon: "f-map", requires: ["jap_quiet_the_chinese_front"], year: 1938,
       modifiers: {},
-      actions: [{ type: "claim", target: "MON", states: ["Dornod"] }],
+      actions: [{ type: "event", target: "self", event: "jap_ev_border_clashes" }, { type: "claim", target: "MON", states: ["Dornod"] }],
       text: "The directory publishes a territorial claim on the eastern border district.",
     },
     {

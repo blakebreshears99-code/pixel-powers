@@ -127,7 +127,13 @@
     saveSettings(); syncSegs(); syncMotion();
   });
 
+  const HIST_NOTE = {
+    on: "Nations follow their real 1936-45 paths: the same war, where you can change it.",
+    off: "Nations may take other political paths: a different war every game.",
+  };
   function applySettings(changed) {
+    const histNote = document.getElementById("hist-note");
+    if (histNote) histNote.textContent = HIST_NOTE[settings.histai] || "";
     body.classList.toggle("no-ticker", settings.ticker === "off");
     body.dataset.mapstyle = settings.mapstyle; // "atlas": the map as a faded printed atlas
     map?.setBaseFilter(settings.mapstyle === "atlas" ? "sepia(0.5) saturate(0.6) contrast(0.88) brightness(1.12)" : "none");
@@ -339,13 +345,13 @@
       } else {
         // minor nations: rough figures scaled from land area
         const area = map ? map.areaOf(id) : null; // land area comes from the map; unknown without it
-        $("card-leader").textContent = "-";
-        $("card-gov").textContent = "Minor nation";
+        const ch = (window.PP_CHALLENGE || {})[(WM.info && WM.info[id] && WM.info[id].tag) || ""];
+        $("card-leader").textContent = (ch && ch.leader) || "-";
+        $("card-gov").textContent = (ch && ch.government) || "Minor nation";
         $("card-faction").textContent = "None";
         $("card-civ").textContent = area === null ? "-" : Math.max(1, Math.round(Math.sqrt(area) / 4));
         $("card-mil").textContent = area === null ? "-" : Math.max(1, Math.round(Math.sqrt(area) / 9));
         $("card-man").textContent = area === null ? "-" : Math.max(0.1, area / 9000).toFixed(1) + "M";
-        const ch = (window.PP_CHALLENGE || {})[(WM.info && WM.info[id] && WM.info[id].tag) || ""];
         setPips(ch ? ch.level : 3);
         typeBlurb(ch ? ch.note : "A minor nation. Survive, pick a side, or carve out your own path.");
         showReal();

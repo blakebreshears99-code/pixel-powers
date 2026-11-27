@@ -1,5 +1,143 @@
 // AI focus plans (Inkling); later ideology paths from Sol added as rare alternatives
 module.exports = {
+ "AUS": {
+  "historical": "nonaligned",
+  "alternatives": { "fascist": 0.3, "democratic": 0.2, "communist": 0.1 },
+  "branchOrder": ["political", "industry", "army", "air", "economy", "military", "diplomacy"],
+  "avoid": ["aus_dem_first", "aus_fasc_first", "aus_comm_first"]
+ },
+ "RAJ": {
+  "historical": "nonaligned",
+  "alternatives": { "democratic": 0.35, "communist": 0.1, "fascist": 0.1 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "air", "navy", "diplomacy"],
+  "avoid": ["raj_dem_first", "raj_fasc_first", "raj_comm_first"]
+ },
+ "AST": {
+  "historical": "democratic",
+  "alternatives": { "nonaligned": 0.25, "communist": 0.1, "fascist": 0.1 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "navy", "air", "diplomacy"],
+  "avoid": ["ast_comm_first", "ast_fasc_first", "ast_nat_first"]
+ },
+ "ARG": {
+  "historical": "nonaligned",
+  "alternatives": { "democratic": 0.3, "fascist": 0.25, "communist": 0.1 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "navy", "air", "diplomacy"],
+  "avoid": ["arg_dem_first", "arg_fasc_first", "arg_comm_first"]
+ },
+ "BRA": {
+  "historical": "nonaligned",
+  "alternatives": { "democratic": 0.3, "fascist": 0.2, "communist": 0.1 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "navy", "air", "diplomacy"],
+  "avoid": ["bra_dem_first", "bra_fasc_first", "bra_comm_first"]
+ },
+ "MEX": {
+  "historical": "democratic",
+  "alternatives": { "nonaligned": 0.3, "communist": 0.15, "fascist": 0.1 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "air", "navy", "diplomacy"],
+  "avoid": ["mex_comm_first", "mex_fasc_first", "mex_gen_first"]
+ },
+ "POR": {
+  "historical": "nonaligned",
+  "alternatives": { "fascist": 0.3, "democratic": 0.2, "communist": 0.1 },
+  "branchOrder": ["political", "industry", "economy", "navy", "military", "army", "air", "diplomacy"],
+  "avoid": ["por_fasc_first", "por_dem_first", "por_comm_first"]
+ },
+ "NOR": {
+  "historical": "democratic",
+  "alternatives": { "nonaligned": 0.3, "fascist": 0.15, "communist": 0.1 },
+  "branchOrder": ["political", "industry", "economy", "military", "navy", "army", "air", "diplomacy"],
+  "avoid": ["nor_comm_first", "nor_fasc_first", "nor_nat_first"]
+ },
+ "SWE": {
+  "historical": "democratic",
+  "alternatives": { "nonaligned": 0.35, "fascist": 0.15, "communist": 0.1 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "air", "navy", "diplomacy"],
+  "avoid": ["swe_comm_first", "swe_fasc_first", "swe_crown_first"]
+ },
+ "MON": {
+  "historical": "communist",
+  "alternatives": { "nonaligned": 0.35, "democratic": 0.2, "fascist": 0.15 },
+  "branchOrder": ["political", "military", "industry", "economy", "army", "air", "navy", "diplomacy"],
+  "avoid": ["mon_dem_first", "mon_fasc_first", "mon_lama_first"]
+ },
+ "MAN": {
+  "historical": "fascist",
+  "alternatives": { "nonaligned": 0.35, "democratic": 0.15, "communist": 0.2 },
+  "branchOrder": ["industry", "political", "economy", "military", "army", "air", "navy", "diplomacy"],
+  "avoid": ["man_qing_first", "man_dem_first", "man_comm_first"]
+ },
+ "SAF": {
+  "historical": "democratic",
+  "alternatives": { "nonaligned": 0.35, "fascist": 0.2, "communist": 0.1 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "air", "navy", "diplomacy"],
+  "avoid": ["saf_fasc_first", "saf_comm_first", "saf_neutral_first"]
+ },
+ "NZL": {
+  "historical": "democratic",
+  "alternatives": { "nonaligned": 0.3, "fascist": 0.15, "communist": 0.15 },
+  "branchOrder": ["political", "industry", "economy", "military", "navy", "army", "air", "diplomacy"],
+  "avoid": ["nzl_fasc_first", "nzl_comm_first", "nzl_alone_first"]
+ },
+ "IRQ": {
+  "historical": "nonaligned",
+  "alternatives": { "fascist": 0.35, "democratic": 0.15, "communist": 0.15 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "air", "navy", "diplomacy"],
+  "avoid": ["irq_fasc_first", "irq_dem_first", "irq_comm_first"]
+ },
+ "SIA": {
+  "historical": "nonaligned",
+  "alternatives": { "fascist": 0.4, "democratic": 0.2, "communist": 0.1 },
+  "branchOrder": ["political", "economy", "industry", "military", "army", "navy", "air", "diplomacy"],
+  "avoid": ["sia_fasc_first", "sia_dem_first", "sia_comm_first"]
+ },
+ "ALB": {
+  "historical": "nonaligned",
+  "alternatives": { "fascist": 0.35, "democratic": 0.2, "communist": 0.15 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "navy", "air", "diplomacy"],
+  "avoid": ["alb_fasc_first", "alb_dem_first", "alb_comm_first"]
+ },
+ "LAT": {
+  "historical": "nonaligned",
+  "alternatives": { "fascist": 0.25, "democratic": 0.3, "communist": 0.15 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "navy", "air", "diplomacy"],
+  "avoid": ["lat_fasc_first", "lat_dem_first", "lat_comm_first"]
+ },
+ "EST": {
+  "historical": "nonaligned",
+  "alternatives": { "fascist": 0.25, "democratic": 0.3, "communist": 0.15 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "navy", "air", "diplomacy"],
+  "avoid": ["est_fasc_first", "est_dem_first", "est_comm_first"]
+ },
+ "LIT": {
+  "historical": "nonaligned",
+  "alternatives": { "fascist": 0.3, "democratic": 0.25, "communist": 0.15 },
+  "branchOrder": ["political", "economy", "industry", "military", "army", "air", "navy", "diplomacy"],
+  "avoid": ["lit_fasc_first", "lit_dem_first", "lit_comm_first"]
+ },
+ "SWI": {
+  "historical": "democratic",
+  "alternatives": { "nonaligned": 0.4, "fascist": 0.15, "communist": 0.15 },
+  "branchOrder": ["military", "industry", "political", "economy", "army", "air", "navy", "diplomacy"],
+  "avoid": ["swi_fasc_first", "swi_comm_first", "swi_guisan_first"]
+ },
+ "IRE": {
+  "historical": "democratic",
+  "alternatives": { "nonaligned": 0.35, "fascist": 0.2, "communist": 0.15 },
+  "branchOrder": ["political", "industry", "economy", "military", "army", "air", "navy", "diplomacy"],
+  "avoid": ["ire_fasc_first", "ire_comm_first", "ire_emerg_first"]
+ },
+ "DEN": {
+  "historical": "democratic",
+  "alternatives": { "nonaligned": 0.35, "fascist": 0.2, "communist": 0.15 },
+  "branchOrder": ["economy", "industry", "military", "political", "navy", "air", "army", "diplomacy"],
+  "avoid": ["den_fasc_first", "den_comm_first", "den_king_first"]
+ },
+ "BEL": {
+  "historical": "democratic",
+  "alternatives": { "nonaligned": 0.35, "fascist": 0.25, "communist": 0.15 },
+  "branchOrder": ["military", "industry", "economy", "army", "political", "air", "navy", "diplomacy"],
+  "avoid": ["bel_fasc_first", "bel_comm_first", "bel_king_first"]
+ },
  "CAN": {
   "historical": "parliamentary_war",
   "alternatives": {

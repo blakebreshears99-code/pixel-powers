@@ -13,6 +13,7 @@ module.exports = {
     },
     {
       id: "hun_gyor_investment", name: "The Győr Appropriation", days: 70, x: 1, y: 1, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "hun_ev_gyor_programme" }],
       icon: "f-factory", requires: ["hun_production_returns"], year: 1938,
       modifiers: {}, reward: { civ: 1, mil: 2 },
       text: "A large state appropriation finances infrastructure and orders for the rearming army.",
@@ -111,6 +112,7 @@ module.exports = {
     },
     {
       id: "hun_toldi_orders", name: "Orders for the Toldi", days: 35, x: 4, y: 2, branch: "military",
+      actions: [{ type: "event", target: "self", event: "hun_ev_toldi_licence" }],
       icon: "f-tank", requires: ["hun_ganz_trials"], year: 1939,
       modifiers: {}, reward: { tech: ["lt_2"] },
       text: "The army places regular orders for a domestic light tank adapted from a Swedish design.",
@@ -169,6 +171,7 @@ module.exports = {
     // horthy_regency
     {
       id: "hun_regents_cabinet", name: "Keep Horthy as Regent", days: 35, x: 13, y: 0, branch: "political", path: "horthy_regency",
+      actions: [{ type: "event", target: "self", event: "hun_ev_szalasi" }],
       icon: "f-flag", excludes: ["hun_crown_delegation", "hun_smallholder_delegates", "hun_csepel_council"],
       modifiers: {}, reward: { ideology: "nonaligned" },
       text: "The regent retains control of the cabinet as the army pushes for rearmament.",

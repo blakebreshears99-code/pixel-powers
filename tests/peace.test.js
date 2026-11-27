@@ -89,4 +89,22 @@ const human = id => id !== 1; // victor 1 is the player in these tests
   assert.deepStrictEqual(d.victors, c.victors);
 }
 
+// ---- the computer asks for the valuable state first (price is value x modifiers, so value / price alone ties them) ----
+{
+  const V2 = { 1: 100, 2: 10 };
+  const c = createConference({ loser: 9, states: [1, 2], value: i => V2[i], cost: (v, i, type) => (type === 'liberate' ? null : V2[i]), victors: [{ id: 1, points: 1 }] });
+  c.victor(1).wallet = 100; // enough for one of them
+  assert.deepStrictEqual(c.aiDemands(1).map(d => d.state), [1], 'the rich state is bought, not the cheap one');
+}
+
+// ---- land its armies hold (want 2) is worth contesting a rival's standing demand; land it merely likes (1.5) is not ----
+{
+  const mk = w => createConference({ ...base(), victors: [{ id: 1, points: 300 }, { id: 2, points: 300 }], want: (v, i) => (v === 1 && i === 1 ? w : 0) });
+  for (const [w, asks] of [[2, true], [1.5, false]]) {
+    const c = mk(w);
+    c.holders.set(1, { victor: 2, type: 'take', since: c.turn }); c.victor(1).wallet = 500;
+    assert.strictEqual(c.aiDemands(1).some(d => d.state === 1), asks, 'want ' + w);
+  }
+}
+
 console.log('peace tests passed');

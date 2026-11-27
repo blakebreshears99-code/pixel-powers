@@ -560,6 +560,14 @@
     const dateKey = d => d.year * 10000 + d.month * 100 + d.day;
     const dayStamp = n => Date.UTC(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100) / 86400000;
     const stepKey = step => step.actor + ":" + step.date;
+    // a history step's news (start data news: { headline, text }): the world wire carries the headline, once
+    const newsDone = new Set(), stepByFocus = new Map();
+    for (const step of start.history || []) if (step.focus && step.news) stepByFocus.set(step.actor + ":" + step.focus, step);
+    function sayNews(step, actor) {
+      if (!step?.news || newsDone.has(stepKey(step))) return;
+      newsDone.add(stepKey(step));
+      announce({ type: "news", actor, text: step.news.headline, detail: step.news.text });
+    }
     const history = historySteps.filter(step => !convertedSteps.has(step)); // the world events still dated
     // a reaction (afterWar) keeps its historical delay after the war that sets it off: Britain 2 days after Poland is
     // attacked, the USSR 16; when that war comes early or late, so does the reaction
@@ -690,6 +698,11 @@
           break;
         }
         case "dispatch": announce({ type: "history", id: a.id, actor, target, text: a.text }); break;
+        case "spirit": { // a national spirit for the actor (or the target): { id, name, army: { def, org, attack... }, until }
+          const n = T || A;
+          if (a.spirit && !n.spirits.some(sp => sp.id === a.spirit.id)) { n.spirits.push({ ...a.spirit }); refreshEffects(n.id); }
+          break;
+        }
         case "puppet":
           if (!T || T === A || !alive(T)) return;
           T.overlord = actor; { const f = factionOf(actor); if (f) joinFaction(target, f); }
@@ -858,7 +871,7 @@
         const key = stepKey(step);
         if (historyDone.has(key)) continue;
         const n = tagged(step.actor);
-        if (step.civilWar) { historyDone.add(key); if (today < 19390401) startSpanishWar(n); continue; }
+        if (step.civilWar) { historyDone.add(key); if (today < 19390401) { startSpanishWar(n); sayNews(step, n?.id ?? -1); } continue; }
         if (!alive(n) || !computer(n.id)) { historyDone.add(key); continue; }
         if (step.afterWar) {
           const [a, b] = step.afterWar.map(tagged);
@@ -876,6 +889,7 @@
           if (alive(to)) armsAid(n, to, shipment.amount, shipment.months);
         }
         if (step.id) announce({ type: "history", id: step.id, actor: n.id, text: step.text });
+        sayNews(step, n.id);
       }
     }
     function armsAid(from, to, amount, months) {
@@ -974,6 +988,7 @@
       if (who === game.player.id && !fs.current) startQueued();
       const f = fs.dailyTick(year, dateKey(clock.now()));
       if (f) { applyFocus(who, f, !!f.historical); if (who === game.player.id) startQueued(); } // a historical focus carries out history (wars on computer nations too)
+      if (f?.historical) sayNews(stepByFocus.get(nations[who].tag + ":" + f.id), who);
     }
     // ---- the player's focus queue: what to work on next, in order ----
     let focusQueue = [];
@@ -1150,9 +1165,19 @@
       const n = nations[id], rule = armisticeRules[id];
       if (!rule) return frenchArmistice(id, lost);
       const key = "armistice:" + n.tag;
-      if (!computer(id) || historyDone.has(key) || lost < rule.threshold) return null;
-      const inRegion = index => inOriginalRegion(id, index, rule.region);
-      if (army.coreShareLost(id, inRegion) < rule.regionalLoss) return null;
+      // (the loss is measured over the rule's homeland box when it has one: Italy's islands are not joined to Rome by land,
+      // so the plain homeland left out Sicily - the very loss that made Italy sign)
+      if (!computer(id) || historyDone.has(key)) return null;
+      if (rule.from && dateKey(clock.now()) < rule.from) return null; // (not while the war still seems winnable)
+      // (its senior partner beaten: a minor ally of a fallen power gives up whatever it still holds - Romania after Germany)
+      const patron = rule.afterFall && tagged(rule.afterFall);
+      const patronFallen = !!patron && !wars.some(w => w.attackers.has(patron.id) || w.defenders.has(patron.id));
+      if (!patronFallen) {
+        if (rule.homeland && army) lost = army.coreShareLost(id, index => inOriginalRegion(id, index, rule.homeland));
+        if (lost < rule.threshold) return null;
+        const inRegion = index => inOriginalRegion(id, index, rule.region);
+        if (army.coreShareLost(id, inRegion) < rule.regionalLoss) return null;
+      }
       return {
         isMetropolitan: index => inOriginalRegion(id, index, rule.homeland),
         apply() {
@@ -1162,8 +1187,17 @@
             refreshEffects(id);
           }
           announce({ type: "history", id: rule.id || key, actor: id, text: n.name + " signs an armistice" });
+          if (rule.news) announce({ type: "news", actor: id, text: rule.news.headline, detail: rule.news.text });
         },
       };
+    }
+    // diagnostics (tools/war_why.js): how near a nation is to its armistice, with no side effects
+    function armisticeStatus(id) {
+      const rule = armisticeRules[id];
+      if (!rule || !army) return null;
+      const home = rule.homeland ? army.coreShareLost(id, index => inOriginalRegion(id, index, rule.homeland)) : army.coreShareLost(id);
+      return { lost: home, threshold: rule.threshold, regional: army.coreShareLost(id, index => inOriginalRegion(id, index, rule.region)),
+        regionalLoss: rule.regionalLoss, from: rule.from || 0, signed: historyDone.has("armistice:" + nations[id].tag) };
     }
     function frenchArmistice(id, lost) {
       const n = nations[id];
@@ -1199,7 +1233,7 @@
     }
     let occ = null; // occupation.js, below
     // the historical AI's invasion priorities (start.strategies, HOI4's ai_strategy): weight and hold for a target country
-    function landingPlan(nId, targetId, homeland) {
+    function landingPlan(nId, targetId, homeland, stateIndex = 0) {
       if (!history.length || !computer(nId) || targetId < 0 || !nations[targetId]) return null;
       const plans = start.strategies || {}, f = factionOf(nId);
       const list = plans[nations[nId].tag] || (f && f.leader !== nId && plans[nations[f.leader].tag]) || null;
@@ -1207,7 +1241,12 @@
       const today = dateKey(clock.now()), t = nations[targetId].tag;
       let weight = 0, hold = false;
       for (const p of list) {
-        if (!p.invade.includes(t) || (p.home && !homeland) || (p.from && today < p.from) || (p.until && today >= p.until)) continue;
+        // ("*" with except: every other country - how a plan says "nowhere else")
+        const named = p.invade.includes(t) || (p.invade.includes("*") && !(p.except || []).includes(t));
+        if (!named || (p.home && !homeland) || (p.from && today < p.from) || (p.until && today >= p.until)) continue;
+        // (a [west, south, east, north] box: Sicily, Normandy; outside: everywhere but the box)
+        if (p.region && !(stateIndex && inOriginalRegion(targetId, stateIndex, p.region))) continue;
+        if (p.outside && stateIndex && inOriginalRegion(targetId, stateIndex, p.outside)) continue;
         if (p.hold) hold = true; else weight += p.weight || 0;
       }
       return { weight, hold };
@@ -1234,9 +1273,9 @@
       .flatMap(([tag, share]) => tagged(tag) && share > 0 ? [[tagged(tag).id, Math.min(1, share)]] : [])));
     const homeLandingPrep = nations.map(n => (start.nations?.[n.tag] || start.nations?.[n.name])?.homeLandingPrep || 0);
     const exhaustion = nations.map(n => (start.nations?.[n.tag] || start.nations?.[n.name])?.exhaustion || null);
-    const army = Army ? Army.createArmy({ landingPlan, upcomingWars, allyFronts, homeLandingPrep, exhaustion, navalPower: id => NAVAL.has(nations[id].tag), recruitWorks: start.recruitWorks || 12, trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
+    const army = Army ? Army.createArmy({ overseasAid: id => !historicalAI || (start.nations?.[nations[id].tag]?.ai?.overseasAid ?? true), armySpirits: id => (nations[id]?.spirits || []).filter(sp => sp.army), landingPlan, upcomingWars, allyFronts, homeLandingPrep, exhaustion, navalPower: id => NAVAL.has(nations[id].tag), recruitWorks: start.recruitWorks || 12, trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
       capitalOf, fortLevel, canLeadLanding: id => !nations[id].exile && (isMajor(id) || factionOf(id)?.leader === id),
-      canSupportLanding: id => computer(id) && !nations[id].exile, canMake, removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: armisticeFor, canSurrender }) : null;
+      computer, canSupportLanding: id => computer(id) && !nations[id].exile, canMake, hasTech: (id, t) => !!econ[id]?.researched.has(t), removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: armisticeFor, canSurrender }) : null;
     if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }
 
     const provincesOf = s => army?.provsOf(s) || [s];
@@ -1502,7 +1541,7 @@
       });
     }
     // ---- navies: fleets in named seas (navy.js); the army asks them about landings and supply by sea ----
-    const navy = Navy && army && pgraph && pgraph.regions && pgraph.regions.length ? Navy.createNavy({ nations, G: pgraph, equipById, equipList, canMake, atWarWith, allies, announce, clock, seed,
+    const navy = Navy && army && pgraph && pgraph.regions && pgraph.regions.length ? Navy.createNavy({ nations, G: pgraph, equipById, equipList, canMake, hasTech: (id, t) => !!econ[id]?.researched.has(t), atWarWith, allies, announce, clock, seed,
       mapWidth: map.width, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; } }) : null;
     if (navy) {
       army.bindNavy(navy);
@@ -1521,7 +1560,7 @@
     const weather = Weather && army && pgraph && pgraph.zones && pgraph.zones.length ? Weather.createWeather({ G: pgraph, clock, seed, lonLat }) : null;
     if (weather) army.bindWeather(weather);
     // ---- the air war: wings over land zones and seas (air.js) ----
-    const air = Air && army && pgraph && pgraph.zones && pgraph.zones.length ? Air.createAir({ nations, G: pgraph, equipById, equipList, canMake, atWarWith, allies, clock, seed,
+    const air = Air && army && pgraph && pgraph.zones && pgraph.zones.length ? Air.createAir({ nations, G: pgraph, equipById, equipList, canMake, hasTech: (id, t) => !!econ[id]?.researched.has(t), atWarWith, allies, clock, seed,
       states: stateList, mapWidth: map.width, army, navy, weather, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; }, provCtrl: p => army.provCtrl(p) }) : null;
     if (air) { army.bindAir(air); army.on("capitulate", (nId, leader, armistice) => { if (!armistice) air.surrender(nId); }); }
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
@@ -1648,7 +1687,7 @@
       // production
       equipmentList: equipList, equipById, canMake, addLine, setLineFactories, switchLine, freeMil, freeDock, isShip, coastalState,
       // armies
-      army, navy, air, weather, graph, capitalOf, diplomacy: diplo, occupation: occ, settlePeace, stateWorth, peaceValue, peaceSubmit, peaceTurn, peaceLeave,
+      armisticeStatus, resourcesOf: id => resources(id), army, navy, air, weather, graph, capitalOf, diplomacy: diplo, occupation: occ, settlePeace, stateWorth, peaceValue, peaceSubmit, peaceTurn, peaceLeave,
       get conference() { return conference; },
       get production() { return econ[game.player.id].production; },
       productionOf: id => econ[id].production,

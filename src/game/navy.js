@@ -10,7 +10,8 @@
   const HULL = { destroyer: 10, cruiser: 30, battleship: 100, carrier: 60, submarine: 8 };   // hit points per ship
   const SCREEN = new Set(["destroyer", "cruiser"]);                                          // protect the capital ships
   const KM_PER_KNOT_DAY = 44;            // a knot, sailed all day
-  const RETREAT_AT = 0.4;                // a side that has lost this share of its hull in a battle withdraws
+  const RETREAT_AT = 0.4;
+  const OUTGUNNED = 0.45;                // a side with less than this share of the enemy's fighting strength breaks off                // a side that has lost this share of its hull in a battle withdraws
   const SUPERIOR = 0.6;                  // control of a sea: 60% of the strength there (1.5 to 1)
   const cls = id => String(id).replace(/_\d+$/, "");
 
@@ -154,7 +155,9 @@
       const cached = landRoutes?.forces.get(key);
       if (cached) return cached;
       let mine = 0, theirs = 0;
-      for (const f of at(r)) { const s = strength(f); if (friends(nId, f.owner)) mine += s; else if (enemies(nId, f.owner)) theirs += s; }
+      // (raiders slip about sinking shipping - that is raidLoss; they do not hold a sea against a battle line, as HOI4's
+      // submarines count little toward naval supremacy)
+      for (const f of at(r)) { const s = strength(f) * (f.mission === "raid" ? 0.25 : 1); if (friends(nId, f.owner)) mine += s; else if (enemies(nId, f.owner)) theirs += s; }
       const answer = { mine, theirs };
       landRoutes?.forces.set(key, answer);
       return answer;
@@ -173,15 +176,18 @@
       return false;
     }
     // can supplies cross from coast `from` to coast `to` (own ports), without passing a sea the enemy holds?
-    function seaLane(nId, from, to) {
+    // escort: the strength of a fleet that sails with the convoy (a landing's escort clears its own way - planning a
+    // landing must count it here as canSupportLanding does, or a beach 90 km from Malta has "no safe lane")
+    function seaLane(nId, from, to, escort = 0) {
       const a = G.coastRegions[from] || [], b = G.coastRegions[to] || [];
       const width = R.length + 1;
+      const holds = escort ? r => { const { mine, theirs } = presence(r, nId); return theirs > 0 && theirs >= (mine + escort) * 1.5; } : r => enemyHolds(r, nId);
       for (const ra of a) for (const rb of b) {
         const key = (nId * width + ra) * width + rb;
-        let safe = landRoutes?.lanes.get(key);
+        let safe = escort ? undefined : landRoutes?.lanes.get(key);
         if (safe === undefined) {
-          safe = !enemyHolds(ra, nId) && !enemyHolds(rb, nId) && (ra === rb || !!seaPath(ra, rb, r => enemyHolds(r, nId)));
-          landRoutes?.lanes.set(key, safe);
+          safe = !holds(ra) && !holds(rb) && (ra === rb || !!seaPath(ra, rb, holds));
+          if (!escort) landRoutes?.lanes.set(key, safe);
         }
         if (safe) return true;
       }
@@ -201,7 +207,8 @@
     // ---- battles: a day's fighting in every sea where enemies meet ----
     function fight(r) {
       // raiders are hard to find: a submarine flotilla is only brought to battle when the enemy's escorts spot it
-      const escorts = nId => at(r).filter(f => enemies(nId, f.owner)).reduce((a, f) => a + shipStats(f).screens, 0);
+      // (radar: escorts that carry it find raiders more often)
+      const escorts = nId => at(r).filter(f => enemies(nId, f.owner)).reduce((a, f) => a + shipStats(f).screens * (ctx.hasTech?.(f.owner, "radar") ? 1.15 : 1), 0);
       const here = at(r).filter(f => shipStats(f).ships > 0.5 && (f.mission !== "raid" || battleOf(r) || rng() < Math.min(0.85, escorts(f.owner) / (escorts(f.owner) + 25))));
       if (here.length < 2) return;
       // sides: the first fleet's friends against everyone at war with them
@@ -211,10 +218,12 @@
       battles.set(r, b); b.days++;
       const sa = A.map(shipStats).reduce(sum), sb = B.map(shipStats).reduce(sum);
       hit(B, volley(sa, sb), b); hit(A, volley(sb, sa), b);
-      // withdraw after heavy losses (or when there is nothing left)
-      for (const [side, start] of [[A, b.start.a], [B, b.start.b]]) {
+      // withdraw after heavy losses (or when there is nothing left) - or, after the first day's exchange shows the odds,
+      // when hopelessly outgunned: a fleet that cannot win saves its ships for another day
+      const power = side => side.reduce((x, f) => x + strength(f), 0), pa = power(A), pb = power(B);
+      for (const [side, start, mine, theirs] of [[A, b.start.a, pa, pb], [B, b.start.b, pb, pa]]) {
         const hp0 = start.reduce((x, y) => x + y, 0), hp = side.map(shipStats).reduce((x, s) => x + s.hp, 0);
-        if (hp < hp0 * (1 - RETREAT_AT) || hp < 1) for (const f of side) retreat(f);
+        if (hp < hp0 * (1 - RETREAT_AT) || hp < 1 || (b.days >= 1 && mine < theirs * OUTGUNNED && uses(side[0].owner, "fleets"))) for (const f of side) retreat(f, r);
       }
       if (!at(r).some(f => A.includes(f)) || !at(r).some(f => B.includes(f))) { battles.delete(r); fire("battle", { region: r, name: R[r - 1].name, days: b.days, sunk: b.sunk, sides: [A.map(f => f.owner), B.map(f => f.owner)] }); }
     }
@@ -265,7 +274,13 @@
       const b = battleOf(r) || { region: r, days: 0, start: { a: [], b: [] }, sunk: {} };
       hit(side, { gun: 0, sub: 0, air: power, antiSub: 0 }, b);
     }
-    function retreat(f) { f.path = seaPath(f.region, f.home) || []; f.prog = 0; f.mission = "port"; }
+    // back to port - or, when the battle is in the home port itself, out to the nearest sea free of the enemy
+    function retreat(f, from = f.region) {
+      f.prog = 0; f.mission = "port";
+      if (from !== f.home) { f.path = seaPath(f.region, f.home) || []; return; }
+      const safe = R[from - 1].adj.filter(q => !at(q).some(x => enemies(f.owner, x.owner))).sort((a, b) => a - b)[0];
+      f.path = safe ? [safe] : [];
+    }
 
     // ---- the day ----
     function day() {
@@ -302,6 +317,32 @@
       return set;
     }
     // the computer: hold home waters; at war, seek out a weaker enemy fleet nearby; submarines raid the enemy's seas
+    // AI behaviours that can be switched off for one nation (the arena's head-to-head; "all" switches off every new one)
+    const disabled = new Map();
+    const uses = (nId, feature) => { const d = disabled.get(nId); return !d || (!d.has(feature) && !d.has("all")); };
+    // the seas along the enemy's coasts: where its trade and its sea supply run (what raiders sink there costs it)
+    function enemyCoasts(nId) {
+      const seas = new Set();
+      for (const n of nations) if (n.states.length && enemies(nId, n.id))
+        for (const s of n.states) for (const p of (G.provsOf[s.index] || [])) for (const r of (G.coastRegions[p] || [])) if (r) seas.add(r);
+      return seas;
+    }
+    // where a raider does most harm and lives longest: an enemy coastal sea with few escorts, no enemy battle fleet
+    // near that outguns it, not too far, and not already worked by another of our raiders
+    function raidTarget(nId, f, plan) {
+      const s = strength(f), here = r => at(r).filter(x => enemies(nId, x.owner) && x.mission !== "port");
+      let best = 0, score = -Infinity;
+      for (const r of plan.seas) {
+        const p = r === f.region ? [] : seaPath(f.region, r); if (!p || p.length > 10) continue;
+        const escorts = here(r).reduce((a, x) => a + shipStats(x).screens, 0);
+        const hunters = [r, ...R[r - 1].adj].flatMap(here).filter(x => x.mission !== "raid").reduce((a, x) => a + strength(x), 0);
+        const v = 1 / (1 + escorts / 10) - 0.04 * p.length - (hunters > s ? 5 : 0) - 0.3 * (plan.taken.get(r) || 0);
+        if (v > score || (v === score && r < best)) { score = v; best = r; }
+      }
+      if (score < -1) return 0; // every reachable sea is a death trap: stay out of it
+      if (best) plan.taken.set(best, (plan.taken.get(best) || 0) + 1);
+      return best;
+    }
     function admiral(nId) {
       const atWar = nations.some(x => x.states.length && enemies(nId, x.id));
       if (atWar) detachHomeFleet(nId);
@@ -318,7 +359,10 @@
         const esc = invasionFleet(e);
         return !!esc && (esc.region === r || (seaPath(esc.region, r)?.length ?? 99) <= 4);
       })?.[1];
+      let raidPlan = null;
       for (const f of mine) {
+        // a fleet in being: an outgunned fleet stays in harbour rather than sail out into the enemy's battle line
+        if (f.mission === "port" && f.org >= 90 && uses(nId, "fleets") && strength(f) < at(f.region).filter(x => enemies(nId, x.owner)).reduce((a, x) => a + strength(x), 0) * OUTGUNNED) continue;
         if (f.mission === "port") { if (f.org >= 90) f.mission = shipStats(f).subs > shipStats(f).ships / 2 ? "raid" : "patrol"; else continue; }
         if (!foes.length && !atWar) { landing.delete(nId); if (f.region !== f.home && f.mission === "patrol") order(f, f.home); continue; }
         if (threat && f.mission !== "raid") {
@@ -326,11 +370,25 @@
           if (p && p.length <= 10) { if (f.region !== threat) order(f, threat); continue; }
         }
         if (f.mission === "raid") {
+          if (uses(nId, "raiding")) {
+            // worn out: home to refit (a raider in battle fights its way out first)
+            if (f.org < 45 && !battleOf(f.region)) { f.back = "raid"; f.mission = "port"; if (f.region !== f.home) order(f, f.home, "port"); continue; }
+            const t = raidTarget(nId, f, raidPlan || (raidPlan = { seas: enemyCoasts(nId), taken: new Map() }));
+            if (t && t !== f.region) order(f, t);
+            continue;
+          }
           // the busiest enemy sea lane we can reach: an enemy's home waters
           const t = foes.map(x => x.home).find(r => seaPath(f.region, r)); if (t && t !== f.region) order(f, t);
           continue;
         }
         if (f.reserve) { if (f.region !== f.home) order(f, f.home); continue; }
+        // worn out at sea: back to port to refit - unless it is covering a landing or meeting an invasion, or leaving would
+        // hand the sea to an enemy fleet nearby (another of ours must hold it meanwhile)
+        const relieved = () => foes.every(e => (seaPath(e.region, f.region)?.length ?? 99) > 3) ||
+          mine.some(x => x !== f && x.region === f.region && x.mission === "patrol" && x.org >= 60 && strength(x) >= strength(f) * 0.5);
+        if (f.org < 45 && f.mission === "patrol" && !battleOf(f.region) && !threat && !(f === escort && region) && uses(nId, "fleets") && relieved()) {
+          f.back = "patrol"; f.mission = "port"; if (f.region !== f.home) order(f, f.home, "port"); continue;
+        }
         const s = strength(f);
         if (f === escort && region && canSupportLanding(nId, region)) {
           if (f.region !== region) order(f, region);
@@ -451,6 +509,7 @@
     }
 
     return {
+      disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); },
       CLASSES, HULL, FLEETS_1936, fleets, battles, regions: R, deploy1936, launch, order, day, monthly, strength, shipStats, control, presence,
       canLand, seaLane, raidLoss, seaPath, homeRegion, makeFleet, surrender, toSave, load, tradeLoss, shore, airStrike,
       requestLanding, canSupportLanding, invasionFleet, shoreFire, beginLandPhase, endLandPhase,

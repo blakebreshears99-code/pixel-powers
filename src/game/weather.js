@@ -9,8 +9,10 @@
 // Effects: move (marching speed), attack (attackers' blows), air (flying), cold (men lost a day to frost).
 (function (root) {
   const SKY = ["clear", "rain", "storm", "snow", "blizzard", "sand"];
-  const MOVE = { clear: 1, rain: 0.95, storm: 0.8, snow: 0.8, blizzard: 0.5, sand: 0.7 };
-  const ATTACK = { clear: 1, rain: 0.95, storm: 0.9, snow: 0.9, blizzard: 0.6, sand: 0.85 };
+  // (near HOI4's: snow and mud stop offensives and choke the supply lines - fronts freeze in winter)
+  const MOVE = { clear: 1, rain: 0.9, storm: 0.8, snow: 0.75, blizzard: 0.5, sand: 0.7 };
+  const ATTACK = { clear: 1, rain: 0.95, storm: 0.85, snow: 0.85, blizzard: 0.6, sand: 0.85 };
+  const SUPPLY = { clear: 1, rain: 0.95, storm: 0.85, snow: 0.85, blizzard: 0.6, sand: 0.85 }; // trucks bog down
   const AIR = { clear: 1, rain: 0.8, storm: 0.4, snow: 0.5, blizzard: 0.1, sand: 0.3 };
   const hash = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b1, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(c + 0x27d4eb2f, 0x165667b1); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; };
 
@@ -74,12 +76,13 @@
     // ---- effects ----
     const at = p => { const z = zoneOfProv(p); return z ? today(z) : null; };
     function move(p) { const w = at(p); if (!w) return 1; return (MOVE[w.sky] || 1) * (w.mud ? 0.5 : 1); }
-    function attack(p) { const w = at(p); if (!w) return 1; return (ATTACK[w.sky] || 1) * (w.mud ? 0.85 : 1); }
+    function attack(p) { const w = at(p); if (!w) return 1; return (ATTACK[w.sky] || 1) * (w.mud ? 0.8 : 1); }
+    function supply(p) { const w = at(p); if (!w) return 1; return (SUPPLY[w.sky] || 1) * (w.mud ? 0.8 : 1); }
     function air(z) { const w = today(z); return AIR[w.sky] || 1; }
     // frost: a share of the men lost a day (hard winters, blizzards)
     function cold(p) { const w = at(p); if (!w) return 0; return (w.t <= -20 ? 0.002 : w.t <= -10 ? 0.0005 : 0) + (w.sky === "blizzard" ? 0.0015 : 0); }
     function describe(w) { return (w.mud ? "Mud, " : "") + ({ clear: "clear", rain: "rain", storm: "heavy rain", snow: "snow", blizzard: "blizzard", sand: "sandstorm" })[w.sky] + ", " + w.t + "°C"; }
-    return { today, move, attack, air, cold, describe, climate: z => (z > 0 ? land[z - 1] : sea[-z - 1]) };
+    return { today, move, attack, supply, air, cold, describe, climate: z => (z > 0 ? land[z - 1] : sea[-z - 1]) };
   }
 
   const api = { createWeather };

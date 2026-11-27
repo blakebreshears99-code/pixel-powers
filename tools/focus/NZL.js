@@ -57,7 +57,7 @@ module.exports = {
       requires: ["nzl_civil_defence"],
       year: 1945,
       modifiers: {  },
-      reward: { spirit: 1, civ: 1 },
+      reward: { spirit: {"id": "nzl_postwar_plan_spirit", "name": "Reconstruction Blueprint", "modifiers": {"civOutput": 0.04, "stability": 0.03}, "text": "A rebuilding plan raises civic output and stability."}, civ: 1 },
       text: "The government drafts a blueprint for rebuilding homes, farms and industry after the war, keeping the home front hopeful."
     },
     {
@@ -168,7 +168,7 @@ module.exports = {
       requires: ["nzl_nzef_crete"],
       year: 1942,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "nzl_nzef_north_africa_spirit", "name": "North African Campaign", "modifiers": {"milOutput": 0.04, "trainingTime": -0.04}, "text": "Campaigning in North Africa toughens the NZEF."} },
       text: "The NZEF fights in North Africa, helping to hold the vital supply lines to the Middle East and the Mediterranean."
     },
     {
@@ -177,7 +177,7 @@ module.exports = {
       requires: ["nzl_nzef_north_africa"],
       year: 1943,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "nzl_nzef_italy_spirit", "name": "Italian Campaign", "modifiers": {"milOutput": 0.04, "manpowerRate": 0.03}, "text": "Fighting up the peninsula builds endurance and manpower."} },
       text: "In 1943 the NZEF lands in Italy and fights up the peninsula, taking the cost of the campaign but holding the line."
     },
     {
@@ -251,7 +251,7 @@ module.exports = {
       requires: ["nzl_air_defence"],
       year: 1943,
       modifiers: {  },
-      reward: { mil: 1, spirit: 1 },
+      reward: { mil: 1, spirit: {"id": "nzl_pacific_theatre_spirit", "name": "Pacific Commitment", "modifiers": {"milOutput": 0.04, "trainingTime": -0.03}, "text": "Committed Pacific forces remain combat-ready."} },
       text: "New Zealand commits forces and aircraft to the Pacific war, helping to secure the sea lanes to Australia."
     },
     {
@@ -300,8 +300,33 @@ module.exports = {
       requires: ["nzl_escort_force"],
       year: 1945,
       modifiers: {  },
-      reward: { spirit: 1, mil: 1 },
+      reward: { spirit: {"id": "nzl_pacific_victory_spirit", "name": "Pacific Victory", "modifiers": {"stability": 0.04, "civOutput": 0.03}, "text": "Victory brings stability and civilian recovery."}, mil: 1 },
       text: "As the Pacific war turns, New Zealand's forces contribute to the final campaigns, and the islands look to the peace that follows."
-    }
+    },
+    {"id": "nzl_political_crossroads", "name": "The Crossroads", "days": 35, "x": 22, "y": 1, "branch": "political", "path": "root", "requires": ["nzl_labor_government"], "year": 1937, "modifiers": {"ppPerDay": 0.02}, "reward": {"civ": 1}, "text": "The Labour government faces a fork in the road as New Zealand's parties and movements compete for influence.", "icon": "f-eye"},
+    {"id": "nzl_dem_first", "name": "The Savage Government", "days": 35, "x": 18, "y": 2, "branch": "political", "path": "democratic", "requires": ["nzl_political_crossroads"], "excludes": ["nzl_fasc_first", "nzl_comm_first", "nzl_alone_first"], "year": 1937, "modifiers": {"stability": 0.02}, "reward": {"civ": 1}, "text": "Labour under Michael Joseph Savage lays out its programme of welfare reform and social insurance.", "icon": "f-ballot"},
+    {"id": "nzl_dem_second", "name": "The Social Security Act", "days": 35, "x": 19, "y": 3, "branch": "political", "path": "democratic", "requires": ["nzl_dem_first"], "year": 1938, "modifiers": {"ppPerDay": 0.03}, "reward": {"civ": 2}, "text": "The 1938 Social Security Act gives a steady safety net to workers, families and aged New Zealanders.", "icon": "f-ballot", "actions": [{"type": "event", "target": "self", "event": "nzl_ev_social_security"}]},
+    {"id": "nzl_dem_third", "name": "The Fraser Years", "days": 35, "x": 18, "y": 4, "branch": "political", "path": "democratic", "requires": ["nzl_dem_second"], "year": 1939, "modifiers": {"stability": 0.03, "ppPerDay": 0.02}, "reward": {"civ": 2, "infra": 1}, "text": "Peter Fraser takes over as prime minister and the Labour government deepens its social settlement.", "icon": "f-star", "actions": [{"type": "event", "target": "self", "event": "nzl_ev_exchange_crisis"}]},
+    {"id": "nzl_dem_final", "name": "The Democratic Settlement", "days": 70, "x": 19, "y": 5, "branch": "political", "path": "democratic", "requires": ["nzl_dem_third"], "year": 1940, "modifiers": {"stability": 0.04}, "reward": {"ideology": "democratic", "spirit": {"id": "nzl_spirit_dem", "name": "Labour Solidarity", "modifiers": {"stability": 0.03, "ppPerDay": 0.02}}}, "text": "New Zealand becomes a stable, welfare-state democracy that fights the war from a collective base.", "icon": "f-flag"},
+    {"id": "nzl_fasc_first", "name": "The Legion Revived", "days": 35, "x": 20, "y": 2, "branch": "political", "path": "fascist", "requires": ["nzl_political_crossroads"], "excludes": ["nzl_dem_first", "nzl_comm_first", "nzl_alone_first"], "year": 1937, "modifiers": {"milOutput": 0.03}, "reward": {"mil": 1}, "text": "The New Zealand Legion revives as a nationalist militia of farmers and businessmen against Labour.", "icon": "f-fist", "actions": [{"type": "event", "target": "self", "event": "nzl_ev_legion_course"}]},
+    {"id": "nzl_fasc_second", "name": "The National Government", "days": 35, "x": 21, "y": 3, "branch": "political", "path": "fascist", "requires": ["nzl_fasc_first"], "year": 1938, "modifiers": {"stability": -0.02, "milOutput": 0.03}, "reward": {"mil": 1}, "text": "Anti-Labour businessmen and farmers build a 'national government' above party lines.", "icon": "f-fist"},
+    {"id": "nzl_fasc_third", "name": "The Strong Hand", "days": 35, "x": 20, "y": 4, "branch": "political", "path": "fascist", "requires": ["nzl_fasc_second"], "year": 1939, "modifiers": {"stability": -0.03, "milBuild": 0.03}, "reward": {"mil": 2}, "text": "A disciplined nationalist movement marginalises the Labour party and hardens discipline.", "icon": "f-fist"},
+    {"id": "nzl_fasc_final", "name": "The Fascist Dominion", "days": 70, "x": 21, "y": 5, "branch": "political", "path": "fascist", "requires": ["nzl_fasc_third"], "year": 1940, "modifiers": {"milOutput": 0.04, "stability": -0.03}, "reward": {"ideology": "fascist", "spirit": {"id": "nzl_spirit_fasc", "name": "National Vigour", "modifiers": {"milOutput": 0.03, "trainingTime": 0.02}}}, "text": "A disciplined, nationalist New Zealand mobilises its resources behind a strong leader.", "icon": "f-fist"},
+    {"id": "nzl_comm_first", "name": "The Communist Party", "days": 35, "x": 23, "y": 2, "branch": "political", "path": "communist", "requires": ["nzl_political_crossroads"], "excludes": ["nzl_dem_first", "nzl_fasc_first", "nzl_alone_first"], "year": 1937, "modifiers": {"stability": -0.02}, "reward": {"civ": 1}, "text": "The Communist Party of New Zealand grows among workers and the unemployed.", "icon": "f-star"},
+    {"id": "nzl_comm_second", "name": "The Unemployed Movement", "days": 35, "x": 24, "y": 3, "branch": "political", "path": "communist", "requires": ["nzl_comm_first"], "year": 1938, "modifiers": {"stability": -0.03, "manpowerRate": 0.02}, "reward": {"civ": 1}, "text": "The unemployed workers' movement organizes strikes and protests against hardship.", "icon": "f-fist"},
+    {"id": "nzl_comm_third", "name": "The Watersiders' Union", "days": 35, "x": 23, "y": 4, "branch": "political", "path": "communist", "requires": ["nzl_comm_second"], "year": 1939, "modifiers": {"stability": -0.03, "civOutput": 0.02}, "reward": {"infra": 1}, "text": "The watersiders' union becomes a powerful organised force in the ports and docks.", "icon": "f-ship", "actions": [{"type": "event", "target": "self", "event": "nzl_ev_watersiders"}]},
+    {"id": "nzl_comm_final", "name": "The Workers' Republic", "days": 70, "x": 24, "y": 5, "branch": "political", "path": "communist", "requires": ["nzl_comm_third"], "year": 1940, "modifiers": {"stability": -0.04, "manpowerRate": 0.03}, "reward": {"ideology": "communist", "spirit": {"id": "nzl_spirit_comm", "name": "Class Unity", "modifiers": {"manpowerRate": 0.03, "stability": -0.02}}}, "text": "A workers-led New Zealand builds a radical, state-directed economy.", "icon": "f-star"},
+    {"id": "nzl_alone_first", "name": "Pacific Isolationism", "days": 35, "x": 25, "y": 2, "branch": "political", "path": "nonaligned", "requires": ["nzl_political_crossroads"], "excludes": ["nzl_dem_first", "nzl_fasc_first", "nzl_comm_first"], "year": 1937, "modifiers": {"ppPerDay": 0.02}, "reward": {"civ": 1}, "text": "A dominion that stays out of Britain's wars and keeps the Pacific a quiet zone.", "icon": "f-eye"},
+    {"id": "nzl_alone_second", "name": "Independent Foreign Policy", "days": 35, "x": 26, "y": 3, "branch": "political", "path": "nonaligned", "requires": ["nzl_alone_first"], "year": 1938, "modifiers": {"ppPerDay": 0.03, "stability": 0.02}, "reward": {"civ": 1}, "text": "New Zealand pursues its own foreign policy, independent of Britain's alliances.", "icon": "f-flag"},
+    {"id": "nzl_alone_third", "name": "Defending the Islands", "days": 35, "x": 25, "y": 4, "branch": "political", "path": "nonaligned", "requires": ["nzl_alone_second"], "year": 1939, "modifiers": {"trainingTime": 0.03, "milOutput": 0.03}, "reward": {"mil": 1}, "text": "The home islands are defended by local forces rather than overseas commitments.", "icon": "f-flag"},
+    {"id": "nzl_alone_final", "name": "The Quiet Dominion", "days": 70, "x": 26, "y": 5, "branch": "political", "path": "nonaligned", "requires": ["nzl_alone_third"], "year": 1939, "modifiers": {"stability": 0.03, "milOutput": 0.03}, "reward": {"ideology": "nonaligned", "spirit": {"id": "nzl_spirit_alone", "name": "Pacific Steadiness", "modifiers": {"stability": 0.03, "ppPerDay": 0.02}}}, "text": "A self-reliant dominion defends its islands and stays out of the great wars.", "icon": "f-flag"},
+    {"id": "nzl_ind_meat", "name": "Refrigerated Trade", "days": 35, "x": 28, "y": 1, "branch": "industry", "requires": ["nzl_labor_government"], "year": 1936, "modifiers": {"civOutput": 0.03}, "reward": {"civ": 2, "infra": 1}, "text": "Refrigerated meat and dairy exports to Britain expand the dominion's trade.", "icon": "f-factory"},
+    {"id": "nzl_ind_price", "name": "The Guaranteed Price", "days": 35, "x": 29, "y": 2, "branch": "industry", "requires": ["nzl_ind_meat"], "year": 1937, "modifiers": {"civOutput": 0.03}, "reward": {"civ": 2}, "text": "A guaranteed price for dairy farmers stabilises farm incomes and confidence.", "icon": "f-gears", "actions": [{"type": "event", "target": "self", "event": "nzl_ev_guaranteed_price"}]},
+    {"id": "nzl_ind_dams", "name": "Waikato Hydroelectric Dams", "days": 70, "x": 28, "y": 3, "branch": "industry", "requires": ["nzl_ind_price"], "year": 1938, "modifiers": {"civBuild": 0.03}, "reward": {"infra": 2, "tech": ["construction_1"]}, "text": "Hydroelectric dams on the Waikato River generate cheap power for towns and industry.", "icon": "f-gears"},
+    {"id": "nzl_ind_housing", "name": "The State Housing Programme", "days": 35, "x": 29, "y": 4, "branch": "industry", "requires": ["nzl_ind_dams"], "year": 1938, "modifiers": {"civBuild": 0.04}, "reward": {"civ": 2, "infra": 1}, "text": "State housing builds homes for workers and families in the growing cities.", "icon": "f-factory", "actions": [{"type": "event", "target": "self", "event": "nzl_ev_state_houses"}]},
+    {"id": "nzl_ind_railways", "name": "Railways Workshops", "days": 35, "x": 28, "y": 5, "branch": "industry", "requires": ["nzl_ind_housing"], "year": 1939, "modifiers": {"milBuild": 0.03}, "reward": {"mil": 2, "infra": 1}, "text": "New Zealand Railways workshops repair and build wagons and equipment.", "icon": "f-rail"},
+    {"id": "nzl_ind_pine", "name": "Pine Forests and Kinleith", "days": 35, "x": 29, "y": 6, "branch": "industry", "requires": ["nzl_ind_railways"], "year": 1939, "modifiers": {"civOutput": 0.03}, "reward": {"civ": 2, "tech": ["tools_1"]}, "text": "Pine forests feed the Kinleith mill, turning timber into building material.", "icon": "f-factory"},
+    {"id": "nzl_ind_harbours", "name": "Auckland and Wellington Harbours", "days": 70, "x": 28, "y": 7, "branch": "industry", "requires": ["nzl_ind_pine"], "year": 1940, "modifiers": {"milBuild": 0.03}, "reward": {"infra": 2, "mil": 1}, "text": "Harbour improvements at Auckland and Wellington strengthen shipping and defense.", "icon": "f-ship"},
+    {"id": "nzl_ind_smallarms", "name": "Small-Arms and Ammunition Works", "days": 70, "x": 29, "y": 8, "branch": "industry", "requires": ["nzl_ind_harbours"], "year": 1941, "modifiers": {"milBuild": 0.04}, "reward": {"mil": 3, "tech": ["aa_1"]}, "text": "Small-arms and ammunition works supply the armed forces for the long war ahead.", "icon": "f-gears"}
   ],
 };

@@ -80,6 +80,14 @@
         <div class="diff-row" id="diff-row" role="radiogroup" aria-labelledby="diff-h"></div>
         <div class="diff-tip" id="diff-tip" role="tooltip" hidden></div>
       </div>
+      <div class="hist-pick">
+        <span class="diff-h" id="hist-h">History</span>
+        <div class="seg hist-row" role="radiogroup" aria-labelledby="hist-h" aria-describedby="hist-note" data-setting="histai">
+          <button type="button" role="radio" data-value="on">Historical</button>
+          <button type="button" role="radio" data-value="off">Alternate</button>
+        </div>
+        <p class="hist-note" id="hist-note" aria-live="polite"></p>
+      </div>
       <p class="soon" id="start-note" aria-live="polite"></p>
       <dialog class="diff-sheet" id="diff-sheet" aria-labelledby="ds-h">
         <form method="dialog">
@@ -455,12 +463,6 @@
           <div class="seg" role="radiogroup" aria-labelledby="opt-map-l" data-setting="mapstyle">
             <button type="button" role="radio" data-value="classic">Classic</button>
             <button type="button" role="radio" data-value="atlas">Atlas</button>
-          </div>
-        </div>
-        <div class="opt"><span id="opt-hist-l" title="On: computer nations follow their real history. Off: some take other political paths (a different war every game). Applies to new campaigns.">Historical AI</span>
-          <div class="seg" role="radiogroup" aria-labelledby="opt-hist-l" data-setting="histai">
-            <button type="button" role="radio" data-value="on">On</button>
-            <button type="button" role="radio" data-value="off">Off</button>
           </div>
         </div>
         <div class="opt"><span id="opt-air-l">Aircraft</span>

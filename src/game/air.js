@@ -68,8 +68,14 @@
 
     // ---- wings ----
     const planes = w => Object.values(w.planes).reduce((a, n) => a + n, 0);
-    function power(w, k) { let s = 0; for (const [id, n] of Object.entries(w.planes)) s += stat(id, k) * n; return s * (0.4 + 0.6 * w.org / 100); }
-    const fightPower = w => power(w, "air_attack") * (1 + (avg(w, "agility") - 40) / 100) + (w.type !== "fighter" ? planes(w) * 1.5 : 0); // bombers have gunners
+    // air doctrine (techs.js "combat" lines): staff college +5% on every mission, then each school's own speciality
+    const has = (nId, t) => !!ctx.hasTech?.(nId, t);
+    const ownZone = (nId, z) => z > 0 && Z[z - 1]?.provs.some(p => states[G.state[p] - 1]?.owner === nId);
+    const doctrine = (nId, k) => 1 + (has(nId, "air_root") ? 0.05 : 0) + (k === "air_attack" && has(nId, "air_superiority") ? 0.10 : 0) +
+      (k === "strategic" && has(nId, "air_strategic") ? 0.15 : 0) + (k === "ground_attack" && has(nId, "air_support") ? 0.15 : 0);
+    function power(w, k) { let s = 0; for (const [id, n] of Object.entries(w.planes)) s += stat(id, k) * n; return s * (0.4 + 0.6 * w.org / 100) * doctrine(w.owner, k); }
+    const fightPower = w => (power(w, "air_attack") * (1 + (avg(w, "agility") - 40) / 100) + (w.type !== "fighter" ? planes(w) * 1.5 : 0)) * // bombers have gunners
+      (w.type === "fighter" && has(w.owner, "radio_detection") && ownZone(w.owner, w.zone) ? 1.10 : 1); // radio detection: interceptors at home are put on the raiders sooner
     function avg(w, k) { const n = planes(w); if (!n) return 0; let s = 0; for (const [id, x] of Object.entries(w.planes)) s += stat(id, k) * x; return s / n; }
     function makeWing(owner, type, zone, pl, mission) {
       const k = wings.filter(w => w.owner === owner && w.type === type).length + 1;
@@ -181,6 +187,9 @@
     }
     // the computer: fighters and dive bombers over the zone where its armies fight most, bombers at the enemy's
     // industry within range, wings in the sea zone where its fleets meet the enemy; at peace, at home
+    // AI behaviours that can be switched off for one nation (the arena's head-to-head; "all" switches off every new one)
+    const disabled = new Map();
+    const uses = (nId, feature) => { const d = disabled.get(nId); return !d || (!d.has(feature) && !d.has("all")); };
     function marshal(nId) {
       const mine = wings.filter(w => w.owner === nId), home = homeZone(nId);
       const atWar = nations.some(x => x.states.length && enemies(nId, x.id));
@@ -193,7 +202,7 @@
         if (ours) fights.set(z, (fights.get(z) || 0) + ours);
       }
       // no battle yet: half the fighters and the dive bombers contest the sky over the enemy ground our troops face, ready for the attack
-      const staged = !fights.size;
+      const staged = !fights.size && uses(nId, "staging");
       if (staged && ctx.army) for (const d of ctx.army.divisions) {
         if (d.owner !== nId || d.path?.length) continue;
         for (const q of G.adj[d.prov] || []) {
@@ -212,6 +221,18 @@
         if (!z || !inRange(nId, w.type, z)) { w.zone = home || w.zone; w.mission = w.type === "fighter" ? "superiority" : "rest"; continue; }
         w.zone = z; w.mission = w.type === "fighter" ? "superiority" : "cas";
       }
+    }
+    function coverLanding(nId, zone) {
+      if (!zone || !uses(nId, "landingCover") || !inRange(nId, "fighter", zone)) return;
+      const fighters = wings.filter(w => w.owner === nId && w.type === "fighter" && w.org >= 40);
+      const wing = fighters.sort((a, b) => fightPower(b) - fightPower(a))[0];
+      if (wing) { wing.zone = zone; wing.mission = "superiority"; }
+    }
+    // A surface escort without carrier cover is exposed while the transports unload.
+    function interceptLanding(nId, region) {
+      if (!region || !uses(nId, "jointAir")) return;
+      const wing = wings.find(w => w.owner === nId && w.type === "cas" && w.org >= 40 && inRange(nId, w.type, -region));
+      if (wing) { wing.zone = -region; wing.mission = "naval"; }
     }
     // the enemy zone with the most factories that our bombers can reach
     function enemyIndustry(nId) {
@@ -252,6 +273,8 @@
     function surrender(nId) { for (let i = wings.length - 1; i >= 0; i--) if (wings[i].owner === nId) wings.splice(i, 1); }
 
     return {
+      interceptLanding, coverLanding,
+      disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); },
       TYPES, RANGE, MISSIONS, AIR_1936, wings, deploy1936, launch, day, monthly, superiority, battle, order, inRange, homeZone, refreshBases,
       planes, fightPower, power, makeWing, zoneName, centreOf, zoneOfProv, toSave, load, surrender, enemyIndustry,
       wingsOf: nId => wings.filter(w => w.owner === nId),

@@ -207,9 +207,37 @@
     }
 
     // a division's combat numbers, from its template, its equipment and its men
+    // ---- what a nation's doctrine and army techs add in battle (techs.js lists them as each tech's "combat" line) ----
+    const DOCTRINE = {
+      support_wpn_1: { infSoft: 0.05 }, support_wpn_2: { infSoft: 0.05 }, night_vision: { weather: 0.10 },
+      doc_root: { org: 0.05 }, doc_armour: { tank: 0.10, speed: 0.10 }, doc_armour_2: { tankBt: 0.15 },
+      doc_fire: { art: 0.10, losses: -0.05 }, doc_fire_2: { support: 0.15 }, doc_plan: { plan: 0.15 }, doc_plan_2: { def: 0.15 },
+      doc_mass: { orgRegen: 0.15 }, doc_mass_2: { reinforce: -0.10 },
+    };
+    const doctrineMemo = new Map(); // nId -> totals (cleared daily: research finishes between days)
+    function doctrineOf(nId) {
+      let b = doctrineMemo.get(nId);
+      if (b) return b;
+      b = { key: "" };
+      for (const [id, fx] of Object.entries(DOCTRINE)) {
+        if (!ctx.hasTech?.(nId, id)) continue;
+        b.key += id + ",";
+        for (const [k, v] of Object.entries(fx)) b[k] = (b[k] || 0) + v;
+      }
+      // national spirits with army effects (start data or history: the Red Army unready in June 1941)
+      for (const sp of ctx.armySpirits?.(nId) || []) {
+        b.key += sp.id + ",";
+        for (const [k, v] of Object.entries(sp.army)) b[k] = (b[k] || 0) + v;
+      }
+      doctrineMemo.set(nId, b);
+      return b;
+    }
+    const docOf = (nId, k) => doctrineOf(nId)[k] || 0;
     function stats(d) {
-      if (d._stats && d._statsDay === d._ver) return d._stats;
+      const doc = doctrineOf(d.owner);
+      if (d._stats && d._statsDay === d._ver && d._statsDoc === doc.key) return d._stats;
       const T = TPL[d.tpl];
+      const inf = 1 + (doc.infSoft || 0), art = 1 + (doc.art || 0) + (doc.support || 0), sup = 1 + (doc.support || 0), tank = 1 + (doc.tank || 0);
       let soft = 0, hard = 0, defense = 0, breakthrough = 0, armourSum = 0, armourMax = 0, piercing = 0, hardness = 0, speed = 99, nb = 0, air = 0;
       for (const [b, c] of Object.entries(T.battalions)) {
         const B = BATTALIONS[b];
@@ -217,16 +245,16 @@
         let bSoft = 0, bHard = 0, bDef = 0, bBt = 0, bArm = 0, bPierce = 0, bSpeed = B.speed;
         for (const [f, per] of Object.entries(B.eq)) {
           const need = per * c, s = famStats(d.eq[f], need);
-          if (f === "infantry_equipment") { bSoft += s.soft; bHard += s.hard; bDef += s.defense; bBt += s.soft * 0.6; bPierce = Math.max(bPierce, s.hard * 5); }
-          else if (f === "artillery") { bSoft += s.soft; bHard += s.hard; bDef += 10 * s.fill; bBt += s.soft * 0.2; bPierce = Math.max(bPierce, 5); }
-          else if (f === "anti_tank") { bHard += s.hard; bSoft += s.hard * 0.15; bDef += 4 * s.fill; bBt += s.hard * 0.2; bPierce = Math.max(bPierce, s.piercing); }
-          else if (f === "anti_air") { bSoft += s.air * 0.25; bHard += s.air * 0.25; bDef += 4 * s.fill; bBt += 1 * s.fill; air += s.air; }
+          if (f === "infantry_equipment") { bSoft += s.soft * inf; bHard += s.hard; bDef += s.defense; bBt += s.soft * 0.6; bPierce = Math.max(bPierce, s.hard * 5); }
+          else if (f === "artillery") { bSoft += s.soft * art; bHard += s.hard * art; bDef += 10 * s.fill; bBt += s.soft * 0.2; bPierce = Math.max(bPierce, 5); }
+          else if (f === "anti_tank") { bHard += s.hard * sup; bSoft += s.hard * 0.15 * sup; bDef += 4 * s.fill; bBt += s.hard * 0.2; bPierce = Math.max(bPierce, s.piercing); }
+          else if (f === "anti_air") { bSoft += s.air * 0.25 * sup; bHard += s.air * 0.25 * sup; bDef += 4 * s.fill; bBt += 1 * s.fill; air += s.air; }
           else if (f === "truck" || f === "apc") {
             if (s.fill > 0.5 && s.speed) bSpeed = s.speed;
             bSoft += s.soft; bDef += s.defense;
           }
           else { // tanks
-            bSoft += s.soft; bHard += s.hard; bDef += 4 * s.fill; bBt += s.soft * 2.5 + s.hard; bArm = s.armour; bPierce = Math.max(bPierce, s.hard * 3);
+            bSoft += s.soft * tank; bHard += s.hard * tank; bDef += 4 * s.fill; bBt += (s.soft * 2.5 + s.hard) * tank * (1 + (doc.tankBt || 0)); bArm = s.armour; bPierce = Math.max(bPierce, s.hard * 3);
             if (s.speed) bSpeed = s.speed;
           }
         }
@@ -237,11 +265,12 @@
       }
       const men = T.men ? d.men / T.men : 0; // fewer men, weaker attacks
       const out = {
-        soft: soft * men, hard: hard * men, defense: defense * men, breakthrough: breakthrough * men,
-        armour: 0.6 * (armourSum / nb) + 0.4 * armourMax, piercing, hardness: hardness / nb, speed, air,
-        maxOrg: T.maxOrg, width: T.width, strength: men,
+        soft: soft * men * (1 + (doc.attack || 0)), hard: hard * men * (1 + (doc.attack || 0)), defense: defense * men * (1 + (doc.def || 0)),
+        breakthrough: breakthrough * men * (1 + (doc.attack || 0)),
+        armour: 0.6 * (armourSum / nb) + 0.4 * armourMax, piercing, hardness: hardness / nb, speed: speed * (1 + (doc.speed || 0)), air,
+        maxOrg: T.maxOrg * (1 + (doc.org || 0)), width: T.width, strength: men,
       };
-      d._stats = out; d._statsDay = d._ver;
+      d._stats = out; d._statsDay = d._ver; d._statsDoc = doc.key;
       return out;
     }
     const touch = d => { d._ver = (d._ver || 0) + 1; };
@@ -457,7 +486,7 @@
         if (cutOff(d)) continue; // nothing gets through to a pocket
         const T = TPL[d.tpl];
         let changed = false;
-        if (d.men < T.men && free > 0) { const add = Math.min(T.men - d.men, T.men * REINFORCE * days, free); d.men += add; free -= add; changed = true; }
+        if (d.men < T.men && free > 0) { const cost = 1 + docOf(nId, "reinforce"), add = Math.min(T.men - d.men, T.men * REINFORCE * days, free / cost); d.men += add; free -= add * cost; changed = true; }
         for (const [f, need] of T.equipment) {
           const held = d.eq[f] || (d.eq[f] = {});
           const availableRank = bestInStock.get(f) ?? -1;
@@ -655,7 +684,7 @@
           if (G.coast && G.coast[i] && list.length < 24) list.push(i);
           for (const j of neighbours(i)) if (lbl[j] < 0 && F.has(ctrl[j])) { lbl[j] = id; q.push(j); }
         }
-        ports.set(id, list.sort((a, b) => (G.vp[b] || 0) - (G.vp[a] || 0)).slice(0, 8));
+        ports.set(id, list.sort((a, b) => (G.vp[b] || 0) - (G.vp[a] || 0))); // (up to 24, the biggest first)
       }
       for (let p = 1; p <= P; p++) if (lbl[p] >= 0) (members[lbl[p]] ??= []).push(p);
       c = { day: dn, ver: ctrlVer, lbl, ports, members };
@@ -667,14 +696,15 @@
       const day = tickDate || clock.now(), dn = tickDate ? dayNumber : day.year * 372 + day.month * 31 + day.day;
       const c = supplyCache.get(nId);
       if (fresh(c, dn, nId)) return c.set;
-      const start = capProv(nId), bySea = new Map(), linked = new Set();
+      const start = capProv(nId), bySea = new Map(), linked = new Set(), seaPort = new Map();
       let lbl = null, home = -1, members = [];
       if (start && G) {
         const side = sideLabels(sideOf(nId), dn);
         lbl = side.lbl; members = side.members; home = lbl[start];
         // land beyond the sea (colonies, a bridgehead, an ally's coast) is supplied through a port, if the lane is safe
         if (navy && home >= 0) {
-          const homePorts = side.ports.get(home) || [], tried = new Set([home]);
+          // (from the eight biggest home ports to any of the far piece's: a colony whose only safe harbour is small still counts)
+          const homePorts = (side.ports.get(home) || []).slice(0, 8), tried = new Set([home]);
           for (const d of divsOf(nId)) {
             const L = lbl[d.prov]; if (L < 0 || tried.has(L)) continue;
             tried.add(L);
@@ -682,7 +712,7 @@
             for (const a of side.ports.get(L) || []) { for (const h of homePorts) if (navy.seaLane(nId, h, a)) { link = a; break; } if (link) break; }
             if (!link) continue;
             const loss = Math.max(...(G.coastRegions[link] || [0]).map(r => (r ? navy.raidLoss(r, nId) : 0)));
-            linked.add(L); bySea.set(L, 0.8 * (1 - loss)); // a long way round: never quite full
+            linked.add(L); bySea.set(L, 0.8 * (1 - loss)); seaPort.set(L, link); // a long way round: never quite full
           }
         }
       }
@@ -692,7 +722,7 @@
         if (!linked.size) { yield* members[home]; return; }
         for (let p = 1; p <= P; p++) if (has(p)) yield p;
       } };
-      supplyCache.set(nId, { ver: ctrlVer, day: dn, set, bySea, lbl });
+      supplyCache.set(nId, { ver: ctrlVer, day: dn, set, bySea, lbl, seaPort });
       return set;
     }
     // a state's roads and depots feed so many divisions; crowd more into it and all go hungry
@@ -725,6 +755,7 @@
       let f = Math.min(1, cap / Math.max(1, here));
       f *= logistics(d.owner, d.prov);
       if (occupation) f *= occupation.supply(d.owner, d.prov); // partisans on the supply lines
+      if (weather?.supply) f *= weather.supply(d.prov);           // mud, snow and storms choke the roads
       if (cutOff(d)) f *= 0.25;
       else if (navy) { const c = supplyCache.get(d.owner), s = c && c.bySea && c.lbl && c.bySea.get(c.lbl[d.prov]); if (s !== undefined) f *= s; }
       return s.stronghold && friendOf(d.owner, sctrl[st]) ? Math.min(1, f * 1.1) : f;
@@ -736,18 +767,26 @@
       if (!G || !G.hubs || !G.hubs.length) return 1;
       const d0 = clock.now(), week = Math.floor((d0.year * 372 + d0.month * 31 + d0.day + nId) / 14); // every two weeks, staggered
       let c = logiCache.get(nId);
-      if (!c || c.week !== week) { c = { week, dist: hubDistances(nId) }; logiCache.set(nId, c); }
+      const cap = capProv(nId); // (a fallen capital: the roads now run from the new one)
+      if (!c || c.week !== week || c.cap !== cap) { c = { week, cap, dist: hubDistances(nId) }; logiCache.set(nId, c); }
       const k = c.dist[p];
       return k === undefined || !isFinite(k) ? 0.45 : Math.max(0.45, Math.min(1, 1.1 - 0.06 * k));
     }
     let lBest = null;
+    const OVERSEA_HUB = 4;
     function hubDistances(nId) {
       if (!lBest) lBest = new Float32Array(P + 1);
       const best = new Float32Array(P + 1).fill(Infinity), open = new Heap();
-      const start = p => { if (friendly(nId, p) && best[p] > 0) { best[p] = 0; open.push(0, p); } };
-      for (const h of G.hubs) start(h);
+      const start = (p, c = 0) => { if (friendly(nId, p) && best[p] > c) { best[p] = c; open.push(c, p); } };
+      // (overseas - France in 1944, Libya, inland China - a railway town taken is no full depot: its lines wrecked and
+      // cut off from home, it feeds as if OVERSEA_HUB provinces further off; the ports carry the rest, as in HOI4)
+      connected(nId);
+      const sc = supplyCache.get(nId), home = sc?.lbl && capProv(nId) ? sc.lbl[capProv(nId)] : undefined;
+      for (const h of G.hubs) start(h, home === undefined || sc.lbl[h] === home ? 0 : OVERSEA_HUB);
       const cap = capProv(nId); if (cap) start(cap);
       for (const p of coastalHubs) start(p);
+      // land supplied over the sea is fed from the port its convoys use (else an island with no big port sat at the floor)
+      for (const p of supplyCache.get(nId)?.seaPort?.values() || []) start(p);
       while (open.size) {
         const [c, i] = open.pop(); if (c > best[i]) continue;
         for (const j of G.adj[i]) {
@@ -761,7 +800,13 @@
     }
     // at war and no friendly road home to the capital: no supply, no replacements
     const vpOf = p => (G && G.vp ? G.vp[p] || 0 : 0);
-    const cutOff = d => !!G && atWarAny(d.owner) && !connected(d.owner).has(d.prov);
+    // (the supply map is redrawn every few days: land taken since then that borders supplied ground of ours is supplied
+    // through it - else a spearhead a day ahead of the map would count as a pocket and waste away)
+    const cutOff = d => {
+      if (!G || !atWarAny(d.owner)) return false;
+      const set = connected(d.owner);
+      return !set.has(d.prov) && !(friendly(d.owner, d.prov) && G.adj[d.prov].some(j => set.has(j) && friendly(d.owner, j)));
+    };
     const atWarAny = nId => warNations ? warNations.has(nId) : wars.some(w => w.attackers.has(nId) || w.defenders.has(nId));
 
     // ---- battles ----
@@ -774,7 +819,8 @@
       let soft = 0, hard = 0, def = 0, bt = 0, armour = 0, pierce = 0, w = 0, hardness = 0;
       for (const d of list) {
         const s = stats(d), sup = supplyOf(d), o = s.maxOrg ? Math.max(0.25, d.org / s.maxOrg) : 1;
-        soft += s.soft * sup * o; hard += s.hard * sup * o; def += s.defense * sup; bt += s.breakthrough * sup;
+        // a division that has held its ground digs in: up to +10% defence after ENTRENCH_DAYS standing still (+30% with Deep Planning)
+        soft += s.soft * sup * o; hard += s.hard * sup * o; def += s.defense * sup * (1 + entrenchMax(d.owner) * (d.dug || 0)); bt += s.breakthrough * sup;
         armour += s.armour * s.width; hardness += s.hardness * s.width; w += s.width; pierce = Math.max(pierce, s.piercing);
       }
       return { soft, hard, def, bt, armour: w ? armour / w : 0, hardness: w ? hardness / w : 0, pierce };
@@ -812,7 +858,7 @@
       const A = sideNumbers(att), D = sideNumbers(def);
       const sea = att.every(d => !G || !G.adj[d.prov].includes(i)) ? 0.5 : 1; // crossing water (a strait or a landing): -50%
       const rollA = 0.85 + rng() * 0.3, rollD = 0.85 + rng() * 0.3;
-      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, flanks) * preparation(att, i) * sea * terrainOf(i)[1] * riverAt(att, i) * (weather ? weather.attack(i) : 1) * rollA;
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, flanks) * preparation(att, i) * sea * terrainOf(i)[1] * riverAt(att, i) * weatherFor(att[0].owner, i) * rollA;
       const navalFire = navy && G.coast[i] ? navy.shoreFire(att[0].owner, i) : 0;
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1) * rollD * (1 - navalFire);
       let hitsOnD = defendedHits(atkA, D.def, att, i, flanks);
@@ -861,7 +907,7 @@
         const share = stats(d).width / w, T = TPL[d.tpl];
         d.org = Math.max(0, d.org - hits * K_ORG * armourK * share);
         const hp = hits * K_HP * armourK * share, frac = Math.min(1, hp / T.hp);
-        const deadMen = Math.min(d.men, frac * T.men);
+        const deadMen = Math.min(d.men, frac * T.men * (1 + docOf(d.owner, "losses")));
         d.men -= deadMen; lost[d.owner] += deadMen;
         for (const x of by) { const k = x.owner * 4096 + d.owner; dealt.set(k, (dealt.get(k) || 0) + deadMen * stats(x).width / bw); }
         for (const held of Object.values(d.eq)) for (const id of Object.keys(held)) held[id] = Math.max(0, held[id] * (1 - frac * 0.6)); // some equipment is lost with them
@@ -967,8 +1013,11 @@
         // the arms works of every country at war with it, against its own
         let theirs = 0;
         for (const foe of nations) if (foe.states.length && !foe.exile && enemies(n.id, foe.id)) theirs += resources(foe.id).mil;
-        const d = weariness.get(n.id) || 0;
-        weariness.set(n.id, theirs >= (cfg.ratio ?? 2.5) * Math.max(1, resources(n.id).mil) ? d + 1 : Math.max(0, d - 0.5));
+        // (graded: it starts to tell at 1.5x the nation's own arms works and tells fully at the configured ratio - a hard
+        // threshold left Japan unwearied for the whole war on seeds where the gap sat at 2.2-2.4x)
+        const d = weariness.get(n.id) || 0, ratio = theirs / Math.max(1, resources(n.id).mil), full = cfg.ratio ?? 2.5;
+        const pace = Math.max(0, Math.min(1, (ratio - 1.5) / Math.max(0.1, full - 1.5)));
+        weariness.set(n.id, pace > 0 ? d + pace : Math.max(0, d - 0.5));
       }
     }
     function exhaustionOf(nId) {
@@ -1123,7 +1172,7 @@
 
     // ---- the day ----
     function day() {
-      friendMemo = new Map(); battleIdx = null;
+      friendMemo = new Map(); battleIdx = null; doctrineMemo.clear();
       // movement and attacks
       for (const d of divisions) {
         if (d.train) {
@@ -1133,7 +1182,13 @@
           if (!d.train) { const st = d.deployTo || stOf(d.prov), p = mainOf(st); const ok = sctrl[st] === d.owner && friendly(d.owner, p); relocate(d, ok ? p : (capProv(d.owner) || d.prov)); d.deployTo = 0; fire("division", d, "deployed"); }
           continue;
         }
-        if (d.retreat) { d.retreat--; continue; }
+        if (d.retreat) { d.retreat--; d.dug = 0; continue; }
+        // digging in: standing still (or holding under attack) entrenches; marching or attacking leaves the trenches behind
+        const fight = battleOf(d) ? battles.get(battleOf(d)) : null;
+        // (with the Deep Planning doctrine an attack launched from dug-in positions starts with its planning bonus, which wears off)
+        if (fight?.attackers.includes(d.id) && d.dug) d.plan = Math.max(d.plan || 0, d.dug);
+        else if (d.plan) d.plan = d.plan > 0.05 ? d.plan * 0.9 : 0;
+        d.dug = (d.path.length && !fight) || fight?.attackers.includes(d.id) ? 0 : Math.min(1, (d.dug || 0) + 1 / ENTRENCH_DAYS);
         if (d.rest && d.path.some(p => !friendly(d.owner, p))) { d.path = []; d.prog = 0; }
         if (!d.path.length || battleOf(d)) continue;
         // a day's march may cover more than one small province (what is left of the day carries on)
@@ -1170,8 +1225,8 @@
           sup = supplyOf(d);
           localSupply.set(key, sup);
         }
-        const maxOrg = TPL[d.tpl].maxOrg;
-        const rate = maxOrg * 0.07 * (d.path.length ? 0.4 : 1) * (sup < 0.5 ? sup : 1);
+        const maxOrg = stats(d).maxOrg;
+        const rate = maxOrg * 0.07 * (1 + docOf(d.owner, "orgRegen")) * (d.path.length ? 0.4 : 1) * (sup < 0.5 ? sup : 1);
         d.org = Math.min(maxOrg, d.org + rate);
         if (sup < 0.3) d.org = Math.max(0, d.org - maxOrg * 0.02);
         if (d.rest && !d.path.length && d.org >= maxOrg * READY_ORG && fillOf(d) >= 0.8) d.rest = false;
@@ -1198,7 +1253,9 @@
       // cut off, a division wastes away: men fall sick, desert or are picked off, equipment breaks (as in HOI4,
       // a pocket can still fight and grab empty land, but not for long)
       for (const d of [...divisions]) {
-        if (d.train || !cutOff(d)) continue;
+        if (d.train) continue;
+        if (!cutOff(d)) { if (d.cut) d.cut = 0; continue; }
+        d.cut = (d.cut || 0) + 1; // days in a row without supply: a pocket, not a spearhead a day ahead of its trucks
         const T = TPL[d.tpl], loss = d.men * 0.015;
         d.men -= loss; lost[d.owner] += loss;
         for (const held of Object.values(d.eq)) for (const id of Object.keys(held)) held[id] *= 0.99;
@@ -1214,6 +1271,13 @@
     // ---- the computer at war: man the fronts by threat, attack where it is stronger, take empty land ----
     const FRONT_PREP_DAYS = 7, FORT_PREP_DAYS_PER_LEVEL = 23;
     const FRONT_EXPERIENCE_DAYS = 540;
+    // digging in, as HOI4 counts it (2% defence a level): about five levels in ten days standing still, +10%;
+    // the Deep Planning doctrine's trench drill takes it to +30%
+    const ENTRENCH_DAYS = 10, ENTRENCH_MAX = 0.10, ENTRENCH_DOCTRINE = 0.30;
+    const entrenchMax = nId => (ctx.hasTech?.(nId, "doc_plan") ? ENTRENCH_DOCTRINE : ENTRENCH_MAX);
+    const MASS_EDGE = 1.25, MASS_PREP_DAYS = 14, MASS_HOLD_DAYS = 60; // massing: our edge in numbers, a settled front, kept two months
+    const massAt = new Map(); // nId -> { i, until }: the sector being massed on
+    const DEFEND_RATIO = 0.5;      // defenders held opposite an enemy stack, per enemy division (the defence has the edge)
     const frontContact = new Map();
     const battlePlans = new Map();
     function coalitionPressure(owner, foe) {
@@ -1231,11 +1295,14 @@
     }
     const preparation = (att, target) => {
       const owner = att[0].owner, contact = frontContact.get(owner)?.get(ctrl[target]);
-      if (contact === undefined || campaignDay() - contact < FRONT_EXPERIENCE_DAYS) return 1;
+      const planned = att.length ? 1 + docOf(owner, "plan") * att.reduce((a, d) => a + (d.plan ?? d.dug ?? 0), 0) / att.length : 1;
+      if (contact === undefined || campaignDay() - contact < FRONT_EXPERIENCE_DAYS) return planned;
       const locations = approaches(att);
       const coordination = Math.min(0.65, 0.10 * (att.length - 1) + 0.20 * (locations - 1));
-      return 1 + coordination * (1 + coalitionPressure(owner, ctrl[target]));
+      return planned * (1 + coordination * (1 + coalitionPressure(owner, ctrl[target])));
     };
+    // bad weather blunts an attack; night-fighting drill takes a tenth of that penalty off
+    const weatherFor = (owner, p) => { const w = weather ? weather.attack(p) : 1; return w < 1 ? 1 - (1 - w) * (1 - docOf(owner, "weather")) : w; };
     const campaignDay = () => {
       if (tickDate) return calendarDay;
       const d = clock.now();
@@ -1247,7 +1314,7 @@
       // expected hits each way for a day, as fightDay would count them
       const A = sideNumbers(att), D = sideNumbers(def);
       const sea = att.every(d => !G || !G.adj[d.prov].includes(j)) ? 0.5 : 1;
-      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, Math.max(0, approaches(att) - 1)) * preparation(att, j) * sea * terrainOf(j)[1] * riverAt(att, j) * (weather ? weather.attack(j) : 1);
+      const atkA = (A.soft * (1 - D.hardness) + A.hard * D.hardness) * (A.pierce < D.armour ? 0.5 : 1) * assaultPower(A, D, Math.max(0, approaches(att) - 1)) * preparation(att, j) * sea * terrainOf(j)[1] * riverAt(att, j) * weatherFor(att[0].owner, j);
       const navalFire = navy && G.coast[j] ? navy.shoreFire(att[0].owner, j) : 0;
       const atkD = (D.soft * (1 - A.hardness) + D.hard * A.hardness) * (D.pierce < A.armour ? 0.5 : 1) * (1 - navalFire);
       const onD = defendedHits(atkA, D.def, att, j, Math.max(0, approaches(att) - 1));
@@ -1399,6 +1466,28 @@
       }
       return held;
     }
+    // AI behaviours that can be switched off for one nation, so the arena can pit the new against the old head to head
+    // (tools/arena.js --duel=<feature>; a feature checks uses(nId, "<feature>"))
+    const disabled = new Map(); // nId -> Set of feature names
+    const uses = (nId, feature) => { const d = disabled.get(nId); return !d || (!d.has(feature) && !d.has("all")); }; // eslint-disable-line no-unused-vars
+    const BREAKOUT_DAYS = 5; // cut off this long: break out
+    // the way out of a pocket: the cheapest land route to a supplied province (friendly ground 1, empty enemy ground
+    // 1.5, a defended province 3 + 2 a division in it); null when there is none within reach of the search
+    function breakout(d, reach) {
+      const cost = new Map([[d.prov, 0]]), prev = new Map(), open = new Heap();
+      open.push(0, d.prov);
+      for (let n = 0; open.size && n < 600; n++) {
+        const [c, i] = open.pop(); if (c > cost.get(i)) continue;
+        if (i !== d.prov && reach.has(i)) { const path = []; for (let p = i; p !== d.prov; p = prev.get(p)) path.push(p); return path.reverse(); }
+        for (const j of G.adj[i]) {
+          if (!canEnter(d.owner, i, j)) continue;
+          const foes = enemies(d.owner, ctrl[j]) ? enemyDivsIn(d.owner, j).length : 0;
+          const w = c + (friendly(d.owner, j) ? 1 : foes ? 3 + 2 * foes : 1.5);
+          if (w < (cost.get(j) ?? Infinity)) { cost.set(j, w); prev.set(j, i); open.push(w, j); }
+        }
+      }
+      return null;
+    }
     function coordinatedOffensives(nId, today = campaignDay()) {
       const phases = new Map();
       for (const [leader, op] of expeditions) {
@@ -1433,6 +1522,12 @@
         return;
       }
       const reach = connected(nId), labels = supplyCache.get(nId)?.lbl, targets = plannedOpponents(nId);
+      // a pocket breaks out: cut off, a division wastes away (1.5% of its men a day), so it heads for the nearest
+      // supplied ground - through empty enemy land, or through the weakest enemy in the way - instead of holding a post
+      const brokeOut = new Set();
+      if (uses(nId, "breakout")) for (const d of mine) if (!battleOf(d) && !d.path.length && (d.cut || 0) >= BREAKOUT_DAYS && cutOff(d) && !(expeditions.get(nId) && labels?.[d.prov] === labels?.[expeditions.get(nId).target])) {
+        const path = breakout(d, reach); if (path) { d.path = path; d.prog = 0; d.attack = 0; brokeOut.add(d); }
+      }
       const originalCap = mainOf(capitalOf(nId)), fallback = capProv(nId);
       // A distant fallback capital is the headquarters of a new defensive line.
       const cap = fallback && G.dist(originalCap, fallback) > 700 ? fallback : originalCap;
@@ -1541,6 +1636,10 @@
       fronts.sort((a, b) => (b.home - a.home) || (b.threat - a.threat));
       let left = mine.length - guards.reduce((n, f) => n + f.quota, 0);
       const homeCrisis = enemies(nId, ctrl[originalCap]) || fronts.some(f => f.home && G.dist(cap, f.i) <= 350);
+      // the enemy inside our land near the capital: sectors held on the enemy's own ground are left (their divisions and
+      // any attack not yet joined come home) so the breach is met in strength
+      const recall = uses(nId, "danger") && homeCrisis && !only;
+      const abroad = f => recall && ownerOfProv(f.i) !== nId && !f.home;
       if (alliedFronts && !homeCrisis) for (const [ally, share] of alliedFronts) {
         const alliedLine = fronts.filter(f => f.ally === ally);
         let aid = Math.min(left, Math.floor(mine.length * share));
@@ -1552,13 +1651,84 @@
           aid -= f.quota;
         }
       }
+      // meet the enemy's stacks before anything else: a sector facing a concentration is manned in proportion to it - in
+      // full once the enemy is inside our own land - while every other sector
+      // keeps its one division (an empty flank is the way round). Only what is left goes to reserves and offensives.
+      if (uses(nId, "danger")) {
+        // (enemies in a bulge - our ground on three sides - are a pocket to close, not a threat to match)
+        const trapped = j => G.adj[j].filter(k => friendly(nId, k)).length >= 3;
+        const stack = f => Math.max(0, ...f.foeNb.filter(j => !isSea(f.i, j) && !trapped(j)).map(j => foesAt(j).length));
+        const full = f => f.foeNb.some(j => homeland(j) && foesAt(j).length);
+        // (an army that outnumbers the enemy facing it can afford a thinner guard and keeps more for the attack)
+        const facing = new Set(fronts.flatMap(f => f.foeNb.filter(j => !isSea(f.i, j))));
+        const foes = [...facing].reduce((n, j) => n + foesAt(j).length, 0);
+        const guard = DEFEND_RATIO * Math.min(1, Math.max(0.3, foes / Math.max(1, mine.length)) ** 2);
+        // (a sector facing a great stack may hold more than its usual width - half the stack - as a reserve behind it:
+        // eight divisions could not stop a forty-division breakout)
+        const want = f => Math.min(Math.max(f.capacity, Math.ceil(stack(f) / 2)), Math.ceil(stack(f) * (full(f) ? 1 : guard)));
+        let spare = left - fronts.filter(f => !f.quota && !abroad(f)).length;
+        // when there are not enough to go round, every threatened sector gets its share in proportion to the threat
+        // (all on the biggest stack leaves the rest of the line at one division, which a broad attack walks through)
+        // (a sector being given up for the home crisis asks for nothing: its one division was never set aside)
+        const asks = fronts.filter(f => f.quota || !abroad(f))
+          .map(f => ({ f, base: Math.max(1, f.quota), extra: Math.max(0, want(f) - Math.max(1, f.quota)) })).filter(x => x.extra > 0);
+        const total = asks.reduce((n, x) => n + x.extra, 0), share = total > spare ? Math.max(0, spare) / total : 1;
+        for (const x of asks) x.add = Math.floor(x.extra * share);
+        let rest = Math.max(0, Math.min(spare, total)) - asks.reduce((n, x) => n + x.add, 0);
+        for (const x of asks.slice().sort((a, b) => full(b.f) - full(a.f) || (b.extra * share - b.add) - (a.extra * share - a.add) || a.f.i - b.f.i)) {
+          if (rest <= 0) break;
+          if (x.add < x.extra) { x.add++; rest--; }
+        }
+        for (const { f, base, add } of asks) {
+          if (!add) continue;
+          left -= base + add - f.quota; f.quota = base + add; // (an unmanned sector's one division was already set aside)
+        }
+      }
       const reserves = only ? [] : reservePosts(nId, fronts, reach, new Set(guards.map(g => g.i)),
         Math.max(0, Math.min(left - fronts.length, Math.round(mine.length * RESERVE_RATIO))));
       left -= reserves.reduce((n, post) => n + post.quota, 0);
+      // occupied land where the people are rising (resistance 40+, so before an uprising can fire at 70): one division a
+      // state, from what is spare after the line and the reserves, at most a tenth of the army, worst first
+      const garrisons = [];
+      if (occupation && !only && uses(nId, "garrison")) {
+        const budget = Math.min(left - fronts.filter(f => !f.quota && !abroad(f)).length, Math.ceil(mine.length * 0.1));
+        const taken = new Set([...guards, ...fronts, ...reserves].map(f => f.i));
+        const manned = new Set(mine.map(d => stOf(d.path.at(-1) ?? d.prov)));
+        const unrest = [];
+        for (const s of budget > 0 ? states : []) {
+          const h = occupation.held(s), r = h && h.occupier === nId ? occupation.of(s.index) : 0;
+          if (r < 40 || manned.has(s.index)) continue;
+          const p = provsOf(s.index).filter(q => ctrl[q] === nId && reach.has(q) && !taken.has(q)).sort((a, b) => vpOf(b) - vpOf(a))[0];
+          if (p) unrest.push({ p, r });
+        }
+        for (const { p } of unrest.sort((a, b) => b.r - a.r).slice(0, Math.max(0, budget))) garrisons.push({ i: p, quota: 1, has: 0, guard: true });
+        left -= garrisons.length;
+      }
       const spearheads = fronts.filter(f => !f.quota && (f.planned || f.landing ||
         (mine.length >= 35 && f.opportunity >= 1.5 &&
           f.foeNb.some(j => fortLevel(j, false) <= 2 && today - contact.get(ctrl[j]) >= FRONT_EXPERIENCE_DAYS))))
         .sort((a, b) => (b.landing - a.landing) || (b.planned - a.planned) || b.opportunity - a.opportunity);
+      // Schwerpunkt: an army that outnumbers the enemy facing it masses its surplus on one open sector and keeps it there
+      // (with no edge, massing only thins the line for the enemy to walk through - the arena showed it)
+      if (uses(nId, "mass") && !spearheads.length && !homeCrisis && mine.length >= 8) {
+        const facing = new Set(fronts.flatMap(f => f.foeNb.filter(j => !isSea(f.i, j))));
+        const foes = [...facing].reduce((n, j) => n + foesAt(j).length, 0);
+        // (an enemy corner or bulge - our ground on half its land borders or more - is pinched off by attacks from both
+        // sides instead: massing on one sector there let the salient stand - the arena showed it)
+        const pocketed = j => { const land = G.adj[j].filter(k => !isSea(j, k)); return land.length && land.filter(k => friendly(nId, k)).length * 2 >= land.length; };
+        const bulge = [...facing].some(pocketed);
+        if (foes && mine.length >= foes * MASS_EDGE && !bulge) {
+          const open = fronts.filter(f => !f.home && f.quota < f.capacity && f.foeNb.some(j => fortLevel(j, false) <= 2 && today - contact.get(ctrl[j]) >= MASS_PREP_DAYS));
+          // (a sector facing an enemy corner - ground of ours on two sides of it - is where a pincer can close)
+          const corner = f => f.foeNb.some(j => !isSea(f.i, j) && foesAt(j).length && G.adj[j].filter(k => friendly(nId, k)).length >= 2) ? 1 : 0;
+          const kept = massAt.get(nId);
+          const focus = (kept && today < kept.until && open.find(f => f.i === kept.i)) ||
+            open.sort((a, b) => corner(b) - corner(a) || b.opportunity - a.opportunity || a.i - b.i)[0] || null;
+          if (focus && focus.i !== kept?.i) massAt.set(nId, { i: focus.i, until: today + MASS_HOLD_DAYS });
+          const force = focus ? Math.min(left, focus.capacity - focus.quota, Math.ceil((mine.length - foes) * 0.8)) : 0;
+          if (force > 0) { focus.quota += force; left -= force; }
+        }
+      }
       const veterans = spearheads.some(f => !f.planned && !f.landing);
       let commitment = Math.min(left, Math.floor(mine.length * (veterans ? 0.49 : 0.32)));
       for (const f of spearheads) {
@@ -1566,23 +1736,23 @@
         const force = Math.min(commitment, f.planned ? 3 : 4 + Math.min(2, f.capacity - 5));
         f.quota = force; commitment -= force; left -= force;
       }
-      for (const f of fronts) if (left > 0 && !f.quota) { f.quota = 1; left--; }
+      for (const f of fronts) if (left > 0 && !f.quota && !abroad(f)) { f.quota = 1; left--; }
       while (left > 0 && fronts.length) {
         let best = null, score = 0;
         for (const f of fronts) {
-          if (f.quota >= f.capacity) continue;
+          if (f.quota >= f.capacity || (abroad(f) && !f.quota)) continue;
           const s = f.opportunity / (f.quota * f.quota);
           if (s > score) { score = s; best = f; }
         }
         if (!best) break;
         best.quota++; left--;
       }
-      const posts = [...guards, ...fronts.filter(f => f.quota), ...reserves];
+      const posts = [...guards, ...fronts.filter(f => f.quota), ...reserves, ...garrisons];
       const fAt = new Map(posts.map(f => [f.i, f]));
       const relief = only ? new Set() : rotateFront(nId, mine, fronts, fAt, reach, cap);
       const free = [];
       for (const d of mine) {
-        if (d.rest) continue;
+        if (d.rest || brokeOut.has(d)) continue;
         if (relief.has(d)) {
           const goal = d.path.at(-1) || d.prov, post = fAt.get(goal);
           if (post) post.has++;
@@ -1597,7 +1767,7 @@
         const attack = d.path.length && enemies(nId, ctrl[goal]);
         const f = fAt.get(goal) || (attack ? fAt.get(d.prov) : null);
         if (f && !f.reserve && f.has < f.quota) { f.has++; continue; }
-        if (attack) continue;
+        if (attack && !(recall && !battleOf(d))) continue;
         free.push(d);
       }
       const capitalPost = fAt.get(cap);
@@ -1647,6 +1817,41 @@
         const path = route(d, depot.i, true);
         if (!path) continue;
         d.path = path; d.prog = 0; depot.has++;
+      }
+      // quarters: what has no post must not pile up where it was raised (a whole army in the capital starves: a state
+      // feeds so many divisions) - spread it over our own states with room, nearest first
+      if (uses(nId, "quarters")) {
+        const load = new Map(), room = s => supplyCapacity(states[s - 1], nId);
+        for (const x of divisions) if (!x.train && friendOf(nId, x.owner)) { const s = stOf(x.path.at(-1) ?? x.prov); load.set(s, (load.get(s) || 0) + 1); }
+        const homes = nations[nId].states.map(s => s.index).filter(s => { const m = mainOf(s); return ctrl[m] === nId && reach.has(m); });
+        let seaPorts = null;
+        // (idle beyond what the post where it stands wants: the capital's guard is two divisions, not the army)
+        // (and a worn-out division resting where nothing reaches it never recovers: it goes back to where supply is)
+        const starving = mine.filter(d => d.rest && !d.path.length && !battleOf(d) && supplyOf(d) < 0.5);
+        const kept = new Map(), extra = starving.concat(free.filter(d => {
+          if (d.path.length || battleOf(d)) return false;
+          const n = kept.get(d.prov) || 0, post = fAt.get(d.prov);
+          if (post && !post.reserve && n < post.quota) { kept.set(d.prov, n + 1); return false; }
+          return true;
+        }));
+        for (const d of extra) {
+          const here = stOf(d.prov);
+          if ((load.get(here) || 0) <= room(here) && !(d.rest && supplyOf(d) < 0.5)) continue;
+          // (the same land first; else home by a safe sea lane - an army left on a conquered island starves there)
+          let best = 0, dist = Infinity;
+          const ship = d.rest && supplyOf(d) < 0.5; // (only an army wasting away goes to sea; crowding alone is sorted out on land)
+          for (const s of homes) {
+            const m = mainOf(s), across = labels && labels[m] !== labels[d.prov];
+            if ((load.get(s) || 0) + 1 > room(s) || (across && !ship)) continue;
+            const dd = G.dist(d.prov, m) + (across ? 3000 : 0);
+            if (dd < dist) { dist = dd; best = s; }
+          }
+          if (!best) continue;
+          const path = labels && labels[mainOf(best)] !== labels[d.prov] ? (seaPorts ??= sideLabels(sideOf(nId), clock.now().year * 372 + clock.now().month * 31 + clock.now().day).ports, expeditionRoute(d, mainOf(best), labels, seaPorts)) : route(d, mainOf(best), true);
+          if (!path) continue;
+          d.path = path; d.prog = 0;
+          load.set(here, load.get(here) - 1); load.set(best, (load.get(best) || 0) + 1);
+        }
       }
       const homeUnderAttack = fronts.some(f => f.home && labels?.[f.i] === labels?.[cap]);
       if (navy && !only && ctx.canLeadLanding?.(nId) && (operation || !homeUnderAttack))
@@ -1767,7 +1972,7 @@
     }
     function coastPlan(nId, p) {
       const origin = originalOwners[stOf(p) - 1];
-      return ctx.landingPlan?.(nId, origin, origin >= 0 && onHomeCoast(origin, p));
+      return ctx.landingPlan?.(nId, origin, origin >= 0 && onHomeCoast(origin, p), stOf(p));
     }
     function homeCoastPrepared(foe, p, today, coalitionSince) {
       const days = ctx.homeLandingPrep?.[foe] || 0;
@@ -1795,7 +2000,8 @@
       for (let r = 1; r <= regions.length; r++) {
         const nearSea = regions[r - 1].adj;
         const ports = [...new Set([r, ...nearSea, ...nearSea.flatMap(q => regions[q - 1].adj)].flatMap(q => bases[q]))];
-        if (!ports.length || !navy.canSupportLanding(nId, r, escort)) continue;
+        const sea = !ports.length ? "no port to sail from" : !navy.canSupportLanding(nId, r, escort) ? "navy too weak at sea " + r : null;
+        if (sea) { if (landingTrace) for (const p of navy.shore(r)) if (enemies(nId, ctrl[p])) landingTrace(nId, p, sea); continue; }
         const sailing = navy.seaPath(escort.region, r);
         if (!sailing) continue;
         for (const p of navy.shore(r)) {
@@ -1803,12 +2009,12 @@
           if (!enemies(nId, foe) || (!vpOf(p) && !G.hubs?.includes(p))) continue;
           const plan = coastPlan(nId, p);
           // A priority theatre can bring its escorts in from another ocean.
-          if (plan?.hold || (sailing.length > 11 && !(plan?.weight > 0))) continue;
+          if (plan?.hold || (sailing.length > 11 && !(plan?.weight > 0))) { why(nId, p, plan?.hold ? "plan says hold" : "too far, no plan weight"); continue; }
           if ([...expeditions].some(([id, op]) => id !== nId && nations[id].states.length && !nations[id].exile &&
-              allies(nId).has(id) && G.dist(op.target, p) < 700)) continue;
+              allies(nId).has(id) && G.dist(op.target, p) < 700)) { why(nId, p, "an ally lands nearby"); continue; }
           const walk = walkableTheater(nId, p, theaters);
-          if (mine.some(d => walk.has(d.prov) && friendly(nId, d.prov) && G.dist(d.prov, p) <= 1000)) continue;
-          if ((failedLandings.get(nId) || []).some(f => f.until > today && G.dist(f.target, p) <= 320)) continue;
+          if (mine.some(d => walk.has(d.prov) && friendly(nId, d.prov) && G.dist(d.prov, p) <= 1000)) { why(nId, p, "reachable by land"); continue; }
+          if ((failedLandings.get(nId) || []).some(f => f.until > today && G.dist(f.target, p) <= 320)) { why(nId, p, "failed here recently"); continue; }
           // An overseas foothold can support another island, but it does not make a coastal flank a naval invasion.
           let base = 0, baseCost = Infinity;
           for (const port of ports) {
@@ -1818,13 +2024,13 @@
             const cost = distance + (available >= LANDING_FORCE ? 0 : 650);
             if (cost < baseCost && distance <= 2800) { base = port; baseCost = cost; }
           }
-          if (!base) continue;
+          if (!base) { why(nId, p, "no base within 2800 km"); continue; }
           const core = owner === foe && onHomeCoast(foe, p);
           const homeland = onHomeCoast(foe, p);
           const liberated = owner >= 0 && owner !== foe && !enemies(nId, owner);
           const needed = liberated ? 1060 : core ? 570 : homeland ? 590 : 0;
-          if ((enemySince.get(foe) ?? -Infinity) + needed > today) continue;
-          if (!homeCoastPrepared(foe, p, today, coalitionSince)) continue;
+          if ((enemySince.get(foe) ?? -Infinity) + needed > today) { why(nId, p, "too soon in the war"); continue; }
+          if (!homeCoastPrepared(foe, p, today, coalitionSince)) { why(nId, p, "home coast not yet prepared"); continue; }
           const distance = G.dist(base, p);
           const defenders = enemyDivsIn(nId, p).length;
           const inland = G.adj[p].filter(q => enemies(nId, ctrl[q])).length;
@@ -1837,13 +2043,18 @@
             (liberated && friendsAtWar(nId, owner, foe) ? 14 : 0) + nearbyCities * 0.55 -
             distance / 260 - defenders * 2.5 -
             fortLevel(p, true) * 1.5 - sailing.length * 0.55 - openSea(r) * 0.15;
-          if (score > high && navy.seaLane(nId, base, p)) {
+          const lane = score > high && navy.seaLane(nId, base, p, navy.strength(escort));
+          if (lane) {
             best = { base, target: p, region: r, started: today }; high = score;
           }
+          if (landingTrace) landingTrace(nId, p, score <= high ? (high > 0 ? "another beach scored higher" : "score too low (" + Math.round(score) + ")") : lane ? "candidate" : "no safe sea lane from " + (states[stOf(base) - 1]?.name || "the base"));
         }
       }
       return best;
     }
+    // diagnostics (tools/war_why.js): why each enemy beach was not chosen; null in play
+    let landingTrace = null;
+    const why = (nId, p, reason) => { if (landingTrace) landingTrace(nId, p, reason); };
     function expeditionRoute(d, to, labels, ports) {
       const local = labels[d.prov];
       if (local === labels[to]) return route(d, to, true);
@@ -1865,7 +2076,7 @@
       });
     }
     function sendAlliedReserve(nId, mine, posts, labels, cap) {
-      if (!labels) return;
+      if (!labels || ctx.overseasAid?.(nId) === false) return; // (historical Japan sent no army to Europe)
       const home = labels[cap], date = clock.now();
       const { ports, members } = sideLabels(sideOf(nId), date.year * 372 + date.month * 31 + date.day);
       const common = nations.filter(n => enemies(nId, n.id) && n.states.length).map(n => [n.id, capProv(n.id)]);
@@ -1968,8 +2179,10 @@
       }
       const rear = expeditionReserves(mine, fAt).filter(d => d.org >= stats(d).maxOrg * 0.8);
       if (!op) {
-        if (rear.length < LANDING_FORCE || (((today + nId) % 28) + 28) % 28 > 2) return;
+        if ((((today + nId) % 28) + 28) % 28 > 2) return;
+        if (rear.length < LANDING_FORCE) { landingTrace?.(nId, 0, "only " + rear.length + " rested spare divisions (need " + LANDING_FORCE + ")"); return; }
         op = planLanding(nId, today, labels, mine, rear);
+        if (op) landingTrace?.(nId, op.target, "chosen");
         if (!op) return;
         op.foe = ctrl[op.target];
         expeditions.set(nId, op);
@@ -2030,7 +2243,10 @@
       const escort = navy.invasionFleet(nId);
       const carrierCover = escort && escort.region === op.region && !escort.path.length && navy.shipStats(escort).air > 0;
       const airShare = zone ? air.superiority(zone, nId) : 0.5;
-      if (airShare < 0.35 && !carrierCover && wave.length < LANDING_FORCE * 1.5) return;
+      if (airShare < 0.35 && !carrierCover && wave.length < LANDING_FORCE * 1.5) {
+        if (ctx.computer?.(nId)) air.coverLanding?.(nId, zone);
+        return;
+      }
       const { coalitionSince } = expeditionWarDates(nId);
       if (!homeCoastPrepared(ctrl[op.target], op.target, today, coalitionSince)) return;
       const defenders = enemyDivsIn(nId, op.target);
@@ -2052,6 +2268,9 @@
       }
       op.foe = ctrl[op.target];
       op.landed = today;
+      if (!carrierCover && escort?.region === op.region && !escort.path.length && ctx.computer?.(op.foe)) {
+        air?.interceptLanding?.(op.foe, op.region);
+      }
       planningSupply?.clear();
       const main = split ? Math.ceil(force.length * 0.65) : force.length;
       fire("battle", { type: "landing", owner: nId, prov: op.target, state: stOf(op.target), divisions: main });
@@ -2266,7 +2485,7 @@
         // exact values, the dice and the battles under way, so a loaded game plays on exactly as it would have
         next: nextId, rng: rng.state(), ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost],
         divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, d.men, d.org, d.train, d.retreat || 0, d.path, d.prog, d.name,
-          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0]),
+          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0, d.plan || 0, d.cut || 0]),
         battles: [...battles].map(([i, b]) => [i, b]), expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
@@ -2289,7 +2508,7 @@
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
       weariness.clear(); for (const [id, d] of s.weariness || []) weariness.set(id, d);
       peaceDay.clear(); for (const [id, d] of s.peace || []) peaceDay.set(id, d);
-      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest] of s.divs || []) {
+      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug, plan, cut] of s.divs || []) {
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
         if (!(prov >= 1 && prov <= P)) continue; // a position this map doesn't have
@@ -2297,6 +2516,9 @@
           eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 };
         if (deployTo) d.deployTo = deployTo;
         if (rest) d.rest = true;
+        if (cut) d.cut = cut; // (days cut off: the breakout waits for five)
+        if (dug && same) d.dug = dug; // (dug in on this map's provinces only)
+        if (plan && same) d.plan = plan;
         divisions.push(d); idIndex.set(id, d);
       }
       // older saves carry no dice (0) and no battles: those start afresh, as they always did
@@ -2313,13 +2535,13 @@
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
-      aiWar, aiRecruit, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
+      aiWar, aiRecruit, cutOff, setLandingTrace(fn) { landingTrace = fn; }, disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); }, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, exhaustionOf, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
       expeditionOf: nId => expeditions.get(nId) || null, // a naval invasion being prepared or fought (air cover follows it)
       on(type, fn) { hooks[type].push(fn); },
       remove: (d, how) => removeDivision(d, how),
-      place: (d, p) => relocate(d, p), // put a division somewhere outright (scenarios, tests)
+      place: (d, p) => { d.dug = d.plan = 0; relocate(d, p); }, // put a division somewhere outright (scenarios, tests): not dug in
       bindDiplomacy(access, plans) { accessCheck = access; planCheck = plans; friendMemo = new Map(); },
       bindNavy(n) { navy = n; supplyCache.clear(); },
       bindAir(a) { air = a; },

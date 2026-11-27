@@ -15,7 +15,7 @@
     T("inf_eq_3", "Infantry Equipment III", "infantry", 0, 1942, 180, ["inf_eq_2"], eq("infantry_equipment_3", "Assault Rifles M1942", "infantry", { soft: 6, hard: 1.2, defense: 32, cost: 0.58 })),
     T("support_wpn_1", "Support Weapons I", "infantry", 1, 1936, 120, ["inf_eq_0"], { combat: "+5% infantry soft attack" }),
     T("support_wpn_2", "Support Weapons II", "infantry", 1, 1939, 140, ["support_wpn_1"], { combat: "+5% infantry soft attack" }),
-    T("night_vision", "Night Fighting Drill", "infantry", 1, 1941, 150, ["support_wpn_2"], { combat: "-10% night penalty" }),
+    T("night_vision", "Night Fighting Drill", "infantry", 1, 1941, 150, ["support_wpn_2"], { combat: "-10% bad-weather penalty on attacks (night and poor visibility drill)" }),
     T("motorised", "Motorised Infantry", "infantry", 2, 1936, 120, ["inf_eq_0"], eq("truck", "Lorries", "transport", { speed: 12, cost: 2.5 })),
     T("mechanised", "Mechanised Infantry", "infantry", 2, 1940, 180, ["motorised"], eq("apc", "Half-tracks", "transport", { speed: 10, soft: 8, defense: 12, cost: 8 })),
 
