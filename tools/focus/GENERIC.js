@@ -23,6 +23,7 @@ module.exports = [
  },
  {
   "id": "gen_ind_heavy",
+  "actions": [{"type": "event", "target": "self", "event": "gen_ev_machine_tools"}],
   "name": "Heavy Machinery",
   "days": 70,
   "x": 0,
@@ -272,6 +273,7 @@ module.exports = [
  },
  {
   "id": "gen_army_mobilize",
+  "actions": [{"type": "event", "target": "self", "event": "gen_ev_call_up"}],
   "name": "Mobilize the Line",
   "days": 35,
   "x": 5,
@@ -527,6 +529,7 @@ module.exports = [
  },
  {
   "id": "gen_air_hangars",
+  "actions": [{"type": "event", "target": "self", "event": "gen_ev_first_aircraft"}],
   "name": "Build Hangar Bays",
   "days": 35,
   "x": 8,
@@ -740,6 +743,7 @@ module.exports = [
  },
  {
   "id": "gen_navy_yards",
+  "actions": [{"type": "event", "target": "self", "event": "gen_ev_naval_priorities"}],
   "name": "Naval Yards",
   "days": 35,
   "x": 12,
@@ -921,6 +925,7 @@ module.exports = [
  },
  {
   id: "gen_pol_fascist_hardline", name: "Centralize the Police", days: 35, x: 14, y: 1,
+      actions: [{ type: "event", target: "self", event: "gen_ev_police_powers" }],
   branch: "political", path: "fascist", icon: "f-eye",
   requires: ["gen_pol_fascist_root"],
   excludes: ["gen_pol_fascist_corporations"],
@@ -995,6 +1000,7 @@ module.exports = [
  },
  {
   id: "gen_pol_dem_press", name: "Protect an Independent Press", days: 35, x: 17, y: 2,
+      actions: [{ type: "event", target: "self", event: "gen_ev_press_law" }],
   branch: "political", path: "democratic", icon: "f-book",
   requiresAny: ["gen_pol_dem_ballots", "gen_pol_dem_districts"],
   modifiers: { researchSpeed: 0.04 }, reward: { civ: 2, researchSlot: 1 },
@@ -1037,6 +1043,7 @@ module.exports = [
  },
  {
   id: "gen_pol_comm_doctrine", name: "Nationalize Heavy Industry", days: 35, x: 20, y: 1,
+      actions: [{ type: "event", target: "self", event: "gen_ev_nationalisation_terms" }],
   branch: "political", path: "communist", icon: "f-factory",
   requires: ["gen_pol_comm_root"],
   excludes: ["gen_pol_comm_cooperatives"],
@@ -1095,6 +1102,7 @@ module.exports = [
  },
  {
   id: "gen_pol_non_trade", name: "Keep Trade Routes Open", days: 35, x: 23, y: 1,
+      actions: [{ type: "event", target: "self", event: "gen_ev_trade_partners" }],
   branch: "political", path: "nonaligned", icon: "f-coin",
   requires: ["gen_pol_non_root"],
   excludes: ["gen_pol_non_reserve"],
