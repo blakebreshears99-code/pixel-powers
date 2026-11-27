@@ -1008,8 +1008,11 @@
         // the arms works of every country at war with it, against its own
         let theirs = 0;
         for (const foe of nations) if (foe.states.length && !foe.exile && enemies(n.id, foe.id)) theirs += resources(foe.id).mil;
-        const d = weariness.get(n.id) || 0;
-        weariness.set(n.id, theirs >= (cfg.ratio ?? 2.5) * Math.max(1, resources(n.id).mil) ? d + 1 : Math.max(0, d - 0.5));
+        // (graded: it starts to tell at 1.5x the nation's own arms works and tells fully at the configured ratio - a hard
+        // threshold left Japan unwearied for the whole war on seeds where the gap sat at 2.2-2.4x)
+        const d = weariness.get(n.id) || 0, ratio = theirs / Math.max(1, resources(n.id).mil), full = cfg.ratio ?? 2.5;
+        const pace = Math.max(0, Math.min(1, (ratio - 1.5) / Math.max(0.1, full - 1.5)));
+        weariness.set(n.id, pace > 0 ? d + pace : Math.max(0, d - 0.5));
       }
     }
     function exhaustionOf(nId) {
