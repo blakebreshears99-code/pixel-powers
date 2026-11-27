@@ -1155,6 +1155,9 @@
       const n = nations[id], rule = armisticeRules[id];
       if (!rule) return frenchArmistice(id, lost);
       const key = "armistice:" + n.tag;
+      // (the loss is measured over the rule's homeland box when it has one: Italy's islands are not joined to Rome by land,
+      // so the plain homeland left out Sicily - the very loss that made Italy sign)
+      if (rule.homeland && army) lost = army.coreShareLost(id, index => inOriginalRegion(id, index, rule.homeland));
       if (!computer(id) || historyDone.has(key) || lost < rule.threshold) return null;
       if (rule.from && dateKey(clock.now()) < rule.from) return null; // (not while the war still seems winnable)
       const inRegion = index => inOriginalRegion(id, index, rule.region);
