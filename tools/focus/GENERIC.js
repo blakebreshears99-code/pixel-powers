@@ -1153,6 +1153,7 @@ module.exports = [
   // Generic post-war branch (1946-1955)
   {
    id: "gen_postwar_reconstruction",
+      actions: [{ type: "event", target: "self", event: "gen_ev_pw_reconstruction" }],
    name: "National Reconstruction Commission",
    days: 70,
    x: 1,
@@ -1293,6 +1294,7 @@ module.exports = [
   },
   {
    id: "gen_postwar_power_grid",
+      actions: [{ type: "event", target: "self", event: "gen_ev_pw_power_grid" }],
    name: "Integrated Power Grid",
    days: 70,
    x: 5,
@@ -1307,6 +1309,7 @@ module.exports = [
   },
   {
    id: "gen_postwar_demobilization",
+      actions: [{ type: "event", target: "self", event: "gen_ev_pw_demobilisation" }],
    name: "Peacetime Demobilization",
    days: 70,
    x: 10,
@@ -1321,6 +1324,7 @@ module.exports = [
   },
   {
    id: "gen_postwar_veterans_welfare",
+      actions: [{ type: "event", target: "self", event: "gen_ev_pw_veterans" }],
    name: "Veterans Reintegration Program",
    days: 70,
    x: 9,
@@ -1405,6 +1409,7 @@ module.exports = [
   },
   {
    id: "gen_postwar_university_grants",
+      actions: [{ type: "event", target: "self", event: "gen_ev_pw_university" }],
    name: "Higher Education Expansion",
    days: 70,
    x: 13,
@@ -1447,6 +1452,7 @@ module.exports = [
   },
   {
    id: "gen_postwar_diplomatic_dialogue",
+      actions: [{ type: "event", target: "self", event: "gen_ev_pw_foreign_aid" }],
    name: "Post-War Diplomatic Position",
    days: 70,
    x: 20,
