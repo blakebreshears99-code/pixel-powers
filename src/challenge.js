@@ -3,362 +3,362 @@
 window.PP_CHALLENGE = {
  "AFA": {
   "level": 4,
-  "note": "Italy's tiny Afar holding squeezed between Ethiopia and Italian forces, weak and exposed on all sides."
+  "note": "Afar is a small territory with one factory, squeezed between Ethiopia and Italian East Africa."
  },
  "AFG": {
   "level": 3,
-  "note": "Afghanistan is a small land bridge squeezed between the Soviet Union and British India with no modern army."
+  "note": "Afghanistan is a landlocked, poor state bordered by the British Raj, Persia, the Soviet Union and Sinkiang."
  },
  "ALB": {
   "level": 3,
-  "note": "Albania is a small Balkan state wedged between Yugoslavia and Greece, close to German and Italian influence."
+  "note": "Albania is a small, weak mountain state hemmed in by Yugoslavia and Greece."
  },
  "ARG": {
   "level": 2,
-  "note": "Argentina is a distant South American partner with only democratic neighbors and no major power to fear."
+  "note": "Argentina is a large, grain-rich republic far from the great powers, ruled by a conservative coalition and short of heavy industry."
  },
  "AST": {
   "level": 2,
-  "note": "Australia is a wide democratic island far from Japan, the Soviet Union and any major hostile force."
+  "note": "Australia is a strong democratic island nation with few real neighbors, mostly facing Indonesia to the north."
  },
  "AUS": {
   "level": 4,
-  "note": "Austria is directly over Germany and Italy, with a looming Anschluss and no defense of its own."
+  "note": "Austria is a small German-speaking republic under heavy German pressure, leaning on Italy and Hungary to keep its independence."
  },
  "BEL": {
   "level": 3,
-  "note": "Belgium sits on exposed borders between France, Britain and Germany, with a modest army and no easy exit."
+  "note": "Belgium is a prosperous democracy bordered by Germany and France, with an empire beyond Europe."
  },
  "BHU": {
   "level": 3,
-  "note": "Bhutan is a tiny Himalayan buffer wedged between Tibet and the British Raj, weak, dependent and isolated."
+  "note": "Bhutan is a tiny mountain kingdom squeezed between the British Raj and Tibet."
  },
  "BOL": {
   "level": 2,
-  "note": "Bolivia is a distant Andean republic with only democratic neighbors and no expansionist threat in the region."
+  "note": "Bolivia is a poor interior nation with few factories, hemmed in by richer neighbors."
  },
  "BRA": {
   "level": 2,
-  "note": "Brazil is broad and democratic, rich and friendly, with only small fascist neighbors at the edges."
+  "note": "Brazil is a vast, developing republic under Getúlio Vargas, rich in land and ore but short of factories and modern arms."
  },
  "BRM": {
   "level": 3,
-  "note": "Burma is a weak province squeezed between French Indochina, the British Raj and Yunnan, with little defense."
+  "note": "Burma is a poor, sparse territory bordered by the Raj, Siam, China and French Indochina."
  },
  "BUL": {
   "level": 3,
-  "note": "Bulgaria threads between Romania, Yugoslavia, Turkey and Greece near German and Italian pressure on all sides."
+  "note": "Bulgaria is a modest industrial state ringed by Romania, Yugoslavia, Greece and Turkey."
  },
  "CAN": {
   "level": 2,
-  "note": "Canada is huge and democratic, with only the United States to the south and no serious hostile neighbor."
+  "note": "Canada is a large, rich British dominion beside the United States, with a small army and strong ties to Britain."
  },
  "CHI": {
   "level": 4,
-  "note": "China is squeezed between Japan, the Manchuria occupation and the Soviet Union, divided and weak even at home."
+  "note": "China is a fragmented nation at war with itself and attacked by Japan, with its provinces divided and weak."
  },
  "CHL": {
   "level": 2,
-  "note": "Chile is a narrow democratic state along the Andes, far from any major and with only friendly neighbors."
+  "note": "Chile is a narrow, copper-rich democracy with few neighbors but heavy dependence on the Andes."
  },
  "COL": {
   "level": 2,
-  "note": "Colombia is a small democratic Andean republic with only small neighbors and distant, harmless threats."
+  "note": "Colombia is a modest democracy nestled between larger neighbors, rich in resources but weak in industry."
  },
  "COS": {
   "level": 2,
-  "note": "Costa Rica is a small Central American democracy with only friendly neighbors and no major power nearby."
+  "note": "Costa Rica is a small Central American republic with few factories and tight borders with Panama and Nicaragua."
  },
  "CUB": {
   "level": 2,
-  "note": "Cuba is a small democratic Caribbean island with only the US at a distance and no hostile major nearby."
+  "note": "Cuba is a small island democracy, heavily dependent on foreign investment and vulnerable to outside powers."
  },
  "CZE": {
   "level": 4,
-  "note": "Czechoslovakia is hemmed in between fascist Germany and the Soviet Union, exposed on several fronts at once."
+  "note": "Czechoslovakia is a strong industrial democracy encircled by Germany, Poland, Hungary, Austria and Romania."
  },
  "DEN": {
   "level": 3,
-  "note": "Denmark is a thin, vulnerable Scandinavian strip bordering expansionist Germany with a modest military."
+  "note": "Denmark is a small democratic state across the border from Germany, tied to the North Sea region."
  },
  "DOM": {
   "level": 2,
-  "note": "The Dominican Republic is a small fascist island near Haiti, far from any major military rival."
+  "note": "The Dominican Republic is a small fascist island nation bordered by Haiti, weak and dependent."
  },
  "ECU": {
   "level": 2,
-  "note": "Ecuador is a small Andean-Pacific state with only democratic neighbors and distant, harmless threats."
+  "note": "Ecuador is a small, poorly industrialized democracy squeezed between Peru and Colombia."
  },
  "ELS": {
   "level": 2,
-  "note": "El Salvador is a tiny Central American state with only weak neighbors and no threat from any major."
+  "note": "El Salvador is a tiny fascist republic bordered by Honduras and Guatemala, with few factories."
  },
  "ENG": {
   "level": 1,
-  "note": "Britain is a far-flung empire with global naval power, bordered mostly by friendly territory."
+  "note": "The United Kingdom is a powerful democratic world power with a vast empire but heavy colonial commitments."
  },
  "EST": {
   "level": 4,
-  "note": "Estonia is a small Baltic state on the Soviet frontier, with modest forces and a long exposed border."
+  "note": "Estonia is a small Baltic state wedged between Latvia and the Soviet Union."
  },
  "ETH": {
   "level": 4,
-  "note": "Ethiopia faces crushing Italian pressure with mountain terrain, weak militias and little modern equipment."
+  "note": "Ethiopia is a poor, weak nation under Italian attack, with little industry to defend itself."
  },
  "FIN": {
   "level": 3,
-  "note": "Finland is a narrow strip wedged between the Soviet Union and Nordic Sweden, exposed on two fronts."
+  "note": "Finland is a young northern democracy with a long border with the Soviet Union and a small but well-trained army."
  },
  "FRA": {
   "level": 2,
-  "note": "France is a strong democratic power limited by German and Italian pressure though still distant from the east."
+  "note": "France is a strong democracy with a large colonial empire, hemmed in by Germany and its European neighbors."
  },
  "GER": {
   "level": 1,
-  "note": "Germany is the dominant industrial and military power, newly united and relatively secure in the heartland."
+  "note": "Germany is a fast-rearming fascist power in the heart of Europe, strong in industry but short of oil, rubber and allies."
  },
  "GRE": {
   "level": 3,
-  "note": "Greece is squeezed between Bulgaria, Yugoslavia and Turkey, close to Italian influence from the south."
+  "note": "Greece is a small, weak state wedged between Bulgaria, Yugoslavia, Albania and Turkey."
  },
  "GUA": {
   "level": 2,
-  "note": "Guatemala is a tiny Central American strip with only weak, nonaligned neighbors and no distant threats."
+  "note": "Guatemala is a poor Central American republic surrounded by bigger, more powerful neighbors."
  },
  "GXC": {
   "level": 3,
-  "note": "Guangxi is a lowland Chinese province wedged between China, Indochina and Yunnan, with no real defense."
+  "note": "Guangxi is a Chinese provincial clique, divided against China and pressured by France and Yunnan."
  },
  "HAI": {
   "level": 2,
-  "note": "Haiti is a small democratic island with only a fascist Dominican Republic beside it, far from major powers."
+  "note": "Haiti is a poor island democracy with few factories and a single neighbor, the Dominican Republic."
  },
  "HOL": {
   "level": 3,
-  "note": "The Netherlands sits on the German border between France and Britain, with a modest army and no easy exit."
+  "note": "The Netherlands is a rich democracy with a colonial empire, hemmed in by Germany and Belgium."
  },
  "HON": {
   "level": 2,
-  "note": "Honduras is a small Central American state with only weak neighbors and no distant military threat."
+  "note": "Honduras is a small, poor republic bordered by bigger Central American states."
  },
  "HUN": {
   "level": 3,
-  "note": "Hungary is a mid-sized state caught between Czechoslovakia, Austria, Germany and Romania with few allies."
+  "note": "Hungary is a modest, landlocked state hemmed in by larger neighbors and vulnerable to German influence."
  },
  "ICE": {
   "level": 2,
-  "note": "Iceland is a tiny democratic island far from any enemy, self-sufficient and isolated from Europe's turbulence."
+  "note": "Iceland is a tiny democratic island nation with minimal industry and few real neighbors."
  },
  "INS": {
   "level": 3,
-  "note": "Indonesia is a far-flung island chain with no serious defense and little outside influence to lean on."
+  "note": "Indonesia is a large Dutch colony, rich in resources but dependent on Dutch rule."
  },
  "IRE": {
   "level": 2,
-  "note": "Ireland is a small democratic island with only the United Kingdom to the east and no military of its own."
+  "note": "Ireland is a small, largely agricultural state sharing its island with British Northern Ireland, with a small army and no navy."
  },
  "IRQ": {
   "level": 3,
-  "note": "Iraq is a small state squeezed between Persia, Saudi Arabia, Turkey and Syria, with weak forces and no allies."
+  "note": "Iraq is a young kingdom with rich oil fields, British air bases on its soil and a small army active in politics."
  },
  "ITA": {
   "level": 2,
-  "note": "Italy is an expansionist power though still weak in the Mediterranean, with German pressure across Europe."
+  "note": "Italy is a fascist power fighting in Ethiopia, with Mediterranean ambitions that outrun its modest industry and raw materials."
  },
  "JAP": {
   "level": 2,
-  "note": "Japan is an expanding power controlling the Manchuria region and facing the Soviet Union across the north."
+  "note": "Japan is an industrial empire holding Korea and Formosa, with an army deep in northern China and a powerful navy."
  },
  "JOR": {
   "level": 4,
-  "note": "Jordan is a near-empty desert state wedged between Syria, Palestine and Iraq with almost no forces of its own."
+  "note": "Jordan is a tiny, weak state with one factory, ringed by larger, more powerful neighbors."
  },
  "KUW": {
   "level": 4,
-  "note": "Kuwait is a bare, toothless oil sliver wedged between Iraq and Saudi Arabia, with no defenses at all."
+  "note": "Kuwait is a tiny, factory-less territory squeezed between Iraq and Saudi Arabia."
  },
  "LAT": {
   "level": 4,
-  "note": "Latvia is a small Baltic state on the Soviet frontier, with a long exposed border and a weak army."
+  "note": "Latvia is a small Baltic state wedged between Lithuania, Poland and the Soviet Union."
  },
  "LEB": {
   "level": 4,
-  "note": "Lebanon is a tiny democratic dustbowl wedged between Syria and Palestine, with no military value at all."
+  "note": "Lebanon is a poor, small French mandate with one factory, hemmed in by Syria and Palestine."
  },
  "LIB": {
   "level": 2,
-  "note": "Liberia is a small democratic west-African coastal state with Britain to the south and France to its west."
+  "note": "Liberia is a small, poor democratic state with few factories, bordered by French and British colonies."
  },
  "LIT": {
   "level": 4,
-  "note": "Lithuania is exposed between fascist Germany and the Soviets, with a small army and no allies nearby."
+  "note": "Lithuania is a small state wedged between Latvia, Poland and Germany's East Prussia."
  },
  "LUX": {
   "level": 4,
-  "note": "Luxembourg is a tiny state sandwiched between Belgium, Germany and France, with no means to defend itself."
+  "note": "Luxembourg is a tiny, rich democracy hemmed in by Belgium, Germany and France."
  },
  "MAL": {
   "level": 3,
-  "note": "Malaysia is a weak island-arc state wedged between Siam and Indonesia with only a small fleet of its own."
+  "note": "Malaysia is a British colony in Southeast Asia, bordered by Siam and the Dutch East Indies."
  },
  "MAN": {
   "level": 4,
-  "note": "Manchukuo is a fascist, occupied region wedged between Japan, the Soviet Union and Mongolia."
+  "note": "Manchukuo is a Japanese puppet state under Soviet and Chinese pressure, with little industry."
  },
  "MEN": {
   "level": 3,
-  "note": "Mengkukuo is a small weak state wedged between Mongolia, Manchukuo and Shanxi, with little to defend it."
+  "note": "Mengkukuo is a fragile Japanese-backed Inner Mongolian state, squeezed between Mongolia, Manchukuo and China."
  },
  "MEX": {
   "level": 2,
-  "note": "Mexico is a large democratic state on the United States border, with only small neighbors in Central America."
+  "note": "Mexico is a large republic under Lázaro Cárdenas, rich in oil and silver, beside the powerful United States."
  },
  "MON": {
   "level": 4,
-  "note": "Mongolia is a tiny buffer state wedged between the Soviet Union and Manchuria, without any real defense."
+  "note": "Mongolia is a small communist state wedged between the Soviet Union and Japanese-backed states."
  },
  "NEP": {
   "level": 3,
-  "note": "Nepal is a small nonaligned Himalayan state wedged between the British Raj and Tibet, dependent on others."
+  "note": "Nepal is a tiny mountain kingdom hemmed in by the British Raj and Tibet."
  },
  "NIC": {
   "level": 2,
-  "note": "Nicaragua is a small Central American state squeezed between its friendly neighbors with no distant threat."
+  "note": "Nicaragua is a small Central American republic with few factories and tight borders."
  },
  "NOR": {
   "level": 3,
-  "note": "Norway is a thin mountain corridor between Sweden and Finland, with exposed borders and no easy exit."
+  "note": "Norway is a modest democracy with a long Atlantic coast, hemmed in by Sweden, Finland and the Soviet Union."
  },
  "NZL": {
   "level": 2,
-  "note": "New Zealand is a small democratic island far from Japan and any Soviet pressure, with a light army."
+  "note": "New Zealand is a small democratic island nation with limited industry and few neighbors."
  },
  "OMA": {
   "level": 3,
-  "note": "Oman is a small desert state squeezed between Saudi Arabia and British India, far from any military threat."
+  "note": "Oman is a tiny, poor territory bordered by Saudi Arabia and the British colony of Aden."
  },
  "PAL": {
   "level": 4,
-  "note": "Palestine is a small nonaligned dustbowl wedged between Jordan and Syria with no military at all."
+  "note": "Palestine is a small British mandate with one factory, squeezed between Jordan, Lebanon, Syria and Egypt."
  },
  "PAN": {
   "level": 2,
-  "note": "Panama is a tiny democratic isthmus right on the United States border, with no distant threat and no military."
+  "note": "Panama is a small democracy under US influence, bordered by Colombia and Costa Rica."
  },
  "PAR": {
   "level": 2,
-  "note": "Paraguay is a small, distant Andean state with only democratic neighbors and no serious threat from anywhere."
+  "note": "Paraguay is a poor interior state, recently defeated in the Chaco War, with few factories."
  },
  "PER": {
   "level": 4,
-  "note": "Persia is hemmed between the Soviet Union and the British Raj, with an exposed northern border."
+  "note": "Persia is a poor state ringed by the Soviet Union, the Raj and weaker neighbors."
  },
  "PHI": {
   "level": 2,
-  "note": "The Philippines sits far from the map's main theaters, with a light army and the American promise far ahead."
+  "note": "The Philippines is a US Commonwealth island nation with limited industry, dependent on the United States."
  },
  "POL": {
   "level": 4,
-  "note": "Poland is hemmed between fascist Germany and the Soviet Union, with exposed borders and a moderate army."
+  "note": "Poland is a large state ruled by the Sanation regime, wedged between Germany and the Soviet Union with long open borders."
  },
  "POR": {
   "level": 2,
-  "note": "Portugal is a large, peaceful state bordered only by France and Spain, far from any expansionist threat."
+  "note": "Portugal is Salazar's authoritarian Estado Novo, with Spain as its only European neighbour and colonies across Africa and Asia."
  },
  "PRC": {
   "level": 3,
-  "note": "ComChina is a communist sliver between Shanxi, Xibei San Ma and the Chinese core, weaker than its neighbors."
+  "note": "ComChina is a small communist movement in Yan'an, hemmed in by Shanxi, the Ma clique and China."
  },
  "PRU": {
   "level": 2,
-  "note": "Peru is a mid-sized Andean state bordering only small countries with no serious expansionist threat."
+  "note": "Peru is a modest fascist state ringed by larger neighbors, rich in resources but weak in industry."
  },
  "RAJ": {
   "level": 2,
-  "note": "British Raj is a huge, oversized empire with a massive population but little control over its frontiers."
+  "note": "The British Raj is a vast, resource-rich colony, but its borderlands and distant empire are hard to hold."
  },
  "ROM": {
   "level": 3,
-  "note": "Romania is a strong state exposed on its northern border with the Soviet Union, Poland and Czechoslovakia."
+  "note": "Romania is an oil-rich kingdom with large gains from 1919, claimed against by the Soviet Union, Hungary and Bulgaria."
  },
  "SAF": {
   "level": 2,
-  "note": "South Africa is an isolated, prosperous continent with only British connections and no hostile neighbor."
+  "note": "South Africa is a self-governing British dominion, rich in gold and minerals, far from Europe but tied to the Empire."
  },
  "SAU": {
   "level": 3,
-  "note": "Saudi Arabia is a small desert state wedged between Iraq, Syria, Oman and Yemen, far from any military threat."
+  "note": "Saudi Arabia is a young desert kingdom with little industry, bordered by Iraq, Jordan, Kuwait, Yemen and British-protected Arab states."
  },
  "SHX": {
   "level": 3,
-  "note": "Shanxi is an exposed interior province between China, Xibei San Ma and Mongolia, with little modern force."
+  "note": "Shanxi is a Chinese provincial clique divided against China, pressured by ComChina and the Ma clique."
  },
  "SIA": {
   "level": 3,
-  "note": "Siam is a weak nonaligned state squeezed against French-controlled Indochina and Malaysia, with few allies."
+  "note": "Siam is an independent kingdom between French Indochina and British Burma and Malaya, modernising but with little industry."
  },
  "SIK": {
   "level": 4,
-  "note": "Sinkiang is a small communist province wedged between the Soviets, Mongolia and Tibet, with an exposed border."
+  "note": "Sinkiang is a Soviet-influenced Chinese province, hemmed in by the Soviet Union, Mongolia and the Raj."
  },
  "SOV": {
   "level": 1,
-  "note": "The Soviet Union is the largest and strongest state, with friendly neighbors and mostly safe surroundings."
+  "note": "The Soviet Union is a vast communist state industrialising at great speed, with long borders facing Europe and Japan."
  },
  "SPR": {
   "level": 2,
-  "note": "Spain is a large, neutral-ish state bordered only by France and Portugal, far from the Axis centers."
+  "note": "Spain is a deeply divided republic, bordered by France and Portugal, with a civil war about to break out."
  },
  "SWE": {
   "level": 3,
-  "note": "Sweden is a mid-sized neutral corridor bordered by Norway and Finland, close enough to Germany to feel it."
+  "note": "Sweden is a strong democratic neutral state bordered by Norway and Finland."
  },
  "SWI": {
   "level": 3,
-  "note": "Switzerland is a small neutral mountain state hemmed between Germany and Italy, with no easy allies."
+  "note": "Switzerland is a small, well-armed neutral democracy in the Alps, surrounded by Germany, France, Italy and Austria."
  },
  "SYR": {
   "level": 4,
-  "note": "Syria is a bare dustbowl wedged between Iraq, Turkey, Jordan, Lebanon and Palestine with no defenses at all."
+  "note": "Syria is a factory-less French mandate, squeezed between Iraq, Turkey and weaker neighbors."
  },
  "TAN": {
   "level": 4,
-  "note": "Tannu Tuva is a tiny communist sliver wedged between the Soviet Union and Mongolia, with no defenses at all."
+  "note": "Tannu Tuva is a tiny Soviet satellite bordered by the Soviet Union and Mongolia."
  },
  "TIB": {
   "level": 4,
-  "note": "Tibet is a remote mountain province wedged between the British Raj, China and Nepal, weak and isolated."
+  "note": "Tibet is a vast, remote highland state with almost no army or industry, between British India and the Chinese provinces."
  },
  "TUR": {
   "level": 3,
-  "note": "Turkey is a mid-sized state wedged between the Soviet Union, Bulgaria, Greece and Persia, with modest defense."
+  "note": "Turkey is Atatürk's modernising republic guarding the Straits, bordered by the Soviet Union, Persia, Iraq, Syria, Greece and Bulgaria."
  },
  "URG": {
   "level": 2,
-  "note": "Uruguay is a small, prosperous democratic state wedged between Brazil and Argentina, with no serious threat."
+  "note": "Uruguay is a small, rich democracy wedged between Brazil and Argentina and vulnerable to their influence."
  },
  "USA": {
   "level": 1,
-  "note": "The United States is the largest and strongest free power, bordered only by two modest neighbors."
+  "note": "The United States has the world's largest industry but a tiny army, with oceans on both sides and a public set on neutrality."
  },
  "VEN": {
   "level": 2,
-  "note": "Venezuela is a small, fascist-leaning state wedged between Colombia and Brazil, far from any major power."
+  "note": "Venezuela is a modest fascist state with few factories, hemmed in by Colombia, Brazil and British Guiana."
  },
  "XSM": {
   "level": 3,
-  "note": "Xibei San Ma is a remote valley province wedged between China, Sinkiang and Tibet, with no real defense."
+  "note": "Xibei San Ma is a Chinese northwest clique, pressured by China, Sinkiang and Mongolia."
  },
  "YEM": {
   "level": 3,
-  "note": "Yemen is a small desert state squeezed between Saudi Arabia and British India, with no defenses of its own."
+  "note": "Yemen is a tiny, poor state bordered by Saudi Arabia and the British colony of Aden."
  },
  "YUG": {
   "level": 3,
-  "note": "Yugoslavia is wedged between Italy, Austria, Bulgaria, Greece and Hungary, with a weak military."
+  "note": "Yugoslavia is a kingdom of several peoples under a regency, with Italy, Hungary and Bulgaria all claiming parts of it."
  },
  "YUN": {
   "level": 3,
-  "note": "Yunnan is a small province wedged between China, Burma and French Indochina, weak and isolated."
+  "note": "Yunnan is a Chinese provincial clique, pressured by China, Burma and French Indochina."
  }
 };
