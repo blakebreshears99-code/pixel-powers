@@ -224,32 +224,34 @@
       <table class="sk-table"><thead><tr><th>Equipment</th><th>In stock</th><th>Made / month</th><th>Used / month</th><th>Trend</th><th>Army lacks</th></tr></thead><tbody id="sk-body"></tbody></table>
       <p class="lw-foot">Made: from your production lines. Used: taken from the stockpile by divisions refitting and training, new ships and aircraft, and shipments abroad (the last 30 days). Army lacks: what your divisions are short of right now.</p>
     </aside>
-    <aside class="claws cdiplo" id="c-diplo" aria-labelledby="dp-h" hidden>
-      <header class="lw-head">
-        <p class="lw-kicker">Ministry of Foreign Affairs</p>
-        <h3 class="lw-h" id="dp-h">Diplomacy</h3>
-        <p class="lw-pp dp-status" id="dp-status"></p>
-        <button type="button" class="rn-close lw-close" id="dp-close" aria-label="Close diplomacy" title="Close (D or Esc)">&times;</button>
+    <aside class="cdiplo dp3" id="c-diplo" aria-labelledby="dp-h" hidden>
+      <header class="dp3-head">
+        <h3 id="dp-h">Diplomacy</h3>
+        <p class="dp-status" id="dp-status"></p>
+        <button type="button" class="dp3-x" id="dp-close" aria-label="Close diplomacy" title="Close (D or Esc)">&times;</button>
       </header>
-      <div class="dp-body">
-        <nav class="dp-side" aria-label="Countries"><input type="search" id="dp-search" placeholder="Find a country" aria-label="Find a country"><ol class="dp-list" id="dp-list"></ol></nav>
-        <p class="dp-empty" id="dp-empty">Pick a country to open its file.</p>
-        <section class="dp-main dp2" id="dp-main" hidden>
-          <div class="dp-top"><i class="flag dp-flag" id="dp-flag"></i><div class="dp-id"><h4 id="dp-name"></h4><p class="dp-leader" id="dp-leader"></p><p id="dp-sub"></p></div></div>
-          <div class="dp-cards">
-            <div class="dp-card"><h5>Their view of you</h5><div class="dp-op" id="dp-op"></div><ul class="dp-why" id="dp-opwhy"></ul></div>
-            <div class="dp-card"><h5>Strength</h5><div class="dp-power" id="dp-power"></div><h5>Agreements</h5><p class="dp-treaties" id="dp-treaties"></p><h5>They care about</h5><p class="dp-care" id="dp-care"></p></div>
-          </div>
-          <div class="dp-actions" id="dp-actions"></div>
-          <details class="dp-talk" id="dp-talk"><summary>Letters with <span id="dp-talk-who"></span> <small id="dp-talk-n"></small></summary>
-          <ol class="dp-log" id="dp-log" aria-live="polite"></ol>
-          <p class="dp-prop" id="dp-prop" hidden></p>
-          <div class="dp-compose"><textarea id="dp-text" rows="2" maxlength="400" placeholder="Write to them - or set your own terms: &quot;I won't attack you; give me Memel&quot; (Enter sends)" aria-label="Your letter"></textarea><button type="button" class="ds-btn ds-ok" id="dp-send">Send</button></div>
-          <p class="dp-hint" id="dp-hint" aria-live="polite"></p>
-          <div class="dp-terms" id="dp-terms" hidden></div>
-          </details>
-        </section>
+      <div class="dp3-find" id="dp-find"><input type="search" id="dp-search" placeholder="Find a country..." aria-label="Find a country"><ol class="dp-list" id="dp-list"></ol></div>
+      <div class="dp-empty" id="dp-empty">
+        <p>Click a country on the map.</p>
+        <p class="dp3-sub">The map shows how each country feels about you.</p>
+        <ul class="dp3-legend"><li><i style="background:#3f9a48"></i>Friendly</li><li><i style="background:#8c8c80"></i>Neutral</li><li><i style="background:#c0392b"></i>Hostile</li><li><i style="background:#4a78c8"></i>Your alliance</li><li><i class="war"></i>At war with you</li></ul>
       </div>
+      <section class="dp-main dp3main" id="dp-main" hidden>
+        <div class="dp-top"><i class="flag dp-flag" id="dp-flag"></i><div class="dp-id"><h4 id="dp-name"></h4><p class="dp-leader" id="dp-leader"></p><p id="dp-sub"></p></div></div>
+        <div class="dp3-gauge" id="dp-op"></div>
+        <ul class="dp-why" id="dp-opwhy"></ul>
+        <div class="dp3-ties" id="dp-treaties"></div>
+        <div class="dp-power" id="dp-power"></div>
+        <p class="dp-care" id="dp-care" hidden></p>
+        <div class="dp-actions dp3-grid" id="dp-actions"></div>
+        <details class="dp-talk" id="dp-talk"><summary>Write to <span id="dp-talk-who"></span> <small id="dp-talk-n"></small></summary>
+        <ol class="dp-log" id="dp-log" aria-live="polite"></ol>
+        <p class="dp-prop" id="dp-prop" hidden></p>
+        <div class="dp-compose"><textarea id="dp-text" rows="2" maxlength="400" placeholder="Write to them - or set your own terms: &quot;I won't attack you; give me Memel&quot; (Enter sends)" aria-label="Your letter"></textarea><button type="button" class="dp3-send" id="dp-send">Send</button></div>
+        <p class="dp-hint" id="dp-hint" aria-live="polite"></p>
+        <div class="dp-terms" id="dp-terms" hidden></div>
+        </details>
+      </section>
     </aside>
     <aside class="claws carmy" id="c-army" aria-labelledby="ar-h" hidden>
       <header class="lw-head">
