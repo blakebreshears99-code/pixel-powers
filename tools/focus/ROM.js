@@ -87,6 +87,7 @@ module.exports = {
     },
     {
       id: "rom_cugir_rifles", name: "Cugir Rifle Contracts", days: 35, x: 5, y: 1, branch: "military",
+      actions: [{ type: "event", target: "self", event: "rom_ev_cugir_rifles" }],
       icon: "f-rifle", requires: ["rom_general_staff_returns"],
       modifiers: {}, reward: { mil: 1, tech: ["inf_eq_1"] },
       text: "The army reduces its reliance on imported rifles by giving Cugir a longer production run.",
@@ -181,6 +182,7 @@ module.exports = {
     },
     {
       id: "rom_iar_series", name: "IAR Series Production", days: 35, x: 13, y: 2, branch: "air",
+      actions: [{ type: "event", target: "self", event: "rom_ev_iar80" }],
       icon: "f-plane", requires: ["rom_iar_trials"], year: 1940,
       modifiers: {}, reward: { mil: 1 },
       text: "The factory starts regular fighter production after clearing its first acceptance trials.",
@@ -193,6 +195,7 @@ module.exports = {
     },
     {
       id: "rom_night_alerts", name: "Night Alerts at Ploiești", days: 35, x: 12, y: 2, branch: "air",
+      actions: [{ type: "event", target: "self", event: "rom_ev_german_mission" }],
       icon: "f-radar", requires: ["rom_oilfield_warning"], year: 1940,
       modifiers: {}, reward: { tech: ["radar"] },
       text: "The air defense staff adds night observation and detection equipment around the refineries.",
@@ -207,6 +210,7 @@ module.exports = {
     // royal_crisis
     {
       id: "rom_carol_cabinet", name: "Back Carol’s Royal Cabinet", days: 35, x: 17, y: 0, branch: "political", path: "royal_crisis",
+      actions: [{ type: "event", target: "self", event: "rom_ev_royal_dictatorship" }],
       icon: "f-flag", excludes: ["rom_maniu_coalition", "rom_neutralist_ministers", "rom_oilfield_congress"],
       modifiers: {}, reward: { ideology: "nonaligned" },
       text: "King Carol builds a ministry around the palace as pressure mounts on the frontiers.",
@@ -232,12 +236,14 @@ module.exports = {
     },
     {
       id: "rom_antonescu_mandate", name: "Appoint Antonescu", days: 35, x: 16, y: 3, branch: "political", path: "royal_crisis",
+      actions: [{ type: "event", target: "self", event: "rom_ev_legion_rebellion" }],
       icon: "f-soldier", requires: ["rom_prut_evacuation_plan"], excludes: ["rom_keep_royal_control"],
       modifiers: { milOutput: 0.04 },
       text: "Antonescu takes control of the cabinet with a mandate for German alignment.",
     },
     {
       id: "rom_keep_royal_control", name: "Keep the Crown in Command", days: 35, x: 18, y: 3, branch: "political", path: "royal_crisis",
+      actions: [{ type: "event", target: "self", event: "rom_ev_vienna_award" }],
       icon: "f-crown", requires: ["rom_prut_evacuation_plan"], excludes: ["rom_antonescu_mandate"],
       modifiers: { stability: 0.035 },
       text: "The palace retains the cabinet and avoids an exclusive foreign commitment.",
