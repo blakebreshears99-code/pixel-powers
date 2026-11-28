@@ -9,10 +9,13 @@
     if (!F || id == null || id < 0 || id >= WM.nations.length) { el.hidden = true; el.style.backgroundImage = ""; return false; }
     const col = Math.max(0, F.cols.indexOf(ideology));
     el.hidden = false;
-    el.style.width = F.w * scale + "px"; el.style.height = F.h * scale + "px";
-    el.style.backgroundImage = "url(" + F.file + ")";
-    el.style.backgroundSize = F.cols.length * F.w * scale + "px " + WM.nations.length * F.h * scale + "px";
-    el.style.backgroundPosition = -col * F.w * scale + "px " + -id * F.h * scale + "px";
+    const dw = F.w * scale, dh = F.h * scale; // the same size on screen either way
+    el.style.width = dw + "px"; el.style.height = dh + "px";
+    // full-quality flags (tools/flags_hd.py) when they have been made, drawn smooth; else the pixel sheet, drawn crisp
+    el.style.backgroundImage = "url(" + (F.hd ? F.hd.file : F.file) + ")";
+    el.style.imageRendering = F.hd ? "auto" : "";
+    el.style.backgroundSize = F.cols.length * dw + "px " + WM.nations.length * dh + "px";
+    el.style.backgroundPosition = -col * dw + "px " + -id * dh + "px";
     el.title = (WM.nations[id] || [])[0] || "";
     return true;
   }

@@ -709,15 +709,17 @@
     function flagImage() {
       const F = window.WORLDMAP && window.WORLDMAP.flags;
       if (!F) return null;
-      if (!flagSheet) { flagSheet = new Image(); flagSheet.src = F.file; flagSheet.onload = () => { if (typeof requestDraw === "function") requestDraw(); }; }
+      if (!flagSheet) { flagSheet = new Image(); flagSheet.src = F.hd ? F.hd.file : F.file; flagSheet.onload = () => { if (typeof requestDraw === "function") requestDraw(); }; }
       return flagSheet.complete && flagSheet.naturalWidth ? flagSheet : null;
     }
     function drawFlag(owner, ideology, x, y, w, h) {
       const F = window.WORLDMAP && window.WORLDMAP.flags, img = flagImage();
       if (!F || !img || owner == null || owner < 0) return false;
       const col = Math.max(0, F.cols.indexOf(ideology));
+      const fw = F.hd ? F.hd.w : F.w, fh = F.hd ? F.hd.h : F.h; // full-quality flags are drawn smooth, pixel ones crisp
+      ctx.imageSmoothingEnabled = !!F.hd; if (F.hd) ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, col * fw, owner * fh, fw, fh, x, y, w, h);
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, col * F.w, owner * F.h, F.w, F.h, x, y, w, h);
       return true;
     }
     const lum = hex => { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114; };
