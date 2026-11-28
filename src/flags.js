@@ -12,8 +12,9 @@
     const dw = F.w * scale, dh = F.h * scale; // the same size on screen either way
     el.style.width = dw + "px"; el.style.height = dh + "px";
     // full-quality flags (tools/flags_hd.py) when they have been made, drawn smooth; else the pixel sheet, drawn crisp
-    el.style.backgroundImage = "url(" + (F.hd ? F.hd.file : F.file) + ")";
-    el.style.imageRendering = F.hd ? "auto" : "";
+    const hd = !!F.hd && !(window.PPSettings && window.PPSettings.flags === "pixel"); // Options > Flags
+    el.style.backgroundImage = "url(" + (hd ? F.hd.file : F.file) + ")";
+    el.style.imageRendering = hd ? "auto" : "";
     el.style.backgroundSize = F.cols.length * dw + "px " + WM.nations.length * dh + "px";
     el.style.backgroundPosition = -col * dw + "px " + -id * dh + "px";
     el.title = (WM.nations[id] || [])[0] || "";

@@ -73,8 +73,13 @@
     speed: ["0.5", "1", "2"], motion: ["auto", "on", "off"],
     planes: ["on", "off"], ticker: ["on", "off"], sound: ["on", "off"], mapstyle: ["classic", "atlas"],
     difficulty: ["civilian", "recruit", "regular", "veteran", "elite", "custom"], histai: ["on", "off"],
+    counters: ["all", "involved", "off"], flags: ["hd", "pixel"], tips: ["fast", "normal", "slow", "off"], volume: ["low", "medium", "high"],
+    autosave: ["month", "year", "off"],
   };
-  const settings = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on", mapstyle: "classic", difficulty: "regular", histai: "on" };
+  const DEFAULTS = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on", mapstyle: "classic", difficulty: "regular", histai: "on",
+    counters: "all", flags: "hd", tips: "normal", volume: "medium", autosave: "month" };
+  const settings = { ...DEFAULTS };
+  window.PPSettings = settings; // read live by the campaign, the tooltips and the flags
   const sfx = window.PixelSound || { setEnabled() {}, click() {}, tick() {}, horn() {} };
   try {
     const stored = JSON.parse(localStorage.getItem("pp.settings") || "{}");
@@ -138,6 +143,8 @@
     body.dataset.mapstyle = settings.mapstyle; // "atlas": the map as a faded printed atlas
     map?.setBaseFilter(settings.mapstyle === "atlas" ? "sepia(0.5) saturate(0.6) contrast(0.88) brightness(1.12)" : "none");
     sfx.setEnabled(settings.sound === "on");
+    sfx.setVolume?.({ low: 0.45, medium: 1, high: 1.8 }[settings.volume] || 1);
+    if (changed === "flags" || changed === "counters") window.dispatchEvent(new Event("pp-settings"));
     if (map) {
       map.configure({
         speed: Number(settings.speed),
@@ -691,6 +698,11 @@
     saveSettings(); syncSegs(); applySettings(key);
     sfx.click(); // after applying, so switching sound off stays silent
   }
+  $("opt-reset")?.addEventListener("click", () => {
+    const keep = { difficulty: settings.difficulty, histai: settings.histai };
+    Object.assign(settings, DEFAULTS, keep);
+    saveSettings(); syncSegs(); applySettings(); window.dispatchEvent(new Event("pp-settings")); sfx.click();
+  });
   document.querySelectorAll(".seg").forEach(seg => {
     seg.addEventListener("click", e => { const b = e.target.closest("button"); if (b) choose(seg, b); });
     seg.addEventListener("keydown", e => {

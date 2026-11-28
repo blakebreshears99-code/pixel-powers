@@ -142,3 +142,21 @@
 .dp3-tile.war { grid-column: 2; }
 .dp3-tile.war.locked { background: linear-gradient(#3a3f44, #2c3034); filter: grayscale(1); opacity: 0.55; cursor: not-allowed; }
 .dp3-tile.war.locked:hover { box-shadow: none; }
+
+/* ---------- Options: grouped, one row per setting: name and help on the left, the choice on the right ---------- */
+#options .dialog { width: min(700px, 100%); }
+#options .opt-body { display: block; }
+#options .opt-h { margin: 16px 0 2px; padding-bottom: 4px; border-bottom: 2px solid var(--brass);
+  font: 700 13px var(--mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--brass-hi); }
+#options .opt-h:first-child { margin-top: 0; }
+#options .opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 7px 0; }
+#options .opt > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#options .opt > span small { font: 400 11px/1.3 var(--mono); text-transform: none; letter-spacing: 0; color: var(--steel-mid); }
+#options .seg { justify-self: end; }
+#options .seg button { min-height: 32px; padding: 0 10px; }
+#options .opt-foot { margin: 14px 0 0; }
+#options .opt-reset { background: none; border: 0; color: var(--steel-mid); font: 600 12px var(--mono); text-transform: uppercase;
+  letter-spacing: 0.08em; text-decoration: underline; cursor: pointer; padding: 4px 0; }
+#options .opt-reset:hover { color: var(--steel-hi); }
+@media (max-width: 560px) { #options .opt { grid-template-columns: 1fr; } #options .seg { justify-self: start; } }
+@media (max-height: 560px) and (min-width: 600px) { #options .dialog-body.opt-body { display: block; } }

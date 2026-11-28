@@ -452,45 +452,85 @@
   <section id="options" class="screen" data-screen="options" hidden>
     <div class="panel dialog" role="dialog" aria-modal="true" aria-labelledby="opt-h">
       <h2 id="opt-h" class="h2">Options</h2>
-      <div class="dialog-body" tabindex="0" role="region" aria-label="Settings">
-        <div class="opt"><span id="opt-speed-l">Map scroll</span>
+      <div class="dialog-body opt-body" tabindex="0" role="region" aria-label="Settings">
+        <h3 class="opt-h">Map</h3>
+        <div class="opt"><span id="opt-speed-l">Map scroll<small>How fast the map pans with keys and edges</small></span>
           <div class="seg" role="radiogroup" aria-labelledby="opt-speed-l" data-setting="speed">
             <button type="button" role="radio" data-value="0.5">Slow</button>
             <button type="button" role="radio" data-value="1">Normal</button>
             <button type="button" role="radio" data-value="2">Fast</button>
           </div>
         </div>
-        <div class="opt"><span id="opt-motion-l">Animation</span>
+        <div class="opt"><span id="opt-mapstyle-l">Map style<small>Atlas fades the map like a printed atlas</small></span>
+          <div class="seg" role="radiogroup" aria-labelledby="opt-mapstyle-l" data-setting="mapstyle">
+            <button type="button" role="radio" data-value="classic">Classic</button>
+            <button type="button" role="radio" data-value="atlas">Atlas</button>
+          </div>
+        </div>
+        <div class="opt"><span id="opt-counters-l">Unit counters<small>Fewer counters: only armies at war with you or beside you</small></span>
+          <div class="seg" role="radiogroup" aria-labelledby="opt-counters-l" data-setting="counters">
+            <button type="button" role="radio" data-value="all">All</button>
+            <button type="button" role="radio" data-value="involved">Fewer</button>
+            <button type="button" role="radio" data-value="off">Hidden</button>
+          </div>
+        </div>
+        <div class="opt"><span id="opt-flags-l">Flags<small>Full-quality flags from your HOI4 install, or pixel flags</small></span>
+          <div class="seg" role="radiogroup" aria-labelledby="opt-flags-l" data-setting="flags">
+            <button type="button" role="radio" data-value="hd">Full</button>
+            <button type="button" role="radio" data-value="pixel">Pixel</button>
+          </div>
+        </div>
+        <h3 class="opt-h">Interface</h3>
+        <div class="opt"><span id="opt-tips-l">Tooltips<small>How long to hover before a tooltip opens</small></span>
+          <div class="seg" role="radiogroup" aria-labelledby="opt-tips-l" data-setting="tips">
+            <button type="button" role="radio" data-value="fast">Quick</button>
+            <button type="button" role="radio" data-value="normal">Normal</button>
+            <button type="button" role="radio" data-value="slow">Slow</button>
+            <button type="button" role="radio" data-value="off">Off</button>
+          </div>
+        </div>
+        <div class="opt"><span id="opt-ticker-l">News ticker<small>Headlines along the bottom of the screen</small></span>
+          <div class="seg" role="radiogroup" aria-labelledby="opt-ticker-l" data-setting="ticker">
+            <button type="button" role="radio" data-value="on">On</button>
+            <button type="button" role="radio" data-value="off">Off</button>
+          </div>
+        </div>
+        <div class="opt"><span id="opt-motion-l">Animation<small>Auto follows your system's reduce-motion setting</small></span>
           <div class="seg" role="radiogroup" aria-labelledby="opt-motion-l" data-setting="motion">
             <button type="button" role="radio" data-value="auto">Auto</button>
             <button type="button" role="radio" data-value="on">On</button>
             <button type="button" role="radio" data-value="off">Off</button>
           </div>
         </div>
-        <div class="opt"><span id="opt-map-l">Map style</span>
-          <div class="seg" role="radiogroup" aria-labelledby="opt-map-l" data-setting="mapstyle">
-            <button type="button" role="radio" data-value="classic">Classic</button>
-            <button type="button" role="radio" data-value="atlas">Atlas</button>
-          </div>
-        </div>
-        <div class="opt"><span id="opt-air-l">Aircraft</span>
-          <div class="seg" role="radiogroup" aria-labelledby="opt-air-l" data-setting="planes">
+        <div class="opt"><span id="opt-planes-l">Aircraft<small>Planes flying over the title screen</small></span>
+          <div class="seg" role="radiogroup" aria-labelledby="opt-planes-l" data-setting="planes">
             <button type="button" role="radio" data-value="on">On</button>
             <button type="button" role="radio" data-value="off">Off</button>
           </div>
         </div>
-        <div class="opt"><span id="opt-sound-l">Sound</span>
+        <h3 class="opt-h">Sound</h3>
+        <div class="opt"><span id="opt-sound-l">Sound<small>Clicks, stamps and the telegraph</small></span>
           <div class="seg" role="radiogroup" aria-labelledby="opt-sound-l" data-setting="sound">
             <button type="button" role="radio" data-value="on">On</button>
             <button type="button" role="radio" data-value="off">Off</button>
           </div>
         </div>
-        <div class="opt"><span id="opt-news-l">News ticker</span>
-          <div class="seg" role="radiogroup" aria-labelledby="opt-news-l" data-setting="ticker">
-            <button type="button" role="radio" data-value="on">On</button>
+        <div class="opt"><span id="opt-volume-l">Volume<small></small></span>
+          <div class="seg" role="radiogroup" aria-labelledby="opt-volume-l" data-setting="volume">
+            <button type="button" role="radio" data-value="low">Low</button>
+            <button type="button" role="radio" data-value="medium">Medium</button>
+            <button type="button" role="radio" data-value="high">High</button>
+          </div>
+        </div>
+        <h3 class="opt-h">Campaign</h3>
+        <div class="opt"><span id="opt-autosave-l">Autosave<small>Files the campaign in its save slot</small></span>
+          <div class="seg" role="radiogroup" aria-labelledby="opt-autosave-l" data-setting="autosave">
+            <button type="button" role="radio" data-value="month">Monthly</button>
+            <button type="button" role="radio" data-value="year">Yearly</button>
             <button type="button" role="radio" data-value="off">Off</button>
           </div>
         </div>
+        <p class="opt-foot"><button type="button" class="opt-reset" id="opt-reset">Reset to defaults</button></p>
       </div>
       <div class="actions">
         <button type="button" class="btn primary" data-back><span>Done</span></button>

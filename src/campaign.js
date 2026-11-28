@@ -115,7 +115,7 @@
     renderFocus();
     game.onResearched(t => { telegram("Research complete - " + t.name); renderBar(); });
     game.onBuilt((d, s) => { telegram((NAMES[d.type] || "Building") + " complete in " + s.name); if (selectedState === s.index) renderPanel(); paintBuildMap(); paintMarks(); });
-    game.clock.onMonth(() => saveNow(true));
+    game.clock.onMonth(() => { const a = window.PPSettings && window.PPSettings.autosave; if (a === "off" || (a === "year" && game.clock.now().month !== 1)) return; saveNow(true); });
     game.onDiplomacy(onDiplomacy);
     game.onDiplomacy(e => { if (e.type === "government") onGovernment(e); else if (e.type === "rename") onRename(e); });
     game.onEvent(() => showEvent());
@@ -1306,6 +1306,7 @@
   const avg = (list, f) => list.length ? list.reduce((a, x) => a + f(x), 0) / list.length : 0;
   const stName = i => (game.states[i - 1] || {}).name || "?";
   let unitsSig = "";
+  window.addEventListener("pp-settings", () => { unitsSig = ""; if (game) { paintUnits(); if (selectedState) renderPanel(); } }); // Options changed counters or flags
   // a stack's emblem: the most common kind among its divisions (from the template's name)
   const ROLE_BY_NAME = [[/mobile|motori/, "motorized"], [/armou?r|tank/, "armor"], [/cavalry/, "cavalry"], [/mountain/, "mountain"], [/garrison|air_defense/, "garrison"]];
   function roleOf(ds) {
@@ -1324,10 +1325,12 @@
     // zoomed right out (the whole world): only the armies that matter to us - ours, our allies', our enemies' -
     // the rest of the world's garrisons appear as you zoom in
     const involved = o => o === me || game.allies(me).has(o) || A.enemies(me, o);
+    const counterSet = (window.PPSettings && window.PPSettings.counters) || "all";
     const byState = new Map(); // place -> owner -> divisions
     for (const d of A.divisions) {
       if (d.train) continue; // in the depots: shown on the Army screen, not the map
-      if (zoomNow < 2 && !involved(d.owner)) continue;
+      if (counterSet === "off" && d.owner !== me) continue; // Options > Unit counters: your own always show
+      if ((zoomNow < 2 || counterSet === "involved") && !involved(d.owner)) continue;
       const k = detail ? "p" + d.prov : "s" + A.stateOf(d.prov);
       if (!byState.has(k)) byState.set(k, new Map());
       const m = byState.get(k); if (!m.has(d.owner)) m.set(d.owner, []); m.get(d.owner).push(d);

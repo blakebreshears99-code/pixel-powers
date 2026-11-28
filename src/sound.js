@@ -2,7 +2,7 @@
 // The AudioContext is created and resumed only from a real user gesture; timer-driven
 // sounds (typewriter ticks) play only while the context is already running, so nothing queues up.
 window.PixelSound = (function () {
-  let ctx = null, enabled = true;
+  let ctx = null, enabled = true, volume = 1;
   const voices = new Set(); // every scheduled oscillator, so muting can cut them all
 
   function unlock() {
@@ -25,8 +25,8 @@ window.PixelSound = (function () {
   const running = () => (enabled && ctx && ctx.state === "running" ? ctx : null);
 
   // one enveloped oscillator note
-  function note(a, { type = "square", freq = 440, start = 0, dur = 0.05, gain = 0.05, attack = 0.004, release = 0.03, filter = 0 }) {
-    const t = a.currentTime + start;
+  function note(a, { type = "square", freq = 440, start = 0, dur = 0.05, gain: g0 = 0.05, attack = 0.004, release = 0.03, filter = 0 }) {
+    const t = a.currentTime + start, gain = g0 * volume;
     const osc = a.createOscillator(), g = a.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
@@ -48,6 +48,7 @@ window.PixelSound = (function () {
   }
 
   return {
+    setVolume(v) { volume = v; },
     setEnabled(v) {
       enabled = v;
       if (v) return;

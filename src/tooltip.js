@@ -5,7 +5,8 @@
 // exist (laws, focuses: aria-describedby="lw-tip") are left to their own code.
 (function () {
   "use strict";
-  const DELAY = 500;
+  const DELAYS = { fast: 200, normal: 500, slow: 1000 }; // Options > Tooltips ("off": none)
+  const delay = () => { const k = window.PPSettings && window.PPSettings.tips; return k === "off" ? -1 : DELAYS[k] || 500; };
   const tip = document.createElement("div");
   tip.id = "tt"; tip.setAttribute("role", "tooltip"); tip.hidden = true;
   let timer = 0, target = null, mouse = { x: 0, y: 0 };
@@ -60,7 +61,7 @@
     render(t); tip.hidden = false; place();
   }
   function hide() { clearTimeout(timer); timer = 0; tip.hidden = true; target = null; }
-  function arm(el) { if (el === target) return; hide(); if (!el) return; target = el; timer = setTimeout(show, DELAY); }
+  function arm(el) { if (el === target) return; hide(); if (!el) return; const d = delay(); if (d < 0) return; target = el; timer = setTimeout(show, d); }
 
   function init() {
     document.body.appendChild(tip);
