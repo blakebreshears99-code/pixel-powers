@@ -1936,6 +1936,7 @@
   const LEAN = { ACCEPT: ["Likely", "ok"], UNDECIDED: ["Persuadable", "maybe"], REFUSE: ["Unlikely", "no"] };
   function diploStatus() {
     const s = window.PPDiplomat ? window.PPDiplomat.state : "offline";
+    $("dp-envoy-note").textContent = s === "ready" ? "" : " Envoys are off right now, so replies are short set phrases.";
     $("dp-status").innerHTML = s === "ready" ? '<b class="dp-on">Envoys on</b> leaders write back in their own words' : s === "offline" ? '<b class="dp-off">Envoys off</b> short set replies' : "Checking for envoys...";
     $("dp-status").dataset.tip = "Envoys - a local language model that writes each leader's replies. " + (s === "ready" ? "It is running." : "It is not running, so replies are short and fixed. Proposals still work the same way.");
   }
@@ -1972,7 +1973,7 @@
     window.PPFlags && window.PPFlags.paint($("dp-flag"), n.id, n.ideology, 2);
     $("dp-name").textContent = n.fullName;
     $("dp-leader").textContent = leaderName(n.id);
-    $("dp-talk-who").textContent = n.name;
+    $("dp-talk-who").textContent = leaderName(n.id).split(",")[0];
     const fac = game.factionOf(n.id);
     $("dp-sub").innerHTML = '<span class="dp-chip ideo ' + esc(n.ideology) + '">' + esc(IDEO[n.ideology] || n.ideology) + '</span><span class="dp-chip">' + esc(fac ? fac.name : "No alliance") + "</span>";
     const op = D.opinion(n.id, me), parts = D.opinionParts(n.id, me).slice().sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]));
@@ -2024,8 +2025,9 @@
         + (a.allowed ? "\nHow " + game.nations[id].name + " weighs it:\n" + a.reasons.map(([t, v]) => (v > 0 ? "+" : "−") + Math.abs(v) + "  " + t).join("\n") + (a.lean === "UNDECIDED" ? "\nUndecided: a good letter can win them over" : "") : "\n" + a.why);
       const b = tile(TILE[type][0], TILE[type][1], tgt, "prop" + (dpProp && dpProp.type === type && (dpProp.extra || {}).target === (extra || {}).target ? " on" : ""), () => {
         if (!a.allowed) { telegram(a.why); return; }
-        dpProp = { type, extra: extra || {} }; $("dp-talk").open = true; renderDiploActions(); renderProp(); $("dp-text").focus();
-      }, tip, a.cost ? a.cost + " PP" : "", lean[1]);
+        if (dpBusy) return;
+        dpProp = { type, extra: extra || {} }; sendDiplo(); // one click; a letter in the talk box (optional) goes with it
+      }, tip + "\nClick to propose. A letter is optional: write one under Talk first and it goes with the proposal", a.cost ? a.cost + " PP" : "", lean[1]);
       if (!a.allowed) b.classList.add("off");
     };
     section("Ask them");
@@ -2147,12 +2149,15 @@
       if (r.verdict === "ACCEPT" && a.type === "treaty") { const nm = D.signTreaty(me, them, a.extra.terms); D.log(them, { who: "sys", text: nm + " signed: " + a.extra.terms.map(D.describeTerm).join("; ") }); app.sfx.stamp?.(); paintUnits(); }
       else if (r.verdict === "ACCEPT") { D.carryOut(a, a.extra); D.log(them, { who: "sys", text: ({ alliance: "Alliance agreed", join: "You join their alliance", nap: "Non-aggression pact signed", access: "Military access granted", call: "They join the war against", plan: "Joint offensive agreed against", peace: "Peace signed", demand: "Peace signed - the land is yours", cede: "They hand over the land" })[a.type] + (a.extra.target !== undefined ? " " + game.nations[a.extra.target].name : "") }); app.sfx.stamp?.(); }
       else D.refused(a);
+      const WHAT = { alliance: "your alliance", join: "your request to join their alliance", nap: "a non-aggression pact", access: "military access", call: "your call to arms against", plan: "a joint offensive against", peace: "a white peace", demand: "your demand for the land you hold", cede: "your demand for the land you claim", treaty: "your treaty" };
+      telegram(game.nations[them].name + (r.verdict === "ACCEPT" ? " says yes to " : " says no to ") + (WHAT[a.type] || "your proposal") + (a.extra.target !== undefined ? " " + game.nations[a.extra.target].name : ""));
+      if (window.PPDiplomat.state === "ready") $("dp-talk").open = true; // their own words are worth reading
       dpProp = null; renderProp();
     }
     if (window.PPDiplomat.state === "ready") console.debug("envoy reply in", Math.round(performance.now() - t0), "ms");
     dpBusy = false; $("dp-send").disabled = false; $("dp-text").disabled = false;
     diploStatus(); renderDiploMain(); dpListSig = ""; renderDiploList(); renderBar();
-    $("dp-text").focus();
+    if ($("dp-talk").open) $("dp-text").focus();
   }
   function openDiplo(id) {
     if (!diploOpen()) setDiploTab(true);

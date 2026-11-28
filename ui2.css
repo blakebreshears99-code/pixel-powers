@@ -135,3 +135,6 @@
 .dp3 .dp-compose textarea { flex: 1; resize: none; font: 13px Georgia, serif; padding: 6px; background: #fffdf5; border: 2px solid #0b0b0b; color: #2a2520; }
 .dp3-send { font: 11px "Press Start 2P", monospace; padding: 0 10px; background: linear-gradient(#e8c878, #c9a45a); border: 2px solid #0b0b0b; color: #1a1612; cursor: pointer; }
 .dp3 .dp-hint { font: 600 11px var(--mono); color: #9fb0bc; margin: 0; }
+.dp3 .dp-talk > summary .dp3-opt { font: italic 600 10px var(--mono); color: #9fb0bc; text-transform: none; letter-spacing: 0; margin-left: 8px; }
+.dp3-talknote { font: 600 11px/1.5 var(--mono); color: #9fb0bc; }
+.dp3-talknote b { color: #f0b43c; } #dp-envoy-note { color: #f08a76; }

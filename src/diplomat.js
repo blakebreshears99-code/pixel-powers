@@ -118,6 +118,7 @@
       "- Your capital: " + capitalName(g, themId) + ". Your borders touch: " + ([...D.neighbours(themId)].filter(x => g.nations[x].states.length).sort((x, y) => D.power(y) - D.power(x)).slice(0, 5).map(x => g.nations[x].name).join(", ") || "only the sea") + ".",
       nb !== undefined ? "- You fear " + g.nations[nb].name + "." : "",
       ambitions(g, themId),
+      plans(g, themId),
       lawsLine(g, themId, true),
       lawsLine(g, me.id, false),
       "- Your view of " + me.name + ": " + D.label(op).toLowerCase() + (parts.length ? " (" + parts.join(", ") + ")" : "") + "." + (treaties.length ? " Between you: " + treaties.join(", ") + "." : ""),
@@ -150,6 +151,14 @@
     return s ? s.name : g.nations[id].name;
   }
   // what this government wants: land it claims, wars it plans
+  // what they are busy with, so they can answer "what are you doing?": their national focus and any war they are preparing
+  function plans(g, id) {
+    const out = [], F = g.focusOf && g.focusOf(id), cur = F && F.current, f = cur && F.byId && F.byId.get(cur.id);
+    if (f) out.push("you are working on: " + f.name + (f.text ? " (" + f.text.replace(/\.$/, "") + ")" : ""));
+    const D = g.diplomacy, prep = g.nations.filter(n => n.id !== id && n.states.length && D.goalOn(id, n.id) && !D.claimsOn(id, n.id)).slice(0, 2);
+    for (const n of prep) out.push("you are preparing a case for war against " + n.name);
+    return out.length ? "- Your plans: " + out.join("; ") + ". If asked what you are doing, you may answer frankly or evasively, as your character would, but never invent plans beyond these." : "";
+  }
   function ambitions(g, id) {
     const c = g.claims.get(id); if (!c || !c.size) return "";
     const by = new Map();
