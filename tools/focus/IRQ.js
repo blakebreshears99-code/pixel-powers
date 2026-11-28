@@ -5,11 +5,11 @@ module.exports = {
   tag: "IRQ",
   focuses: [
     {
-      id: "irq_pre_war", name: "The Mandate", days: 70, x: 6, y: 0, branch: "political",
+      id: "irq_pre_war", name: "The Young Kingdom", days: 70, x: 6, y: 0, branch: "political",
       icon: "f-flag",
       year: 1936,
       modifiers: { stability: 0.02 },
-      text: "Iraq begins the 1930s as a British mandate, a young kingdom under King Faisal II, whose reign began in 1933, with power tempered by the British high commissioner and the oil companies that run the nation’s wealth."
+      text: "Iraq enters 1936 as a young kingdom, independent since 1932, under King Ghazi, whose reign began in 1933, with power tempered by the British treaty and the oil companies that run the nation’s wealth."
     },
     {
       id: "irq_oil", name: "The Oil Economy", days: 70, x: 6, y: 1, branch: "economy", path: "economy",

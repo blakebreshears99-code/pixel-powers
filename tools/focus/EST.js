@@ -5,11 +5,11 @@ module.exports = {
   tag: "EST",
   focuses: [
     {
-      id: "est_kallas_rule", name: "The Kallas Government", days: 70, x: 0, y: 0, branch: "political",
+      id: "est_kallas_rule", name: "The Päts Government", days: 70, x: 0, y: 0, branch: "political",
       icon: "f-crown",
       year: 1936,
       modifiers: { stability: 0.03 },
-      text: "Jaan Kallas leads an independent Estonia, a young republic that balances the ambitions of the great powers while it builds its institutions and its identity."
+      text: "Konstantin Päts leads an independent Estonia, a young republic that balances the ambitions of the great powers while it builds its institutions and its identity."
     },
     {
       id: "est_education", name: "Education and Culture", days: 70, x: 0, y: 1, branch: "political",

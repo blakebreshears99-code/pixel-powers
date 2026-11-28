@@ -9,7 +9,7 @@ module.exports = {
       icon: "f-crown",
       year: 1936,
       modifiers: { stability: 0.03 },
-      text: "Eamon De Valera leads an independent Ireland that has moved beyond the old party politics into a strong one-party state, with the constitution of 1937 reshaping the country's relationship to Britain."
+      text: "Eamon De Valera leads an independent Ireland that where his Fianna Fáil party now dominates the Dáil, with the constitution of 1937 reshaping the country's relationship to Britain."
     },
     {
       id: "ire_constitution_1937", name: "The 1937 Constitution", days: 70, x: 0, y: 1, branch: "political",

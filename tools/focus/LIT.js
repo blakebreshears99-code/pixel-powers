@@ -5,11 +5,11 @@ module.exports = {
   tag: "LIT",
   focuses: [
     {
-      id: "lit_smetana_rule", name: "The Smetana Government", days: 70, x: 0, y: 0, branch: "political",
+      id: "lit_smetana_rule", name: "The Smetona Government", days: 70, x: 0, y: 0, branch: "political",
       icon: "f-crown",
       year: 1936,
       modifiers: { stability: 0.03 },
-      text: "Antanas Smetana leads an independent Lithuania that has grown from a fragile republic into a stronger, more centralised state, with the army and the civil service tightened against the growing threats of the era."
+      text: "Antanas Smetona leads an independent Lithuania that has grown from a fragile republic into a stronger, more centralised state, with the army and the civil service tightened against the growing threats of the era."
     },
     {
       id: "lit_modernisation", name: "Modernisation of the State", days: 70, x: 0, y: 1, branch: "political",
@@ -25,7 +25,7 @@ module.exports = {
       requires: ["lit_modernisation"],
       year: 1938,
       modifiers: { stability: 0.02 },
-      text: "A new constitution concentrates power in the executive and weakens parliament, a step Smetana takes to steady the state against the pressure of foreign powers."
+      text: "A new constitution concentrates power in the executive and weakens parliament, a step Smetona takes to steady the state against the pressure of foreign powers."
     },
     {
       id: "lit_soviet_ultimatum", name: "The Soviet Ultimatum", days: 70, x: 0, y: 3, branch: "political",

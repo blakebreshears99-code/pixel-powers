@@ -10,7 +10,7 @@ module.exports = {
       excludes: ["saf_neutrality"],
       year: 1939,
       modifiers: { stability: 0.03 },
-      text: "James Henderson carries the cabinet over to enter the war, and South Africa declares the conflict with Britain's declared enemies."
+      text: "Jan Smuts carries the cabinet over to enter the war, and South Africa declares the conflict with Britain's declared enemies."
     },
     {
       id: "saf_neutrality", name: "Cabinet Neutrality", days: 35, x: 0, y: 1, branch: "political",
