@@ -131,6 +131,13 @@
       }
       return out;
     }
+    // the best air base a friend of `owner` holds in zone z (land zones only)
+    function airbaseIn(z, owner) {
+      if (!(z > 0) || !Z[z - 1] || !G) return 0;
+      let best = 0;
+      for (const p of Z[z - 1].provs) { const st = states[G.state[p] - 1]; if (st && st.airbase > best && friends(owner, st.owner)) best = st.airbase; }
+      return best;
+    }
     function lose(w, share) { for (const id of Object.keys(w.planes)) { w.planes[id] *= 1 - share; } }
 
     // ---- the day: dogfights over every zone where enemies fly ----
@@ -148,7 +155,8 @@
         shot(A, pb, pa); shot(B, pa, pb);
       }
       for (const w of wings) {
-        if (w.mission === "rest") w.org = Math.min(100, w.org + 6); else w.org = Math.max(20, w.org - 0.5);
+        const base = airbaseIn(w.zone, w.owner); // air bases: faster recovery, slower wear (each level +20%)
+        if (w.mission === "rest") w.org = Math.min(100, w.org + 6 * (1 + 0.2 * base)); else w.org = Math.max(20, w.org - 0.5 / (1 + 0.2 * base));
         if (w.mission === "naval" && w.zone < 0 && ctx.navy) { // strikes on enemy fleets at sea
           const s = superiority(w.zone, w.owner), hit = (power(w, "ground_attack") + power(w, "strategic") * 0.5) * 0.02 * s * (ctx.weather ? ctx.weather.air(w.zone) : 1);
           if (hit > 0) ctx.navy.airStrike(-w.zone, w.owner, hit);
@@ -176,12 +184,14 @@
         const targets = [...new Set(Z[w.zone - 1].provs.map(p => G.state[p]))].map(i => states[i - 1]).filter(st => st && enemies(w.owner, st.owner) && (st.mil || st.dock || st.civ));
         targets.sort((a, b) => (b.mil + (b.dock || 0)) - (a.mil + (a.dock || 0)));
         const hits = [];
+        let flak = 0;
         for (const st of targets) {
-          for (const k of ["mil", "dock", "civ"]) while (left >= COST && st[k] > 0 && hits.length < 3) { st[k]--; left -= COST; hits.push([st, k]); }
-          if (left < COST || hits.length >= 3) break;
+          const cost = COST * (1 + 0.25 * (st.aa || 0)); flak = Math.max(flak, st.aa || 0); // anti-air: each level makes a hit 25% dearer
+          for (const k of ["mil", "dock", "civ"]) while (left >= cost && st[k] > 0 && hits.length < 3) { st[k]--; left -= cost; hits.push([st, k]); }
+          if (left < cost || hits.length >= 3) break;
         }
         w._carry = Math.min(COST, left);
-        lose(w, (1 - s) * 0.05); // flak and fighters over the target
+        lose(w, (1 - s) * 0.05 + 0.006 * flak); // flak and fighters over the target (anti-air: +0.6% a level)
         if (hits.length) fire("bombed", { owner: w.owner, zone: w.zone, hits });
       }
     }

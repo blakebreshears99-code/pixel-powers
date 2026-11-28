@@ -160,3 +160,10 @@
 #options .opt-reset:hover { color: var(--steel-hi); }
 @media (max-width: 560px) { #options .opt { grid-template-columns: 1fr; } #options .seg { justify-self: start; } }
 @media (max-height: 560px) and (min-width: 600px) { #options .dialog-body.opt-body { display: block; } }
+
+/* ---------- Construction: buildings grouped (industry / supply / defence) ---------- */
+.cbuild .cb-group { margin: 10px 0 4px; font: 700 10px var(--mono); text-transform: uppercase; letter-spacing: 0.14em; color: #9cc3ef;
+  border-bottom: 1px solid rgba(232, 241, 255, 0.35); padding-bottom: 3px; }
+.cbuild .cb-group:first-of-type { margin-top: 2px; }
+.cb-pick button[data-build="stronghold"] { grid-column: auto; }
+.cb-pick button:last-child:nth-child(odd) { grid-column: span 2; }

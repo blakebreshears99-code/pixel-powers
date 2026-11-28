@@ -477,9 +477,10 @@
     function buildSpeed(who, project) {
       if (project && Construction.isFort(project.type)) return 1 + 0.1 * stateList[project.stateId - 1].stronghold;
       const t = econ[who].effects.totals;
-      const speed = { civ: Math.max(0.1, 1 + t.civBuild), mil: Math.max(0.1, 1 + t.milBuild), dock: Math.max(0.1, 1 + t.milBuild), infra: 1, stronghold: 1 };
+      const speed = { civ: Math.max(0.1, 1 + t.civBuild), mil: Math.max(0.1, 1 + t.milBuild), dock: Math.max(0.1, 1 + t.milBuild), infra: 1, stronghold: 1, aa: 1, airbase: 1, hub: 1 };
       return project ? speed[project.type] : speed;
     }
+    const NAME_OF = { aa: "Anti-air", airbase: "The air base" };
     // A fort takes a province index. Other buildings take a state index.
     function canBuild(type, index, who = game.player.id) {
       const fort = Construction.isFort(type);
@@ -491,7 +492,7 @@
         return fortLevel(type, index) + queued(s, type, index) >= fortCap(s) ? "Maximum level reached" : null;
       }
       const max = Object.hasOwn(Construction.MAX_LEVEL, type) ? Construction.MAX_LEVEL[type] : 0;
-      if (max) return (s[type] || 0) + queued(s, type) >= max ? "Infrastructure is at maximum" : null;
+      if (max) return (s[type] || 0) + queued(s, type) >= max ? (type === "hub" ? "A state can have one supply hub" : type === "infra" ? "Infrastructure is at maximum" : NAME_OF[type] + " is at its highest level") : null;
       if (!Object.hasOwn(Construction.COST, type)) return "Unknown building";
       if (type === "stronghold" && (s.stronghold || queued(s, type))) return "A state can have one stronghold network";
       if (type === "stronghold" && army && army.ctrlOf(index) !== who) return "Strongholds need territory you control";
@@ -1724,7 +1725,7 @@
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, color: n.keepColor ? n.color : 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
-          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0, null, null, s.stronghold]), shared: shared ? 1 : 0,
+          states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0, null, null, s.stronghold, s.aa || 0, s.airbase || 0, s.hub || 0]), shared: shared ? 1 : 0,
           forts: Object.fromEntries(Object.entries(fortLevels).map(([type, levels]) =>
             [type, [...levels.entries()].filter(([, level]) => level)])),
           construction: econ[game.player.id].construction.list(),
@@ -1792,7 +1793,7 @@
       });
       // a save from before factories were shared out holds only what was built in play: add it to the shares
       const add = shared && !save.shared;
-      save.states.forEach(([c, m, inf, extra, pop, core, dock, fort, coastalFort, stronghold], i) => {
+      save.states.forEach(([c, m, inf, extra, pop, core, dock, fort, coastalFort, stronghold, aa, airbase, hub], i) => {
         const st = stateList[i]; if (!st) return;
         st.civ = add ? st.civ + c : c; st.mil = add ? st.mil + m : m; st.infra = add ? Math.max(st.infra, inf) : inf;
         if (extra) st.extraSlots = extra;
@@ -1800,6 +1801,7 @@
         if (core >= 0) st.core = core;
         if (dock !== undefined) st.dock = dock;
         st.stronghold = stronghold ?? st.stronghold;
+        st.aa = aa || 0; st.airbase = airbase || 0; st.hub = hub || 0;
         if (!save.forts) {
           if (fort != null && fortPositions(st, "fort", true).length) setStateFort(st, "fort", fort, true);
           else if (fort != null) setStateFort(st, "fort", fort, false);

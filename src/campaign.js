@@ -1062,8 +1062,8 @@
   }
 
   // ---------- construction queue ----------
-  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads", dock: "Dockyard", fort: "Land fort", coastalFort: "Coastal fort", stronghold: "Stronghold network" };
-  const BUILD_ICONS = { dock: "f-anchor", fort: "f-fort", coastalFort: "f-shield", stronghold: "f-fort" };
+  const NAMES = { civ: "Civil works", mil: "Armament works", infra: "Rail & roads", dock: "Dockyard", fort: "Land fort", coastalFort: "Coastal fort", stronghold: "Stronghold network", aa: "Anti-air", airbase: "Air base", hub: "Supply hub" };
+  const BUILD_ICONS = { dock: "f-anchor", fort: "f-fort", coastalFort: "f-shield", stronghold: "f-fort", aa: "f-radar", airbase: "f-plane", hub: "i-crate" };
   // ---------- construction tab: pick a building, click a state; states coloured by how full they are ----------
   let buildType = "civ";
   const building = () => !$("c-build").hidden;
@@ -1071,7 +1071,8 @@
   const ramp = f => { f = Math.max(0, Math.min(1, f)); return [Math.round(140 - 90 * f), Math.round(225 - 115 * f), Math.round(110 + 100 * f), 190]; };
   const fortBuild = () => window.PPConstruction.isFort(buildType);
   function fullness(s) {
-    if (buildType === "infra") return (s.infra + game.queued(s, "infra")) / 5;
+    const lv = window.PPConstruction.MAX_LEVEL[buildType];
+    if (lv) return ((s[buildType] || 0) + game.queued(s, buildType)) / lv; // rail, anti-air, air bases, supply hubs
     if (buildType === "stronghold") return game.canBuild(buildType, s.index) ? 1 : 0;
     return game.slotsUsed(s) / Math.max(1, game.slotsOf(s));
   }

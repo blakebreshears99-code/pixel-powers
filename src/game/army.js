@@ -785,6 +785,7 @@
       for (const h of G.hubs) start(h, home === undefined || sc.lbl[h] === home ? 0 : OVERSEA_HUB);
       const cap = capProv(nId); if (cap) start(cap);
       for (const p of coastalHubs) start(p);
+      for (const s of states) if (s.hub) start(mainOf(s.index)); // supply hubs built in play (Construction)
       // land supplied over the sea is fed from the port its convoys use (else an island with no big port sat at the floor)
       for (const p of supplyCache.get(nId)?.seaPort?.values() || []) start(p);
       while (open.size) {

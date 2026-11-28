@@ -4,8 +4,9 @@
   // local/drafts/construction.js
   // Plain JS, no imports. Construction queue for "Pixel Powers".
 
-  const COST = { civ: 10800, mil: 7200, infra: 3000, dock: 5400, fort: 500, coastalFort: 500, stronghold: 20000 };
-  const MAX_LEVEL = { infra: 5, fort: 10, coastalFort: 10 };
+  // aa (anti-air), airbase and hub (supply hub) are state levels like infra: they need no building slot
+  const COST = { civ: 10800, mil: 7200, infra: 3000, dock: 5400, fort: 500, coastalFort: 500, stronghold: 20000, aa: 1500, airbase: 2500, hub: 6000 };
+  const MAX_LEVEL = { infra: 5, fort: 10, coastalFort: 10, aa: 5, airbase: 5, hub: 1 };
   const isFort = type => type === "fort" || type === "coastalFort";
   const costOf = project => COST[project.type] + (isFort(project.type) ? 500 * (project.level || 0) : 0);
   const FACTORY_POINTS = 5;

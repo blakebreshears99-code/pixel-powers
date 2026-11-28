@@ -374,14 +374,24 @@
 
     <aside class="panel cbuild" id="c-build" aria-labelledby="cb-h" hidden>
       <div class="cb-tab"><h3 class="cb-h" id="cb-h"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg>Construction</h3><button type="button" class="cb-close" id="cb-close" aria-label="Close construction" title="Close (B or Esc)">&times;</button></div>
-      <div class="cb-pick" role="radiogroup" aria-label="Building">
-        <button type="button" role="radio" aria-checked="true" data-build="civ" class="civ"><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span>Civil works</span></button>
-        <button type="button" role="radio" aria-checked="false" data-build="mil" class="mil"><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg><span>Armament works</span></button>
-        <button type="button" role="radio" aria-checked="false" data-build="dock" class="dock"><span class="ic nv-anchor" aria-hidden="true">&#9875;</span><span>Dockyard</span></button>
-        <button type="button" role="radio" aria-checked="false" data-build="infra" class="infra"><svg class="ic" aria-hidden="true"><use href="#i-infra"/></svg><span>Rail &amp; roads</span></button>
-        <button type="button" role="radio" aria-checked="false" data-build="fort"><svg class="ic" aria-hidden="true"><use href="#f-fort"/></svg><span>Land fort</span></button>
-        <button type="button" role="radio" aria-checked="false" data-build="coastalFort"><svg class="ic" aria-hidden="true"><use href="#f-shield"/></svg><span>Coastal fort</span></button>
-        <button type="button" role="radio" aria-checked="false" data-build="stronghold" title="+2 fort cap, +10% supply and fort construction speed, +10% enemy attrition"><svg class="ic" aria-hidden="true"><use href="#f-fort"/></svg><span>Stronghold network</span></button>
+      <h4 class="cb-group">Industry</h4>
+      <div class="cb-pick" role="radiogroup" aria-label="Industry buildings">
+        <button type="button" role="radio" aria-checked="true" data-build="civ" class="civ" data-tip="Civil works - Builds everything else, and pays for trade and consumer goods. Uses a building slot."><svg class="ic" aria-hidden="true"><use href="#i-civ"/></svg><span>Civil works</span></button>
+        <button type="button" role="radio" aria-checked="false" data-build="mil" class="mil" data-tip="Armament works - Make equipment on your production lines. Uses a building slot."><svg class="ic" aria-hidden="true"><use href="#i-mil"/></svg><span>Armament works</span></button>
+        <button type="button" role="radio" aria-checked="false" data-build="dock" class="dock" data-tip="Dockyard - Builds ships. Coastal states only. Uses a building slot."><span class="ic nv-anchor" aria-hidden="true">&#9875;</span><span>Dockyard</span></button>
+      </div>
+      <h4 class="cb-group">Supply</h4>
+      <div class="cb-pick" role="radiogroup" aria-label="Supply buildings">
+        <button type="button" role="radio" aria-checked="false" data-build="infra" class="infra" data-tip="Rail &amp; roads - Faster movement and better supply in the state. Up to level 5, no slot."><svg class="ic" aria-hidden="true"><use href="#i-infra"/></svg><span>Rail &amp; roads</span></button>
+        <button type="button" role="radio" aria-checked="false" data-build="hub" data-tip="Supply hub - A depot: armies nearby are supplied as if next to a railway hub. One per state, no slot."><svg class="ic" aria-hidden="true"><use href="#i-crate"/></svg><span>Supply hub</span></button>
+        <button type="button" role="radio" aria-checked="false" data-build="airbase" data-tip="Air base - Wings in this air zone recover 20% faster a level and wear 20% slower. Up to level 5, no slot."><svg class="ic" aria-hidden="true"><use href="#f-plane"/></svg><span>Air base</span></button>
+      </div>
+      <h4 class="cb-group">Defence</h4>
+      <div class="cb-pick" role="radiogroup" aria-label="Defence buildings">
+        <button type="button" role="radio" aria-checked="false" data-build="fort" data-tip="Land fort - Defenders in the province fight harder. Built per province."><svg class="ic" aria-hidden="true"><use href="#f-fort"/></svg><span>Land fort</span></button>
+        <button type="button" role="radio" aria-checked="false" data-build="coastalFort" data-tip="Coastal fort - Makes landings on the province much harder. Built per province."><svg class="ic" aria-hidden="true"><use href="#f-shield"/></svg><span>Coastal fort</span></button>
+        <button type="button" role="radio" aria-checked="false" data-build="aa" data-tip="Anti-air - Each level makes enemy bombing of the state 25% less effective and shoots down more bombers. Up to level 5, no slot."><svg class="ic" aria-hidden="true"><use href="#f-radar"/></svg><span>Anti-air</span></button>
+        <button type="button" role="radio" aria-checked="false" data-build="stronghold" data-tip="Stronghold network - +2 fort cap, +10% supply and fort construction speed, +10% enemy attrition. Uses a building slot."><svg class="ic" aria-hidden="true"><use href="#f-fort"/></svg><span>Stronghold network</span></button>
       </div>
       <p class="cb-hint" id="cb-hint">Select one of your states to place an order.</p>
       <p class="cb-key" id="cb-key">State building slots used</p>
