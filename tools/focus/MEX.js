@@ -116,7 +116,7 @@ module.exports = {
       requires: ["mex_industry"],
       year: 1941,
       modifiers: { civOutput: 0.03, milOutput: 0.02 },
-      text: "The first steel mills are built, and Mexico begins to produce its own steel. This is a major step toward industrial self-sufficiency, and it is the basis for a modern armed forces."
+      text: "A new steel works at Monclova joins the old Monterrey foundry, and Mexico produces more of its own steel. This is a major step toward industrial self-sufficiency, and it is the basis for a modern armed forces."
     },
     {
       id: "mex_u_boat_attack", name: "The U-boat Attacks", days: 35, x: 6, y: 4, branch: "military", path: "military",
@@ -125,7 +125,7 @@ module.exports = {
       requires: ["mex_neutrality"],
       year: 1942,
       modifiers: { stability: -0.03, manpowerRate: 0.02 },
-      text: "In May 1942 German U-boats attack Mexican ports and merchant ships, sinking several merchant vessels and killing Mexican sailors. The attacks shatter the illusion of neutrality and force a national decision."
+      text: "In May 1942 German U-boats sink the Mexican tankers Potrero del Llano and Faja de Oro in the Gulf of Mexico, killing Mexican sailors. The attacks shatter the illusion of neutrality and force a national decision."
     },
     {
       id: "mex_declaration_of_war", name: "Declaration of War", days: 35, x: 10, y: 4, branch: "political", path: "political",
@@ -133,7 +133,7 @@ module.exports = {
       requires: ["mex_u_boat_attack"],
       year: 1942,
       modifiers: { stability: 0.03, milOutput: 0.03 },
-      text: "On 5 November 1942, President Ávila Camacho declares war on Germany and Japan. Mexico is now at war with the Axis, and the country will pay for it in blood and in oil."
+      text: "At the end of May 1942, President Ávila Camacho asks Congress to declare war on Germany, Italy and Japan, and it agrees. Mexico is now at war with the Axis, and the country will pay for it in blood and in oil."
     },
     {
       id: "mex_war_economy", name: "The War Economy", days: 70, x: 14, y: 4, branch: "economy", path: "economy",
@@ -150,7 +150,7 @@ module.exports = {
       requires: ["mex_declaration_of_war"],
       year: 1943,
       modifiers: { milOutput: 0.03, ppPerDay: 0.02 },
-      text: "The United States floods Mexico with American equipment, aircraft, trucks and supplies, and the country's army is transformed into a modern force in a matter of years."
+      text: "Lend-Lease brings American aircraft, trucks and equipment, and parts of the army and air force begin to modernise."
     },
     {
       id: "mex_army_field", name: "The Army in the Field", days: 70, x: 8, y: 5, branch: "army", path: "army",
@@ -159,7 +159,7 @@ module.exports = {
       requires: ["mex_mil_expansion"],
       year: 1943,
       modifiers: { manpowerRate: 0.02, trainingTime: -0.02, milOutput: 0.02 },
-      text: "The Mexican Army is sent to fight in Central America and the Pacific, where it will serve as a symbol of Mexico's commitment to the Allied cause."
+      text: "Mexico's Escuadrón 201 trains in the United States and flies P-47s in the Philippines in 1945, a symbol of Mexico's commitment to the Allied cause."
     },
     {
       id: "mex_home_front", name: "The Home Front", days: 70, x: 2, y: 5, branch: "economy", path: "economy",
@@ -191,7 +191,7 @@ module.exports = {
       requires: ["mex_coast"],
       year: 1944,
       modifiers: { milOutput: 0.02 },
-      text: "The navy is modernised with new cruisers and destroyers, and the ports of Veracruz and Tampico become centres of a maritime force that will escort the oil trade and the war convoys."
+      text: "The small navy adds patrol ships and gunboats, and the ports of Veracruz and Tampico become centres of a coastal force that will escort the oil trade and the war convoys."
     },
     {
       id: "mex_allied_victory", name: "The Allied Victory", days: 70, x: 10, y: 6, branch: "diplomacy", path: "diplomacy",
@@ -215,7 +215,7 @@ module.exports = {
       requires: ["mex_allied_victory"],
       year: 1945,
       modifiers: { stability: 0.03 },
-      text: "The war ends, and Mexico returns to its long tradition of democratic politics. The country chooses its leaders in free elections, and the post-war era begins."
+      text: "The war ends, and the ruling party, renamed the PRI in 1946, keeps its hold through managed elections as the post-war era begins."
     },
 
     // Cold War branch (1946-1955)
