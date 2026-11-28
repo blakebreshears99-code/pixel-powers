@@ -34,7 +34,7 @@ module.exports = {
       requires: ["lat_german_pact"],
       year: 1939,
       modifiers: { stability: -0.02 },
-      text: "The Soviet Union issues an ultimatum demanding that Soviet troops be stationed in the eastern part of the country, and the republic, squeezed between the great powers, can only accept."
+      text: "In October 1939 Moscow demands a mutual assistance pact and military bases, and the republic, with no one to turn to, accepts Soviet garrisons on its soil."
     },
     {
       id: "lat_soviet_occupation", name: "Soviet Occupation", days: 70, x: 0, y: 4, branch: "political",
@@ -43,7 +43,7 @@ module.exports = {
       requires: ["lat_latgale"],
       year: 1940,
       modifiers: { stability: -0.03 },
-      text: "In 1940 the Soviet Union occupies the rest of Latvia, and a Soviet puppet regime is installed in Riga. The republic is absorbed into the Latvian Soviet Socialist Republic."
+      text: "In June 1940 the Soviet Union occupies Latvia, and a puppet regime is installed in Riga. The republic is absorbed into the Soviet Union that August."
     },
     {
       id: "lat_german_occupation", name: "The German Invasion", days: 70, x: 0, y: 5, branch: "political",
@@ -142,13 +142,13 @@ module.exports = {
       text: "Under occupation, a resistance movement grows up to fight the occupiers, with sabotage and intelligence work against the enemy."
     },
     {
-      id: "lat_liberation_ops", name: "Liberation Operations", days: 70, x: 8, y: 4, branch: "army",
+      id: "lat_liberation_ops", name: "The Courland Pocket", days: 70, x: 8, y: 4, branch: "army",
       actions: [{ type: "event", target: "self", event: "lat_ev_central_council" }],
       icon: "f-swords",
       requires: ["lat_resistance"],
       year: 1944,
       modifiers: { milOutput: 0.03, stability: 0.02 },
-      text: "As the front moves through Latvia, resistance and regular forces combine to push out the occupiers, reclaiming the country."
+      text: "In October 1944 the Red Army takes Riga, while German and Latvian Legion units hold out in the Courland Pocket until the end of the war."
     },
     {
       id: "lat_air_force", name: "The Air Force", days: 70, x: 12, y: 0, branch: "air",
@@ -175,12 +175,12 @@ module.exports = {
       text: "Antiaircraft guns and early-warning stations are laid out to guard the coasts and the capital against air raids."
     },
     {
-      id: "lat_air_liberation", name: "Liberation Aviation", days: 70, x: 12, y: 3, branch: "air",
+      id: "lat_air_liberation", name: "Pilots in Exile", days: 70, x: 12, y: 3, branch: "air",
       icon: "f-plane",
       requires: ["lat_liberation_ops"],
       year: 1944,
       modifiers: { milOutput: 0.02, researchSpeed: 0.02 },
-      text: "When the war turns, the air force is reassembled to support the liberation of the country, with fighters and reconnaissance aircraft in service."
+      text: "Latvian airmen scatter: some are drawn into German service, others flee west, and the old Latvian air force is gone."
     },
     {
       id: "lat_industry", name: "The Industrial Base", days: 70, x: 16, y: 0, branch: "industry",

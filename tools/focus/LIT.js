@@ -45,13 +45,13 @@ module.exports = {
       text: "The Soviet Union occupies Lithuania, and a Soviet puppet regime is installed in Vilnius. The republic is absorbed into the Lithuanian Soviet Socialist Republic, ending its sovereignty."
     },
     {
-      id: "lit_gov_in_exile", name: "The Government in Exile", days: 70, x: 0, y: 5, branch: "political",
+      id: "lit_gov_in_exile", name: "The Supreme Committee", days: 70, x: 0, y: 5, branch: "political",
       actions: [{ type: "event", target: "self", event: "lit_ev_legion_boycott" }],
       icon: "f-flag",
       requires: ["lit_soviet_occupation"],
       year: 1943,
       modifiers: { stability: 0.02 },
-      text: "After the war drags on, a government in exile is formed in the United States in 1943, claiming to be the legitimate authority of a free Lithuania."
+      text: "In November 1943 underground parties form the Supreme Committee for the Liberation of Lithuania, claiming to speak for the occupied nation."
     },
     {
       id: "lit_independence_restored", name: "Soviet Re-Occupation", days: 70, x: 0, y: 6, branch: "political",
@@ -142,12 +142,12 @@ module.exports = {
       text: "New airfields and expanded pilot training give the air force a more capable and responsive force."
     },
     {
-      id: "lit_exile_aviation", name: "Exile Aviation", days: 70, x: 12, y: 2, branch: "air",
+      id: "lit_exile_aviation", name: "Lost Wings", days: 70, x: 12, y: 2, branch: "air",
       icon: "f-plane",
       requires: ["lit_gov_in_exile"],
       year: 1943,
       modifiers: { researchSpeed: 0.02, milOutput: 0.02 },
-      text: "During the occupation, a small air unit is maintained in exile to support the resistance and preserve the tradition of the Lithuanian air service."
+      text: "The Lithuanian air force is gone; its aircraft were taken over by the Red Army in 1940 and its pilots scattered."
     },
     {
       id: "lit_air_defence", name: "Air Defence Network", days: 70, x: 12, y: 3, branch: "air",

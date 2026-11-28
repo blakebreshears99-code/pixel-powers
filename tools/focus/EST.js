@@ -26,7 +26,7 @@ module.exports = {
       requires: ["est_education"],
       year: 1940,
       modifiers: { stability: -0.02 },
-      text: "The Soviet Union demands the stationing of Soviet troops in Estonia. The government is forced to accept, a humiliating step that marks the beginning of the end of independence."
+      text: "In June 1940 Moscow accuses Estonia of breaking the 1939 pact and demands a new government and the free entry of Soviet troops. President Päts accepts without resistance."
     },
     {
       id: "est_soviet_occupation", name: "Soviet Occupation", days: 70, x: 0, y: 3, branch: "political",
@@ -133,13 +133,13 @@ module.exports = {
       text: "Under occupation, partisans and irregular units form up to fight the occupiers, with weapons and supplies gathered in secret for the war of liberation."
     },
     {
-      id: "est_liberation_ops", name: "Liberation Operations", days: 70, x: 8, y: 4, branch: "army",
+      id: "est_liberation_ops", name: "September 1944", days: 70, x: 8, y: 4, branch: "army",
       actions: [{ type: "event", target: "self", event: "est_ev_uluots_appeal" }],
       icon: "f-swords",
       requires: ["est_resistance_arming"],
       year: 1944,
       modifiers: { milOutput: 0.03, stability: 0.02 },
-      text: "As the front moves through Estonia, Soviet forces and resistance push out the occupiers, reclaiming the country for the freedom."
+      text: "As the Germans withdraw in September 1944, Otto Tief proclaims a national government in Tallinn, but the Red Army takes the city days later and the occupation returns."
     },
     {
       id: "est_air_force", name: "The Air Force", days: 70, x: 12, y: 0, branch: "air",
@@ -166,12 +166,12 @@ module.exports = {
       text: "Antiaircraft guns and early-warning stations are laid out to guard the coasts and the capital against air raids."
     },
     {
-      id: "est_air_liberation", name: "Liberation Aviation", days: 70, x: 12, y: 3, branch: "air",
+      id: "est_air_liberation", name: "Pilots in Exile", days: 70, x: 12, y: 3, branch: "air",
       icon: "f-plane",
       requires: ["est_liberation_ops"],
       year: 1944,
       modifiers: { milOutput: 0.02, researchSpeed: 0.02 },
-      text: "When the war turns, the air force is reassembled to support the liberation of the country, with fighters and reconnaissance aircraft in service."
+      text: "Estonian airmen scatter: some fly in Finland's air force, others are drawn into German service, and the old Estonian air force is gone."
     },
     {
       id: "est_industry", name: "The Industrial Base", days: 70, x: 16, y: 0, branch: "industry",
@@ -187,7 +187,7 @@ module.exports = {
       requires: ["est_soviet_occupation"],
       year: 1940,
       modifiers: { milOutput: 0.03, civOutput: 0.02 },
-      text: "The Soviet Union builds heavy industry in the occupied country, with steel, machinery and armaments plants integrated into the Soviet economy."
+      text: "Soviet rule nationalises factories, banks and large farms in 1940, and Estonia's economy is tied to Moscow's plans."
     },
     {
       id: "est_resistance_industry", name: "Resistance and Supply", days: 70, x: 16, y: 2, branch: "industry",
@@ -203,7 +203,7 @@ module.exports = {
       requiresAny: ["est_liberation", "est_german_invasion"],
       year: 1945,
       modifiers: { civBuild: 0.03, civOutput: 0.03 },
-      text: "When the war ends, the country rebuilds its industrial base, with new factories and infrastructure to serve the free state that follows."
+      text: "When the war ends, Estonia's industry is rebuilt under Soviet rule, with new oil-shale plants sending gas to Leningrad."
     },
     {"id": "est_political_crossroads", "name": "The Political Crossroads", "days": 70, "x": 22, "y": 1, "branch": "political", "requires": ["est_kallas_rule"], "year": 1937, "modifiers": {"ppPerDay": 0.02}, "reward": {"civ": 1}, "text": "Estonia stands at a political crossroads after the 1934 coup; the path chosen here shapes the country's next decade.", "icon": "f-flag"},
     {"id": "est_pats_first", "name": "The Era of Silence", "days": 35, "x": 18, "y": 2, "branch": "political", "path": "nonaligned", "requires": ["est_political_crossroads"], "excludes": ["est_fasc_first", "est_dem_first", "est_comm_first"], "year": 1937, "modifiers": {"ppPerDay": 0.03}, "reward": {"civ": 1}, "text": "Konstantin Päts's authoritarian rule silences parliament and the press; stability rises as open politics is suppressed.", "icon": "f-eye"},
