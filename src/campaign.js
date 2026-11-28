@@ -2050,8 +2050,12 @@
       if (!g) tile("f-book", "War goal", "justify", "act", () => { const r = D.justify(me, id); telegram(r.ok ? "Justifying war against " + game.nations[id].name + " - ready in " + r.days + " days" : r.why); renderDiploMain(); renderBar(); },
         "Justify a war goal - 50 political power, ready in 30 days\n+  Declare war later without unrest at home\n−  Raises world tension", "50 PP");
       const c = D.canDeclare(me, id);
-      tile("f-swords", "Declare", "war", "act war", () => declareOn(id),
-        "Declare war on " + game.nations[id].name + (c.ok ? "" : " - " + c.why) + (c.ok && !c.goal ? "\n−" + Math.round((c.stabilityHit || 0) * 100) + "%  stability: no war goal" : c.ok ? "\n+  War goal ready: no unrest" : "") + (c.ok && c.nap ? "\n−  breaks your non-aggression pact" : "") + "\nTheir allies and guarantors may join them", "");
+      // war needs a war goal: until one is ready the tile is greyed out and says why
+      const ready = c.ok && c.goal;
+      const dw = tile("f-swords", "Declare", ready ? "war" : g ? "goal in " + g + " d" : "needs war goal", "act war" + (ready ? "" : " locked"),
+        () => { if (!ready) { telegram(c.ok ? (g ? "Your war goal against " + game.nations[id].name + " is ready in " + g + " days" : "Justify a war goal against " + game.nations[id].name + " first") : c.why); return; } declareOn(id); },
+        "Declare war on " + game.nations[id].name + (!c.ok ? " - " + c.why : !ready ? " - you need a war goal first\n" + (g ? "Your war goal is ready in " + g + " days" : "Justify one with the War goal tile (50 political power, 30 days)") : "\n+  War goal ready: no unrest at home") + (c.ok && c.nap ? "\n−  breaks your non-aggression pact" : "") + "\nTheir allies and guarantors may join them", "");
+      if (!ready) dw.setAttribute("aria-disabled", "true");
     }
   }
   function declareOn(id) {

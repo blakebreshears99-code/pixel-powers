@@ -138,3 +138,7 @@
 .dp3 .dp-talk > summary .dp3-opt { font: italic 600 10px var(--mono); color: #9fb0bc; text-transform: none; letter-spacing: 0; margin-left: 8px; }
 .dp3-talknote { font: 600 11px/1.5 var(--mono); color: #9fb0bc; }
 .dp3-talknote b { color: #f0b43c; } #dp-envoy-note { color: #f08a76; }
+/* declare war sits centred on its own row; greyed out until a war goal is ready */
+.dp3-tile.war { grid-column: 2; }
+.dp3-tile.war.locked { background: linear-gradient(#3a3f44, #2c3034); filter: grayscale(1); opacity: 0.55; cursor: not-allowed; }
+.dp3-tile.war.locked:hover { box-shadow: none; }
