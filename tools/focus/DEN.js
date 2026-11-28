@@ -137,20 +137,20 @@ module.exports = {
       text: "The resistance builds a network of spies and informants, feeding information to the Allies and planning larger operations against the occupation."
     },
     {
-      id: "den_may_arrest", name: "The May Arrests", days: 70, x: 6, y: 6, branch: "political", path: "political",
+      id: "den_may_arrest", name: "The August Rupture", days: 70, x: 6, y: 6, branch: "political", path: "political",
       icon: "f-speech",
       requires: ["den_garrison"],
       year: 1943,
       modifiers: { stability: -0.03 },
-      text: "In May 1943 the German garrison arrests the Danish government. The occupation tightens, and the resistance moves from the shadows to open action."
+      text: "On 29 August 1943, after a summer of strikes and sabotage, the Germans declare martial law. The Danish government stops working rather than accept their demands, and the navy scuttles its ships."
     },
     {
-      id: "den_uprising", name: "The Uprising", days: 70, x: 4, y: 6, branch: "military", path: "military",
+      id: "den_uprising", name: "The People's Strike", days: 70, x: 4, y: 6, branch: "military", path: "military",
       icon: "f-fist",
       requires: ["den_sabotage"],
       year: 1944,
       modifiers: { manpowerRate: 0.01, stability: 0.03 },
-      text: "The resistance mounts a large-scale uprising, seizing the railways, the ports and the cities, and forcing the German garrison to the defence."
+      text: "In the summer of 1944 Copenhagen rises in the People's Strike, and the Freedom Council steps up sabotage and arms the resistance groups for the day of liberation."
     },
     {
       id: "den_air_defence", name: "Air Defence", days: 70, x: 10, y: 6, branch: "air", path: "air",
@@ -174,7 +174,7 @@ module.exports = {
       requires: ["den_invasion"],
       year: 1945,
       modifiers: { stability: 0.03 },
-      text: "On 5 May 1945 Denmark is liberated. The German garrison withdraws, and the country is thrown into a brief period of relief and uncertainty."
+      text: "On 5 May 1945 the German forces in Denmark surrender. The resistance comes out into the open, and the country is thrown into a brief period of relief and uncertainty."
     },
     {
       id: "den_purge", name: "The Purge", days: 70, x: 4, y: 7, branch: "political", path: "political",

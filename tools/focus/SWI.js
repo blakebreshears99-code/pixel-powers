@@ -9,7 +9,7 @@ module.exports = {
       icon: "f-flag",
       year: 1936,
       modifiers: { stability: 0.02, manpowerRate: 0.01 },
-      text: "Switzerland enters the 1930s as a federal republic of twenty-six cantons, a neutral state with a long tradition of armed neutrality and a prosperous economy based on banking, precision industry and agriculture. The country is rich, orderly and deeply divided by its cantons and its languages."
+      text: "Switzerland enters the 1930s as a federal republic of twenty-two cantons, a neutral state with a long tradition of armed neutrality and a prosperous economy based on banking, precision industry and agriculture. The country is rich, orderly and divided by its cantons and its languages."
     },
     {
       id: "swi_milice", name: "The Swiss Militia", days: 70, x: 4, y: 1, branch: "army", path: "army",
@@ -89,7 +89,7 @@ module.exports = {
       requires: ["swi_industry"],
       year: 1940,
       modifiers: { civOutput: 0.03, milOutput: 0.02 },
-      text: "The Swiss steel industry expands, with new mills and refineries, making it self-sufficient in the most important metal of war."
+      text: "Swiss steelworks such as Von Roll and Georg Fischer run at full tilt, but the country still depends on iron and coal imported through Germany and Italy."
     },
     {
       id: "swi_mobilization", name: "General Mobilisation", days: 70, x: 8, y: 4, branch: "army", path: "army",
@@ -97,7 +97,7 @@ module.exports = {
       requires: ["swi_milice"],
       year: 1940,
       modifiers: { manpowerRate: 0.02, milOutput: 0.02 },
-      text: "In August 1939 the Swiss army is fully mobilised, with over 200,000 men under arms, and the country prepares itself for the possibility of an invasion from Germany or Italy."
+      text: "On 2 September 1939 the Swiss army is fully mobilised, with some 430,000 men under arms, and the country prepares for a possible invasion from Germany or Italy."
     },
     {
       id: "swi_german_attack", name: "The German Blitz", days: 35, x: 0, y: 4, branch: "military", path: "military",
@@ -166,12 +166,12 @@ module.exports = {
       text: "The home front is organised under the war, with the population living under the shadow of the war and the long hours of the factories."
     },
     {
-      id: "swi_navy", name: "The Swiss Navy", days: 70, x: 0, y: 6, branch: "military", path: "military",
+      id: "swi_navy", name: "Lake Patrol Boats", days: 70, x: 0, y: 6, branch: "military", path: "military",
       icon: "f-ship",
       requires: ["swi_air_defence"],
       year: 1944,
       modifiers: { milOutput: 0.02 },
-      text: "The Swiss Navy is maintained on the alpine lakes, with patrol boats and small craft that can protect the shores of Lake Geneva and Lake Lucerne against any attack."
+      text: "Landlocked Switzerland has no navy, but army motorboat companies patrol Lake Geneva, Lake Constance and Lake Lugano along the frontier."
     },
     {
       id: "swi_relief", name: "Relief and Aid", days: 70, x: 14, y: 6, branch: "diplomacy", path: "diplomacy",
