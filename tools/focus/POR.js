@@ -9,7 +9,7 @@ module.exports = {
       icon: "f-flag",
       year: 1936,
       modifiers: { stability: 0.02 },
-      text: "Under the Estado Novo, Portugal pursues an unaligned foreign policy in 1936, protecting the empire's trade routes."
+      text: "Under the Estado Novo, Salazar keeps Portugal out of Europe's quarrels while relying on the old alliance with Britain to protect the empire's trade routes."
     },
     {
       id: "por_rearm", name: "Rearm the Nation", days: 70, x: 2, y: 1, branch: "military", path: "military",
@@ -36,12 +36,12 @@ module.exports = {
       text: "The Portuguese army is reorganised and equipped with new rifles, artillery and light tanks, trained for defensive operations in the coasts and mountains."
     },
     {
-      id: "por_navy", name: "Royal Portuguese Navy", days: 70, x: 4, y: 2, branch: "navy", path: "navy",
+      id: "por_navy", name: "The Portuguese Navy", days: 70, x: 4, y: 2, branch: "navy", path: "navy",
       icon: "f-ship",
       requires: ["por_rearm"],
       year: 1938,
       modifiers: { milOutput: 0.03 },
-      text: "The navy is rebuilt with new destroyers, patrol boats and coastal craft, to protect the coasts, the Atlantic lanes and the empire's shipping."
+      text: "The naval programme of the 1930s brings new sloops, destroyers and submarines, mostly built in Britain, to protect the coasts, the Atlantic lanes and the empire's shipping."
     },
     {
       id: "por_air", name: "Build the Air Force", days: 70, x: 8, y: 2, branch: "air", path: "air",
@@ -139,24 +139,24 @@ module.exports = {
       excludes: ["por_refuse_azores"],
       year: 1943,
       modifiers: { stability: 0.02, milOutput: 0.02 },
-      text: "In June 1943 Portugal agrees to grant Terceira in the Azores to the Allies under the Portugal–US agreement, opening the island as a naval and air base in the final phase of the war."
+      text: "In August 1943, invoking the old alliance, Portugal lets Britain use the airfield at Lajes on Terceira in the Azores; American forces follow in 1944."
     },
     {
-      id: "por_gulf_guinea", name: "Gulf of Guinea Crisis", days: 70, x: 12, y: 6, branch: "diplomacy", path: "diplomacy",
+      id: "por_gulf_guinea", name: "The Timor Crisis", days: 70, x: 12, y: 6, branch: "diplomacy", path: "diplomacy",
       actions: [{ type: "event", target: "self", event: "por_ev_timor_landing" }],
       icon: "f-swords",
       requires: ["por_declare_neutrality"],
       year: 1941,
       modifiers: { stability: -0.02, civOutput: -0.02 },
-      text: "German submarines attack Portuguese shipping in the Gulf of Guinea. Britain presses Portugal to allow patrols, but the government holds its line."
+      text: "In December 1941 Australian and Dutch troops land in Portuguese Timor, and in February 1942 the Japanese invade it. Lisbon protests to both sides but cannot defend the colony."
     },
     {
-      id: "por_italy", name: "Contribution to the Military Government", days: 70, x: 1, y: 7, branch: "military", path: "military",
+      id: "por_italy", name: "Timor Restored", days: 70, x: 1, y: 7, branch: "military", path: "military",
       icon: "f-swords",
       requires: ["por_declare_war"],
       year: 1945,
       modifiers: { milOutput: 0.03, stability: 0.02 },
-      text: "After the war, Portugal contributes personnel and support to the Allied Military Government in Italy, cementing the country's place in the post-war order."
+      text: "After Japan's surrender, Portuguese troops return to Timor in September 1945 and restore Lisbon's rule over the ruined colony."
     },
     {
       id: "por_homefront", name: "Home Front", days: 70, x: 8, y: 6, branch: "economy", path: "economy",
@@ -188,7 +188,7 @@ module.exports = {
       requires: ["por_air"],
       year: 1943,
       modifiers: { milOutput: 0.02 },
-      text: "Portugal builds up its air defence with anti-aircraft guns and radar, protecting the coasts and the main airfields from the enemy."
+      text: "Portugal builds up its air defence with anti-aircraft guns and fighters, protecting the coasts and the main airfields."
     },
     {
       id: "por_navy_guard", name: "Navy in the Atlantic", days: 70, x: 4, y: 7, branch: "navy", path: "navy",
@@ -199,12 +199,12 @@ module.exports = {
       text: "The Portuguese Navy operates in the Atlantic, protecting shipping and the coasts while avoiding direct conflict with the greater powers."
     },
     {
-      id: "por_resistance", name: "Support the Resistance", days: 70, x: 2, y: 6, branch: "political", path: "political",
+      id: "por_resistance", name: "Lisbon, City of Spies", days: 70, x: 2, y: 6, branch: "political", path: "political",
       icon: "f-fist",
       requires: ["por_declare_neutrality"],
       year: 1944,
       modifiers: { stability: 0.02, manpowerRate: 0.01 },
-      text: "Portugal quietly supports resistance movements in the occupied territories, providing supplies and intelligence to the Allied cause."
+      text: "Neutral Lisbon becomes a hub for refugees, spies and diplomats from both sides, and Salazar's police watch them all."
     },
     {
       id: "por_long_neutral", name: "The Long Neutral War", days: 70, x: 6, y: 5, branch: "political", path: "political",
@@ -222,7 +222,7 @@ module.exports = {
       excludes: ["por_stay_neutral"],
       year: 1945,
       modifiers: { stability: -0.02, milOutput: 0.03 },
-      text: "In January 1945 Portugal declares war on Germany, joining the Allied side in the final months of the conflict. War on Japan follows in September 1945."
+      text: "Portugal breaks its long neutrality and declares war on Germany, joining the Allies in the final months of the conflict."
     },
     {
       id: "por_stay_neutral", name: "Maintain Neutrality to the End", days: 35, x: 9, y: 7, branch: "political", path: "political",
@@ -234,12 +234,12 @@ module.exports = {
       text: "Portugal holds firm to its neutrality until the end of the war, emerging from the conflict as a neutral state with a complex legacy."
     },
     {
-      id: "por_liberation_azores", name: "Liberation of the Azores", days: 70, x: 11, y: 7, branch: "navy", path: "navy",
+      id: "por_liberation_azores", name: "Securing the Azores", days: 70, x: 11, y: 7, branch: "navy", path: "navy",
       icon: "f-anchor",
       requires: ["por_declare_war"],
       year: 1945,
       modifiers: { milOutput: 0.02, stability: 0.02 },
-      text: "With Portugal in the war, the Azores islands are secured in the final months of the conflict, protecting the Atlantic approaches and the approach to the home coast."
+      text: "With Portugal in the war, the Azores bases are opened fully to the Allies, guarding the Atlantic approaches to Europe."
     },
     {
       id: "por_reconstruction", name: "Reconstruction", days: 70, x: 12, y: 7, branch: "economy", path: "economy",

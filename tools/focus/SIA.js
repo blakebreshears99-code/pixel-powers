@@ -68,12 +68,12 @@ module.exports = {
       text: "Japan occupies northern French Indochina in 1940. Siam, caught between Japan and France, leans toward Tokyo and protects its own northern borders."
     },
     {
-      id: "sia_corridor", name: "The Northern Border Dispute", days: 70, x: 4, y: 3, branch: "political", path: "political",
+      id: "sia_corridor", name: "The Franco-Thai War", days: 70, x: 4, y: 3, branch: "political", path: "political",
       icon: "f-map",
       requires: ["sia_indochina_crisis"],
       year: 1941,
       modifiers: { stability: 0.02 },
-      text: "Siam is in a tense standoff with French Indochina over the disputed northern border, with both sides massing troops and diplomats negotiating a settlement."
+      text: "Siam fights France for its lost provinces in the Franco-Thai War, and in May 1941 Japanese mediation awards it territory in Laos and Cambodia."
     },
     {
       id: "sia_align_japan", name: "Align with Japan", days: 70, x: 2, y: 3, branch: "political", path: "political",
@@ -109,7 +109,7 @@ module.exports = {
       requires: ["sia_align_japan"],
       year: 1942,
       modifiers: { stability: -0.03, civOutput: -0.02 },
-      text: "Japanese garrisons grow and control tightens over Siam's cities, economy and press. The throne and the bureaucracy find it increasingly difficult to resist."
+      text: "Japanese garrisons grow and control tightens over Siam's cities, economy and press. With the young King abroad, the regency and the bureaucracy find it ever harder to resist."
     },
     {
       id: "sia_neutral_economy", name: "Neutral Trade", days: 70, x: 10, y: 4, branch: "economy", path: "economy",
@@ -120,12 +120,12 @@ module.exports = {
       text: "Keeping its distance from the alliance, Siam opens its ports to both sides and tries to profit from the war while avoiding any formal commitment."
     },
     {
-      id: "sia_army_occupied", name: "Army Under the Japanese", days: 70, x: 0, y: 4, branch: "army", path: "army",
+      id: "sia_army_occupied", name: "The Phayap Army", days: 70, x: 0, y: 4, branch: "army", path: "army",
       icon: "f-soldier",
       requires: ["sia_align_japan"],
       year: 1943,
       modifiers: { manpowerRate: 0.01, milOutput: 0.02 },
-      text: "Thai units are drawn into Japanese service, fighting in Burma and Malaya and in the home islands, while the regular army is kept for internal security."
+      text: "The Thai Phayap Army marches into Burma's Shan States in 1942 as Japan's ally, while the rest of the army keeps order at home."
     },
     {
       id: "sia_free_thailand", name: "The Free Thailand Movement", days: 70, x: 4, y: 5, branch: "political", path: "political",
@@ -142,7 +142,7 @@ module.exports = {
       requires: ["sia_align_japan"],
       year: 1945,
       modifiers: { civOutput: -0.02, ppPerDay: -0.02 },
-      text: "American air forces begin bombing Siam's refineries, railways and industrial targets, disrupting the Japanese war effort in the region."
+      text: "Allied bombers strike Bangkok's railways, docks and power stations, disrupting the Japanese war effort and bringing the war to the capital."
     },
     {
       id: "sia_resistance_arms", name: "Arm the Resistance", days: 70, x: 2, y: 5, branch: "military", path: "military",
