@@ -65,4 +65,5 @@ module.exports = [
       { text: "Fund a second reserve muster", ai: 40, modifiers: { manpowerRate: 0.003 } },
     ],
   },
+  {"id": "fin_ev_moscow_peace", "title": "Moscow terms for Finland", "receiver": "FIN", "picture": "f-handshake", "text": "March 1940. The Red Army has broken the Mannerheim Line and Viipuri is under attack. Risto Ryti's government can accept Moscow's terms, giving up Viipuri and most of Karelia to save the army, or fight on and wait for promised Allied help.", "options": [{"text": "Accept Moscow's terms", "ai": 70, "modifiers": {"manpowerRate": 0.004}}, {"text": "Fight on and wait for Allied help", "ai": 30, "modifiers": {"stability": 0.03}}]},
 ];

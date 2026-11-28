@@ -238,6 +238,7 @@ module.exports = {
     },
     {
       id: "fin_authorize_moscow_talks", name: "Authorize Talks with Moscow", days: 35, x: 18, y: 3, branch: "political", path: "wartime_republic",
+      actions: [{ type: "event", target: "self", event: "fin_ev_moscow_peace" }],
       icon: "f-dove", requires: ["fin_isthmus_emergency_cabinet"], excludes: ["fin_reject_forced_transfer"],
       modifiers: { stability: 0.035 },
       text: "Parliament gives the cabinet authority to propose a ceasefire and negotiate the frontier.",
