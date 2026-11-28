@@ -106,7 +106,7 @@ module.exports = {
       requires: ["irq_free_officers", "irq_axis_ties"],
       year: 1941,
       modifiers: { stability: -0.03, manpowerRate: 0.02 },
-      text: "In April 1941 the Radical Officers stage an uprising, seizing power and inviting German advisors into Baghdad. The kingdom is thrown into civil war, and Britain moves within days to intervene."
+      text: "In April 1941 the Golden Square officers seize power and make Rashid Ali al-Gaylani prime minister. The regent Abd al-Ilah flees, and the new government looks to Germany for help."
     },
     {
       id: "irq_british_intervention", name: "The British Intervention", days: 35, x: 8, y: 4, branch: "military", path: "military",
@@ -123,7 +123,7 @@ module.exports = {
       requires: ["irq_british_intervention"],
       year: 1941,
       modifiers: { stability: -0.02, manpowerRate: -0.01 },
-      text: "After the defeat, the British take control of the government. The Free Officers are arrested, the monarchy is weakened, and the country is run under British direction."
+      text: "After the defeat, the regent Abd al-Ilah returns, Nuri al-Said forms a pro-British government and the Golden Square officers are hunted down. British troops stay in the country."
     },
     {
       id: "irq_oil_control", name: "Oil Under Control", days: 70, x: 8, y: 5, branch: "economy", path: "economy",
@@ -204,7 +204,7 @@ module.exports = {
       requires: ["irq_war_wears_on"],
       year: 1944,
       modifiers: { stability: 0.03 },
-      text: "With the axis defeated in Europe, the pressure on Iraq eases, and the British begin to talk of a transition to full Iraqi independence."
+      text: "As the Axis retreats in Europe, the pressure on Iraq eases, and nationalists begin to press for the British troops to leave."
     },
     {
       id: "irq_unity", name: "National Unity", days: 70, x: 4, y: 7, branch: "political", path: "political",
@@ -223,12 +223,12 @@ module.exports = {
       text: "After the war, Iraq turns to rebuilding the railways, ports and cities damaged by the occupation, preparing for a long recovery and a new era."
     },
     {
-      id: "irq_independence", name: "The Road to Independence", days: 70, x: 10, y: 7, branch: "political", path: "political",
+      id: "irq_independence", name: "The Arab League", days: 70, x: 10, y: 7, branch: "political", path: "political",
       icon: "f-handshake",
       requires: ["irq_rebuild"],
       year: 1945,
       modifiers: { stability: 0.03 },
-      text: "The treaty with Britain is signed, and Iraq moves toward full independence, a new chapter in the history of the Middle East that will be written in the decades to come."
+      text: "Iraq joins the Arab League in March 1945 and the new United Nations, and nationalists press to revise the 1930 treaty with Britain."
     },
     {
       id: "irq_ruling_govt_holds", name: "The Ruling Government Holds", days: 70, x: 4, y: 4, branch: "political", path: "political",

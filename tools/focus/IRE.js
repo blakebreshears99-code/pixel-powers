@@ -9,7 +9,7 @@ module.exports = {
       icon: "f-crown",
       year: 1936,
       modifiers: { stability: 0.03 },
-      text: "Eamon De Valera leads an independent Ireland that where his Fianna Fáil party now dominates the Dáil, with the constitution of 1937 reshaping the country's relationship to Britain."
+      text: "Éamon de Valera leads an independent Ireland where his Fianna Fáil party dominates the Dáil, and a new constitution will soon reshape the country's relationship with Britain."
     },
     {
       id: "ire_constitution_1937", name: "The 1937 Constitution", days: 70, x: 0, y: 1, branch: "political",
@@ -17,15 +17,15 @@ module.exports = {
       requires: ["ire_de_valera_rule"],
       year: 1937,
       modifiers: { stability: 0.02 },
-      text: "The new constitution removes the formal link to the British Crown and declares the state to be Irish, laying the groundwork for a fully sovereign republic."
+      text: "The new constitution, approved by referendum in July 1937, names the state Éire, creates an elected President and leaves the Crown only a role in foreign affairs."
     },
     {
-      id: "ire_english_southern_irish", name: "English and Southern Irish", days: 70, x: 0, y: 2, branch: "political",
+      id: "ire_english_southern_irish", name: "The Gaeltacht", days: 70, x: 0, y: 2, branch: "political",
       icon: "f-flag",
       requires: ["ire_constitution_1937"],
       year: 1938,
       modifiers: { popGrowth: 0.02 },
-      text: "The country's two communities, the English-speaking south and the Irish-speaking west, are drawn into a national consensus as the shadow of the approaching war grows."
+      text: "The government promotes the Irish language, which survives as an everyday tongue only in the western Gaeltacht while English dominates the rest of the country."
     },
     {
       id: "ire_emergency_powers", name: "Emergency Powers", days: 70, x: 0, y: 3, branch: "political",
@@ -45,13 +45,13 @@ module.exports = {
       text: "Ireland declares itself neutral and refuses to join the Allied or Axis blocs, a stance that keeps the country out of the fighting but brings the skies and the coast under threat."
     },
     {
-      id: "ire_second_white", name: "The Lend-Lease Controversy", days: 70, x: 0, y: 5, branch: "political",
+      id: "ire_second_white", name: "The Aiken Mission", days: 70, x: 0, y: 5, branch: "political",
       actions: [{ type: "event", target: "self", event: "ire_ev_belfast_blitz" }],
       icon: "f-flag",
       requires: ["ire_neutrality"],
       year: 1941,
       modifiers: { stability: 0.03 },
-      text: "In 1941, after the U-boat campaign and the landings in North Africa, the United States extends Lend-Lease to Ireland, but De Valera resists the gesture and the country keeps its neutrality, with the aid kept quiet to avoid an alliance."
+      text: "In 1941 Frank Aiken goes to Washington to ask for arms and ships, but Roosevelt refuses Lend-Lease to a neutral that will not help the Allies."
     },
     {
       id: "ire_republic_referendum", name: "Road to a Republic", days: 70, x: 0, y: 6, branch: "political",
@@ -67,7 +67,7 @@ module.exports = {
       requires: ["ire_emergency_powers"],
       year: 1939,
       modifiers: { civOutput: 0.03, milOutput: 0.02 },
-      text: "Ireland mobilises its industry for the war effort, expanding steel, rubber and munitions production to support the national defence and the trade with the neutral bloc."
+      text: "Cut off from imports, Ireland strains to make what it can: the Haulbowline steel works opens, turf replaces coal and the state founds Irish Shipping in 1941."
     },
     {
       id: "ire_rubber_and_iron", name: "Rubber and Iron", days: 70, x: 4, y: 1, branch: "economy",
@@ -94,20 +94,20 @@ module.exports = {
       text: "The railway and road network is upgraded to handle the increased military and civilian traffic, with new lines and bridges built to connect the coasts and the interior."
     },
     {
-      id: "ire_lend_lease", name: "Lend-Lease for Ireland", days: 70, x: 4, y: 4, branch: "economy",
+      id: "ire_lend_lease", name: "Quiet Help for the Allies", days: 70, x: 4, y: 4, branch: "economy",
       icon: "f-factory",
       requires: ["ire_agricultural_rations"],
       year: 1942,
       modifiers: { civOutput: 0.03, milOutput: 0.02 },
-      text: "Under the pressure of the war, Ireland accepts aid from the United States and Britain, a concession to the Allies that is kept quiet to preserve the country's neutrality."
+      text: "Ireland quietly helps the Allies with Atlantic weather reports, an air corridor over Donegal for flying boats, and the release of Allied airmen who land in the country."
     },
     {
-      id: "ire_industries_1943", name: "Industries of the Late War", days: 70, x: 4, y: 5, branch: "economy",
+      id: "ire_industries_1943", name: "The Lean Years", days: 70, x: 4, y: 5, branch: "economy",
       icon: "f-factory",
       requires: ["ire_rail_and_road"],
       year: 1943,
       modifiers: { civOutput: 0.03, milOutput: 0.03 },
-      text: "By 1943 the Irish industrial base is substantially larger than in 1939, with new factories for munitions, transport and shipbuilding, giving the country a real war economy."
+      text: "Shortages of fuel and raw materials hold Irish industry back; turf, tillage and rationing keep the country going through the Emergency."
     },
     {
       id: "ire_defence_organise", name: "Defence Organised", days: 70, x: 8, y: 0, branch: "army",
@@ -134,12 +134,12 @@ module.exports = {
       text: "With the war ending, the first armoured units of the post-war army are planned and raised, with tanks and half-tracks bought from the post-war supply lines to guard the rear areas and the approaches to the capital."
     },
     {
-      id: "ire_navy", name: "The Naval Service", days: 70, x: 8, y: 3, branch: "navy",
+      id: "ire_navy", name: "The Marine Service", days: 70, x: 8, y: 3, branch: "navy",
       icon: "f-plane",
       requires: ["ire_defence_organise"],
       year: 1941,
       modifiers: { milOutput: 0.02 },
-      text: "The Irish Naval Service is expanded to patrol the coasts and the approaches to the island, with new patrol vessels and a small flotilla of destroyers."
+      text: "The Marine and Coastwatching Service patrols the coasts with a handful of old ships and motor torpedo boats."
     },
     {
       id: "ire_air_defence", name: "Air Defence", days: 70, x: 8, y: 4, branch: "air",
@@ -155,39 +155,39 @@ module.exports = {
       requires: ["ire_air_defence"],
       year: 1943,
       modifiers: { milOutput: 0.02, stability: -0.02 },
-      text: "In unoccupied Ireland the internal security issue comes to the fore: the IRA campaign in the countryside keeps the army and the police on constant alert, and the campaign weighs on the country's stability."
+      text: "The IRA tries to exploit the war, but de Valera's government hunts it down, interns hundreds at the Curragh and executes several of its men."
     },
     {
-      id: "ire_industry_1944", name: "Industry and Armament", days: 70, x: 12, y: 0, branch: "industry",
+      id: "ire_industry_1944", name: "Stretched Thin", days: 70, x: 12, y: 0, branch: "industry",
       icon: "f-gears",
       requires: ["ire_industries_1943"],
       year: 1944,
       modifiers: { milOutput: 0.03, civOutput: 0.03 },
-      text: "The war industry is at its peak, with new plants for shells, aircraft and transport, and the labour force drawn from the factories and the farms."
+      text: "The Emergency economy is stretched thin; the army's ammunition and vehicles come from small state workshops and scarce purchases abroad."
     },
     {
-      id: "ire_shipbuilding", name: "Shipbuilding", days: 70, x: 12, y: 1, branch: "industry",
+      id: "ire_shipbuilding", name: "Irish Shipping", days: 70, x: 12, y: 1, branch: "industry",
       icon: "f-factory",
       requires: ["ire_industry_1944"],
       year: 1944,
       modifiers: { milOutput: 0.03, milBuild: 0.02 },
-      text: "New shipyards are opened to build patrol vessels, trawlers and small warships, with the docks and dry-docks expanded to handle the growing order book."
+      text: "Irish Shipping keeps a small fleet of old merchant ships sailing to bring grain and supplies to the island despite the U-boats."
     },
     {
-      id: "ire_radar_network", name: "Radar Network", days: 70, x: 12, y: 2, branch: "industry",
+      id: "ire_radar_network", name: "The Lookout Posts", days: 70, x: 12, y: 2, branch: "industry",
       icon: "f-radar",
       requires: ["ire_shipbuilding"],
       year: 1945,
       modifiers: { researchSpeed: 0.03 },
-      text: "A radar network is built along the coasts and the approaches to the capital, with early-warning stations and a central plotting room at the capital."
+      text: "The Coastwatching Service's lookout posts around the coast report every ship and aircraft, and giant EIRE signs on the headlands guide lost airmen."
     },
     {
-      id: "ire_chemicals", name: "Chemicals and Ammunition", days: 70, x: 12, y: 3, branch: "industry",
+      id: "ire_chemicals", name: "State Companies", days: 70, x: 12, y: 3, branch: "industry",
       icon: "f-flask",
       requires: ["ire_radar_network"],
       year: 1945,
       modifiers: { milOutput: 0.03, civOutput: 0.02 },
-      text: "New chemical plants produce explosives, dyes and medicines, and the ammunition depots at the main ports are filled with shell and cartridge production for the war effort."
+      text: "The government plans state companies for post-war industry, building on Irish Sugar, Irish Shipping and the turf boards."
     },
     {
       id: "ire_rebuild_plan", name: "The Post-War Rebuild Plan", days: 70, x: 12, y: 4, branch: "industry",
@@ -195,7 +195,7 @@ module.exports = {
       requires: ["ire_chemicals"],
       year: 1945,
       modifiers: { civBuild: 0.03, popGrowth: 0.02 },
-      text: "The government lays out a plan for rebuilding the country after the war, with new housing, schools and factories to replace what the conflict has damaged and to serve the next generation."
+      text: "The government lays out a plan for the post-war years, with new housing, schools and factories for a country held back by the Emergency."
     },
     {
       id: "ire_post_war", name: "The Post-War State", days: 70, x: 16, y: 0, branch: "political",
