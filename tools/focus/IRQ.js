@@ -101,6 +101,7 @@ module.exports = {
     },
     {
       id: "irq_uprising", name: "The 1941 Uprising", days: 35, x: 6, y: 4, branch: "military", path: "military",
+      actions: [{ type: "event", target: "self", event: "irq_ev_habbaniya" }],
       icon: "f-tank",
       requires: ["irq_free_officers", "irq_axis_ties"],
       year: 1941,
@@ -109,6 +110,7 @@ module.exports = {
     },
     {
       id: "irq_british_intervention", name: "The British Intervention", days: 35, x: 8, y: 4, branch: "military", path: "military",
+      actions: [{ type: "event", target: "self", event: "irq_ev_german_aircraft" }],
       icon: "f-tank",
       requires: ["irq_uprising"],
       year: 1941,
@@ -157,6 +159,7 @@ module.exports = {
     },
     {
       id: "irq_coastal_defence_war", name: "Fortify the Coast", days: 70, x: 12, y: 5, branch: "military", path: "military",
+      actions: [{ type: "event", target: "self", event: "irq_ev_war_on_axis" }],
       icon: "f-fort",
       requires: ["irq_reshape_army"],
       year: 1943,
