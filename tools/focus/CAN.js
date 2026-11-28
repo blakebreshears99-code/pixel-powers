@@ -213,12 +213,14 @@ module.exports = {
     },
     {
       id: "can_volunteer_register", name: "Enroll Volunteers", days: 35, x: 16, y: 1, branch: "political", path: "parliamentary_war",
+      actions: [{ type: "event", target: "self", event: "can_ev_conscripts_overseas" }],
       icon: "f-soldier", requires: ["can_king_cabinet"], excludes: ["can_home_service"],
       modifiers: {}, reward: { spirit: { id: "can_volunteer_register_spirit", name: "Enroll Volunteers", modifiers: { manpowerRate: 0.004, stability: 0.025 } } },
       text: "The cabinet plans an expeditionary force raised through voluntary service.",
     },
     {
       id: "can_home_service", name: "Register for Home Defence", days: 35, x: 18, y: 1, branch: "political", path: "parliamentary_war",
+      actions: [{ type: "event", target: "self", event: "can_ev_nrma" }],
       icon: "f-shield", requires: ["can_king_cabinet"], excludes: ["can_volunteer_register"],
       modifiers: {}, reward: { spirit: { id: "can_home_service_spirit", name: "Register for Home Defence", modifiers: { milOutput: 0.045, ppPerDay: 0.02 } } },
       text: "The provinces organize home service registration and local defence units.",
@@ -232,6 +234,7 @@ module.exports = {
     },
     {
       id: "can_authorize_overseas_service", name: "Approve Overseas Service", days: 35, x: 16, y: 3, branch: "political", path: "parliamentary_war",
+      actions: [{ type: "event", target: "self", event: "can_ev_plebiscite" }],
       icon: "f-soldier", requires: ["can_own_declaration"], excludes: ["can_approve_material_support"],
       modifiers: { manpowerRate: 0.003 },
       text: "Parliament authorizes a commitment alongside Britain.",
