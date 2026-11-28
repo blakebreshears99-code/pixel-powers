@@ -17,7 +17,7 @@ module.exports = {
       requires: ["bra_pre_war"],
       year: 1936,
       modifiers: { civOutput: 0.03, ppPerDay: 0.02 },
-      text: "Brazil is the world's leading rubber exporter, and the tapping of the trees in the north is a pillar of the economy. The companies that control the harvest will soon find themselves at the centre of the war."
+      text: "Brazil's Amazon rubber, long overtaken by the Asian plantations, still employs thousands of tappers in the north. If war cuts the Asian supply, the wild trees could matter again."
     },
     {
       id: "bra_army", name: "The Brazilian Army", days: 70, x: 4, y: 1, branch: "army", path: "army",
@@ -41,7 +41,7 @@ module.exports = {
       requires: ["bra_rubber"],
       year: 1938,
       modifiers: { stability: 0.03, ppPerDay: 0.02 },
-      text: "With Europe at war, Brazil uses its position as the world's leading rubber exporter to win the support of the United States. American loans and guarantees are exchanged for the promise to keep the rubber flowing."
+      text: "With Europe at war and Asian rubber at risk, Brazil offers its Amazon rubber to win the support of the United States. American loans and guarantees are exchanged for the promise to keep the rubber flowing."
     },
     {
       id: "bra_military_modern", name: "Modernise the Forces", days: 70, x: 6, y: 2, branch: "army", path: "army",
@@ -121,7 +121,7 @@ module.exports = {
       requires: ["bra_neutrality"],
       year: 1942,
       modifiers: { stability: -0.03, manpowerRate: 0.02 },
-      text: "In February 1942 German U-boats attack Brazilian ports and merchant ships, sinking vessels and killing Brazilian sailors. The attacks shatter the illusion of neutrality and force a national decision."
+      text: "From February 1942 German and Italian submarines sink Brazilian merchant ships, killing Brazilian sailors and passengers. The attacks shatter the illusion of neutrality and force a national decision."
     },
     {
       id: "bra_declaration_of_war", name: "Declaration of War", days: 35, x: 10, y: 4, branch: "political", path: "political",
@@ -129,7 +129,7 @@ module.exports = {
       requires: ["bra_u_boat_attack"],
       year: 1942,
       modifiers: { stability: 0.03, milOutput: 0.03 },
-      text: "On 1 July 1942, President Vargas declares war on Germany, Italy and Japan. Brazil is now at war with the Axis, and the country will pay for it in blood and in steel."
+      text: "On 22 August 1942, after a wave of sinkings off its own coast, President Vargas declares war on Germany and Italy. Brazil is now at war with the Axis, and the country will pay for it in blood and in steel."
     },
     {
       id: "bra_war_economy", name: "The War Economy", days: 70, x: 14, y: 4, branch: "economy", path: "economy",
