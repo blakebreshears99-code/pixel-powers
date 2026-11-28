@@ -34,7 +34,7 @@ module.exports = {
       requires: ["saf_wartime_gov"],
       year: 1942,
       modifiers: { stability: 0.02 },
-      text: "The states coordinate civil defence and industrial mobilisation as the war stretches on."
+      text: "The provinces coordinate civil defence and industrial mobilisation as the war stretches on."
     },
     {
       id: "saf_cabinet_allied", name: "Allied Cabinet Consultations", days: 35, x: 0, y: 4, branch: "political",
@@ -115,7 +115,7 @@ module.exports = {
       requires: ["saf_rationing"],
       year: 1942,
       modifiers: { civOutput: 0.03 },
-      text: "The farming states expand output to feed the army and the ports, with new irrigation on the farms."
+      text: "The farming provinces expand output to feed the army and the ports, with new irrigation on the farms."
     },
     {
       id: "saf_coal", name: "Coal and Steel Works", days: 70, x: 4, y: 6, branch: "economy",
@@ -138,7 +138,7 @@ module.exports = {
       icon: "f-soldier",
       year: 1936,
       modifiers: { manpowerRate: 0.02 },
-      text: "The South African Army grows with new regiments and brigades raised across the states."
+      text: "The South African Army grows with new regiments and brigades raised across the provinces."
     },
     {
       id: "saf_training", name: "Training and Equipment", days: 70, x: 8, y: 1, branch: "army",
@@ -181,7 +181,7 @@ module.exports = {
       year: 1942,
       modifiers: {  },
       reward: { mil: 2, spirit: {"id": "saf_tobruk_spirit", "name": "Tobruk 1942", "modifiers": {"milOutput": 0.05, "trainingTime": -0.04}, "text": "The Tobruk stand builds battle-hardened resolve."} },
-      text: "The South African forces help hold Tobruk and push the enemy back across the desert, in one of the war's great stands."
+      text: "In June 1942 Rommel takes Tobruk, and the 2nd South African Division is captured with its garrison. The Union must replace its losses and hold the line at El Alamein."
     },
     {
       id: "saf_counter_offensive", name: "Desert Counter-Offensive", days: 70, x: 8, y: 6, branch: "army",
@@ -190,16 +190,16 @@ module.exports = {
       year: 1943,
       modifiers: {  },
       reward: { mil: 1, infra: 1 },
-      text: "The offensive drives the enemy deep into Tunisia, securing the eastern approaches to the Middle East."
+      text: "The 1st South African Division fights at El Alamein, then returns home to re-form as an armoured division while the desert war moves into Tunisia."
     },
     {
-      id: "saf_final_campaign", name: "Final African Campaign", days: 35, x: 8, y: 7, branch: "army",
+      id: "saf_final_campaign", name: "The Italian Campaign", days: 35, x: 8, y: 7, branch: "army",
       icon: "f-rifle",
       requires: ["saf_counter_offensive"],
       year: 1945,
       modifiers: {  },
       reward: { mil: 1, spirit: {"id": "saf_final_campaign_spirit", "name": "Africa Cleared", "modifiers": {"milOutput": 0.04, "civOutput": 0.02}, "text": "The last campaigns clear Africa and lift output."} },
-      text: "The last campaigns push the enemy out of Africa, and South African troops stand among the victors."
+      text: "The 6th South African Armoured Division fights up the length of Italy in 1944 and 1945, and South African troops stand among the victors."
     },
     {
       id: "saf_air_force", name: "Air Force Establishment", days: 70, x: 12, y: 0, branch: "air",
@@ -218,13 +218,13 @@ module.exports = {
       text: "Airfields are built along the coast to support air operations over the sea and the desert."
     },
     {
-      id: "saf_bombers", name: "Bomber Development", days: 70, x: 12, y: 2, branch: "air",
+      id: "saf_bombers", name: "Bomber Squadrons", days: 70, x: 12, y: 2, branch: "air",
       icon: "f-bomber",
       requires: ["saf_airfields"],
       year: 1941,
       modifiers: {  },
       reward: { tech: ["air_strategic"] },
-      text: "Medium and heavy bombers are developed to strike the enemy bases in the desert and along the coast."
+      text: "The air force receives medium bombers from Britain and the United States to strike enemy bases in the desert and along the coast."
     },
     {
       id: "saf_fighters", name: "Fighter Expansions", days: 70, x: 12, y: 3, branch: "air",
@@ -279,13 +279,13 @@ module.exports = {
       text: "Destroyers and corvettes are assigned to escort the convoys around the Cape, protecting the lifelines of the empire."
     },
     {
-      id: "saf_cruisers", name: "Cruiser and Battleship Build", days: 70, x: 16, y: 3, branch: "navy",
+      id: "saf_cruisers", name: "Arm the Whalers", days: 70, x: 16, y: 3, branch: "navy",
       icon: "f-ship",
       requires: ["saf_escort"],
       year: 1941,
       modifiers: {  },
       reward: { mil: 1, tech: ["bb_1"] },
-      text: "New cruisers and battleships are built to challenge the enemy's naval power in the Indian and South Atlantic Oceans."
+      text: "Requisitioned whalers and trawlers are armed as minesweepers and anti-submarine ships for the Seaward Defence Force."
     },
     {
       id: "saf_submarine_hunt", name: "Anti-Submarine Warfare", days: 35, x: 16, y: 4, branch: "navy",
@@ -306,13 +306,13 @@ module.exports = {
       text: "New corvettes and destroyers are assigned to escort convoys around the Cape and into the Indian Ocean, protecting the sea lanes that feed the war effort."
     },
     {
-      id: "saf_navy_victory", name: "Naval Victory in the Indian Ocean", days: 35, x: 16, y: 6, branch: "navy",
+      id: "saf_navy_victory", name: "The Cape Kept Open", days: 35, x: 16, y: 6, branch: "navy",
       icon: "f-anchor",
       requires: ["saf_amphibious"],
       year: 1945,
       modifiers: {  },
       reward: { mil: 1, spirit: {"id": "saf_navy_victory_spirit", "name": "Cape Secured", "modifiers": {"stability": 0.03, "ppPerDay": 0.03}, "text": "Secured routes around the Cape ease recovery."} },
-      text: "The final naval engagements secure the sea routes around the Cape and the Indian Ocean, and the South African fleet stands among the victors."
+      text: "The small South African naval forces have kept the Cape ports open and the sea routes swept, and their crews return home among the victors."
     },
     {"id": "saf_political_crossroads", "name": "The 1937 Crossroads", "days": 70, "x": 22, "y": 1, "branch": "political", "requires": ["saf_war_vote"], "year": 1937, "modifiers": {"ppPerDay": 0.02}, "reward": {"civ": 1, "mil": 1}, "text": "The fusion United Party governs, but Afrikaner nationalists, Smuts' loyalists and the left pull the Union in different directions.", "icon": "f-star"},
     {"id": "saf_dem_first", "name": "The United Party Organizes", "days": 35, "x": 19, "y": 2, "branch": "political", "path": "democratic", "requires": ["saf_political_crossroads"], "excludes": ["saf_fasc_first", "saf_comm_first", "saf_neutral_first"], "year": 1937, "modifiers": {"ppPerDay": 0.03}, "reward": {"civ": 1}, "text": "The United Party mobilizes behind Jan Smuts' pro-Allied line, laying out a democratic war effort.", "icon": "f-ballot"},
