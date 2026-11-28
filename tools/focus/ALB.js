@@ -53,6 +53,7 @@ module.exports = {
     },
     {
       id: "alb_italian_invasion", name: "The Italian Invasion", days: 35, x: 0, y: 2, branch: "military", path: "military",
+      actions: [{ type: "event", target: "self", event: "alb_ev_italian_ultimatum" }],
       icon: "f-swords",
       requires: ["alb_pre_war"],
       year: 1939,
@@ -101,6 +102,7 @@ module.exports = {
     },
     {
       id: "alb_partisans", name: "The Partisans", days: 70, x: 4, y: 4, branch: "army", path: "army",
+      actions: [{ type: "event", target: "self", event: "alb_ev_mukje" }],
       icon: "f-swords",
       requires: ["alb_german_occupation"],
       year: 1943,
