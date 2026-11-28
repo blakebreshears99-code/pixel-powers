@@ -9,7 +9,7 @@ module.exports = {
       icon: "f-ballot",
       year: 1936,
       modifiers: { stability: 0.02 },
-      text: "Samuel Langs' Labour government holds the premiership into the war, steering domestic policy toward security of work and social welfare even as the skies darken."
+      text: "Michael Joseph Savage's Labour government holds the premiership toward the war, steering domestic policy toward security of work and social welfare even as the skies darken."
     },
     {
       id: "nzl_social_security", name: "Social Security Expansion", days: 70, x: 0, y: 1, branch: "political",
@@ -28,12 +28,12 @@ module.exports = {
       text: "A wartime council of ministers is convened to coordinate defence planning with the Commonwealth and the British government."
     },
     {
-      id: "nzl_labour_wartime", name: "National Takes Power", days: 35, x: 0, y: 3, branch: "political",
+      id: "nzl_labour_wartime", name: "Fraser Takes the Premiership", days: 35, x: 0, y: 3, branch: "political",
       icon: "f-flag",
       requires: ["nzl_war_council"],
       year: 1940,
       modifiers: { stability: 0.03, manpowerRate: 0.01 },
-      text: "Joe Clark becomes Prime Minister as the war deepens, bringing a firm hand to domestic mobilisation and welfare."
+      text: "After Savage's death in March 1940, Peter Fraser becomes Labour Prime Minister, bringing a firm hand to domestic mobilisation and welfare."
     },
     {
       id: "nzl_home_guard", name: "Home Guard", days: 35, x: 0, y: 4, branch: "political",
