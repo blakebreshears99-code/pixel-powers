@@ -5,11 +5,11 @@ module.exports = {
   tag: "AST",
   focuses: [
     {
-      id: "ast_menzies_rearm", name: "Menzies' Rearmament Decree", days: 70, x: 0, y: 0, branch: "political",
+      id: "ast_menzies_rearm", name: "Lyons's Rearmament Programme", days: 70, x: 0, y: 0, branch: "political",
       icon: "f-ballot",
       year: 1936,
       modifiers: { manpowerRate: 0.01 },
-      text: "The government directs a rapid expansion of army and air strength, with budgets approved for new brigades, training camps and aircraft production."
+      text: "The Lyons government's defence programme expands the army and air force, with budgets approved for new units, training camps and aircraft."
     },
     {
       id: "ast_defence_pact", name: "Imperial Defence Pact", days: 35, x: 0, y: 1, branch: "political",
@@ -187,7 +187,7 @@ module.exports = {
       year: 1944,
       modifiers: {  },
       reward: { mil: 1 },
-      text: "Landing parties seize islands and airstrips in Borneo, cutting off the Japanese southern flank."
+      text: "In 1945 Australian divisions land at Tarakan, Labuan and Balikpapan in Borneo, retaking oilfields and airstrips from the Japanese."
     },
     {
       id: "ast_brisbane_command", name: "Brisbane Command", days: 35, x: 8, y: 6, branch: "army",
@@ -229,7 +229,7 @@ module.exports = {
       year: 1941,
       modifiers: {  },
       reward: { tech: ["radar"] },
-      text: "The Japanese attack on Darwin forces a hard look at the defence of the north coast. Air and naval patrols are tightened."
+      text: "On 19 February 1942 Japanese carrier aircraft bomb Darwin, forcing a hard look at the defence of the north coast. Air and naval patrols are tightened."
     },
     {
       id: "ast_fighters", name: "Fighter Squadron Expansion", days: 70, x: 12, y: 3, branch: "air",
@@ -247,7 +247,7 @@ module.exports = {
       year: 1943,
       modifiers: {  },
       reward: { tech: ["air_strategic"] },
-      text: "Long-range bombers and transport aircraft are developed to strike deep into Japanese territory and sustain the islands."
+      text: "The RAAF receives Liberator bombers and transport aircraft to strike far into the Japanese-held islands and supply the forward bases."
     },
     {
       id: "ast_coastal_defence", name: "Coastal Air Defence", days: 35, x: 12, y: 5, branch: "air",
@@ -293,22 +293,22 @@ module.exports = {
       text: "Anti-submarine patrols and sonar stations are established to hunt the U-boats and Japanese subs threatening the sea lanes."
     },
     {
-      id: "ast_carrier", name: "Carrier Strike Force", days: 70, x: 16, y: 3, branch: "navy",
+      id: "ast_carrier", name: "The Cruiser Squadron", days: 70, x: 16, y: 3, branch: "navy",
       icon: "f-ship",
       requires: ["ast_submarine_hunt"],
       year: 1941,
       modifiers: {  },
       reward: { mil: 1, tech: ["bb_1"] },
-      text: "A carrier and its escort screen are assembled to project air power across the wide Pacific."
+      text: "The cruisers Australia, Canberra, Hobart, Perth and Sydney form the core of the fleet; in July 1940 HMAS Sydney sinks the Italian cruiser Bartolomeo Colleoni."
     },
     {
-      id: "ast_pacific_fleet", name: "Pacific Fleet Expansion", days: 70, x: 16, y: 4, branch: "navy",
+      id: "ast_pacific_fleet", name: "Corvettes and Frigates", days: 70, x: 16, y: 4, branch: "navy",
       icon: "f-ship",
       requires: ["ast_carrier"],
       year: 1942,
       modifiers: {  },
       reward: { mil: 2 },
-      text: "The fleet is expanded with new battleships, cruisers and escorts to challenge Japanese naval power in the Pacific."
+      text: "Australian yards build dozens of Bathurst-class corvettes, frigates and destroyers to escort convoys around the continent and to New Guinea."
     },
     {
       id: "ast_amphibious", name: "Amphibious Warfare", days: 70, x: 16, y: 5, branch: "navy",
@@ -326,7 +326,7 @@ module.exports = {
       year: 1945,
       modifiers: {  },
       reward: { mil: 1, spirit: {"id": "ast_navy_victory_spirit", "name": "Secured Seas", "modifiers": {"stability": 0.03, "ppPerDay": 0.03}, "text": "Secured sea routes ease recovery and daily influence gains."} },
-      text: "The final naval engagements sink the last of the Japanese battle fleet and secure the sea routes for the peace."
+      text: "Australian warships sail with the American and British fleets in the final campaigns, and HMAS Shropshire is in Tokyo Bay for the Japanese surrender."
     },
 
     // Cold War branch (1946-1955)

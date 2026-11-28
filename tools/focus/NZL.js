@@ -98,7 +98,7 @@ module.exports = {
       requires: ["nzl_railway_network"],
       year: 1940,
       modifiers: { civOutput: 0.03, stability: 0.01 },
-      text: "New Zealand commits its surplus grain, meat and dairy to the British war economy, binding the Dominion to London."
+      text: "New Zealand sells its meat, butter, cheese and wool to Britain under bulk contracts, binding the Dominion's farms to the British war economy."
     },
     {
       id: "nzl_war_industry", name: "War Production", days: 70, x: 4, y: 5, branch: "industry",
@@ -137,7 +137,7 @@ module.exports = {
       icon: "f-rifle",
       year: 1936,
       modifiers: { manpowerRate: 0.02 },
-      text: "New regiments are raised across the country and the Second New Zealand Expeditionary Force begins training for overseas service."
+      text: "The Territorial Force is enlarged across the country, and plans are drawn up for an expeditionary force should war come."
     },
     {
       id: "nzl_infantry_equipment", name: "Infantry Modernisation", days: 70, x: 8, y: 1, branch: "army",
@@ -153,15 +153,15 @@ module.exports = {
       requires: ["nzl_infantry_equipment"],
       year: 1941,
       modifiers: { stability: 0.02 },
-      text: "The NZEF crosses the Mediterranean to Greece in 1941, fighting through winter and mountain passes to hold the front."
+      text: "In April 1941 the 2nd New Zealand Division fights in Greece beside British and Australian troops, then falls back under the German onslaught."
     },
     {
-      id: "nzl_nzef_crete", name: "The Greek Withdrawal", days: 70, x: 8, y: 3, branch: "army",
+      id: "nzl_nzef_crete", name: "Crete and the Desert", days: 70, x: 8, y: 3, branch: "army",
       icon: "f-flag",
       requires: ["nzl_nzef_greece"],
       year: 1941,
       modifiers: { stability: -0.02 },
-      text: "The NZEF is evacuated from Greece in the summer of 1941 and transferred to the North African campaign."
+      text: "Evacuated from Greece, much of the division fights the German airborne assault on Crete in May 1941 before regrouping in Egypt for the desert war."
     },
     {
       id: "nzl_nzef_north_africa", name: "North African Campaign", days: 70, x: 8, y: 4, branch: "army",
@@ -212,7 +212,7 @@ module.exports = {
       icon: "f-plane",
       year: 1936,
       modifiers: { researchSpeed: 0.02 },
-      text: "The RNZAF is raised with new fighter and bomber squadrons to defend the islands and support the army."
+      text: "The Royal New Zealand Air Force becomes an independent service in 1937, raising new squadrons to defend the islands and train aircrew for the Empire."
     },
     {
       id: "nzl_airfields", name: "Airfields and Training", days: 70, x: 12, y: 1, branch: "air",
@@ -270,23 +270,23 @@ module.exports = {
       year: 1936,
       modifiers: { civOutput: 0.03 },
       reward: { infra: 1 },
-      text: "Ports in Auckland and Wellington are developed into major naval bases, housing the Royal New Zealand Navy."
+      text: "Auckland and Wellington are developed as naval bases for the New Zealand Division of the Royal Navy, which becomes the Royal New Zealand Navy in 1941."
     },
     {
-      id: "nzl_destroyer", name: "Destroyer Force", days: 70, x: 16, y: 2, branch: "navy",
+      id: "nzl_destroyer", name: "The Cruisers", days: 70, x: 16, y: 2, branch: "navy",
       icon: "f-ship",
       requires: ["nzl_naval_base"],
       year: 1938,
       modifiers: { milOutput: 0.03 },
-      text: "New destroyers are built to escort convoys and protect the sea lanes to Britain and Australia."
+      text: "The cruisers Leander and Achilles form the core of New Zealand's naval force; Achilles fights the Graf Spee at the River Plate in December 1939."
     },
     {
-      id: "nzl_submarine", name: "Submarine Force", days: 70, x: 16, y: 3, branch: "navy",
+      id: "nzl_submarine", name: "Minesweepers and Launches", days: 70, x: 16, y: 3, branch: "navy",
       icon: "f-ship",
       requires: ["nzl_destroyer"],
       year: 1940,
       modifiers: { milOutput: 0.03 },
-      text: "New Zealand raises a submarine force to patrol the Pacific and threaten enemy shipping."
+      text: "New Zealand builds and crews minesweeping trawlers and Fairmile launches to keep its harbours and coastal waters clear."
     },
     {
       id: "nzl_escort_force", name: "Escort Force", days: 70, x: 16, y: 4, branch: "navy",
