@@ -101,6 +101,7 @@ module.exports = {
     },
     {
       id: "swi_german_attack", name: "The German Blitz", days: 35, x: 0, y: 4, branch: "military", path: "military",
+      actions: [{ type: "event", target: "self", event: "swi_ev_air_battles" }],
       icon: "f-swords",
       requires: ["swi_redoubd"],
       year: 1940,
@@ -117,6 +118,7 @@ module.exports = {
     },
     {
       id: "swi_rationing", name: "Rationing and Civil Defence", days: 70, x: 2, y: 5, branch: "economy", path: "economy",
+      actions: [{ type: "event", target: "self", event: "swi_ev_plan_wahlen" }],
       icon: "f-house",
       requires: ["swi_war_economy"],
       year: 1942,
