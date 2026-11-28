@@ -1775,7 +1775,7 @@
           army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, focusQueue, occ: occ ? occ.toSave() : 0, conference: conference ? (({ peace, hops, ...meta }) => ({ ...meta, peace: peace.toSave() }))(conference) : null,
           exiles: nations.map(n => n.exile || 0),
           diplomacy: diplo ? diplo.toSave() : 0,
-          stockLog: { weeks: stockWeeks, made: madeEver, n: flowCount },
+          stockLog: { weeks: stockWeeks, made: madeEver, n: flowCount, days: flowDays },
           diplo: {
             factions: factions.map(f => ({ ...f, members: [...f.members] })),
             wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start, joined: w.joined ?? null })),
@@ -1893,7 +1893,7 @@
       if (air) { if (save.air) air.load(save.air); else air.deploy1936(); }
       if (occ && save.occ) occ.load(save.occ);
       if (save.focusQueue) focusQueue = save.focusQueue.slice();
-      if (save.stockLog) { stockWeeks = save.stockLog.weeks || []; madeEver = save.stockLog.made || {}; flowCount = save.stockLog.n || 0; }
+      if (save.stockLog) { stockWeeks = save.stockLog.weeks || []; madeEver = save.stockLog.made || {}; flowCount = save.stockLog.n || 0; flowDays.splice(0, flowDays.length, ...(save.stockLog.days || [])); }
       if (save.conference && save.conference.peace) { const { peace, ...meta } = save.conference; conference = meta; openConference(conference, peace); } // (an old one-step conference is dropped)
       (save.exiles || []).forEach((e, i) => { if (e && nations[i]) nations[i].exile = e; });
       if (diplo && save.diplomacy) diplo.load(save.diplomacy);

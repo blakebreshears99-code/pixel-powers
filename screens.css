@@ -1602,7 +1602,7 @@ em.ok { color: #2f6b2a; } em.maybe { color: #9a6a10; } em.no { color: #a8382c; }
 .fo-qh { color: #4a4030; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
 .fo-qi { font: 700 12px "Courier New", monospace; color: #1c1712 !important; padding: 3px 8px; border: 2px solid #6b5e48; background: #f3e3b0; cursor: pointer; text-shadow: none; }
 .fo-qi:hover { background: #f6d9d2; border-color: #a8382c; text-decoration: line-through; }
-.fo-qi::after { content: "  d7"; color: #a8382c; }
+.fo-qi::after { content: "  ×"; color: #a8382c; }
 /* a queued focus on the tree: not greyed out like a locked one */
 .rt-card.fo-card.queued { opacity: 1; color: #1c1712; background: #fbf1d4; border-color: #c9a45a; box-shadow: 0 0 0 2px #c9a45a; }
 .rt-card.fo-card.queued .rt-meta, .rt-card.fo-card.queued .ic, .rt-card.fo-card.queued .fo-ic { opacity: 1; color: #1c1712; }

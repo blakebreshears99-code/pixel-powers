@@ -650,7 +650,7 @@
     for (const [f, v] of fams) {
       const made = v.made * k, usedM = v.used * k, net = made - usedM;
       const none = v.stock < 1, out = !none && net < -0.5 && v.stock / -net < 3; // under three months left at this rate
-      if (none && v.short > 0 || out) warn++;
+      if (none && v.short > 0 || out || v.short > 0.5) warn++; // out, running out, or the army is short of it
       tStock += v.stock; tMade += made; tUsed += usedM;
       const state = none && v.short > 0 ? "bad" : out || v.short > 0.5 ? "warn" : "ok";
       const card = document.createElement("article");
@@ -669,7 +669,7 @@
     // summary tiles
     const tile = (label, value, sub, cls) => '<div class="sk2-tile ' + (cls || "") + '"><span>' + label + "</span><b>" + value + "</b><small>" + sub + "</small></div>";
     $("sk-tiles").innerHTML = tile("In stock", n0(tStock), "pieces of equipment") + tile("Made", n0(tMade), "a month, all lines", "up")
-      + tile("Used", n0(tUsed), "a month", "down") + tile("Running short", warn, warn ? "types to watch" : "everything supplied", warn ? "bad" : "ok");
+      + tile("Used", n0(tUsed), "a month", "down") + tile("Running short", warn, warn ? "types the army lacks or will run out of" : "everything supplied", warn ? "bad" : "ok");
     // most produced, by model, since the campaign began
     const made = Object.entries(r.madeEver).filter(([, n]) => n >= 1).sort((a, b) => b[1] - a[1]).slice(0, 8), top = made.length ? made[0][1] : 1, ol = $("sk-made");
     ol.textContent = "";

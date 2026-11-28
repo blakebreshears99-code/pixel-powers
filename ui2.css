@@ -359,7 +359,9 @@
 #c-focus .fo-card.queued .fo-ic { box-shadow: 0 0 0 3px #7fb0d8, 0 3px 0 rgba(0,0,0,0.5); }
 #c-focus .fo-ptag { background: #7a3b34; color: #f3e7c0; }
 #c-focus .rt-wires path { stroke: #5d5643; } #c-focus .rt-wires path.lit { stroke: #d9b45a; }
-#c-focus .fo-qi { color: #ece3c8; background: #302e25; border-color: #5d5643; }
+#c-focus .fo-qi { color: #f3e7c0 !important; background: #3b3624; border-color: #7a6d4a; }
+#c-focus .fo-qi::after { content: "  ×"; color: #e07a6a; }
+#c-focus .fo-qi:hover { background: #5a2e26; color: #fff !important; }
 .lt-when { display: block; font-size: 11px; color: #3e5a78; font-weight: 700; margin-top: 2px; }
 .lt-warn { display: block; font-size: 11px; color: #8b2b22; font-weight: 700; margin-top: 2px; }
 
