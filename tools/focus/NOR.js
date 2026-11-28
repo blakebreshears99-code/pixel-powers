@@ -25,7 +25,7 @@ module.exports = {
       requires: ["nor_pre_war"],
       year: 1938,
       modifiers: { stability: 0.02 },
-      text: "Norway deepens its quiet alliance with Britain, exchanging intelligence and agreeing to lend a hand if Britain's interests are threatened."
+      text: "Norway's trade and merchant fleet tie it closely to Britain, though the government avoids any commitment that could compromise its neutrality."
     },
     {
       id: "nor_industrialisation", name: "Industrial Modernisation", days: 70, x: 8, y: 2, branch: "economy", path: "economy",
@@ -60,12 +60,12 @@ module.exports = {
       text: "The Royal Norwegian Air Force is expanded with new fighter and reconnaissance squadrons based at coastal airfields."
     },
     {
-      id: "nor_armour", name: "Armour for the North", days: 70, x: 2, y: 3, branch: "army", path: "army",
+      id: "nor_armour", name: "A Tank for Testing", days: 70, x: 2, y: 3, branch: "army", path: "army",
       icon: "f-tank",
       requires: ["nor_army_modernisation"],
       year: 1939,
       modifiers: { milOutput: 0.03 },
-      text: "Norway buys and begins to produce tanks and self-propelled guns for the defensive line, with new units raised to protect the coasts."
+      text: "The army buys a single Swedish Landsverk tank to test armour in Norwegian terrain; the rest of the army remains infantry, artillery and ski troops."
     },
     {
       id: "nor_coastal_defence", name: "Fortress Norway", days: 70, x: 6, y: 3, branch: "military", path: "military",
@@ -76,12 +76,12 @@ module.exports = {
       text: "The coastal batteries and fortresses are completed, creating a dense ring of defence around the most important harbours and straits."
     },
     {
-      id: "nor_oil", name: "North Sea Oil", days: 70, x: 10, y: 3, branch: "economy", path: "economy",
+      id: "nor_oil", name: "Hydroelectric Industry", days: 70, x: 10, y: 3, branch: "economy", path: "economy",
       icon: "f-oil",
       requires: ["nor_industrialisation"],
       year: 1939,
       modifiers: { civOutput: 0.03, ppPerDay: 0.03 },
-      text: "Norway develops its oil and gas resources, securing a long-term energy source and a valuable export for the war economy."
+      text: "Cheap hydroelectric power drives Norsk Hydro's fertiliser works and the aluminium and ferro-alloy smelters, Norway's most valuable industrial exports."
     },
     {
       id: "nor_invasion", name: "German Invasion", days: 35, x: 8, y: 4, branch: "political", path: "political",
@@ -90,7 +90,7 @@ module.exports = {
       requires: ["nor_pre_war"],
       year: 1940,
       modifiers: { stability: -0.03 },
-      text: "In April 1940 Germany invades neutral Norway, seizing the ports and forcing the government into exile with Britain."
+      text: "In April 1940 Germany invades neutral Norway and seizes the ports. After two months of fighting, the King and the government leave for Britain."
     },
     {
       id: "nor_exile_gov", name: "Government in Exile", days: 70, x: 6, y: 5, branch: "political", path: "political",
@@ -116,7 +116,7 @@ module.exports = {
       requires: ["nor_exile_gov"],
       year: 1941,
       modifiers: { stability: -0.02, manpowerRate: 0.01 },
-      text: "The collaborationist regime of Werner Quisling takes control of occupied Norway, working with Germany and betraying the Norwegian people."
+      text: "The collaborationist regime of Vidkun Quisling takes control of occupied Norway, working with Germany against the Norwegian people."
     },
     {
       id: "nor_resistance_sabotage", name: "Sabotage Campaign", days: 70, x: 4, y: 7, branch: "military", path: "military",
@@ -140,7 +140,7 @@ module.exports = {
       requires: ["nor_invasion"],
       year: 1941,
       modifiers: { civOutput: -0.02, ppPerDay: -0.02 },
-      text: "German forces extract Norway's oil, iron and other resources, weakening the Norwegian war economy while supporting the enemy."
+      text: "German forces take Norway's fish, aluminium, iron ore and heavy water for their own war effort, weakening the Norwegian economy."
     },
     {
       id: "nor_navy_fight", name: "Navy in the North", days: 70, x: 8, y: 6, branch: "navy", path: "navy",
@@ -151,12 +151,12 @@ module.exports = {
       text: "The surviving Royal Norwegian Navy fights in the North Sea and around the Norwegian coasts, protecting shipping and harassing the enemy."
     },
     {
-      id: "nor_army_occupied", name: "Army Under Occupation", days: 70, x: 2, y: 6, branch: "army", path: "army",
+      id: "nor_army_occupied", name: "The Disbanded Army", days: 70, x: 2, y: 6, branch: "army", path: "army",
       icon: "f-soldier",
       requires: ["nor_army_modernisation"],
       year: 1941,
       modifiers: { manpowerRate: 0.01 },
-      text: "Norwegian units that remain in the occupied territory are used for limited security duties, while the main army is scattered and in exile."
+      text: "The Norwegian army is disbanded after the surrender of June 1940. Its officers are sent home, and in 1943 many are arrested and taken to camps in Germany."
     },
     {
       id: "nor_supply_lines", name: "Supply the Front", days: 70, x: 10, y: 6, branch: "economy", path: "economy",
@@ -165,23 +165,23 @@ module.exports = {
       requires: ["nor_invasion"],
       year: 1942,
       modifiers: { milOutput: 0.03, civOutput: 0.02 },
-      text: "Allied forces open supply lines to Norway, bringing in weapons and matériel that the resistance and remaining units can use."
+      text: "Fishing boats from Shetland and Allied air drops bring weapons, radios and agents to the resistance along the Norwegian coast."
     },
     {
-      id: "nor_coastal_defence2", name: "Rebuild Coastal Defences", days: 70, x: 0, y: 7, branch: "military", path: "military",
+      id: "nor_coastal_defence2", name: "Forces in Scotland", days: 70, x: 0, y: 7, branch: "military", path: "military",
       icon: "f-fort",
       requires: ["nor_coastal_defence"],
       year: 1943,
       modifiers: { milOutput: 0.03 },
-      text: "Norwegian engineers rebuild and strengthen the coastal batteries, restoring parts of the defence line for the eventual fighting."
+      text: "Norwegian forces in exile train in Scotland for the return, building up a brigade, commandos and naval crews."
     },
     {
-      id: "nor_anti_air", name: "Anti-Aircraft Networks", days: 70, x: 10, y: 7, branch: "air", path: "air",
+      id: "nor_anti_air", name: "Norwegian Squadrons in the RAF", days: 70, x: 10, y: 7, branch: "air", path: "air",
       icon: "f-radar",
       requires: ["nor_air_force"],
       year: 1943,
       modifiers: { milOutput: 0.02 },
-      text: "Norway builds up anti-aircraft guns and early-warning radar to protect the coastal cities and shipping lanes from the enemy air force."
+      text: "Norwegian fighter squadrons 331 and 332 fly Spitfires with the Royal Air Force over the Channel and the North Sea."
     },
     {
       id: "nor_homefront", name: "Homes and Rationing", days: 70, x: 11, y: 6, branch: "economy", path: "economy",
@@ -192,20 +192,20 @@ module.exports = {
       text: "The home front is organised with rationing, civil defence and work to keep the civilian population fed and protected under occupation."
     },
     {
-      id: "nor_nuclear_knowledge", name: "The Uranium Project", days: 70, x: 12, y: 7, branch: "air", path: "air",
+      id: "nor_nuclear_knowledge", name: "The Heavy Water", days: 70, x: 12, y: 7, branch: "air", path: "air",
       icon: "f-flask",
       requires: ["nor_air_force"],
       year: 1940,
       modifiers: { researchSpeed: 0.03 },
-      text: "Norwegian uranium is shipped out to the Allies as part of the secret Uranium Project, contributing to early atomic research."
+      text: "In March 1940 French agents carry Norsk Hydro's stock of heavy water from Vemork out of Norway, keeping it from Germany's atomic research."
     },
     {
-      id: "nor_soviet_aid", name: "Soviet Entry into the War", days: 70, x: 8, y: 5, branch: "diplomacy", path: "diplomacy",
+      id: "nor_soviet_aid", name: "The Red Army in Finnmark", days: 70, x: 8, y: 5, branch: "diplomacy", path: "diplomacy",
       icon: "f-handshake",
       requires: ["nor_exile_gov"],
       year: 1945,
       modifiers: { milOutput: 0.03, stability: 0.02 },
-      text: "In June 1945 the Soviet Union enters the war against Germany, opening land routes into Norway via Sweden and Finland for its own strategic purposes."
+      text: "In October 1944 the Red Army crosses into Finnmark and frees Kirkenes, while the retreating Germans burn the far north."
     },
     {
       id: "nor_resistance_uprising", name: "The Resistance Campaign", days: 70, x: 14, y: 7, branch: "military", path: "military",
@@ -221,7 +221,7 @@ module.exports = {
       requires: ["nor_exile_gov"],
       year: 1945,
       modifiers: { stability: 0.03 },
-      text: "Allied forces liberate Norway from German occupation in May 1945. The war ends and the country is free again."
+      text: "On 8 May 1945 the German forces in Norway surrender without a fight. The resistance takes over, and King Haakon returns on 7 June."
     },
     {
       id: "nor_postwar", name: "Rebuild Norway", days: 70, x: 2, y: 7, branch: "economy", path: "economy",

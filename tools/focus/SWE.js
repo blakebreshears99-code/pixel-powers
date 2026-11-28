@@ -41,7 +41,7 @@ module.exports = {
       requires: ["swe_rearm"],
       year: 1938,
       modifiers: { milOutput: 0.03 },
-      text: "The Royal Swedish Navy rebuilds its Baltic fleet with new cruisers, destroyers and coastal patrol craft to protect the western coast."
+      text: "The Royal Swedish Navy orders new destroyers and coastal craft, and plans larger cruisers, to guard the Baltic and the west coast."
     },
     {
       id: "swe_air", name: "Swedish Air Force", days: 70, x: 8, y: 2, branch: "air", path: "air",
@@ -105,7 +105,7 @@ module.exports = {
       requires: ["swe_baltic"],
       year: 1941,
       modifiers: { stability: -0.03, ppPerDay: -0.02 },
-      text: "Germany demands Swedish iron ore for the war effort. Sweden resists but is forced to negotiate under intense pressure from Germany."
+      text: "Germany needs ever more Swedish iron ore. Cut off from Western markets, Sweden keeps the ore trains running to the German ports under heavy pressure."
     },
     {
       id: "swe_neutrality", name: "Maintain Strict Neutrality", days: 70, x: 2, y: 5, branch: "political", path: "political",
@@ -191,13 +191,13 @@ module.exports = {
       text: "Sweden endures the long war as a neutral state, balancing its relations with the belligerents and keeping the country supplied and stable."
     },
     {
-      id: "swe_blockade", name: "The Ore Embargo", days: 70, x: 10, y: 6, branch: "economy", path: "economy",
+      id: "swe_blockade", name: "Scaling Back German Trade", days: 70, x: 10, y: 6, branch: "economy", path: "economy",
       actions: [{ type: "event", target: "self", event: "swe_ev_end_transit" }],
       icon: "f-coin",
       requires: ["swe_ore_export"],
       year: 1943,
       modifiers: { civOutput: -0.02, ppPerDay: -0.02 },
-      text: "Germany pressures Sweden to cut off iron ore exports to the Allies, straining the economy and forcing it to find new ways to supply the country."
+      text: "The Allies press Sweden to cut its iron ore and ball-bearing exports to Germany, and from 1943 Stockholm begins to scale them back as Germany weakens."
     },
     {
       id: "swe_war_economy", name: "War Economy", days: 70, x: 12, y: 6, branch: "industry", path: "industry",
