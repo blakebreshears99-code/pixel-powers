@@ -21,6 +21,7 @@ module.exports = {
     },
     {
       id: "bra_army", name: "The Brazilian Army", days: 70, x: 4, y: 1, branch: "army", path: "army",
+      actions: [{ type: "event", target: "self", event: "bra_ev_estado_novo" }],
       icon: "f-rifle",
       requires: ["bra_pre_war"],
       year: 1937,
@@ -93,6 +94,7 @@ module.exports = {
     },
     {
       id: "bra_american_aid", name: "American Aid", days: 70, x: 2, y: 3, branch: "diplomacy", path: "diplomacy",
+      actions: [{ type: "event", target: "self", event: "bra_ev_natal_bases" }],
       icon: "f-handshake",
       requires: ["bra_rubber_diplomacy"],
       year: 1940,
@@ -141,6 +143,7 @@ module.exports = {
     },
     {
       id: "bra_expeditionary_force", name: "The Expeditionary Force", days: 70, x: 8, y: 5, branch: "army", path: "army",
+      actions: [{ type: "event", target: "self", event: "bra_ev_feb_to_italy" }],
       icon: "f-swords",
       requires: ["bra_mil_expansion"],
       year: 1943,
