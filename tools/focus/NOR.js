@@ -85,6 +85,7 @@ module.exports = {
     },
     {
       id: "nor_invasion", name: "German Invasion", days: 35, x: 8, y: 4, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "nor_ev_kings_no" }],
       icon: "f-swords",
       requires: ["nor_pre_war"],
       year: 1940,
@@ -93,6 +94,7 @@ module.exports = {
     },
     {
       id: "nor_exile_gov", name: "Government in Exile", days: 70, x: 6, y: 5, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "nor_ev_to_london" }],
       icon: "f-speech",
       requires: ["nor_invasion"],
       year: 1940,
@@ -101,6 +103,7 @@ module.exports = {
     },
     {
       id: "nor_resistance", name: "Build the Resistance", days: 70, x: 4, y: 6, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "nor_ev_milorg" }],
       icon: "f-fist",
       requires: ["nor_exile_gov"],
       year: 1941,
@@ -157,6 +160,7 @@ module.exports = {
     },
     {
       id: "nor_supply_lines", name: "Supply the Front", days: 70, x: 10, y: 6, branch: "economy", path: "economy",
+      actions: [{ type: "event", target: "self", event: "nor_ev_shetland_bus" }],
       icon: "f-rail",
       requires: ["nor_invasion"],
       year: 1942,
