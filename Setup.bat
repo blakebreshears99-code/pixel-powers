@@ -16,7 +16,7 @@ echo Importing the map from your Hearts of Iron IV install. This takes about a m
   echo If Hearts of Iron IV is somewhere unusual, drag its folder onto Setup.bat.
   pause & exit /b 1
 )
-%PY% toolslags_hd.py %* || echo Full-quality flags were not made - the game uses the pixel flags instead.
+%PY% tools\flags_hd.py %* || echo Full-quality flags were not made - the game uses the pixel flags instead.
 echo.
 echo Done. Double-click Play.bat to play.
 pause
