@@ -35,8 +35,11 @@
     for (const l of body) {
       if (!l.trim()) continue;
       const p = document.createElement("span"); p.className = "tt-l";
-      const kv = l.match(/^\s*([+−-]\d[\d.,]*%?)\s+(.+)$/); // "+3  Focus: Rhineland" -> value coloured
-      if (kv) { const v = document.createElement("i"); v.textContent = kv[1]; v.className = /^[−-]/.test(kv[1]) ? "bad" : "good"; p.append(kv[2] + " ", v); }
+      // "+3%  Focus: Rhineland" (value, two spaces, source) -> a row: source left, value right, coloured by sign
+      const kv = l.match(/^\s*([+−-]?\d[\d.,]*%?(?: [a-z]+)*)\s{2,}(.+)$/);
+      if (kv) { const v = document.createElement("i"); v.textContent = kv[1]; v.className = /^[−-]/.test(kv[1]) ? "bad" : /^\+/.test(kv[1]) ? "good" : "plain";
+        const k = document.createElement("span"); k.textContent = kv[2].charAt(0).toUpperCase() + kv[2].slice(1); p.classList.add("kv"); p.append(k, v); }
+      else if (/^(Total|=)/.test(l.trim())) { p.classList.add("sum"); p.textContent = l.trim(); }
       else { const s = l.trim(); p.textContent = s.charAt(0).toUpperCase() + s.slice(1); }
       tip.appendChild(p);
     }

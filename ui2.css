@@ -12,6 +12,11 @@
 #tt .tt-l + .tt-l { border-top: 1px dashed #2c3a46; padding-top: 3px; }
 #tt i { font-style: normal; font-weight: 700; }
 #tt i.good { color: #8fd47a; } #tt i.bad { color: #f08a76; }
+#tt i.plain { color: #fff; }
+#tt .tt-l.kv { display: flex; justify-content: space-between; gap: 14px; }
+#tt .tt-l.kv i { white-space: nowrap; text-align: right; }
+#tt .tt-l.sum { color: #fff; border-top: 1px solid #c9a45a !important; }
+#tt .tt-l.note { color: #9fb0bc; }
 /* the old CSS-only name labels under the resources are replaced by the card */
 .cbar.hoi .cres li:is(:hover, :focus-visible, :focus)::after { content: none !important; display: none !important; }
 

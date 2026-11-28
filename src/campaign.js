@@ -199,8 +199,6 @@
     flip("r-civ", r.civ);
     flip("r-mil", r.mil);
     flip("r-man", big(r.manpower));
-    { const rate = game.popRate(game.player); // the manpower box explains where soldiers come from
-      $("r-man").parentElement.title = "Manpower - people you can put in uniform\nPopulation " + big(r.population) + " (" + (rate >= 0 ? "+" : "") + (rate * 100).toFixed(1) + "% a year)"; }
     flip("r-pp", Math.floor(r.politicalPower));
     flip("r-stab", pct(r.stability));
     if (game.diplomacy) flip("r-tension", Math.round(game.diplomacy.tension()) + "%");
@@ -215,6 +213,53 @@
     if (!ideo.classList.contains(id)) { ideo.textContent = IDEO[id] || id; ideo.className = "ideo " + id; }
     $("cal-month").textContent = MONTHS[d.month - 1];
     $("cal-day").textContent = day;
+    barTips();
+  }
+  // ---- top-bar tooltips: what you gain, what you lose, and why (lines "+x  Source" are coloured by tooltip.js) ----
+  const sgn = (v, d = 0) => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(d);
+  const sgnPct = v => sgn(v * 100, Math.abs(v * 100) < 1 && v ? 1 : 0) + "%";
+  const srcLines = (key, fmt) => (game.effects.breakdown[key] || []).filter(x => x.value).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(x => fmt(x.value) + "  " + x.id);
+  function barTips() {
+    const me = game.player, id = me.id, r = game.resources(id), t = game.effects.totals;
+    const tip = (bid, lines) => { const li = $(bid).parentElement; li.dataset.tip = lines.filter(l => l !== null && l !== undefined).join("\n"); };
+    // political power
+    const ppDay = 2 + (t.ppPerDay || 0);
+    tip("r-pp", ["Political power - " + Math.floor(r.politicalPower) + " now. Spent on laws and diplomacy.",
+      "+2.00  Base, every day", ...srcLines("ppPerDay", v => sgn(v, 2)),
+      "Total: " + sgn(ppDay, 2) + " a day (at most 999 can be kept)"]);
+    // stability
+    const base = me.stability, stabSrc = srcLines("stability", sgnPct);
+    tip("r-stab", ["Stability - " + pct(r.stability) + ". How settled your country is.",
+      Math.round(base * 100) + "%  Base: your government and recent events", ...stabSrc,
+      "Total: " + pct(r.stability),
+      r.stability < 0.3 ? "Below 30% now: the population shrinks, and an elected government can fall" : "Below 30% the population would shrink and an elected government could fall",
+      "If invaded, you surrender after losing " + Math.round((0.5 + 0.3 * Math.max(0, Math.min(1, base))) * 100) + "% of your land (set by the " + Math.round(base * 100) + "% base: 50% at 0, 80% at full)"]);
+    // manpower
+    const law = game.lawOf("conscription", me.laws.conscription) || {}, rate = (law.rate ?? 0) + (t.manpowerRate || 0);
+    const free = game.army && game.army.manpowerFree ? game.army.manpowerFree(id) : null, grow = game.popRate(me);
+    tip("r-man", ["Manpower - " + big(r.manpower) + " men you may call up.",
+      "+" + ((law.rate ?? 0) * 100).toFixed(1) + "%  " + (law.name || "Conscription law"), ...srcLines("manpowerRate", sgnPct),
+      "Total: " + (rate * 100).toFixed(1) + "% of a population of " + big(r.population) + " = " + big(r.manpower),
+      free !== null ? "Not yet in uniform: " + big(Math.max(0, free)) : null,
+      "Population " + (grow >= 0 ? "grows " : "shrinks ") + Math.abs(grow * 100).toFixed(1) + "% a year" + (game.atWar(id) ? " (war: −0.5%)" : "")]);
+    // civil works
+    const econ = game.lawOf("economy", me.laws.economy) || {}, consumer = Math.round(r.civ * (econ.consumer ?? 0)), build = game.constructionFactories(id);
+    tip("r-civ", ["Civil works - " + r.civ + " factories that build everything (factories, forts, roads).",
+      r.civ + "  civil factories you own",
+      "−" + consumer + "  consumer goods for the home front (" + (econ.name || "economy law") + ": " + Math.round((econ.consumer ?? 0) * 100) + "%)",
+      ...srcLines("civOutput", sgnPct),
+      "= " + build + " working on construction (up to 15 on each order)"]);
+    // arms works
+    const freeM = game.freeMil(id), dockFree = game.freeDock(id);
+    tip("r-mil", ["Arms works - " + r.mil + " factories that make equipment.",
+      (r.mil - freeM) + " busy on production lines, " + freeM + " idle" + (freeM ? "  (put them to work in Production)" : ""),
+      (r.dock || 0) ? (r.dock - dockFree) + " of " + r.dock + " dockyards busy building ships" : "No dockyards (build them in a coastal state)",
+      ...srcLines("milOutput", v => sgnPct(v) + " output"),
+      ...srcLines("milBuild", v => sgnPct(v) + " speed building new ones")]);
+    // world tension
+    tip("r-tension", ["World tension - " + $("r-tension").textContent + ". Wars, annexations and war goals raise it; peace lowers it.",
+      "Governments start wars of their own only above:",
+      "fascists at any tension, communists from 25%, non-aligned from 50%, democracies from 75%"]);
   }
   function renderSpeed() {
     const b = $("c-pause");
