@@ -136,7 +136,7 @@ module.exports = {
       requires: ["mon_khalkhin_gol"],
       year: 1941,
       modifiers: { milOutput: 0.03 },
-      text: "Mongolians raise money for a tank column, "Revolutionary Mongolia", which is handed to the Red Army."
+      text: "Mongolians raise money for a tank column, 'Revolutionary Mongolia', which is handed to the Red Army."
     },
     {
       id: "mon_volunteer", name: "Soviet War Support", days: 70, x: 8, y: 5, branch: "army",
