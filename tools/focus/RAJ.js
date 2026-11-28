@@ -44,12 +44,12 @@ module.exports = {
       text: "The Congress launches a nationwide call for British withdrawal, sparking massive protests and a harsh crackdown."
     },
     {
-      id: "raj_reconciliation", name: "Congress-League Reconciliation", days: 35, x: 0, y: 5, branch: "political",
+      id: "raj_reconciliation", name: "The Gandhi-Jinnah Talks", days: 35, x: 0, y: 5, branch: "political",
       icon: "f-flag",
       requires: ["raj_quit_india"],
       year: 1943,
       modifiers: { stability: 0.03 },
-      text: "Amid the unrest, the Congress and the Muslim League reach a fragile understanding over the shape of a future India."
+      text: "Released from prison in 1944, Gandhi meets Jinnah in Bombay to settle the shape of a future India, but the Congress and the Muslim League cannot agree."
     },
     {
       id: "raj_defence_council", name: "Indian Defence Council", days: 35, x: 0, y: 6, branch: "political",
