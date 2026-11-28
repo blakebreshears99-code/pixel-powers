@@ -5,11 +5,11 @@ module.exports = {
   tag: "MON",
   focuses: [
     {
-      id: "mon_choibalsan", name: "The Purges Are Complete", days: 70, x: 0, y: 0, branch: "political",
+      id: "mon_choibalsan", name: "Choibalsan Rises", days: 70, x: 0, y: 0, branch: "political",
       icon: "f-crown",
       year: 1936,
       modifiers: { stability: 0.02 },
-      text: "The purges of 1935-1936 are complete, and the party's line on collectivisation and industrialisation is set."
+      text: "Khorloogiin Choibalsan rises as Moscow's trusted man in Ulaanbaatar. The party's line on collectivisation and industrialisation is set, and the great purges of 1937-1939 are still to come."
     },
     {
       id: "mon_party_consolidation", name: "Party Consolidation", days: 70, x: 0, y: 1, branch: "political",
@@ -136,7 +136,7 @@ module.exports = {
       requires: ["mon_khalkhin_gol"],
       year: 1941,
       modifiers: { milOutput: 0.03 },
-      text: "A tank column is raised to support the army in the field, with Soviet armour at its core."
+      text: "Mongolians raise money for a tank column, "Revolutionary Mongolia", which is handed to the Red Army."
     },
     {
       id: "mon_volunteer", name: "Soviet War Support", days: 70, x: 8, y: 5, branch: "army",
@@ -145,7 +145,7 @@ module.exports = {
       year: 1943,
       modifiers: {  },
       reward: { mil: 1, spirit: {"id": "mon_volunteer_spirit", "name": "Red Army Support", "modifiers": {"milOutput": 0.03, "manpowerRate": 0.04}, "text": "Units and supplies sent to the Red Army raise war output."} },
-      text: "Mongolian units and supplies are committed in support of the Red Army on the Eastern Front."
+      text: "Mongolia sends horses, meat, wool and warm clothing to the Red Army, and its people pay for a tank column and an air squadron for the Eastern Front."
     },
     {
       id: "mon_japanese_war", name: "War Against Japan", days: 35, x: 8, y: 6, branch: "army",
@@ -198,12 +198,12 @@ module.exports = {
       text: "Mongolian aircraft join the allied air campaigns over Manchuria in the final war against Japan."
     },
     {
-      id: "mon_soviet_treaty", name: "Soviet Non-Aggression Treaty", days: 35, x: 16, y: 0, branch: "diplomacy",
+      id: "mon_soviet_treaty", name: "The Mutual Assistance Protocol", days: 35, x: 16, y: 0, branch: "diplomacy",
       icon: "f-handshake",
       requires: ["mon_people_state"],
       year: 1939,
       modifiers: { stability: 0.03 },
-      text: "In 1939 the Mongolian-Soviet non-aggression and mutual defence treaty is signed, binding the two states."
+      text: "The Mongolian-Soviet Protocol of Mutual Assistance, signed in March 1936, binds the two states, and Soviet troops are stationed on Mongolian soil."
     },
     {
       id: "mon_comintern", name: "The Comintern", days: 35, x: 16, y: 1, branch: "diplomacy",
