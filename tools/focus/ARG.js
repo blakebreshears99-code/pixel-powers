@@ -117,6 +117,7 @@ module.exports = {
     },
     {
       id: "arg_shift", name: "The Shift in Policy", days: 70, x: 6, y: 4, branch: "diplomacy", path: "diplomacy",
+      actions: [{ type: "event", target: "self", event: "arg_ev_rio_conference" }],
       icon: "f-handshake",
       requires: ["arg_neutrality"],
       year: 1942,
@@ -133,6 +134,7 @@ module.exports = {
     },
     {
       id: "arg_war_economy", name: "The War Economy", days: 70, x: 14, y: 4, branch: "economy", path: "economy",
+      actions: [{ type: "event", target: "self", event: "arg_ev_break_relations" }],
       icon: "f-factory",
       requires: ["arg_shift"],
       year: 1943,
@@ -181,6 +183,7 @@ module.exports = {
     },
     {
       id: "arg_allied_victory", name: "The Allied Victory", days: 70, x: 10, y: 6, branch: "diplomacy", path: "diplomacy",
+      actions: [{ type: "event", target: "self", event: "arg_ev_seventeenth_october" }],
       icon: "f-dove",
       requires: ["arg_declaration_of_war"],
       year: 1945,
