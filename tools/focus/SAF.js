@@ -22,6 +22,7 @@ module.exports = {
     },
     {
       id: "saf_wartime_gov", name: "Wartime Government", days: 35, x: 0, y: 2, branch: "political",
+      actions: [{ type: "event", target: "self", event: "saf_ev_africa_oath" }],
       icon: "f-fist",
       requires: ["saf_war_vote"],
       year: 1940,
@@ -30,6 +31,7 @@ module.exports = {
     },
     {
       id: "saf_home_front", name: "Home Front Mobilisation", days: 35, x: 0, y: 3, branch: "political",
+      actions: [{ type: "event", target: "self", event: "saf_ev_ossewabrandwag" }],
       icon: "f-fist",
       requires: ["saf_wartime_gov"],
       year: 1942,
