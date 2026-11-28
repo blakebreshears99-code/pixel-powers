@@ -57,4 +57,6 @@ module.exports = [
       { text: "Release coal for railway operations", ai: 40, modifiers: { civOutput: 0.03 } },
     ],
   },
+  {"id": "tur_ev_adana", "title": "The Adana Meeting", "receiver": "TUR", "picture": "f-handshake", "text": "January 1943. Churchill meets President İsmet İnönü at Adana and presses Turkey to join the war. İnönü's government can promise to consider entry once Britain delivers modern arms, keeping Turkey neutral meanwhile; or agree to enter the war soon.", "options": [{"text": "Ask for modern arms first and stay out", "ai": 70, "modifiers": {"stability": 0.03}}, {"text": "Agree to enter the war soon", "ai": 30, "modifiers": {"ppPerDay": 0.04, "stability": -0.03}}]},
+  {"id": "tur_ev_declare_1945", "title": "The Declaration of War", "receiver": "TUR", "picture": "f-flag", "text": "February 1945. The Allies will invite only nations at war with the Axis to the conference that founds the United Nations. İnönü's government can declare war on Germany and Japan to earn a seat; or stay neutral to the end.", "options": [{"text": "Declare war on Germany and Japan", "ai": 70, "modifiers": {"ppPerDay": 0.04, "stability": -0.03}}, {"text": "Stay neutral to the end", "ai": 30, "modifiers": {"stability": 0.03}}]},
 ];

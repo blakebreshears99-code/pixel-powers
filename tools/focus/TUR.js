@@ -199,6 +199,7 @@ module.exports = {
     },
     {
       id: "tur_home_fighter_control", name: "Central Fighter Control", days: 35, x: 13, y: 3, branch: "air",
+      actions: [{ type: "event", target: "self", event: "tur_ev_adana" }],
       icon: "f-plane", requires: ["tur_etimesgut_factory", "tur_thrace_observers"], year: 1942,
       modifiers: {}, reward: { tech: ["air_superiority"] },
       text: "The air staff brings training fields and active squadrons into a common alert network.",
@@ -238,6 +239,7 @@ module.exports = {
     },
     {
       id: "tur_allied_assistance_mandate", name: "Authorize Allied Membership", days: 35, x: 18, y: 3, branch: "political", path: "armed_neutrality",
+      actions: [{ type: "event", target: "self", event: "tur_ev_declare_1945" }],
       icon: "f-shield", requires: ["tur_montreux_convention"], excludes: ["tur_adopt_armed_neutrality"], year: 1945,
       modifiers: { ppPerDay: 0.035 },
       text: "The assembly authorizes full alignment with Britain as the war draws to a close.",
