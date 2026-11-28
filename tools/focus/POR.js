@@ -143,6 +143,7 @@ module.exports = {
     },
     {
       id: "por_gulf_guinea", name: "Gulf of Guinea Crisis", days: 70, x: 12, y: 6, branch: "diplomacy", path: "diplomacy",
+      actions: [{ type: "event", target: "self", event: "por_ev_timor_landing" }],
       icon: "f-swords",
       requires: ["por_declare_neutrality"],
       year: 1941,
@@ -207,6 +208,7 @@ module.exports = {
     },
     {
       id: "por_long_neutral", name: "The Long Neutral War", days: 70, x: 6, y: 5, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "por_ev_wolfram_embargo" }],
       icon: "f-dove",
       requires: ["por_declare_neutrality"],
       year: 1944,
