@@ -6,6 +6,7 @@ module.exports = {
   focuses: [
     {
       id: "bel_return_to_neutrality", name: "Return to Independent Neutrality", days: 70, x: 0, y: 0, branch: "political",
+      actions: [{ type: "event", target: "self", event: "bel_ev_policy_of_independence" }],
       icon: "f-flag",
       year: 1936,
       modifiers: { stability: 0.02 },
@@ -88,6 +89,7 @@ module.exports = {
     },
     {
       id: "bel_exile_outlook", name: "The Road to Exile", days: 45, x: 1, y: 7, branch: "political",
+      actions: [{ type: "event", target: "self", event: "bel_ev_london_or_home" }],
       icon: "f-flag",
       requires: ["bel_leopold_vs_gov"],
       excludes: ["bel_king_alone", "bel_govt_control"],
