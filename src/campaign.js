@@ -192,7 +192,7 @@
     el.classList.remove("flipping"); void el.offsetWidth; el.classList.add("flipping");
   }
   const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-  const dispatchTime = () => { const d = game.clock.now(); return String(d.hour).padStart(2, "0") + "00 HRS \u00b7 " + d.day + " " + MONTHS[d.month - 1] + " " + d.year; };
+  const dispatchTime = () => { const d = game.clock.now(); return d.day + " " + MONTHS[d.month - 1] + " " + d.year + " \u00b7 " + String(d.hour).padStart(2, "0") + ":00"; };
   function renderBar() {
     if (!game) return;
     const r = game.resources(game.player.id);
