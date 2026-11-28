@@ -44,12 +44,12 @@ module.exports = {
       text: "Fortifications and observation posts are built along the Adriatic coastline, protecting the ports of Shkodër and the south against the Italian navy and the growing submarine threat."
     },
     {
-      id: "alb_railways", name: "The Railway Network", days: 70, x: 14, y: 2, branch: "industry", path: "industry",
+      id: "alb_railways", name: "The Road Network", days: 70, x: 14, y: 2, branch: "industry", path: "industry",
       icon: "f-rail",
       requires: ["alb_industry"],
       year: 1938,
       modifiers: { ppPerDay: 0.03, civOutput: 0.02 },
-      text: "Railways are built through the interior, linking the ports to the cities and the mines to the fields, making it possible to move goods and troops across the mountainous country."
+      text: "Roads are cut through the interior, linking the ports to the cities and the mines, in a mountainous country that still has no railway."
     },
     {
       id: "alb_italian_invasion", name: "The Italian Invasion", days: 35, x: 0, y: 2, branch: "military", path: "military",
@@ -57,7 +57,7 @@ module.exports = {
       requires: ["alb_pre_war"],
       year: 1939,
       modifiers: { stability: -0.03, manpowerRate: 0.01 },
-      text: "In April 1939 Italy invades Albania. The king flees to London, the army is broken, and the country becomes an Italian puppet state. It is the worst day in Albanian history, and the beginning of an occupation that will last the entire war."
+      text: "In April 1939 Italy invades Albania. King Zog flees to Greece, the small army is broken, and Victor Emmanuel III takes the Albanian crown. The occupation begins."
     },
     {
       id: "alb_puppet_regime", name: "The Puppet Regime", days: 70, x: 4, y: 2, branch: "political", path: "political",
@@ -76,12 +76,12 @@ module.exports = {
       text: "The state builds schools and universities in the cities, creating a class of educated Albanians who will shape the politics and the economy of the next generation."
     },
     {
-      id: "alb_steel", name: "The Steel Industry", days: 70, x: 12, y: 3, branch: "economy", path: "economy",
+      id: "alb_steel", name: "Mines for Italy", days: 70, x: 12, y: 3, branch: "economy", path: "economy",
       icon: "f-steel",
       requires: ["alb_industry"],
       year: 1940,
       modifiers: { civOutput: 0.03, milOutput: 0.02 },
-      text: "The first steel mills are built, and Albania begins to produce its own steel. This is a major step toward self-sufficiency, and it is the basis for a modern armed force."
+      text: "Italian companies develop Albania's chrome, copper and oil for export to Italy. The country gains mines and roads, but the wealth flows to Rome."
     },
     {
       id: "alb_german_occupation", name: "The German Occupation", days: 35, x: 0, y: 3, branch: "military", path: "military",
@@ -89,7 +89,7 @@ module.exports = {
       requires: ["alb_puppet_regime"],
       year: 1941,
       modifiers: { stability: -0.03, milOutput: 0.02 },
-      text: "In 1941 Germany invades the northern part of Albania, taking it over from Italy. The country is now split between two occupying powers, and the people live under the boot of empire."
+      text: "In September 1943 Italy surrenders, and German troops pour into Albania to take its place. The country now lives under German occupation and a collaborating government in Tirana."
     },
     {
       id: "alb_wartime_economy", name: "The Wartime Economy", days: 70, x: 14, y: 3, branch: "economy", path: "economy",
@@ -105,7 +105,7 @@ module.exports = {
       requires: ["alb_german_occupation"],
       year: 1943,
       modifiers: { manpowerRate: 0.02, trainingTime: -0.02, milOutput: 0.02 },
-      text: "In 1943 the Communist Party, led by Enver Hoxha, launches a guerrilla war against the Germans and the Italians. The partisans fight in the mountains, and the resistance becomes the most important political force in the country."
+      text: "From 1942 the Communist Party, led by Enver Hoxha, wages a guerrilla war in the mountains against the occupiers, and the resistance becomes the most important political force in the country."
     },
     {
       id: "alb_home_front", name: "The Home Front", days: 70, x: 2, y: 4, branch: "economy", path: "economy",
@@ -121,7 +121,7 @@ module.exports = {
       requires: ["alb_partisans"],
       year: 1944,
       modifiers: { stability: 0.03 },
-      text: "In 1944 the partisans drive the Germans out of the north and the Italians out of the south. Albania is free, but it is a land of ruins, and the question of who will rule it in the peace that follows is far from settled."
+      text: "In November 1944 the partisans enter Tirana as the Germans withdraw from the Balkans. Albania is free of the occupiers, but it is a land of ruins, and the partisans will decide who rules it."
     },
     {
       id: "alb_navy", name: "The Albanian Navy", days: 70, x: 0, y: 4, branch: "military", path: "military",
@@ -201,7 +201,7 @@ module.exports = {
       requires: ["alb_allied_victory"],
       year: 1945,
       modifiers: { stability: 0.03 },
-      text: "Albania looks to the future, a small but free nation on the edge of the Mediterranean, with a new government and a new era of hope and possibility."
+      text: "Albania looks to the future as a small state on the edge of the Mediterranean, ruled by the Communist Party under Enver Hoxha."
     },
     {"id": "alb_political_crossroads", "name": "The Crossroads of Albania", "days": 35, "x": 20, "y": 1, "branch": "political", "requires": ["alb_pre_war"], "year": 1937, "modifiers": {"ppPerDay": 0.02}, "reward": {"civ": 1}, "text": "Albanian statehood stands at a turning point in 1937 as the monarchy weighs Italian alignment, Yugoslav pressure and internal reform.", "icon": "f-flag"},
     {"id": "alb_zog_first", "name": "The Balance of the Hills", "days": 35, "x": 16, "y": 2, "branch": "political", "path": "nonaligned", "requires": ["alb_political_crossroads"], "excludes": ["alb_fasc_first", "alb_dem_first", "alb_comm_first"], "year": 1937, "modifiers": {"stability": 0.02}, "reward": {"civ": 1}, "text": "King Zog I steers Albania between Italian and Yugoslav pressures while keeping the state formally non-aligned.", "icon": "f-crown"},
