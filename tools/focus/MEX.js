@@ -37,6 +37,7 @@ module.exports = {
     },
     {
       id: "mex_oil_nationalization", name: "The Oil Nationalisation", days: 70, x: 0, y: 2, branch: "economy", path: "economy",
+      actions: [{ type: "event", target: "self", event: "mex_ev_expropriation" }],
       icon: "f-oil",
       requires: ["mex_oil"],
       year: 1938,
@@ -85,6 +86,7 @@ module.exports = {
     },
     {
       id: "mex_oil_embargo", name: "The Embargo", days: 70, x: 0, y: 3, branch: "economy", path: "economy",
+      actions: [{ type: "event", target: "self", event: "mex_ev_barter_oil" }],
       icon: "f-coin",
       requires: ["mex_oil_nationalization"],
       year: 1940,
@@ -93,6 +95,7 @@ module.exports = {
     },
     {
       id: "mex_american_aid", name: "American Aid", days: 70, x: 2, y: 3, branch: "diplomacy", path: "diplomacy",
+      actions: [{ type: "event", target: "self", event: "mex_ev_global_settlement" }],
       icon: "f-handshake",
       requires: ["mex_oil_nationalization"],
       year: 1940,
@@ -117,6 +120,7 @@ module.exports = {
     },
     {
       id: "mex_u_boat_attack", name: "The U-boat Attacks", days: 35, x: 6, y: 4, branch: "military", path: "military",
+      actions: [{ type: "event", target: "self", event: "mex_ev_potrero" }],
       icon: "f-ship",
       requires: ["mex_neutrality"],
       year: 1942,
@@ -133,6 +137,7 @@ module.exports = {
     },
     {
       id: "mex_war_economy", name: "The War Economy", days: 70, x: 14, y: 4, branch: "economy", path: "economy",
+      actions: [{ type: "event", target: "self", event: "mex_ev_braceros" }],
       icon: "f-factory",
       requires: ["mex_declaration_of_war"],
       year: 1942,
@@ -149,6 +154,7 @@ module.exports = {
     },
     {
       id: "mex_army_field", name: "The Army in the Field", days: 70, x: 8, y: 5, branch: "army", path: "army",
+      actions: [{ type: "event", target: "self", event: "mex_ev_escuadron_201" }],
       icon: "f-swords",
       requires: ["mex_mil_expansion"],
       year: 1943,
