@@ -77,6 +77,7 @@ module.exports = {
     },
     {
       id: "den_invasion", name: "The German Invasion", days: 35, x: 6, y: 3, branch: "military", path: "military",
+      actions: [{ type: "event", target: "self", event: "den_ev_ninth_of_april" }],
       icon: "f-tank",
       requires: ["den_pre_war"],
       year: 1940,
@@ -111,6 +112,7 @@ module.exports = {
     },
     {
       id: "den_sabotage", name: "Railway Sabotage", days: 70, x: 4, y: 5, branch: "military", path: "military",
+      actions: [{ type: "event", target: "self", event: "den_ev_august_crisis" }],
       icon: "f-rail",
       requires: ["den_resistance"],
       year: 1943,
@@ -127,6 +129,7 @@ module.exports = {
     },
     {
       id: "den_intelligence", name: "The Intelligence Network", days: 70, x: 2, y: 5, branch: "military", path: "military",
+      actions: [{ type: "event", target: "self", event: "den_ev_scuttle_fleet" }],
       icon: "f-radar",
       requires: ["den_resistance"],
       year: 1943,
