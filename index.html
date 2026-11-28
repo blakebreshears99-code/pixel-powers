@@ -234,16 +234,20 @@
       <div class="dp-body">
         <nav class="dp-side" aria-label="Countries"><input type="search" id="dp-search" placeholder="Find a country" aria-label="Find a country"><ol class="dp-list" id="dp-list"></ol></nav>
         <p class="dp-empty" id="dp-empty">Pick a country to open its file.</p>
-        <section class="dp-main" id="dp-main" hidden>
-          <div class="dp-top"><i class="flag dp-flag" id="dp-flag"></i><div class="dp-id"><h4 id="dp-name"></h4><p id="dp-sub"></p></div><div class="dp-op" id="dp-op"></div></div>
-          <p class="dp-treaties" id="dp-treaties"></p>
-          <p class="dp-care" id="dp-care"></p>
+        <section class="dp-main dp2" id="dp-main" hidden>
+          <div class="dp-top"><i class="flag dp-flag" id="dp-flag"></i><div class="dp-id"><h4 id="dp-name"></h4><p class="dp-leader" id="dp-leader"></p><p id="dp-sub"></p></div></div>
+          <div class="dp-cards">
+            <div class="dp-card"><h5>Their view of you</h5><div class="dp-op" id="dp-op"></div><ul class="dp-why" id="dp-opwhy"></ul></div>
+            <div class="dp-card"><h5>Strength</h5><div class="dp-power" id="dp-power"></div><h5>Agreements</h5><p class="dp-treaties" id="dp-treaties"></p><h5>They care about</h5><p class="dp-care" id="dp-care"></p></div>
+          </div>
           <div class="dp-actions" id="dp-actions"></div>
+          <details class="dp-talk" id="dp-talk"><summary>Letters with <span id="dp-talk-who"></span> <small id="dp-talk-n"></small></summary>
           <ol class="dp-log" id="dp-log" aria-live="polite"></ol>
           <p class="dp-prop" id="dp-prop" hidden></p>
           <div class="dp-compose"><textarea id="dp-text" rows="2" maxlength="400" placeholder="Write to them - or set your own terms: &quot;I won't attack you; give me Memel&quot; (Enter sends)" aria-label="Your letter"></textarea><button type="button" class="ds-btn ds-ok" id="dp-send">Send</button></div>
           <p class="dp-hint" id="dp-hint" aria-live="polite"></p>
           <div class="dp-terms" id="dp-terms" hidden></div>
+          </details>
         </section>
       </div>
     </aside>

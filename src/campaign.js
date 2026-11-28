@@ -1914,7 +1914,8 @@
   const LEAN = { ACCEPT: ["Likely", "ok"], UNDECIDED: ["Persuadable", "maybe"], REFUSE: ["Unlikely", "no"] };
   function diploStatus() {
     const s = window.PPDiplomat ? window.PPDiplomat.state : "offline";
-    $("dp-status").innerHTML = s === "ready" ? '<b class="dp-on">Telegraph</b> envoys answer in their own words' : s === "offline" ? '<b class="dp-off">Pouch</b> no envoy model running - short written replies' : "Checking the telegraph...";
+    $("dp-status").innerHTML = s === "ready" ? '<b class="dp-on">Envoys on</b> leaders write back in their own words' : s === "offline" ? '<b class="dp-off">Envoys off</b> short set replies' : "Checking for envoys...";
+    $("dp-status").dataset.tip = "Envoys - a local language model that writes each leader's replies. " + (s === "ready" ? "It is running." : "It is not running, so replies are short and fixed. Proposals still work the same way.");
   }
   function renderDiploList() {
     const D = game.diplomacy, me = game.player.id, q = ($("dp-search").value || "").trim().toLowerCase();
@@ -1932,8 +1933,8 @@
     for (const n of shown) {
       const r = rank(n);
       if (r !== last) { const h = document.createElement("li"); h.className = "dp-sec"; h.textContent = heads[r]; ul.appendChild(h); last = r; }
-      const li = document.createElement("li"), b = document.createElement("button"), op = D.opinion(n.id, me);
-      b.type = "button"; b.className = "dp-n" + (n.id === dpWith ? " on" : ""); b.title = n.fullName;
+      const li = document.createElement("li"), op = D.opinion(n.id, me), b = document.createElement("button");
+      b.type = "button"; b.className = "dp-n" + (n.id === dpWith ? " on" : ""); b.dataset.tip = n.fullName + " - their view of you: " + D.label(op) + " (" + (op > 0 ? "+" : "") + op + ")";
       b.innerHTML = '<i class="flag"></i><span></span><b class="' + (op >= 10 ? "pos" : op <= -10 ? "neg" : "") + '">' + (op > 0 ? "+" : "") + op + "</b>";
       b.querySelector("span").textContent = n.name;
       window.PPFlags && window.PPFlags.paint(b.querySelector(".flag"), n.id, n.ideology, 1);
@@ -1948,11 +1949,17 @@
     if (!n) return;
     window.PPFlags && window.PPFlags.paint($("dp-flag"), n.id, n.ideology, 2);
     $("dp-name").textContent = n.fullName;
+    $("dp-leader").textContent = leaderName(n.id);
+    $("dp-talk-who").textContent = n.name;
     const fac = game.factionOf(n.id);
-    $("dp-sub").textContent = (IDEO[n.ideology] || n.ideology) + " · " + (fac ? fac.name : "no alliance") + " · " + (D.power(n.id) > D.power(me) * 1.3 ? "stronger than you" : D.power(n.id) < D.power(me) / 1.3 ? "weaker than you" : "about your strength");
-    const op = D.opinion(n.id, me);
-    $("dp-op").innerHTML = "<span>Their view of you</span><b>" + D.label(op) + " " + (op > 0 ? "+" : "") + op + '</b><i class="dp-bar"><b style="left:' + (50 + Math.min(0, op) / 2) + "%;width:" + Math.abs(op) / 2 + "%;background:" + (op >= 0 ? "#4f9a3c" : "#a8382c") + '"></b></i>';
-    $("dp-op").title = D.opinionParts(n.id, me).map(([t, v]) => (v > 0 ? "+" : "") + v + "  " + t).join("\n") || "Nothing between you yet";
+    $("dp-sub").innerHTML = '<span class="dp-chip ideo ' + esc(n.ideology) + '">' + esc(IDEO[n.ideology] || n.ideology) + '</span><span class="dp-chip">' + esc(fac ? fac.name : "No alliance") + "</span>";
+    const op = D.opinion(n.id, me), parts = D.opinionParts(n.id, me);
+    $("dp-op").innerHTML = '<b class="' + (op >= 10 ? "pos" : op <= -10 ? "neg" : "") + '">' + (op > 0 ? "+" : "") + op + "</b><span>" + D.label(op) + '</span><i class="dp-bar"><b style="left:' + (50 + Math.min(0, op) / 2) + "%;width:" + Math.abs(op) / 2 + "%;background:" + (op >= 0 ? "#4f9a3c" : "#a8382c") + '"></b></i>';
+    $("dp-op").dataset.tip = "Their view of you - from −100 (hatred) to +100 (close friends). It decides how they answer your proposals.";
+    $("dp-opwhy").innerHTML = parts.length ? parts.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([t, v]) => '<li><span>' + esc(t) + '</span><i class="' + (v > 0 ? "pos" : "neg") + '">' + (v > 0 ? "+" : "−") + Math.abs(v) + "</i></li>").join("") : '<li class="none">Nothing between you yet</li>';
+    { const pm = D.power(me), pt = D.power(n.id), mx = Math.max(pm, pt, 1);
+      $("dp-power").innerHTML = '<div><span>You</span><i><b style="width:' + Math.round(pm / mx * 100) + '%"></b></i></div><div><span>' + esc(n.name) + '</span><i><b class="them" style="width:' + Math.round(pt / mx * 100) + '%"></b></i></div><p>' + (pt > pm * 1.3 ? "They are stronger than you" : pt < pm / 1.3 ? "They are weaker than you" : "About your strength") + "</p>";
+      $("dp-power").dataset.tip = "Strength - army, industry and size together. Weaker countries fear stronger ones; stronger ones feel safe saying no."; }
     const t = [];
     if (game.atWarWith(me, n.id)) t.push("At war");
     if (fac && fac === game.factionOf(me)) t.push("Allies");
@@ -1963,10 +1970,11 @@
     if ((game.guarantees.get(n.id) || new Set()).has(me)) t.push("They guarantee you");
     const goal = D.goalOn(me, n.id); if (goal === "ready") t.push("War goal ready"); else if (goal) t.push("Justifying war: " + goal + " days");
     for (const w of D.treatiesOf(n.id).filter(w => w.a === me || w.b === me)) t.push(w.name);
-    $("dp-treaties").textContent = t.join(" · ") || "No treaties";
+    $("dp-treaties").innerHTML = t.length ? t.map(x => '<span class="dp-chip' + (/war/i.test(x) ? " bad" : "") + '">' + esc(x) + "</span>").join("") : '<span class="dp-none">None yet</span>';
     $("dp-treaties").title = D.treatiesOf(n.id).filter(w => w.a === me || w.b === me).map(w => w.name + ":\n  " + w.text.join("\n  ")).join("\n\n");
     const care = D.interests(n.id).map(([l]) => l);
-    $("dp-care").innerHTML = care.length ? "<b>They care about:</b> " + care.map(esc).join(" · ") : "";
+    $("dp-care").innerHTML = care.length ? care.map(c => '<span class="dp-chip">' + esc(c) + "</span>").join("") : '<span class="dp-none">Nothing in particular</span>';
+    $("dp-care").dataset.tip = "What they care about - mention these in a letter and they listen more closely; offend them and they listen less.";
     letterHint();
     renderDiploActions();
     renderDiploLog();
@@ -1976,18 +1984,26 @@
     const D = game.diplomacy, me = game.player.id, id = dpWith, box = $("dp-actions");
     box.textContent = "";
     const war = game.atWarWith(me, id);
-    const add = (label, cls, fn, tip) => { const b = document.createElement("button"); b.type = "button"; b.className = "dp-act " + (cls || ""); b.innerHTML = label; if (tip) b.title = tip; b.addEventListener("click", fn); box.appendChild(b); return b; };
+    // one row per action: name | why (the main reason) | cost | chance; the full reckoning is in the tooltip
+    let sec = null;
+    const section = (title, note) => { sec = document.createElement("div"); sec.className = "dp-sec2"; sec.innerHTML = "<h5>" + title + "</h5>" + (note ? "<small>" + note + "</small>" : ""); box.appendChild(sec); };
+    const add = (label, cls, fn, tip, why, cost, chance) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "dp-act dp-row " + (cls || "");
+      b.innerHTML = '<span class="dp-rn">' + label + '</span><span class="dp-rw">' + (why ? (/^[+−]\d/.test(why) ? '<i class="' + (why[0] === "+" ? "pos" : "neg") + '">' + esc(why.split(" ")[0]) + "</i> " + esc(why.slice(why.indexOf(" ") + 1)) : esc(why)) : "") + '</span><span class="dp-rc">' + (cost || "") + "</span>" + (chance ? '<em class="' + chance[1] + '">' + chance[0] + "</em>" : "<em class=\"none\"></em>");
+      if (tip) b.dataset.tip = tip; b.addEventListener("click", fn); (sec || box).appendChild(b); return b; };
+    const top = a => { const r = (a.reasons || []).slice().sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))[0]; return r ? (r[1] > 0 ? "+" : "−") + Math.abs(r[1]) + " " + r[0] : ""; };
     const prop = (type, extra) => {
       const a = D.assess(type, me, id, extra || {});
-      const [word, cls] = a.allowed ? LEAN[a.lean] : ["Not possible", "no"];
-      const tip = a.allowed ? a.reasons.map(([t, v]) => (v > 0 ? "+" : "") + v + "  " + t).join("\n") + (a.lean === "UNDECIDED" ? "\n\nUndecided: a good letter can win them over." : "") : a.why;
-      const label = PROPS[type] + (extra && extra.target !== undefined ? " " + esc(game.nations[extra.target].name) : "") + (a.cost ? " <i>" + a.cost + " PP</i>" : "");
-      const b = add(label + ' <em class="' + cls + '">' + word + "</em>", "prop" + (dpProp && dpProp.type === type && (dpProp.extra || {}).target === (extra || {}).target ? " on" : ""), () => {
+      const chance = a.allowed ? LEAN[a.lean] : ["Not possible", "no"];
+      const name = PROPS[type] + (extra && extra.target !== undefined ? " " + game.nations[extra.target].name : "");
+      const tip = name + " - " + (a.allowed ? "how " + game.nations[id].name + " weighs it:" : a.why) + (a.allowed ? "\n" + a.reasons.map(([t, v]) => (v > 0 ? "+" : "−") + Math.abs(v) + "  " + t).join("\n") + (a.lean === "UNDECIDED" ? "\nUndecided: a good letter can win them over" : "") : "");
+      const b = add(esc(name), "prop" + (dpProp && dpProp.type === type && (dpProp.extra || {}).target === (extra || {}).target ? " on" : ""), () => {
         if (!a.allowed) { telegram(a.why); return; }
-        dpProp = { type, extra: extra || {} }; renderDiploActions(); renderProp(); $("dp-text").focus();
-      }, tip);
+        dpProp = { type, extra: extra || {} }; $("dp-talk").open = true; renderDiploActions(); renderProp(); $("dp-text").focus();
+      }, tip, a.allowed ? top(a) : a.why, a.cost ? a.cost + " PP" : "", chance);
       if (!a.allowed) b.classList.add("off");
     };
+    section("Proposals", "They must agree. Pick one, add a letter if you like, then send.");
     if (war) { prop("peace"); prop("demand"); }
     else {
       const fac = game.factionOf(id), mine = game.factionOf(me);
@@ -1996,12 +2012,20 @@
       if (D.claimsOn(me, id)) prop("cede");
     }
     for (const x of myEnemiesFor(id)) { if (!game.atWarWith(id, x)) prop("call", { target: x }); else prop("plan", { target: x }); }
+    if (!sec.querySelector(".dp-row")) sec.remove();
     if (!war) {
-      add("Improve relations <i>25 PP</i>", "act", () => { const r = D.improve(me, id); telegram(r.ok ? "Our embassy works to improve relations with " + game.nations[id].name : r.why); renderDiploMain(); renderBar(); });
-      add("Guarantee independence <i>15 PP</i>", "act", () => { const r = D.guarantee(me, id); if (!r.ok) telegram(r.why); renderDiploMain(); renderBar(); });
+      section("Your actions", "Yours to take - no answer needed.");
+      add("Improve relations", "act", () => { const r = D.improve(me, id); telegram(r.ok ? "Our embassy works to improve relations with " + game.nations[id].name : r.why); renderDiploMain(); renderBar(); },
+        "Improve relations - your embassy works on them for a while, raising their view of you.", "Raises their view of you over time", "25 PP");
+      add("Guarantee independence", "act", () => { const r = D.guarantee(me, id); if (!r.ok) telegram(r.why); renderDiploMain(); renderBar(); },
+        "Guarantee independence - if anyone attacks " + game.nations[id].name + ", you join the war on their side.", "You fight for them if they are attacked", "15 PP");
       const g = D.goalOn(me, id);
-      if (!g) add("Justify a war goal <i>50 PP · 30 days</i>", "act", () => { const r = D.justify(me, id); telegram(r.ok ? "Justifying war against " + game.nations[id].name + " - ready in " + r.days + " days" : r.why); renderDiploMain(); renderBar(); });
-      add("Declare war", "act war", () => declareOn(id));
+      if (!g) add("Justify a war goal", "act", () => { const r = D.justify(me, id); telegram(r.ok ? "Justifying war against " + game.nations[id].name + " - ready in " + r.days + " days" : r.why); renderDiploMain(); renderBar(); },
+        "Justify a war goal - after 30 days you can declare war without your own people turning against you.\n+  No stability loss when you declare\n−  Raises world tension", "Lets you declare war without unrest", "50 PP · 30 d");
+      const c = D.canDeclare(me, id);
+      add("Declare war", "act war", () => declareOn(id),
+        "Declare war on " + game.nations[id].name + (c.ok ? "" : " - " + c.why) + (c.ok && !c.goal ? "\n−" + Math.round((c.stabilityHit || 0) * 100) + "%  stability: no war goal" : "") + (c.ok && c.nap ? "\n−  breaks your non-aggression pact" : "") + "\nTheir allies and guarantors may join them",
+        c.ok ? (c.goal ? "War goal ready" : "No war goal: −" + Math.round((c.stabilityHit || 0) * 100) + "% stability") : c.why, "");
     }
   }
   function declareOn(id) {
@@ -2060,6 +2084,7 @@
     if (!l.length) { const li = document.createElement("li"); li.className = "dp-sys"; li.textContent = "No correspondence yet. Write to " + leaderName(dpWith) + ", or pick a proposal above."; ul.appendChild(li); }
     for (const e of l) ul.appendChild(logEntry(e));
     ul.scrollTop = ul.scrollHeight;
+    $("dp-talk-n").textContent = l.length ? "(" + l.filter(e => e.who !== "sys").length + ")" : "";
   }
   function logEntry(e) {
     const li = document.createElement("li");
