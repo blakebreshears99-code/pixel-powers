@@ -21,6 +21,7 @@ module.exports = {
     },
     {
       id: "est_soviet_ultimatum", name: "The Soviet Ultimatum", days: 70, x: 0, y: 2, branch: "political",
+      actions: [{ type: "event", target: "self", event: "est_ev_june_ultimatum" }],
       icon: "f-flag",
       requires: ["est_education"],
       year: 1940,
@@ -133,6 +134,7 @@ module.exports = {
     },
     {
       id: "est_liberation_ops", name: "Liberation Operations", days: 70, x: 8, y: 4, branch: "army",
+      actions: [{ type: "event", target: "self", event: "est_ev_uluots_appeal" }],
       icon: "f-swords",
       requires: ["est_resistance_arming"],
       year: 1944,
@@ -213,7 +215,7 @@ module.exports = {
     {"id": "est_fasc_third", "name": "The Veterans' Rally", "days": 35, "x": 20, "y": 4, "branch": "political", "path": "fascist", "requires": ["est_fasc_second"], "year": 1938, "modifiers": {"ppPerDay": 0.03}, "reward": {"mil": 1}, "text": "Nationalist rallies of veterans and supporters push Estonia toward a militarised, right-leaning national vision.", "icon": "f-star"},
     {"id": "est_fasc_final", "name": "The Fascist Estonia", "days": 70, "x": 21, "y": 5, "branch": "political", "path": "fascist", "requires": ["est_fasc_third"], "year": 1939, "modifiers": {"milOutput": 0.04}, "reward": {"ideology": "fascist", "spirit": {"id": "est_spirit_vaps", "name": "The Vaps Spirit", "modifiers": {"milOutput": 0.03}}}, "text": "The Vaps movement hardens Estonia's national course; military output climbs while the army is built around veterans and nationalism.", "icon": "f-star"},
     {"id": "est_dem_first", "name": "Jaan Tonisson", "days": 35, "x": 23, "y": 2, "branch": "political", "path": "democratic", "requires": ["est_political_crossroads"], "excludes": ["est_pats_first", "est_fasc_first", "est_comm_first"], "year": 1937, "modifiers": {"ppPerDay": 0.03}, "reward": {"civ": 1}, "text": "Jaan Tonisson leads the push to restore an elected Riigikogu, replacing authoritarian rule with open parliamentary politics.", "icon": "f-ballot", "actions": [{"type": "event", "target": "self", "event": "est_ev_tonisson_petition"}]},
-    {"id": "est_dem_second", "name": "The Elected Riigikogu", "days": 35, "x": 24, "y": 3, "branch": "political", "path": "democratic", "requires": ["est_dem_first"], "year": 1938, "modifiers": {"stability": 0.03}, "reward": {"civ": 1}, "text": "An elected Riigikogu reconvenes; representative government returns and civic institutions regain their footing.", "icon": "f-ballot"},
+    {"id": "est_dem_second", "name": "The Elected Riigikogu", "days": 35, "x": 24, "y": 3, "branch": "political", "path": "democratic", "requires": ["est_dem_first"], "year": 1938, "modifiers": {"stability": 0.03}, "reward": {"civ": 1}, "text": "An elected Riigikogu reconvenes; representative government returns and civic institutions regain their footing.", "icon": "f-ballot", "actions": [{"type": "event", "target": "self", "event": "est_ev_new_constitution"}]},
     {"id": "est_dem_third", "name": "The Democratic Settlement", "days": 35, "x": 23, "y": 4, "branch": "political", "path": "democratic", "requires": ["est_dem_second"], "year": 1938, "modifiers": {"civOutput": 0.03}, "reward": {"infra": 1}, "text": "A settled parliamentary system funds public works; infrastructure and civic life improve under elected rule.", "icon": "f-ballot"},
     {"id": "est_dem_final", "name": "The Democratic Republic", "days": 70, "x": 24, "y": 5, "branch": "political", "path": "democratic", "requires": ["est_dem_third"], "year": 1939, "modifiers": {"stability": 0.03}, "reward": {"ideology": "democratic", "spirit": {"id": "est_spirit_dem", "name": "The Elected Assembly", "modifiers": {"stability": 0.03, "civOutput": 0.03}}}, "text": "Estonia settles into a democratic republic with an elected Riigikogu; stability and civic output rise.", "icon": "f-ballot"},
     {"id": "est_comm_first", "name": "The Communist Party", "days": 35, "x": 25, "y": 2, "branch": "political", "path": "communist", "requires": ["est_political_crossroads"], "excludes": ["est_pats_first", "est_fasc_first", "est_dem_first"], "year": 1937, "modifiers": {"ppPerDay": 0.04}, "reward": {"mil": 1}, "text": "The underground Communist Party of Estonia works among Tallinn's workers, building a disciplined revolutionary base.", "icon": "f-fist"},
