@@ -21,6 +21,7 @@ module.exports = {
     },
     {
       id: "nzl_war_council", name: "War Council", days: 35, x: 0, y: 2, branch: "political",
+      actions: [{ type: "event", target: "self", event: "nzl_ev_where_britain_goes" }],
       icon: "f-flag",
       requires: ["nzl_social_security"],
       year: 1939,
@@ -173,6 +174,7 @@ module.exports = {
     },
     {
       id: "nzl_nzef_italy", name: "The Italian Campaign", days: 70, x: 8, y: 5, branch: "army",
+      actions: [{ type: "event", target: "self", event: "nzl_ev_division_stays" }],
       icon: "f-rifle",
       requires: ["nzl_nzef_north_africa"],
       year: 1943,
