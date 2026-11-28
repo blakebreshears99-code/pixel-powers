@@ -77,6 +77,7 @@ module.exports = {
     },
     {
       id: "sia_align_japan", name: "Align with Japan", days: 70, x: 2, y: 3, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "sia_ev_japanese_landings" }],
       icon: "f-swords",
       requires: ["sia_indochina_crisis"],
       excludes: ["sia_hold_neutrality"],
@@ -103,6 +104,7 @@ module.exports = {
     },
     {
       id: "sia_occupation", name: "Deepening Occupation", days: 70, x: 6, y: 4, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "sia_ev_war_declaration" }],
       icon: "f-crown",
       requires: ["sia_align_japan"],
       year: 1942,
@@ -127,6 +129,7 @@ module.exports = {
     },
     {
       id: "sia_free_thailand", name: "The Free Thailand Movement", days: 70, x: 4, y: 5, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "sia_ev_phibun_falls" }],
       icon: "f-fist",
       requires: ["sia_occupation"],
       year: 1944,
@@ -159,6 +162,7 @@ module.exports = {
     },
     {
       id: "sia_surrender", name: "The Japanese Surrender", days: 35, x: 6, y: 6, branch: "military", path: "military",
+      actions: [{ type: "event", target: "self", event: "sia_ev_peace_proclamation" }],
       icon: "f-swords",
       requires: ["sia_align_japan"],
       year: 1945,
