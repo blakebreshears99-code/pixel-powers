@@ -17,6 +17,7 @@ echo Importing the map from your Hearts of Iron IV install. This takes about a m
   pause & exit /b 1
 )
 %PY% tools\flags_hd.py %* || echo Full-quality flags were not made - the game uses the pixel flags instead.
+%PY% tools\portraits.py %* || echo Adviser portraits were not made - the game shows plain silhouettes instead.
 echo.
 echo Done. Double-click Play.bat to play.
 pause

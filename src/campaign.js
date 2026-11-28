@@ -762,6 +762,16 @@
   }
   const advTip = a => a.name + " - " + a.role + "\n" + advRows(a).map(r => (r.good ? "+" : "-") + "  " + r.text.replace(/^[+-]/, "")).join("\n");
   const PORTRAIT = { army: "f-soldier", air: "f-plane", navy: "f-anchor", pol: "i-leader" };
+  // the adviser's picture from your HOI4 install (tools/portraits.py): their own portrait, else a generic one of
+  // their country's (Europe's for most), picked by seat; a silhouette when portraits were not imported
+  function portraitOf(a) {
+    const P = window.PP_PORTRAITS; if (!P || !a) return null;
+    if (P.named[a.id]) return P.named[a.id];
+    const tag = a.generic ? game.player.tag : a.id.split(":")[0], g = P.generic[tag] || P.generic._ || {};
+    const list = g[a.slot === "pol" ? "pol" : a.slot === "navy" ? "navy" : "army"] || g.pol || [];
+    return list.length ? list[Number(a.id.split(":")[1]) % list.length] : null;
+  }
+  const face = (a, slotKey) => { const src = portraitOf(a); return '<span class="adv-face ' + slotKey + (src ? ' photo"><img alt="" src="' + esc(src) + '">' : '"><svg aria-hidden="true"><use href="#' + PORTRAIT[slotKey] + '"/></svg>') + "</span>"; };
   function renderAdvisers() {
     if (!game || !lawsOpen() || !game.advisers) return;
     const A = game.advisers, hired = game.player.advisers || {}, grid = $("adv-grid");
@@ -770,8 +780,8 @@
     grid.textContent = "";
     for (const slot of A.SLOTS) {
       const a = hired[slot.key] && A.byId(hired[slot.key]), b = document.createElement("button");
-      b.type = "button"; b.className = "adv-seat" + (a ? " on" : "");
-      b.innerHTML = '<span class="adv-face"><svg aria-hidden="true"><use href="#' + PORTRAIT[slot.political ? "pol" : slot.key] + '"/></svg></span><span class="adv-slot"></span><b class="adv-name"></b><span class="adv-trait"></span><ul class="adv-fx"></ul>';
+      b.type = "button"; b.className = "adv-seat seat-" + (slot.political ? "pol" : slot.key) + (a ? " on" : "");
+      b.innerHTML = face(a, slot.political ? "pol" : slot.key) + '<span class="adv-slot"></span><b class="adv-name"></b><span class="adv-trait"></span><ul class="adv-fx"></ul>';
       b.querySelector(".adv-slot").textContent = slot.name;
       b.querySelector(".adv-name").textContent = a ? a.name : "Empty seat";
       b.querySelector(".adv-trait").textContent = a ? a.trait : "Click to appoint";
@@ -789,7 +799,7 @@
       const seat = Object.entries(hired).find(([, v]) => v === a.id), here = seat && seat[0] === slot.key, elsewhere = seat && !here;
       const why = here ? null : game.canHire(a.id, slot.key), li = document.createElement("li");
       li.className = "adv-cand" + (here ? " on" : "");
-      li.innerHTML = '<span class="adv-face"><svg aria-hidden="true"><use href="#' + PORTRAIT[slot.political ? "pol" : slot.key] + '"/></svg></span><div><b></b><small></small><ul class="adv-fx"></ul></div><button type="button" class="ds-btn"></button>';
+      li.innerHTML = face(a, slot.political ? "pol" : slot.key) + '<div><b></b><small></small><ul class="adv-fx"></ul></div><button type="button" class="ds-btn"></button>';
       li.querySelector("b").textContent = a.name;
       li.querySelector("small").textContent = a.role + " · " + a.trait;
       for (const r of advRows(a)) { const x = document.createElement("li"); x.className = r.good ? "good" : "bad"; x.textContent = r.text; li.querySelector(".adv-fx").appendChild(x); }
@@ -960,36 +970,21 @@
   }
   const IDEO_NAME = { fascist: "Fascist", democratic: "Democratic", communist: "Communist", nonaligned: "Non-aligned" };
   let focusCards = null, focusTreeFor = null, focusBranchesFor = null;
-  const CW = 142, CH = 116, CARD_W = 124, CARD_H = 92, TOP = 34; // grid cell and card size (px)
+  const CW = 142, CH = 116, CARD_W = 124, CARD_H = 92, TOP = 12; // grid cell and card size (px)
   function buildFocusTree() {
     const fs = game.focus, tree = $("fo-tree"), wires = $("fo-wires");
     tree.querySelectorAll(":scope > :not(svg)").forEach(n => n.remove());
     focusCards = new Map();
     const maxX = Math.max(...fs.focuses.map(f => f.x)), maxY = Math.max(...fs.focuses.map(f => f.y));
     tree.style.width = (maxX + 1) * CW + "px"; tree.style.height = TOP + (maxY + 1) * CH + "px";
-    // branch names over their columns
-    // headers: each column belongs to the branch with most focuses in it; runs of columns share one header
-    // (branches whose columns interleave get a header per run instead of overlapping ones)
-    const colCount = new Map();
-    for (const f of fs.focuses) { const m = colCount.get(f.x) || new Map(); m.set(f.branch, (m.get(f.branch) || 0) + 1); colCount.set(f.x, m); }
-    const colBranch = new Map([...colCount].map(([x, m]) => [x, [...m].sort((a, b) => b[1] - a[1])[0][0]]));
-    const runs = [];
-    for (const x of [...colBranch.keys()].sort((a, b) => a - b)) {
-      const b = colBranch.get(x), last = runs[runs.length - 1];
-      if (last && last.b === b && last.x1 === x - 1) last.x1 = x; else runs.push({ b, x0: x, x1: x });
-    }
-    for (const r of runs) {
-      const h = document.createElement("div");
-      h.className = "fo-bhead " + r.b; h.textContent = BRANCH_NAME[r.b] || r.b;
-      h.style.left = r.x0 * CW + "px"; h.style.width = (r.x1 - r.x0) * CW + CARD_W + "px";
-      tree.appendChild(h);
-    }
+    // no column headers: a branch's focuses wander across columns, so headers never lined up - each focus is
+    // coloured by its branch instead, and the jump buttons above name the branches in the same colours
     const span = {};
     for (const f of fs.focuses) { const s = span[f.branch] ||= [f.x, f.x]; s[0] = Math.min(s[0], f.x); s[1] = Math.max(s[1], f.x); }
     const jump = $("fo-branches"); jump.textContent = "";
     for (const [b, [x0, x1]] of Object.entries(span).sort((a, c) => a[1][0] - c[1][0])) {
       const j = document.createElement("button");
-      j.type = "button"; j.className = "rt-tab"; j.innerHTML = icn(BRANCH_ICON[b] || "i-flag") + "<span></span>";
+      j.type = "button"; j.className = "rt-tab fo-jump " + b; j.innerHTML = icn(BRANCH_ICON[b] || "i-flag") + "<span></span>";
       j.querySelector("span").textContent = BRANCH_NAME[b] || b; j.setAttribute("aria-label", "Jump to " + (BRANCH_NAME[b] || b));
       j.addEventListener("click", () => $("fo-scroll").scrollTo({ left: Math.max(0, x0 * CW - 20), top: 0, behavior: "smooth" }));
       jump.appendChild(j);
@@ -1205,7 +1200,9 @@
   let buildType = "civ";
   const building = () => !$("c-build").hidden;
   // light green (empty) -> blue (full), HOI4-style
-  const ramp = f => { f = Math.max(0, Math.min(1, f)); return [Math.round(140 - 90 * f), Math.round(225 - 115 * f), Math.round(110 + 100 * f), 190]; };
+  // green (plenty of room) -> yellow (half) -> red (full): reads at a glance, like a fuel gauge
+  const ramp = f => { f = Math.max(0, Math.min(1, f)); const a = f < 0.5 ? [60, 185, 80] : [235, 200, 60], z = f < 0.5 ? [235, 200, 60] : [205, 55, 45], t = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+    return [0, 1, 2].map(i => Math.round(a[i] + (z[i] - a[i]) * t)).concat(200); };
   const fortBuild = () => window.PPConstruction.isFort(buildType);
   function fullness(s) {
     const lv = window.PPConstruction.MAX_LEVEL[buildType];
