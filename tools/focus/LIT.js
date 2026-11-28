@@ -37,6 +37,7 @@ module.exports = {
     },
     {
       id: "lit_soviet_occupation", name: "Soviet Occupation", days: 70, x: 0, y: 4, branch: "political",
+      actions: [{ type: "event", target: "self", event: "lit_ev_smetona_leaves" }],
       icon: "f-flag",
       requires: ["lit_soviet_ultimatum"],
       year: 1940,
@@ -45,6 +46,7 @@ module.exports = {
     },
     {
       id: "lit_gov_in_exile", name: "The Government in Exile", days: 70, x: 0, y: 5, branch: "political",
+      actions: [{ type: "event", target: "self", event: "lit_ev_legion_boycott" }],
       icon: "f-flag",
       requires: ["lit_soviet_occupation"],
       year: 1943,
