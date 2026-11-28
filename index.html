@@ -208,11 +208,11 @@
         <p class="lw-pp" id="pd-works"></p>
         <button type="button" class="rn-close lw-close" id="pd-close" aria-label="Close production" title="Close (E or Esc)">&times;</button>
       </header>
-      <ol class="pd-lines" id="pd-lines"></ol>
-      <div class="pd-add"><label for="pd-new">New line</label><select id="pd-new"></select><button type="button" class="ds-btn" id="pd-add">Add line</button></div>
-      <h4 class="pd-h4">Stockpile</h4>
-      <ul class="pd-stock" id="pd-stock"></ul>
-      <p class="lw-foot">Each line uses up to 15 armament works and gets more efficient the longer it runs. Switching model starts it over.</p>
+      <div class="pd2-cap" id="pd-cap"></div>
+      <ol class="pd-lines pd2-lines" id="pd-lines"></ol>
+      <h4 class="pd-h4">Start a new line <small>click a model: it takes up to 5 free works</small></h4>
+      <div class="pd2-new" id="pd-new" role="group" aria-label="New production line"></div>
+      <p class="lw-foot">A line gets more efficient the longer it runs; switching model starts it over. Shift-click + or - to move ten works. What you have in store: the Stockpile screen (K).</p>
     </aside>
     <aside class="claws cprod cstock" id="c-stock" aria-labelledby="sk-h" hidden>
       <header class="lw-head">
@@ -221,8 +221,16 @@
         <p class="lw-pp" id="sk-sum"></p>
         <button type="button" class="rn-close lw-close" id="sk-close" aria-label="Close the stockpile" title="Close (K or Esc)">&times;</button>
       </header>
-      <table class="sk-table"><thead><tr><th>Equipment</th><th>In stock</th><th>Made / month</th><th>Used / month</th><th>Trend</th><th>Army lacks</th></tr></thead><tbody id="sk-body"></tbody></table>
-      <p class="lw-foot">Made: from your production lines. Used: taken from the stockpile by divisions refitting and training, new ships and aircraft, and shipments abroad (the last 30 days). Army lacks: what your divisions are short of right now.</p>
+      <div class="sk2-sum" id="sk-tiles"></div>
+      <div class="sk2-body">
+        <div class="sk2-grid" id="sk-grid" aria-label="Equipment by type"></div>
+        <aside class="sk2-side">
+          <h4 class="pd-h4">Most produced</h4>
+          <ol class="sk2-made" id="sk-made"></ol>
+          <h4 class="pd-h4">Where it goes</h4>
+          <p class="sk2-note">Used: taken by divisions refitting and training, new ships and aircraft, and shipments abroad. Army lacks: what your divisions are short of right now. Charts show the stock each week.</p>
+        </aside>
+      </div>
     </aside>
     <aside class="cdiplo dp3" id="c-diplo" aria-labelledby="dp-h" hidden>
       <header class="dp3-head">
@@ -344,8 +352,18 @@
         <p class="lw-pp" id="lw-pp"></p>
         <button type="button" class="rn-close lw-close" id="lw-close" aria-label="Close laws" title="Close (P or Esc)">&times;</button>
       </header>
-      <div class="lw-body" id="lw-body"></div>
-      <p class="lw-foot">Hover a law for details. Click to enact it for political power, which you earn every day.</p>
+      <div class="lw-scroll">
+        <div class="lw-body" id="lw-body"></div>
+        <section class="adv" aria-labelledby="adv-h">
+          <h4 class="adv-h" id="adv-h">Advisers <small>each brings a gain and a cost - click a seat to appoint</small></h4>
+          <div class="adv-grid" id="adv-grid"></div>
+        </section>
+      </div>
+      <div class="adv-pick" id="adv-pick" role="dialog" aria-labelledby="adv-pick-h" hidden>
+        <header><h4 id="adv-pick-h"></h4><button type="button" class="lw-close" id="adv-pick-x" aria-label="Close">&times;</button></header>
+        <ol id="adv-list"></ol>
+      </div>
+      <p class="lw-foot">Hover a law or an adviser for details. Laws and advisers cost political power, which you earn every day.</p>
     </aside>
     <aside class="cresearch hoitree cfocus" id="c-focus" aria-labelledby="fo-h" hidden>
       <header class="rt-head">
@@ -612,6 +630,7 @@
   <script src="src/game/focus.js?v=p35" defer></script>
   <script src="src/game/focusData.js?v=p35" defer></script>
   <script src="src/game/ai.js?v=p35" defer></script>
+  <script src="src/game/advisers.js?v=p35" defer></script>
   <script src="src/game/game.js?v=p35" defer></script>
   <script src="src/tooltip.js?v=p35" defer></script>
   <script src="src/game/start1936.js?v=p35" defer></script>

@@ -60,7 +60,7 @@
       return s;
     }
     // one number for how much a fleet matters in a fight (org scales it: a battered fleet counts for less)
-    function strength(f) { const s = shipStats(f); return (s.attack + s.torpedo * 0.6 + s.air * 0.9 + s.armour * 0.5 + s.hp * 0.05) * (0.4 + 0.6 * f.org / 100); }
+    function strength(f) { const s = shipStats(f); return (s.attack + s.torpedo * 0.6 + s.air * 0.9 + s.armour * 0.5 + s.hp * 0.05) * (0.4 + 0.6 * f.org / 100) * (1 + (ctx.advNavy ? ctx.advNavy(f.owner) : 0)); } // + the navy chief
 
     // ---- fleets ----
     function homeRegion(nId) {

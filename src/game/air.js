@@ -72,7 +72,7 @@
     const has = (nId, t) => !!ctx.hasTech?.(nId, t);
     const ownZone = (nId, z) => z > 0 && Z[z - 1]?.provs.some(p => states[G.state[p] - 1]?.owner === nId);
     const doctrine = (nId, k) => 1 + (has(nId, "air_root") ? 0.05 : 0) + (k === "air_attack" && has(nId, "air_superiority") ? 0.10 : 0) +
-      (k === "strategic" && has(nId, "air_strategic") ? 0.15 : 0) + (k === "ground_attack" && has(nId, "air_support") ? 0.15 : 0);
+      (k === "strategic" && has(nId, "air_strategic") ? 0.15 : 0) + (k === "ground_attack" && has(nId, "air_support") ? 0.15 : 0) + (ctx.advAir ? ctx.advAir(nId, k) : 0); // + the air chief
     function power(w, k) { let s = 0; for (const [id, n] of Object.entries(w.planes)) s += stat(id, k) * n; return s * (0.4 + 0.6 * w.org / 100) * doctrine(w.owner, k); }
     const fightPower = w => (power(w, "air_attack") * (1 + (avg(w, "agility") - 40) / 100) + (w.type !== "fighter" ? planes(w) * 1.5 : 0)) * // bombers have gunners
       (w.type === "fighter" && has(w.owner, "radio_detection") && ownZone(w.owner, w.zone) ? 1.10 : 1); // radio detection: interceptors at home are put on the raiders sooner

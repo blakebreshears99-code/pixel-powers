@@ -534,88 +534,121 @@
   function renderProduction() {
     if (!game || !prodOpen()) return;
     const lines = game.production.toSave().lines, res = game.resources(game.player.id), mil = res.mil, dock = res.dock || 0;
-    const used = lines.filter(l => !game.isShip(l.equipmentId)).reduce((a, l) => a + l.factories, 0), yards = lines.filter(l => game.isShip(l.equipmentId)).reduce((a, l) => a + l.factories, 0);
-    $("pd-works").innerHTML = icn("i-mil") + " <b>" + used + " / " + mil + "</b> armament works busy · &#9875; <b>" + yards + " / " + dock + "</b> dockyards busy";
+    const isYard = l => game.isShip(l.equipmentId);
+    const used = lines.filter(l => !isYard(l)).reduce((a, l) => a + l.factories, 0), yards = lines.filter(isYard).reduce((a, l) => a + l.factories, 0);
+    // capacity: one pip per works, filled when a line uses it
+    const cap = (label, icon, n, of) => '<div class="pd2-meter' + (n < of ? " free" : "") + '" data-tip="' + label + " - " + n + " of " + of + " busy" + (of - n > 0 ? "\n" + (of - n) + "  Free: give them to a line" : "") + '">'
+      + icon + '<span>' + label + '</span><b>' + n + " / " + of + '</b><i class="pips" style="--n:' + Math.max(1, of) + '">' + '<s></s>'.repeat(Math.min(n, 200)) + '</i></div>';
+    $("pd-cap").innerHTML = cap("Armament works", icn("i-mil"), used, mil) + cap("Dockyards", '<span class="ic nv-anchor" aria-hidden="true">&#9875;</span>', yards, dock);
+    $("pd-works").textContent = (mil - used) + (dock - yards) > 0 ? (mil - used) + " works and " + (dock - yards) + " yards free" : "Every works busy";
     const bonus = 1 + game.effects.totals.milOutput;
     const box = $("pd-lines"), sig = lines.map(l => l.id + l.equipmentId).join() + "|" + game.techs.filter(t => t.equipment && game.isResearched(t.id)).length;
     const perMonth = l => { const e = game.equipById.get(l.equipmentId); return l.factories * l.efficiency * bonus * 30 / (e.stats.cost || 1); };
     const fmt = v => v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
     if (box.dataset.sig !== sig) {
       box.dataset.sig = sig; box.textContent = "";
-      for (const l of lines) {
+      const ordered = [...lines.filter(l => !isYard(l)), ...lines.filter(isYard)];
+      let shipHead = false;
+      for (const l of ordered) {
+        if (isYard(l) && !shipHead) { shipHead = true; const h = document.createElement("li"); h.className = "pd2-sep"; h.textContent = "Dockyards"; box.appendChild(h); }
         const e = game.equipById.get(l.equipmentId), li = document.createElement("li");
-        li.className = "pd-line"; li.dataset.id = l.id;
-        li.innerHTML = '<svg class="pd-ic" aria-hidden="true"><use href="#' + (FAM_ICON[famOf(e.id)] || "f-gears") + '"/></svg>'
-          + '<select class="pd-model" aria-label="Model"></select>'
+        li.className = "pd-line pd2-line"; li.dataset.id = l.id;
+        li.innerHTML = '<span class="pd2-plate"><svg class="pd-ic" aria-hidden="true"><use href="#' + (FAM_ICON[famOf(e.id)] || "f-gears") + '"/></svg></span>'
+          + '<span class="pd2-main"><small class="pd2-fam"></small><select class="pd-model" aria-label="Model"></select></span>'
           + '<span class="pd-f"><button type="button" class="pd-minus" aria-label="One works fewer">−</button><b class="pd-n"></b><button type="button" class="pd-plus" aria-label="One works more">+</button></span>'
-          + '<i class="rt-bar pd-eff"><b></b></i><span class="pd-out"></span><button type="button" class="cq-x pd-x" aria-label="Stop this line">×</button>';
+          + '<span class="pd2-eff"><small>Efficiency <b class="pd2-pct"></b></small><i class="rt-bar pd-eff"><b></b></i></span>'
+          + '<span class="pd-out pd2-out"></span><button type="button" class="cq-x pd-x" aria-label="Stop this line">×</button>';
+        li.querySelector(".pd2-fam").textContent = FAM_NAME[famOf(e.id)] || e.kind;
         const sel = li.querySelector(".pd-model");
         for (const m of game.equipmentList.filter(x => x.kind === e.kind && game.canMake(game.player.id, x.id))) {
           const o = document.createElement("option"); o.value = m.id; o.textContent = m.name; o.selected = m.id === e.id; sel.appendChild(o);
         }
         sel.title = "Switch model (efficiency starts over)";
         sel.addEventListener("change", () => { const r = game.switchLine(l.id, sel.value); if (!r.ok) telegram(r.why); app.sfx.click?.(); renderProduction(); });
-        // a line takes any number of armament works: shift-click moves ten at a time
         const step = (ev, sign) => { const cur = game.production.toSave().lines.find(x => x.id === l.id); game.setLineFactories(l.id, cur.factories + sign * (ev.shiftKey ? 10 : 1)); renderProduction(); };
         li.querySelector(".pd-minus").addEventListener("click", ev => step(ev, -1));
         li.querySelector(".pd-plus").addEventListener("click", ev => step(ev, 1));
         li.querySelector(".pd-minus").title = "One works fewer (shift: ten)"; li.querySelector(".pd-plus").title = "One works more (shift: ten)";
         li.querySelector(".pd-x").addEventListener("click", () => { game.removeLine(l.id); app.sfx.click?.(); renderProduction(); });
+        li.querySelector(".pd-x").title = "Stop this line (its works become free)";
         box.appendChild(li);
       }
-      if (!lines.length) box.innerHTML = '<li class="pd-empty">No production lines yet. Add one below - rifles first.</li>';
-      // new line: researched models not in production yet
-      const sel = $("pd-new"); sel.textContent = "";
+      if (!lines.length) box.innerHTML = '<li class="pd-empty">No production lines yet. Start one below - rifles first.</li>';
+      // new line: researched models not in production yet, as a grid of cards by family
+      const pick = $("pd-new"); pick.textContent = "";
       for (const m of game.equipmentList.filter(x => game.canMake(game.player.id, x.id) && !lines.some(l => l.equipmentId === x.id))) {
-        const o = document.createElement("option"); o.value = m.id; o.textContent = (FAM_NAME[famOf(m.id)] || m.kind) + ": " + m.name; sel.appendChild(o);
+        const b = document.createElement("button"); b.type = "button"; b.className = "pd2-pick";
+        b.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#' + (FAM_ICON[famOf(m.id)] || "f-gears") + '"/></svg><span></span><small></small>';
+        b.querySelector("span").textContent = m.name; b.querySelector("small").textContent = FAM_NAME[famOf(m.id)] || m.kind;
+        b.dataset.tip = m.name + " - " + eqText(m).replace(/^[^-]+- /, "") + "\nCost " + (m.stats.cost || 1) + " per piece";
+        b.addEventListener("click", () => { const r = game.addLine(m.id, 5); if (!r.ok) { telegram(r.why); return; } app.sfx.stamp?.(); renderProduction(); });
+        pick.appendChild(b);
       }
+      if (!pick.children.length) pick.innerHTML = '<p class="pd-empty">Every model you can make is in production. Research unlocks more.</p>';
     }
     for (const l of lines) {
       const li = box.querySelector('[data-id="' + l.id + '"]'); if (!li) continue;
+      const pct = Math.round(l.efficiency * 100);
       li.querySelector(".pd-n").textContent = l.factories;
-      li.querySelector(".pd-eff b").style.width = Math.round(l.efficiency * 100) + "%";
-      li.querySelector(".pd-eff").title = "Efficiency " + Math.round(l.efficiency * 100) + "%";
-      li.querySelector(".pd-out").textContent = "~" + fmt(perMonth(l)) + " a month";
+      li.querySelector(".pd-eff b").style.width = pct + "%";
+      li.querySelector(".pd2-pct").textContent = pct + "%";
+      li.querySelector(".pd-out").innerHTML = "<b>" + fmt(perMonth(l)) + "</b><small>a month</small>";
+      li.classList.toggle("idle", !l.factories);
     }
-    // stockpile by family
-    const st = {}; for (const [id, v] of Object.entries(game.player.stockpile)) { const f = famOf(id); st[f] = (st[f] || 0) + v; }
-    const ul = $("pd-stock"); ul.textContent = "";
-    for (const [f, v] of Object.entries(st).sort((a, b) => b[1] - a[1])) {
-      if (v < 1) continue;
-      const li = document.createElement("li");
-      li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg><b></b><span></span>';
-      li.querySelector("b").textContent = Math.floor(v).toLocaleString("en-GB"); li.querySelector("span").textContent = FAM_NAME[f] || f;
-      ul.appendChild(li);
-    }
-    if (!ul.children.length) ul.innerHTML = '<li class="pd-empty">Empty</li>';
   }
-  $("pd-add").addEventListener("click", () => {
-    const id = $("pd-new").value; if (!id) return;
-    const r = game.addLine(id, 5);
-    if (!r.ok) { telegram(r.why); return; }
-    app.sfx.stamp?.(); renderProduction();
-  });
-
   // ---------- the stockpile: what we have, what comes in and goes out, what the army lacks ----------
   const stockOpen = () => !$("c-stock").hidden;
+  const n0 = v => Math.round(v).toLocaleString("en-GB");
+  // a weekly stock line as an SVG sparkline (area under it), with the latest point marked
+  function spark(points, cls) {
+    const W = 220, H = 46;
+    if (points.length < 2) return '<svg class="sk2-spark ' + cls + '" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true"><line x1="0" y1="' + (H - 4) + '" x2="' + W + '" y2="' + (H - 4) + '"/><text x="' + W / 2 + '" y="' + (H / 2) + '">chart builds week by week</text></svg>';
+    const max = Math.max(1, ...points), step = W / (points.length - 1);
+    const xy = points.map((v, i) => [Math.round(i * step * 10) / 10, Math.round((H - 4 - (v / max) * (H - 10)) * 10) / 10]);
+    const line = xy.map(([x, y], i) => (i ? "L" : "M") + x + " " + y).join(" ");
+    const [lx, ly] = xy[xy.length - 1];
+    return '<svg class="sk2-spark ' + cls + '" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="' + line + " L" + W + " " + H + " L0 " + H + ' Z"/><path class="l" d="' + line + '"/><circle cx="' + lx + '" cy="' + ly + '" r="3"/></svg>';
+  }
   function renderStock() {
     if (!game || !stockOpen()) return;
-    const r = game.stockReport(), k = 30 / Math.max(1, r.days), body = $("sk-body"); body.textContent = "";
+    const r = game.stockReport(), k = 30 / Math.max(1, r.days);
     const fams = Object.entries(r.families).filter(([, v]) => v.stock >= 0.5 || v.made > 0 || v.used > 0 || v.short > 0)
       .sort((a, b) => (b[1].short > 0) - (a[1].short > 0) || b[1].stock - a[1].stock);
-    let warn = 0;
+    let warn = 0, tStock = 0, tMade = 0, tUsed = 0;
+    const grid = $("sk-grid"); grid.textContent = "";
     for (const [f, v] of fams) {
-      const made = v.made * k, usedM = v.used * k, net = made - usedM, tr = document.createElement("tr");
+      const made = v.made * k, usedM = v.used * k, net = made - usedM;
       const none = v.stock < 1, out = !none && net < -0.5 && v.stock / -net < 3; // under three months left at this rate
-      const trend = net > 0.5 ? '<span class="sk-up">&#9650; +' + Math.round(net) + "</span>" : net < -0.5 ? '<span class="sk-down">&#9660; ' + Math.round(net) + "</span>" : '<span class="sk-flat">&#9644; steady</span>';
       if (none && v.short > 0 || out) warn++;
-      tr.className = none ? (v.short > 0 ? "sk-none" : "") : out ? "sk-low" : "";
-      tr.innerHTML = '<td><svg class="ic" aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg> <span></span></td><td class="n">' + (none ? "<b>None</b>" : Math.floor(v.stock).toLocaleString("en-GB")) + '</td><td class="n">' + Math.round(made).toLocaleString("en-GB")
-        + '</td><td class="n">' + Math.round(usedM).toLocaleString("en-GB") + "</td><td>" + trend + (out ? ' <small>(~' + Math.max(1, Math.round(v.stock / -net)) + " mo left)</small>" : "") + '</td><td class="n">' + (v.short > 0.5 ? '<b class="sk-short">' + Math.round(v.short).toLocaleString("en-GB") + "</b>" : "-") + "</td>";
-      tr.querySelector("span").textContent = FAM_NAME[f] || f;
-      body.appendChild(tr);
+      tStock += v.stock; tMade += made; tUsed += usedM;
+      const state = none && v.short > 0 ? "bad" : out || v.short > 0.5 ? "warn" : "ok";
+      const card = document.createElement("article");
+      card.className = "sk2-card " + state;
+      const trend = net > 0.5 ? '<b class="up">&#9650; +' + n0(net) + "</b>/mo" : net < -0.5 ? '<b class="down">&#9660; ' + n0(net) + "</b>/mo" : '<b class="flat">&#9644;</b> steady';
+      const flag = none && v.short > 0 ? "None left - army short " + n0(v.short) : out ? "~" + Math.max(1, Math.round(v.stock / -net)) + " months left" : v.short > 0.5 ? "Army lacks " + n0(v.short) : made > 0 ? "In production" : "Not in production";
+      card.innerHTML = '<header><svg class="ic" aria-hidden="true"><use href="#' + (FAM_ICON[f] || "f-gears") + '"/></svg><span class="nm"></span><b class="big">' + (none ? "0" : n0(v.stock)) + "</b></header>"
+        + spark(r.weeks.map(w => w.s[f] || 0).concat([Math.round(v.stock)]), state)
+        + '<dl><dt>Made</dt><dd>' + n0(made) + '/mo</dd><dt>Used</dt><dd>' + n0(usedM) + '/mo</dd><dt>Trend</dt><dd>' + trend + "</dd></dl>"
+        + '<p class="sk2-flag">' + flag + "</p>";
+      card.querySelector(".nm").textContent = FAM_NAME[f] || f;
+      card.dataset.tip = (FAM_NAME[f] || f) + " - In stock: " + n0(v.stock) + "\n+" + n0(made) + "  Made a month\n-" + n0(usedM) + "  Used a month" + (v.short > 0.5 ? "\n-" + n0(v.short) + "  Army lacks" : "") + "\n= " + (net >= 0 ? "+" : "") + n0(net) + "  Each month";
+      grid.appendChild(card);
     }
-    if (!fams.length) body.innerHTML = '<tr><td colspan="6" class="pd-empty">Nothing in stock and nothing made yet.</td></tr>';
+    if (!fams.length) grid.innerHTML = '<p class="pd-empty">Nothing in stock and nothing made yet.</p>';
+    // summary tiles
+    const tile = (label, value, sub, cls) => '<div class="sk2-tile ' + (cls || "") + '"><span>' + label + "</span><b>" + value + "</b><small>" + sub + "</small></div>";
+    $("sk-tiles").innerHTML = tile("In stock", n0(tStock), "pieces of equipment") + tile("Made", n0(tMade), "a month, all lines", "up")
+      + tile("Used", n0(tUsed), "a month", "down") + tile("Running short", warn, warn ? "types to watch" : "everything supplied", warn ? "bad" : "ok");
+    // most produced, by model, since the campaign began
+    const made = Object.entries(r.madeEver).filter(([, n]) => n >= 1).sort((a, b) => b[1] - a[1]).slice(0, 8), top = made.length ? made[0][1] : 1, ol = $("sk-made");
+    ol.textContent = "";
+    for (const [id, n] of made) {
+      const e = game.equipById.get(id), li = document.createElement("li");
+      li.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#' + (FAM_ICON[famOf(id)] || "f-gears") + '"/></svg><span class="nm"></span><b>' + n0(n) + '</b><i><b style="width:' + Math.max(3, Math.round(100 * n / top)) + '%"></b></i>';
+      li.querySelector(".nm").textContent = e ? e.name : id;
+      ol.appendChild(li);
+    }
+    if (!made.length) ol.innerHTML = '<li class="pd-empty">Nothing made yet - your production lines fill this in.</li>';
     $("sk-sum").textContent = warn ? warn + " running short" : "All supplied";
   }
   function setStockTab(open) {
@@ -641,6 +674,7 @@
     : l.consumer !== undefined ? Math.round(l.consumer * 100) + "% of civil works on consumer goods" : "";
   function renderLaws() {
     if (!game || !lawsOpen()) return;
+    renderAdvisers();
     const p = game.player, body = $("lw-body");
     $("lw-pp").innerHTML = icn("i-pp") + " <b>" + Math.floor(p.politicalPower) + "</b> political power";
     const sig = JSON.stringify(p.laws) + Object.entries(game.laws).map(([c, g]) => g.laws.map(l => game.canSetLaw(c, l.key) ? 0 : 1).join("")).join();
@@ -677,6 +711,73 @@
     }
     if (held) body.querySelector('[data-law="' + held + '"]')?.focus();
   }
+  // ---------- advisers: six seats under the laws ----------
+  const ARMY_FX = { org: ["organisation", true], orgRegen: ["organisation recovery", true], tank: ["tank attack", true], speed: ["armour speed", true],
+    def: ["defence", true], art: ["artillery attack", true], losses: ["casualties", false], reinforce: ["manpower to reinforce", false], plan: ["planning bonus", true] };
+  const AIR_FX = { air_attack: "air superiority", ground_attack: "close air support", strategic: "strategic bombing" };
+  const GOOD_LOW = new Set(["trainingTime"]);
+  // every effect as a tooltip row: "+8%  Organisation" (the tooltip colours + green and - red; flipped where less is better)
+  function advRows(a) {
+    const rows = [], pct = v => (v > 0 ? "+" : "") + Math.round(v * 100) + "%";
+    for (const [k, v] of Object.entries(a.modifiers)) {
+      const e = EFFECT[k]; if (!e) continue;
+      const n = +(v * e[1]).toFixed(2), good = GOOD_LOW.has(k) ? v < 0 : v > 0;
+      rows.push({ good, text: (n > 0 ? "+" : "") + n + e[2] + " " + e[0] });
+    }
+    for (const [k, v] of Object.entries(a.army)) { const f = ARMY_FX[k]; if (f) rows.push({ good: f[1] ? v > 0 : v < 0, text: pct(v) + " " + f[0] }); }
+    for (const [k, v] of Object.entries(a.air)) rows.push({ good: v > 0, text: pct(v) + " " + AIR_FX[k] });
+    if (a.navy) rows.push({ good: a.navy > 0, text: pct(a.navy) + " fleet strength" });
+    return rows.sort((x, y) => y.good - x.good);
+  }
+  const advTip = a => a.name + " - " + a.role + "\n" + advRows(a).map(r => (r.good ? "+" : "-") + "  " + r.text.replace(/^[+-]/, "")).join("\n");
+  const PORTRAIT = { army: "f-soldier", air: "f-plane", navy: "f-anchor", pol: "i-leader" };
+  function renderAdvisers() {
+    if (!game || !lawsOpen() || !game.advisers) return;
+    const A = game.advisers, hired = game.player.advisers || {}, grid = $("adv-grid");
+    const sig = JSON.stringify(hired) + "|" + Math.floor(game.player.politicalPower / A.COST);
+    if (grid.dataset.sig === sig) return; grid.dataset.sig = sig;
+    grid.textContent = "";
+    for (const slot of A.SLOTS) {
+      const a = hired[slot.key] && A.byId(hired[slot.key]), b = document.createElement("button");
+      b.type = "button"; b.className = "adv-seat" + (a ? " on" : "");
+      b.innerHTML = '<span class="adv-face"><svg aria-hidden="true"><use href="#' + PORTRAIT[slot.political ? "pol" : slot.key] + '"/></svg></span><span class="adv-slot"></span><b class="adv-name"></b><span class="adv-trait"></span><ul class="adv-fx"></ul>';
+      b.querySelector(".adv-slot").textContent = slot.name;
+      b.querySelector(".adv-name").textContent = a ? a.name : "Empty seat";
+      b.querySelector(".adv-trait").textContent = a ? a.trait : "Click to appoint";
+      if (a) for (const r of advRows(a)) { const li = document.createElement("li"); li.className = r.good ? "good" : "bad"; li.textContent = r.text; b.querySelector(".adv-fx").appendChild(li); }
+      b.dataset.tip = a ? advTip(a) + "\n\nClick to replace or dismiss" : slot.name + " - Nobody holds this seat. Click to see who you can appoint (" + A.COST + " political power).";
+      b.addEventListener("click", () => openAdvPick(slot));
+      grid.appendChild(b);
+    }
+  }
+  function openAdvPick(slot) {
+    const A = game.advisers, hired = game.player.advisers || {}, list = $("adv-list");
+    $("adv-pick-h").textContent = slot.name;
+    list.textContent = "";
+    for (const a of A.poolFor(game.player.tag).filter(x => A.fits(x, slot.key))) {
+      const seat = Object.entries(hired).find(([, v]) => v === a.id), here = seat && seat[0] === slot.key, elsewhere = seat && !here;
+      const why = here ? null : game.canHire(a.id, slot.key), li = document.createElement("li");
+      li.className = "adv-cand" + (here ? " on" : "");
+      li.innerHTML = '<span class="adv-face"><svg aria-hidden="true"><use href="#' + PORTRAIT[slot.political ? "pol" : slot.key] + '"/></svg></span><div><b></b><small></small><ul class="adv-fx"></ul></div><button type="button" class="ds-btn"></button>';
+      li.querySelector("b").textContent = a.name;
+      li.querySelector("small").textContent = a.role + " · " + a.trait;
+      for (const r of advRows(a)) { const x = document.createElement("li"); x.className = r.good ? "good" : "bad"; x.textContent = r.text; li.querySelector(".adv-fx").appendChild(x); }
+      const btn = li.querySelector("button");
+      if (here) { btn.textContent = "Dismiss"; btn.addEventListener("click", () => { game.dismissAdviser(slot.key); app.sfx.click?.(); closeAdvPick(); renderBar(); renderAdvisers(); }); }
+      else {
+        btn.textContent = elsewhere ? "In another seat" : "Appoint · " + a.cost;
+        btn.disabled = !!why; if (why) btn.dataset.tip = why;
+        btn.addEventListener("click", () => {
+          const r = game.hireAdviser(a.id, slot.key); if (!r.ok) { telegram(r.why); return; }
+          app.sfx.stamp?.(); telegram(a.name + " appointed - " + slot.name); closeAdvPick(); renderBar(); renderAdvisers(); renderLaws();
+        });
+      }
+      list.appendChild(li);
+    }
+    $("adv-pick").hidden = false; $("adv-pick-x").focus();
+  }
+  function closeAdvPick() { $("adv-pick").hidden = true; }
+  $("adv-pick-x").addEventListener("click", closeAdvPick);
   // HOI4-style tooltip: name, flavour, what it does (green good, red bad), what it costs
   const GOOD_WHEN_LOW = new Set();
   function showLawTip(el, l, on, why) {

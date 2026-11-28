@@ -18,6 +18,7 @@
   const Air = node ? require("./air.js") : root.PPAir;
   const Weather = node ? require("./weather.js") : root.PPWeather;
   const Occupation = node ? require("./occupation.js") : root.PPOccupation;
+  const Advisers = node ? require("./advisers.js") : root.PPAdvisers;
   const Peace = node ? require("./peace.js") : root.PPPeace;
   const Graph = node ? require("./graph.js") : root.PPGraph;
   const OOB = node ? { "1936": require("./oob1936.js") } : root.PP_OOB;
@@ -235,7 +236,7 @@
       }
       const { produced } = p.dailyTick(econ[who].effects.totals.milOutput - convoyPenalty(who), r.mil + (r.dock || 0));
       const st = nations[who].stockpile;
-      for (const [id, u] of Object.entries(produced)) { st[id] = (st[id] || 0) + u; if (who === game.player.id) madeToday[family(id)] = (madeToday[family(id)] || 0) + u; }
+      for (const [id, u] of Object.entries(produced)) { st[id] = (st[id] || 0) + u; if (who === game.player.id) { madeToday[family(id)] = (madeToday[family(id)] || 0) + u; madeEver[id] = (madeEver[id] || 0) + u; } }
     }
     // ---- the player's stockpile flows (the Stockpile screen): made and used by family, the last 30 days ----
     // "used" is everything that left the stockpile: divisions refitting and training, new ships and aircraft,
@@ -243,6 +244,8 @@
     const family = id => id.replace(/_\d+$/, "");
     let madeToday = {}, lastStock = null;
     const flowDays = []; // [{ made: {fam: n}, used: {fam: n} }], newest last, 30 at most
+    // the Stockpile screen's charts: the stock of each family once a week (two years kept) and everything ever made, by model
+    let stockWeeks = [], madeEver = {}, flowCount = 0;
     function stockTotals(who) { const t = {}; for (const [id, v] of Object.entries(nations[who].stockpile)) t[family(id)] = (t[family(id)] || 0) + v; return t; }
     function recordFlows() {
       const now = stockTotals(game.player.id), made = madeToday, used = {};
@@ -251,6 +254,7 @@
         if (u > 0.001) used[f] = u;
       }
       flowDays.push({ made, used }); if (flowDays.length > 30) flowDays.shift();
+      if (flowCount++ % 7 === 0) { const c = clock.now(); stockWeeks.push({ d: c.year * 10000 + c.month * 100 + c.day, s: Object.fromEntries(Object.entries(now).map(([f, v]) => [f, Math.round(v)])) }); if (stockWeeks.length > 104) stockWeeks.shift(); }
       lastStock = now; madeToday = {};
     }
     // per family: { stock, made, used } (made and used over the last 30 days), and what the army lacks
@@ -262,7 +266,7 @@
       if (army) for (const d of army.divisions) if (d.owner === game.player.id) {
         for (const [f, need] of Object.entries(army.TEMPLATES[d.tpl].need)) { const have = Object.values(d.eq[f] || {}).reduce((a, b) => a + b, 0); if (have < need) add(f, "short", need - have); }
       }
-      return { families: out, days: flowDays.length };
+      return { families: out, days: flowDays.length, weeks: stockWeeks, madeEver: { ...madeEver } };
     }
     // raiders sinking a nation's shipping: up to 40% off its factories' output (navy.js tradeLoss)
     const convoyPenalty = who => { let n = null; try { n = navy; } catch (e) { return 0; } return n ? Math.min(0.4, n.tradeLoss(who) * 0.5) : 0; }; // (navy is set up further down)
@@ -418,6 +422,39 @@
     }
     econ.forEach((e, i) => { e.focus = Focus.createFocus(treeOf(nations[i])); });
     bookmarkFocuses();
+    // ---- advisers (Politics screen): six seats, each adviser a gain and a cost ----
+    function hiredAdvisers(id) { const h = nations[id].advisers || {}; return Object.values(h).map(x => Advisers && Advisers.byId(x)).filter(Boolean); }
+    function canHire(advId, slot, who = game.player.id) {
+      const n = nations[who], a = Advisers && Advisers.byId(advId);
+      if (!a) return "Unknown adviser";
+      if (!Advisers.SLOTS.some(s => s.key === slot) || !Advisers.fits(a, slot)) return "That seat is for someone else";
+      if (!Advisers.poolFor(n.tag).includes(a)) return "Not one of your people";
+      const h = n.advisers || {};
+      if (h[slot] === advId) return "Already in that seat";
+      if (Object.entries(h).some(([k, v]) => v === advId && k !== slot)) return "Already advising you";
+      if (n.politicalPower < a.cost) return "Needs " + a.cost + " political power (you have " + Math.floor(n.politicalPower) + ")";
+      return null;
+    }
+    function hireAdviser(advId, slot, who = game.player.id) {
+      const why = canHire(advId, slot, who);
+      if (why) return { ok: false, why };
+      const n = nations[who], a = Advisers.byId(advId);
+      n.politicalPower -= a.cost;
+      n.advisers = { ...(n.advisers || {}), [slot]: advId };
+      refreshEffects(who); advChanged(who);
+      return { ok: true };
+    }
+    function dismissAdviser(slot, who = game.player.id) {
+      const n = nations[who]; if (!n.advisers || !n.advisers[slot]) return { ok: false, why: "Nobody in that seat" };
+      const { [slot]: gone, ...rest } = n.advisers; n.advisers = rest;
+      refreshEffects(who); advChanged(who);
+      return { ok: true };
+    }
+    // battle bonuses for army.js (as a spirit with army effects), air.js and navy.js
+    const advArmy = id => hiredAdvisers(id).filter(a => Object.keys(a.army).length).map(a => ({ id: "adv:" + a.id, name: a.name, army: a.army }));
+    const advAir = (id, k) => hiredAdvisers(id).reduce((s, a) => s + (a.air[k] || 0), 0);
+    const advNavy = id => hiredAdvisers(id).reduce((s, a) => s + (a.navy || 0), 0);
+    let advChanged = () => {};
     function refreshEffects(id) {
       const e = econ[id];
       const d = level, human = id === player && !aiPlayer;
@@ -425,6 +462,7 @@
         .concat(e.focus ? e.focus.doneList().map(f => e.focus.byId.get(f)).filter(f => f && f.modifiers).map(f => ({ id: f.name, modifiers: f.modifiers })) : [])
         .concat(nations[id].spirits.map(sp => ({ id: sp.name, modifiers: sp.modifiers || {} })))
         .concat(Object.entries(nations[id].laws).map(([c, k]) => lawOf(c, k)).filter(l => l && Object.keys(l.modifiers).length).map(l => ({ id: l.name, modifiers: l.modifiers })))
+        .concat(hiredAdvisers(id).filter(a => Object.keys(a.modifiers).length).map(a => ({ id: a.name, modifiers: a.modifiers })))
         .concat([{ id: "Difficulty: " + d.name, modifiers: human ? d.player : d.ai }]));
     }
     nations.forEach(n => refreshEffects(n.id));
@@ -1274,7 +1312,7 @@
       .flatMap(([tag, share]) => tagged(tag) && share > 0 ? [[tagged(tag).id, Math.min(1, share)]] : [])));
     const homeLandingPrep = nations.map(n => (start.nations?.[n.tag] || start.nations?.[n.name])?.homeLandingPrep || 0);
     const exhaustion = nations.map(n => (start.nations?.[n.tag] || start.nations?.[n.name])?.exhaustion || null);
-    const army = Army ? Army.createArmy({ overseasAid: id => !historicalAI || (start.nations?.[nations[id].tag]?.ai?.overseasAid ?? true), armySpirits: id => (nations[id]?.spirits || []).filter(sp => sp.army), landingPlan, upcomingWars, allyFronts, homeLandingPrep, exhaustion, navalPower: id => NAVAL.has(nations[id].tag), recruitWorks: start.recruitWorks || 12, trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
+    const army = Army ? Army.createArmy({ overseasAid: id => !historicalAI || (start.nations?.[nations[id].tag]?.ai?.overseasAid ?? true), armySpirits: id => (nations[id]?.spirits || []).filter(sp => sp.army).concat(advArmy(id)), landingPlan, upcomingWars, allyFronts, homeLandingPrep, exhaustion, navalPower: id => NAVAL.has(nations[id].tag), recruitWorks: start.recruitWorks || 12, trainingFactor: id => Math.max(0.5, 1 + (econ[id].effects.totals.trainingTime || 0)), nations, states: stateList, equipById, equipList, resources, allies, atWarWith, wars, transferStates, announce, graph, pgraph, clock,
       capitalOf, fortLevel, canLeadLanding: id => !nations[id].exile && (isMajor(id) || factionOf(id)?.leader === id),
       computer, canSupportLanding: id => computer(id) && !nations[id].exile, canMake, hasTech: (id, t) => !!econ[id]?.researched.has(t), removeFromWars, seed, beforeCapitulation: (...a) => beforeCapitulation(...a), armistice: armisticeFor, canSurrender }) : null;
     if (army) { occ = Occupation ? Occupation.createOccupation({ nations, states: stateList, army, G: army.graph, atWarWith, announce, seed }) : null; if (occ) army.bindOccupation(occ); }
@@ -1542,7 +1580,7 @@
       });
     }
     // ---- navies: fleets in named seas (navy.js); the army asks them about landings and supply by sea ----
-    const navy = Navy && army && pgraph && pgraph.regions && pgraph.regions.length ? Navy.createNavy({ nations, G: pgraph, equipById, equipList, canMake, hasTech: (id, t) => !!econ[id]?.researched.has(t), atWarWith, allies, announce, clock, seed,
+    const navy = Navy && army && pgraph && pgraph.regions && pgraph.regions.length ? Navy.createNavy({ advNavy, nations, G: pgraph, equipById, equipList, canMake, hasTech: (id, t) => !!econ[id]?.researched.has(t), atWarWith, allies, announce, clock, seed,
       mapWidth: map.width, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; } }) : null;
     if (navy) {
       army.bindNavy(navy);
@@ -1561,7 +1599,8 @@
     const weather = Weather && army && pgraph && pgraph.zones && pgraph.zones.length ? Weather.createWeather({ G: pgraph, clock, seed, lonLat }) : null;
     if (weather) army.bindWeather(weather);
     // ---- the air war: wings over land zones and seas (air.js) ----
-    const air = Air && army && pgraph && pgraph.zones && pgraph.zones.length ? Air.createAir({ nations, G: pgraph, equipById, equipList, canMake, hasTech: (id, t) => !!econ[id]?.researched.has(t), atWarWith, allies, clock, seed,
+    // (the army clears its doctrine memo every day, so a new army chief counts from the next day)
+    const air = Air && army && pgraph && pgraph.zones && pgraph.zones.length ? Air.createAir({ advAir, nations, G: pgraph, equipById, equipList, canMake, hasTech: (id, t) => !!econ[id]?.researched.has(t), atWarWith, allies, clock, seed,
       states: stateList, mapWidth: map.width, army, navy, weather, capitalProv: id => { const c = army.capitalNow(id); return c ? army.mainOf(c) : 0; }, provCtrl: p => army.provCtrl(p) }) : null;
     if (air) { army.bindAir(air); army.on("capitulate", (nId, leader, armistice) => { if (!armistice) air.surrender(nId); }); }
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
@@ -1701,7 +1740,7 @@
       onDiplomacy(fn) { diploHooks.push(fn); }, onEvent(fn) { eventHooks.push(fn); }, onOwners(fn) { ownerHooks.push(fn); },
       events, pathOf: id => paths[id], historicalAI, historicalFocus, focusTimely, seed,
       cancelFocus: () => econ[game.player.id].focus.cancel(),
-      stockReport, queueFocus, unqueueFocus, get focusQueue() { return focusQueue.slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
+      stockReport, advisers: Advisers, hiredAdvisers, canHire, hireAdviser, dismissAdviser, queueFocus, unqueueFocus, get focusQueue() { return focusQueue.slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
       onFocus(fn) { focusHooks.push(fn); },
       // the player's (game.construction / game.research / game.effects) and anyone's (...Of(id))
       get construction() { return econ[game.player.id].construction; },
@@ -1724,7 +1763,7 @@
           start: start.id, mapId, difficulty, historicalAI, historyDone: [...historyDone], seed, aiPlayer: aiPlayer ? 1 : 0, rolls: [eventRoll, exileRoll, letterRoll], custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, color: n.keepColor ? n.color : 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
-            ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0 })),
+            ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0, adv: n.advisers || 0 })),
           states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0, null, null, s.stronghold, s.aa || 0, s.airbase || 0, s.hub || 0]), shared: shared ? 1 : 0,
           forts: Object.fromEntries(Object.entries(fortLevels).map(([type, levels]) =>
             [type, [...levels.entries()].filter(([, level]) => level)])),
@@ -1736,6 +1775,7 @@
           army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, focusQueue, occ: occ ? occ.toSave() : 0, conference: conference ? (({ peace, hops, ...meta }) => ({ ...meta, peace: peace.toSave() }))(conference) : null,
           exiles: nations.map(n => n.exile || 0),
           diplomacy: diplo ? diplo.toSave() : 0,
+          stockLog: { weeks: stockWeeks, made: madeEver, n: flowCount },
           diplo: {
             factions: factions.map(f => ({ ...f, members: [...f.members] })),
             wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start, joined: w.joined ?? null })),
@@ -1788,6 +1828,7 @@
         if (v.spirits) n.spirits = v.spirits;
         if (v.focus) econ[i].focus.load(v.focus);
         if (v.acts) n.pendingActions = v.acts;
+        if (v.adv) n.advisers = v.adv;
         econ[i].research.setSlots(n.researchSlots);
         refreshEffects(i);
       });
@@ -1852,6 +1893,7 @@
       if (air) { if (save.air) air.load(save.air); else air.deploy1936(); }
       if (occ && save.occ) occ.load(save.occ);
       if (save.focusQueue) focusQueue = save.focusQueue.slice();
+      if (save.stockLog) { stockWeeks = save.stockLog.weeks || []; madeEver = save.stockLog.made || {}; flowCount = save.stockLog.n || 0; }
       if (save.conference && save.conference.peace) { const { peace, ...meta } = save.conference; conference = meta; openConference(conference, peace); } // (an old one-step conference is dropped)
       (save.exiles || []).forEach((e, i) => { if (e && nations[i]) nations[i].exile = e; });
       if (diplo && save.diplomacy) diplo.load(save.diplomacy);
