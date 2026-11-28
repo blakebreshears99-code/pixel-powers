@@ -269,20 +269,24 @@
         <p class="lw-pp" id="ar-sum"></p>
         <button type="button" class="rn-close lw-close" id="ar-close" aria-label="Close the army" title="Close (A or Esc)">&times;</button>
       </header>
-      <div class="ar-cols">
-        <section class="ar-col">
-          <h4 class="pd-h4">Recruit</h4>
-          <p class="ar-where" id="ar-where"></p>
-          <ol class="ar-tpls" id="ar-tpls"></ol>
-        </section>
-        <section class="ar-col">
-          <h4 class="pd-h4">Deployment <small id="ar-qn"></small></h4>
-          <ol class="ar-queue" id="ar-queue"></ol>
-        </section>
+      <div class="ar2-tiles" id="ar-tiles"></div>
+      <div class="ar2-tabs" role="tablist" aria-label="Army screen">
+        <button type="button" role="tab" id="ar-t-obo" aria-selected="true" data-tip="Order of battle - Every division: where it is, its strength, organisation and equipment">Order of battle</button>
+        <button type="button" role="tab" id="ar-t-rec" aria-selected="false" data-tip="Recruit - Train new divisions and see who is in the depots">Recruit <small id="ar-qn"></small></button>
+        <span class="ar2-acts"><button type="button" class="ds-btn ar-all" id="ar-all" data-tip="Generals - At war they man every front, fall back and attack where they are stronger">All to the generals</button><button type="button" class="ds-btn ar-all" id="ar-sel" data-tip="Select the whole army on the map">Select all</button></span>
       </div>
-      <h4 class="pd-h4">Your divisions <button type="button" class="ds-btn ar-all" id="ar-all" title="The generals man every front, fall back and attack where they are stronger">All to the generals</button><button type="button" class="ds-btn ar-all" id="ar-sel" title="Select the whole army on the map">Select all</button></h4>
-      <ol class="ar-list" id="ar-list"></ol>
-      <p class="lw-foot">New divisions train in the depots (not on the map) and deploy where you chose when they are ready; open one of your states on the map to deploy there. Click your counters on the map to select divisions (shift adds), then click a state to send them - into enemy land is an attack. Divisions take equipment from the stockpile, newest models first, and swap old models for new ones as they arrive.</p>
+      <section class="ar2-pane" id="ar-p-obo" role="tabpanel" aria-labelledby="ar-t-obo">
+        <div class="ar2-head" aria-hidden="true"><span>Division</span><span>Where</span><span>Strength</span><span>Org</span><span>Kit</span><span>Orders</span></div>
+        <ol class="ar2-list" id="ar-list"></ol>
+        <p class="lw-foot">Click a division to select it on the map (shift adds more), then click a state to send it - into enemy land is an attack. Red rows need attention: weak, disorganised or short of equipment.</p>
+      </section>
+      <section class="ar2-pane" id="ar-p-rec" role="tabpanel" aria-labelledby="ar-t-rec" hidden>
+        <p class="ar-where" id="ar-where"></p>
+        <ol class="ar2-tpls" id="ar-tpls"></ol>
+        <h4 class="pd-h4">In the depots</h4>
+        <ol class="ar-queue ar2-queue" id="ar-queue"></ol>
+        <p class="lw-foot">New divisions train in the depots for about two months, then deploy where you chose. They take equipment from the stockpile, newest models first.</p>
+      </section>
     </aside>
     <aside class="claws carmy cnavy" id="c-navy" aria-labelledby="nv-h" hidden>
       <header class="lw-head">
@@ -386,8 +390,11 @@
         <button type="button" class="rn-close" id="rn-close" aria-label="Close research" title="Close (R or Esc)">&times;</button>
       </header>
       <ol class="rt-slots" id="rn-labs" aria-label="Research slots"></ol>
-      <div class="rt-tabs" id="rt-tabs" role="tablist" aria-label="Research categories"></div>
-      <div class="rt-scroll"><div class="rt-tree" id="rt-tree" aria-label="Research tree"><svg class="rt-wires" id="rt-wires" aria-hidden="true"></svg></div></div>
+      <div class="rb-body">
+        <div class="rt-tabs" id="rt-tabs" role="tablist" aria-orientation="vertical" aria-label="Research categories"></div>
+        <div class="rt-scroll" id="rt-scroll"><div class="rt-tree" id="rt-tree" aria-label="Research tree"><svg class="rt-wires" id="rt-wires" aria-hidden="true"></svg></div></div>
+      </div>
+      <p class="rb-hint">Drag the tree or use the mouse wheel to look around. Click a technology to research it.</p>
     </aside>
 
     <aside class="panel cbuild" id="c-build" aria-labelledby="cb-h" hidden>

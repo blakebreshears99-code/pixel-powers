@@ -363,6 +363,31 @@
     $("sp-forts").textContent = forts.join(" · ");
     $("sp-forts-label").hidden = $("sp-forts").hidden = !forts.length;
   }
+  // ---------- drag a tree to look around (HOI4-style), the scrollbars hidden; a click stays a click ----------
+  function dragPan(el) {
+    let x0 = 0, y0 = 0, l0 = 0, t0 = 0, down = false, moved = false;
+    el.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || e.pointerType === "touch") return;
+      down = true; moved = false; x0 = e.clientX; y0 = e.clientY; l0 = el.scrollLeft; t0 = el.scrollTop;
+    });
+    window.addEventListener("pointermove", e => {
+      if (!down) return;
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+      if (!moved) { moved = true; el.classList.add("dragging"); }
+      el.scrollLeft = l0 - dx; el.scrollTop = t0 - dy;
+    });
+    window.addEventListener("pointerup", () => {
+      if (!down) return; down = false; el.classList.remove("dragging");
+      if (moved) el.addEventListener("click", ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+    });
+  }
+  dragPan($("rt-scroll")); dragPan($("fo-scroll"));
+  const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  function dateIn(days) {
+    const c = game.clock.now(), d = new Date(Date.UTC(c.year, c.month - 1, c.day + Math.max(0, days)));
+    return d.getUTCDate() + " " + MON[d.getUTCMonth()] + " " + d.getUTCFullYear();
+  }
   // ---------- research: a laboratory notebook ----------
   const researching = () => !$("c-research").hidden;
   const EFFECT = { civOutput: ["construction speed", 100, "%"], milOutput: ["armament output", 100, "%"], manpowerRate: ["recruitable population", 100, " pts"],
@@ -433,7 +458,7 @@
     if (!tabs.children.length) for (const [k, label] of Object.entries(FIELDS)) {
       const b = document.createElement("button");
       b.type = "button"; b.setAttribute("role", "tab"); b.className = "rt-tab"; b.dataset.tab = k;
-      b.innerHTML = icn(TAB_ICON[k]) + "<span></span><b class=\"rt-dot\"></b>";
+      b.innerHTML = icn(TAB_ICON[k]) + "<span></span><small class=\"rt-count\"></small><b class=\"rt-dot\"></b>";
       b.querySelector("span").textContent = label;
       b.setAttribute("aria-label", label);
       b.addEventListener("click", () => { tab = k; renderResearch(); });
@@ -443,6 +468,9 @@
       b.setAttribute("aria-selected", String(b.dataset.tab === tab));
       // a dot when something in this tab can be researched now
       b.querySelector(".rt-dot").hidden = !game.techs.some(t => t.category === b.dataset.tab && game.research.canResearch(t.id));
+      const all = game.techs.filter(t => t.category === b.dataset.tab), got = all.filter(t => game.isResearched(t.id)).length;
+      b.querySelector(".rt-count").textContent = got + " / " + all.length;
+      b.style.setProperty("--done", Math.round(100 * got / Math.max(1, all.length)) + "%");
     });
     // ---- this tab's tree: rows by year, columns by branch ----
     const techs = game.techs.filter(t => t.category === tab);
@@ -451,9 +479,12 @@
     const tree = $("rt-tree"), wires = $("rt-wires");
     tree.querySelectorAll(":scope > :not(svg)").forEach(n => n.remove());
     tree.style.setProperty("--cols", cols);
+    const rows = []; for (let y = y0; y <= y1; y++) rows.push(techs.some(t => t.year === y) ? "minmax(74px, auto)" : "22px");
+    tree.style.gridTemplateRows = rows.join(" ");
+    if (year >= y0 && year <= y1) { const band = document.createElement("div"); band.className = "rt-nowband"; band.style.gridRow = year - y0 + 1; band.style.gridColumn = "1 / -1"; band.dataset.tip = year + " - This year: research ahead of its time takes longer"; tree.appendChild(band); }
     for (let y = y0; y <= y1; y++) {
       const yl = document.createElement("div");
-      yl.className = "rt-year" + (y === year ? " now" : "");
+      yl.className = "rt-year" + (y === year ? " now" : "") + (techs.some(t => t.year === y) ? "" : " empty");
       yl.style.gridColumn = 1; yl.style.gridRow = y - y0 + 1; yl.textContent = y;
       tree.appendChild(yl);
     }
@@ -1022,6 +1053,11 @@
     const add = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; tip.appendChild(e); return e; };
     add("b", "lt-name", f.name);
     add("span", "lt-days", f.days + " days" + (f.year ? " · not before " + f.year : "") + (f.path ? " · " + PATH_NAME(f.path) + " path" : ""));
+    { const st0 = fs.status(f.id); if (st0 === "open" || st0 === "locked" || st0 === "current") {
+      const qd = (fs.current ? fs.current.daysLeft : 0) + game.focusQueue.slice(0, Math.max(0, game.focusQueue.indexOf(f.id))).reduce((a, id) => a + (fs.byId.get(id)?.days || 0), 0);
+      const left = st0 === "current" ? fs.current.daysLeft : qd + f.days;
+      add("span", "lt-when", (st0 === "current" ? "Done about " : fs.current || game.focusQueue.includes(f.id) ? "If queued now, done about " : "Started now, done about ") + dateIn(left)); } }
+    if (f.excludes || fs.focuses.some(o => (o.excludes || []).includes(f.id))) add("span", "lt-warn", "A choice: taking it rules out another focus");
     if (f.text) add("i", "lt-text", f.text);
     const ul = document.createElement("ul"); ul.className = "lt-eff";
     for (const line of rewardLines(f)) {
@@ -1622,74 +1658,119 @@
     return ok(deployTo) ? deployTo : game.army.capitalNow(game.player.id);
   }
   const trainCount = new Map(); // template -> how many to train at once
+  const ROLE_ICON = { infantry: "f-soldier", motorized: "f-rail", armor: "f-tank", cavalry: "f-flag", mountain: "f-fort", garrison: "f-shield" };
+  const roleOfTpl = k => (ROLE_BY_NAME.find(([re]) => re.test(k)) || [0, "infantry"])[1];
+  let armyPane = "obo";
+  function setArmyPane(p) {
+    armyPane = p;
+    $("ar-t-obo").setAttribute("aria-selected", String(p === "obo")); $("ar-t-rec").setAttribute("aria-selected", String(p === "rec"));
+    $("ar-p-obo").hidden = p !== "obo"; $("ar-p-rec").hidden = p !== "rec";
+    delete $("ar-tpls").dataset.sig; delete $("ar-list").dataset.sig; renderArmy();
+  }
+  $("ar-t-obo").addEventListener("click", () => setArmyPane("obo"));
+  $("ar-t-rec").addEventListener("click", () => setArmyPane("rec"));
   function renderArmy() {
     if (!game || !armyOpen()) return;
     const A = game.army, me = game.player.id, all = A.divisions.filter(d => d.owner === me);
     const mine = all.filter(d => !d.train), training = all.filter(d => d.train);
-    $("ar-sum").innerHTML = icn("i-man") + " <b>" + mine.length + "</b> divisions" + (training.length ? " (+" + training.length + " training)" : "") + " · <b>" + big(A.menIn(me)) + "</b> men · <b>" + big(A.manpowerFree(me)) + "</b> free manpower";
-    const where = trainWhere();
-    $("ar-where").innerHTML = where ? "Deploy to: <b></b> <small>(open one of your states on the map to change)</small>" : "You have no state to deploy in";
-    if (where) $("ar-where").querySelector("b").textContent = stName(where);
-    const st = game.player.stockpile, stockOf = f => (A.modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
-    // recruit: a compact row per template, how many, Train
-    const templates = Object.entries(A.TEMPLATES).filter(([, t]) => !t.aiDesign);
-    const tb = $("ar-tpls"), sig = templates.map(([k, t]) => k + (trainCount.get(k) || 1) + Object.entries(t.need).map(([f, n]) => Math.floor(stockOf(f) / Math.max(1, n / 4))).join(".")).join() + "|" + Math.floor(A.manpowerFree(me) / 5000);
-    if (tb.dataset.sig !== sig) {
-      tb.dataset.sig = sig; tb.textContent = "";
-      for (const [k, T] of templates) {
-        const li = document.createElement("li"); li.className = "ar-row";
-        const n = trainCount.get(k) || 1;
-        const bats = Object.entries(T.battalions).map(([b, c]) => c + " " + A.BATTALIONS[b].name.toLowerCase()).join(", ");
-        const short = Object.entries(T.need).filter(([f, x]) => stockOf(f) < x * n);
-        li.innerHTML = '<div class="ar-rname"><b></b><small></small></div><span class="ar-cost' + (short.length ? " short" : "") + '"></span>'
-          + '<span class="ar-n"><button type="button" class="ar-m" aria-label="Fewer">&minus;</button><b>' + n + '</b><button type="button" class="ar-p" aria-label="More">+</button></span><button type="button" class="ds-btn ds-ok ar-go">Train</button>';
-        li.querySelector("b").textContent = T.name; li.querySelector("small").textContent = bats + " · width " + T.width;
-        const cost = li.querySelector(".ar-cost");
-        cost.textContent = Math.round(T.men * n / 100) / 10 + "K men" + (short.length ? " · short of " + short.map(([f]) => (FAM_SHORT[f] || f).toLowerCase()).join(", ") : "");
-        cost.title = Object.entries(T.need).map(([f, x]) => (FAM_SHORT[f] || f) + ": " + x * n + " needed, " + Math.floor(stockOf(f)).toLocaleString("en-GB") + " in stock").join("\n");
-        li.querySelector(".ar-m").addEventListener("click", () => { trainCount.set(k, Math.max(1, n - 1)); renderArmy(); });
-        li.querySelector(".ar-p").addEventListener("click", () => { trainCount.set(k, Math.min(10, n + 1)); renderArmy(); });
-        li.querySelector(".ar-go").addEventListener("click", () => {
-          let ok = 0, why = "";
-          for (let i = 0; i < n; i++) { const r = game.army.recruit(me, k, trainWhere()); if (r.ok) ok++; else { why = r.why; break; } }
-          if (!ok) { telegram(why); return; }
-          app.sfx.stamp?.(); delete $("ar-queue").dataset.sig; renderArmy();
-        });
-        tb.appendChild(li);
-      }
-    }
-    // deployment: the divisions in training - days left, equipment and men gathered so far
-    const q = $("ar-queue"), qsig = training.map(d => d.id + ":" + d.train + ":" + Math.round(A.fillOf(d) * 20) + ":" + Math.round(d.men / 500)).join();
+    const health = d => { const T = A.TEMPLATES[d.tpl]; return { str: Math.min(1, d.men / T.men), org: d.org / (A.stats(d).maxOrg || 1), kit: A.fillOf(d) }; };
+    const weak = d => { const h = health(d); return h.str < 0.6 || h.org < 0.35 || h.kit < 0.6; };
+    const fighting = mine.filter(d => A.battleOf(d)).length, needs = mine.filter(weak).length;
+    const avg = k => mine.length ? Math.round(100 * mine.reduce((x, d) => x + health(d)[k], 0) / mine.length) : 0;
+    const tile = (label, value, sub, cls, tip) => '<div class="ar2-tile ' + (cls || "") + '" data-tip="' + esc(tip) + '"><span>' + label + "</span><b>" + value + "</b><small>" + sub + "</small></div>";
+    $("ar-tiles").innerHTML = tile("Divisions", mine.length, training.length ? "+" + training.length + " in the depots" : "none in training", "", "Divisions - Ready on the map, and how many are still training")
+      + tile("Men", big(A.menIn(me)), big(A.manpowerFree(me)) + " free manpower", "", "Men - Soldiers in your divisions, and the manpower left to recruit")
+      + tile("Readiness", avg("str") + "%", "org " + avg("org") + "% · kit " + avg("kit") + "%", avg("str") < 70 || avg("kit") < 70 ? "warn" : "ok", "Readiness - Average strength, organisation and equipment of your divisions")
+      + tile("In battle", fighting, fighting ? "divisions fighting now" : "no fighting", fighting ? "fight" : "", "In battle - Divisions attacking or defending right now")
+      + tile("Need attention", needs, needs ? "weak, tired or short of kit" : "all in good order", needs ? "bad" : "ok", "Need attention - Under 60% strength or equipment, or under 35% organisation");
+    $("ar-sum").textContent = "";
     $("ar-qn").textContent = training.length ? "(" + training.length + ")" : "";
-    if (q.dataset.sig !== qsig) {
-      q.dataset.sig = qsig; q.textContent = "";
-      for (const d of training.sort((a, b) => a.train - b.train)) {
-        const T = A.TEMPLATES[d.tpl], li = document.createElement("li"); li.className = "ar-trn";
-        const done = 1 - d.train / 60, fill = A.fillOf(d), men = Math.min(1, d.men / T.men);
-        li.innerHTML = '<div class="ar-rname"><b></b><small></small></div><div class="ar-bars"><i class="rt-bar" title="Training"><b style="width:' + Math.round(done * 100) + '%"></b></i><i class="rt-bar eq" title="Equipment"><b style="width:' + Math.round(fill * 100) + '%"></b></i></div><span class="ar-days"></span><button type="button" class="cq-x" aria-label="Cancel" title="Cancel (the men and equipment go back)">&times;</button>';
-        li.querySelector("b").textContent = d.name; li.querySelector("small").textContent = "to " + stName(d.deployTo || A.stateOf(d.prov)) + " · equipment " + Math.round(fill * 100) + "% · men " + Math.round(men * 100) + "%";
-        li.querySelector(".ar-days").textContent = d.train + "d";
-        li.querySelector(".cq-x").addEventListener("click", () => { if (game.army.disband(d)) { app.sfx.click?.(); delete q.dataset.sig; renderArmy(); } });
-        q.appendChild(li);
+    const where = trainWhere();
+    const st = game.player.stockpile, stockOf = f => (A.modelsOf.get(f) || []).reduce((a, e) => a + (st[e.id] || 0), 0);
+    if (armyPane === "rec") {
+      $("ar-where").innerHTML = where ? "New divisions deploy to <b></b> <small>(open one of your states on the map to change)</small>" : "You have no state to deploy in";
+      if (where) $("ar-where").querySelector("b").textContent = stName(where);
+      // recruit: a card per division design - what it is made of, what it needs, how many to train
+      const templates = Object.entries(A.TEMPLATES).filter(([, t]) => !t.aiDesign);
+      const tb = $("ar-tpls"), sig = templates.map(([k, t]) => k + (trainCount.get(k) || 1) + Object.entries(t.need).map(([f, n]) => Math.floor(stockOf(f) / Math.max(1, n / 4))).join(".")).join() + "|" + Math.floor(A.manpowerFree(me) / 5000);
+      if (tb.dataset.sig !== sig) {
+        tb.dataset.sig = sig; tb.textContent = "";
+        for (const [k, T] of templates) {
+          const li = document.createElement("li"), n = trainCount.get(k) || 1;
+          const short = Object.entries(T.need).filter(([f, x]) => stockOf(f) < x * n);
+          li.className = "ar2-tpl" + (short.length ? " short" : "");
+          li.innerHTML = '<span class="ar2-badge"><svg aria-hidden="true"><use href="#' + ROLE_ICON[roleOfTpl(k)] + '"/></svg></span><div class="ar2-tn"><b></b><small></small></div>'
+            + '<ul class="ar2-chips"></ul><ul class="ar2-need"></ul>'
+            + '<div class="ar2-go"><span class="ar-n"><button type="button" class="ar-m" aria-label="Fewer">&minus;</button><b>' + n + '</b><button type="button" class="ar-p" aria-label="More">+</button></span><button type="button" class="ds-btn ds-ok ar-go">Train</button></div>';
+          li.querySelector(".ar2-tn b").textContent = T.name; li.querySelector(".ar2-tn small").textContent = Math.round(T.men * n / 100) / 10 + "K men · width " + T.width;
+          for (const [bk, c] of Object.entries(T.battalions)) { const ch = document.createElement("li"); ch.textContent = c + "× " + A.BATTALIONS[bk].name; li.querySelector(".ar2-chips").appendChild(ch); }
+          for (const [f, x] of Object.entries(T.need)) {
+            const have = Math.floor(stockOf(f)), ok = have >= x * n, ch = document.createElement("li");
+            ch.className = ok ? "ok" : "no"; ch.textContent = (ok ? "✓ " : "✗ ") + (FAM_SHORT[f] || f) + " " + (x * n).toLocaleString("en-GB");
+            ch.dataset.tip = (FAM_SHORT[f] || f) + " - " + (x * n).toLocaleString("en-GB") + " needed, " + have.toLocaleString("en-GB") + " in stock" + (ok ? "" : "\nThey train anyway and fill up as equipment arrives");
+            li.querySelector(".ar2-need").appendChild(ch);
+          }
+          li.querySelector(".ar-m").addEventListener("click", () => { trainCount.set(k, Math.max(1, n - 1)); renderArmy(); });
+          li.querySelector(".ar-p").addEventListener("click", () => { trainCount.set(k, Math.min(10, n + 1)); renderArmy(); });
+          li.querySelector(".ar-go").addEventListener("click", () => {
+            let ok = 0, why = "";
+            for (let i = 0; i < n; i++) { const r = game.army.recruit(me, k, trainWhere()); if (r.ok) ok++; else { why = r.why; break; } }
+            if (!ok) { telegram(why); return; }
+            app.sfx.stamp?.(); telegram((ok === 1 ? "1 division" : ok + " divisions") + " (" + T.name + ") into training"); delete $("ar-queue").dataset.sig; renderArmy();
+          });
+          tb.appendChild(li);
+        }
       }
-      if (!training.length) q.innerHTML = '<li class="pd-empty">Nobody in training.</li>';
+      // the depots: who is training, when they are ready, what they still lack
+      const q = $("ar-queue"), qsig = training.map(d => d.id + ":" + d.train + ":" + Math.round(A.fillOf(d) * 20) + ":" + Math.round(d.men / 500)).join();
+      if (q.dataset.sig !== qsig) {
+        q.dataset.sig = qsig; q.textContent = "";
+        for (const d of training.sort((a, b) => a.train - b.train)) {
+          const T = A.TEMPLATES[d.tpl], li = document.createElement("li"); li.className = "ar-trn ar2-trn";
+          const done = 1 - d.train / 60, fill = A.fillOf(d), men = Math.min(1, d.men / T.men);
+          li.innerHTML = '<span class="ar2-badge sm"><svg aria-hidden="true"><use href="#' + ROLE_ICON[roleOfTpl(d.tpl)] + '"/></svg></span><div class="ar-rname"><b></b><small></small></div><div class="ar-bars"><i class="rt-bar" data-tip="Training - ' + Math.round(done * 100) + '% done"><b style="width:' + Math.round(done * 100) + '%"></b></i><i class="rt-bar eq" data-tip="Equipment - ' + Math.round(fill * 100) + '% gathered"><b style="width:' + Math.round(fill * 100) + '%"></b></i></div><span class="ar-days"></span><button type="button" class="cq-x" aria-label="Cancel" data-tip="Cancel - The men and equipment go back">&times;</button>';
+          li.querySelector("b").textContent = d.name; li.querySelector("small").textContent = "to " + stName(d.deployTo || A.stateOf(d.prov)) + " · ready " + dateIn(d.train) + " · men " + Math.round(men * 100) + "%";
+          li.querySelector(".ar-days").textContent = d.train + "d";
+          li.querySelector(".cq-x").addEventListener("click", () => { if (game.army.disband(d)) { app.sfx.click?.(); delete q.dataset.sig; renderArmy(); } });
+          q.appendChild(li);
+        }
+        if (!training.length) q.innerHTML = '<li class="pd-empty">Nobody in training. Pick a division above and press Train.</li>';
+      }
+      return;
     }
-    const ul = $("ar-list"), lsig = mine.map(d => d.id + ":" + d.prov + ":" + d.path.length + ":" + Math.round(d.org) + ":" + Math.round(d.men / 100) + ":" + Math.round(A.fillOf(d) * 50) + ":" + A.battleOf(d)).join();
+    // the order of battle: grouped - fighting first, then moving, then holding - the troubled ones marked
+    const ul = $("ar-list"), lsig = mine.map(d => d.id + ":" + d.prov + ":" + d.path.length + ":" + Math.round(d.org) + ":" + Math.round(d.men / 100) + ":" + Math.round(A.fillOf(d) * 50) + ":" + A.battleOf(d) + ":" + (selected.has(d.id) ? 1 : 0)).join();
     if (ul.dataset.sig === lsig) return;
     ul.dataset.sig = lsig; ul.textContent = "";
-    for (const d of mine) {
-      const li = divisionCard(d, false); li.tabIndex = 0; li.title = "Select on the map";
-      const pick = () => { selected.clear(); selected.add(d.id); renderUnitsPanel(); paintUnits(); const c = pCentre(d.prov); if (c) map.panTo(c[0], c[1]); };
-      li.addEventListener("click", pick); li.addEventListener("keydown", e => { if (e.key === "Enter") pick(); });
-      ul.appendChild(li);
+    const groups = [["In battle", d => A.battleOf(d)], ["On the move", d => d.path.length || d.retreat], ["Holding", () => true]];
+    const placed = new Set();
+    for (const [title, test] of groups) {
+      const ds = mine.filter(d => !placed.has(d.id) && test(d)); if (!ds.length) continue;
+      ds.forEach(d => placed.add(d.id));
+      const h = document.createElement("li"); h.className = "ar2-group"; h.textContent = title + " (" + ds.length + ")"; ul.appendChild(h);
+      for (const d of ds.sort((a, b) => weak(b) - weak(a) || a.id - b.id)) {
+        const T = A.TEMPLATES[d.tpl], hp = health(d), li = document.createElement("li");
+        li.className = "ar2-row" + (weak(d) ? " weak" : "") + (selected.has(d.id) ? " sel" : "") + (d.auto ? " auto" : "");
+        const bar = (k, v) => '<i class="ar2-bar ' + k + (v < 0.6 ? " low" : "") + '"><b style="width:' + Math.round(v * 100) + '%"></b><em>' + Math.round(v * 100) + "</em></i>";
+        li.innerHTML = '<span class="ar2-dn"><svg aria-hidden="true"><use href="#' + ROLE_ICON[roleOfTpl(d.tpl)] + '"/></svg><b></b><small></small></span><span class="ar2-loc"></span>'
+          + bar("str", hp.str) + bar("org", hp.org) + bar("kit", hp.kit) + '<span class="ar2-st"></span>';
+        li.querySelector(".ar2-dn b").textContent = d.name; li.querySelector(".ar2-dn small").textContent = T.name + (d.auto ? " · generals" : "");
+        li.querySelector(".ar2-loc").textContent = stName(A.stateOf(d.prov));
+        { const ds = divisionStatus(d); li.querySelector(".ar2-st").textContent = ds.startsWith("Holding ") ? (ds.endsWith("short of supply") ? "Holding - short of supply" : "Holding the line") : ds; }
+        li.dataset.tip = d.name + " - " + T.name + "\n" + Math.round(hp.str * 100) + "%  Strength (men)\n" + Math.round(hp.org * 100) + "%  Organisation\n" + Math.round(hp.kit * 100) + "%  Equipment\n" + divisionStatus(d);
+        li.tabIndex = 0;
+        const pick = ev => { if (!ev.shiftKey) selected.clear(); if (ev.shiftKey && selected.has(d.id)) selected.delete(d.id); else selected.add(d.id); renderUnitsPanel(); paintUnits(); const c = pCentre(d.prov); if (c && !ev.shiftKey) map.panTo(c[0], c[1]); delete ul.dataset.sig; renderArmy(); };
+        li.addEventListener("click", pick); li.addEventListener("keydown", e => { if (e.key === "Enter") pick(e); });
+        ul.appendChild(li);
+      }
     }
-    if (!mine.length) ul.innerHTML = '<li class="pd-empty">No divisions yet. Recruit some above.</li>';
+    if (!mine.length) ul.innerHTML = '<li class="pd-empty">No divisions yet. Open Recruit to train some.</li>';
   }
   function setArmyTab(open) {
     if (open) closeOtherScreens("army"); // the state panel stays: open a state to deploy there
     $("c-army").hidden = !open;
     $("c-army-tab").setAttribute("aria-pressed", String(open));
-    if (open) { delete $("ar-tpls").dataset.sig; delete $("ar-list").dataset.sig; $("ar-all").textContent = game.army.divisions.some(d => d.owner === game.player.id) && game.army.divisions.filter(d => d.owner === game.player.id).every(d => d.auto) ? "Take back command" : "All to the generals"; renderArmy(); app.sfx.page?.(); }
+    if (open) { delete $("ar-tpls").dataset.sig; delete $("ar-list").dataset.sig; delete $("ar-queue").dataset.sig; $("ar-all").textContent = game.army.divisions.some(d => d.owner === game.player.id) && game.army.divisions.filter(d => d.owner === game.player.id).every(d => d.auto) ? "Take back command" : "All to the generals"; renderArmy(); app.sfx.page?.(); }
   }
   $("c-army-tab").addEventListener("click", () => setArmyTab(!armyOpen()));
   $("ar-all").addEventListener("click", () => {
