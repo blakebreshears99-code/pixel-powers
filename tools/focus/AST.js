@@ -37,6 +37,7 @@ module.exports = {
     },
     {
       id: "ast_pivot_to_us", name: "Curtin's Pivot to America", days: 70, x: 0, y: 4, branch: "political",
+      actions: [{ type: "event", target: "self", event: "ast_ev_look_to_america" }],
       icon: "f-flag",
       requires: ["ast_war_cabinet"],
       year: 1942,
@@ -136,6 +137,7 @@ module.exports = {
     },
     {
       id: "ast_2nd_aif", name: "2nd Australian Imperial Force", days: 70, x: 8, y: 0, branch: "army",
+      actions: [{ type: "event", target: "self", event: "ast_ev_melancholy_duty" }],
       icon: "f-soldier",
       year: 1939,
       modifiers: { manpowerRate: 0.02 },
@@ -161,6 +163,7 @@ module.exports = {
     },
     {
       id: "ast_kokoda", name: "Kokoda Campaign", days: 70, x: 8, y: 3, branch: "army",
+      actions: [{ type: "event", target: "self", event: "ast_ev_divisions_home" }],
       icon: "f-rifle",
       requires: ["ast_tobruk"],
       year: 1942,
