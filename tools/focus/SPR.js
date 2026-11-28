@@ -207,12 +207,14 @@ module.exports = {
     // burgos
     {
       id: "spr_burgos_junta", name: "Recognize the Burgos Junta", days: 35, x: 17, y: 0, branch: "political", path: "burgos",
+      actions: [{ type: "event", target: "self", event: "spr_ev_unification" }],
       icon: "f-fist", excludes: ["spr_cortes_mandate", "spr_union_congress", "spr_crown_mediation"],
       modifiers: {}, reward: { ideology: "fascist" },
       text: "The Nationalist command takes over the government and reorganizes the army around Burgos.",
     },
     {
       id: "spr_unify_nationalist_command", name: "Unify the Nationalist Army", days: 35, x: 16, y: 1, branch: "political", path: "burgos",
+      actions: [{ type: "event", target: "self", event: "spr_ev_generalisimo" }],
       icon: "f-soldier", requires: ["spr_burgos_junta"], excludes: ["spr_empower_provincial_juntas"],
       modifiers: {}, reward: { spirit: { id: "spr_unify_nationalist_command_spirit", name: "Unify the Nationalist Army", modifiers: { milOutput: 0.045, stability: -0.015 } } },
       text: "The junta combines the competing army commands under one general staff.",
@@ -232,6 +234,7 @@ module.exports = {
     },
     {
       id: "spr_keep_out_of_world_war", name: "Declare Armed Neutrality", days: 35, x: 16, y: 3, branch: "political", path: "burgos",
+      actions: [{ type: "event", target: "self", event: "spr_ev_hendaye" }],
       icon: "f-dove", requires: ["spr_burgos_command_settlement"], excludes: ["spr_accept_axis_terms"],
       modifiers: { stability: 0.035 },
       text: "The government keeps the army ready while it restores food and fuel imports.",
@@ -253,7 +256,7 @@ module.exports = {
       id: "spr_send_axis_mission", name: "Join the German Alliance", days: 35, x: 18, y: 4, branch: "diplomacy", path: "burgos",
       icon: "f-handshake", requires: ["spr_accept_axis_terms"],
       modifiers: {},
-      actions: [{ type: "faction_join", target: "GER" }],
+      actions: [{ type: "event", target: "self", event: "spr_ev_blue_division" }, { type: "faction_join", target: "GER" }],
       text: "The Burgos government commits Spain to the German alliance.",
     },
 
@@ -266,12 +269,14 @@ module.exports = {
     },
     {
       id: "spr_restore_regional_statutes", name: "Restore Regional Autonomy", days: 35, x: 21, y: 1, branch: "political", path: "republican_coalition",
+      actions: [{ type: "event", target: "self", event: "spr_ev_basque_statute" }],
       icon: "f-ballot", requires: ["spr_cortes_mandate"], excludes: ["spr_republican_field_command"],
       modifiers: {}, reward: { spirit: { id: "spr_restore_regional_statutes_spirit", name: "Restore Regional Autonomy", modifiers: { stability: 0.055, ppPerDay: 0.02 } } },
       text: "The Republic restores regional powers to keep its wartime coalition together.",
     },
     {
       id: "spr_republican_field_command", name: "Centralize Army Command", days: 35, x: 23, y: 1, branch: "political", path: "republican_coalition",
+      actions: [{ type: "event", target: "self", event: "spr_ev_popular_army" }],
       icon: "f-soldier", requires: ["spr_cortes_mandate"], excludes: ["spr_restore_regional_statutes"],
       modifiers: {}, reward: { spirit: { id: "spr_republican_field_command_spirit", name: "Centralize Army Command", modifiers: { milOutput: 0.04, manpowerRate: 0.003 } } },
       text: "The Cortes gives the general staff control of regional field formations.",
@@ -338,6 +343,7 @@ module.exports = {
     },
     {
       id: "spr_seek_soviet_war_support", name: "Approve a Soviet Treaty", days: 35, x: 26, y: 3, branch: "political", path: "workers_federation",
+      actions: [{ type: "event", target: "self", event: "spr_ev_moscow_gold" }],
       icon: "f-star", requires: ["spr_workers_victory"], excludes: ["spr_local_revolution_doctrine"],
       modifiers: { milOutput: 0.025 },
       text: "The congress authorizes military alignment with Moscow.",
