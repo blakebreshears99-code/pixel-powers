@@ -183,6 +183,7 @@ module.exports = {
     },
     {
       id: "swe_long_neutral", name: "The Long Neutral War", days: 70, x: 6, y: 6, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "swe_ev_danish_jews" }],
       icon: "f-dove",
       requires: ["swe_neutrality"],
       year: 1943,
@@ -191,6 +192,7 @@ module.exports = {
     },
     {
       id: "swe_blockade", name: "The Ore Embargo", days: 70, x: 10, y: 6, branch: "economy", path: "economy",
+      actions: [{ type: "event", target: "self", event: "swe_ev_end_transit" }],
       icon: "f-coin",
       requires: ["swe_ore_export"],
       year: 1943,
