@@ -37,6 +37,7 @@ module.exports = {
     },
     {
       id: "raj_quit_india", name: "Quit India Movement", days: 70, x: 0, y: 4, branch: "political",
+      actions: [{ type: "event", target: "self", event: "raj_ev_quit_india_arrests" }],
       icon: "f-flag",
       requires: ["raj_cabinet_crisis"],
       year: 1942,
@@ -53,6 +54,7 @@ module.exports = {
     },
     {
       id: "raj_defence_council", name: "Indian Defence Council", days: 35, x: 0, y: 6, branch: "political",
+      actions: [{ type: "event", target: "self", event: "raj_ev_bengal_famine" }],
       icon: "f-map",
       requires: ["raj_reconciliation"],
       year: 1944,
