@@ -129,7 +129,7 @@ module.exports = {
       requires: ["arg_mil_expansion"],
       year: 1943,
       modifiers: { stability: -0.02, manpowerRate: 0.01 },
-      text: "In July 1943 the military stages a coup, ending Perón's ministry and beginning a period of military rule."
+      text: "On 4 June 1943 the army overthrows President Ramón Castillo. Nationalist officers of the GOU lodge, among them Colonel Juan Perón, begin a period of military rule."
     },
     {
       id: "arg_war_economy", name: "The War Economy", days: 70, x: 14, y: 4, branch: "economy", path: "economy",
@@ -140,12 +140,12 @@ module.exports = {
       text: "The economy is reorganised for the war. Factories run on full shift, resources are directed to the front, and the population lives under the shadow of the war effort."
     },
     {
-      id: "arg_expeditionary_force", name: "The Expeditionary Force", days: 70, x: 4, y: 5, branch: "army", path: "army",
+      id: "arg_expeditionary_force", name: "The Army in Power", days: 70, x: 4, y: 5, branch: "army", path: "army",
       icon: "f-swords",
       requires: ["arg_mil_expansion"],
       year: 1943,
       modifiers: { manpowerRate: 0.02, trainingTime: -0.02, milOutput: 0.02 },
-      text: "The Argentine Expeditionary Force is sent to Italy, where it will fight in the hills and the plains against the Axis, becoming a symbol of Argentina's commitment to the Allied cause."
+      text: "The military government enlarges the army and its arms works, keeping Argentina out of the fighting while it builds strength at home."
     },
     {
       id: "arg_home_front", name: "The Home Front", days: 70, x: 2, y: 5, branch: "economy", path: "economy",
@@ -161,7 +161,7 @@ module.exports = {
       requires: ["arg_shift"],
       year: 1945,
       modifiers: { stability: 0.03, milOutput: 0.03 },
-      text: "In February 1945, President Ortiz declares war on Germany and Italy."
+      text: "On 27 March 1945, with the war nearly over, President Edelmiro Farrell declares war on Germany and Japan."
     },
     {
       id: "arg_air_defence", name: "Air Defence", days: 70, x: 12, y: 5, branch: "air", path: "air",
@@ -193,7 +193,7 @@ module.exports = {
       requires: ["arg_allied_victory"],
       year: 1945,
       modifiers: { stability: 0.03 },
-      text: "In November 1945 the country votes. Perón wins the election, becoming president for the first time. The military steps back, and the country returns to civilian rule."
+      text: "Freed after the mass rally of 17 October 1945, Perón runs for president and wins the February 1946 election. The military steps back, and the country returns to civilian rule."
     },
     {
       id: "arg_rebuild", name: "Rebuild Argentina", days: 70, x: 14, y: 6, branch: "economy", path: "economy",
