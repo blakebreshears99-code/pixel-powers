@@ -213,6 +213,7 @@ module.exports = {
     },
     {
       id: "yug_croatian_autonomy_bill", name: "Grant Croatian Autonomy", days: 35, x: 16, y: 1, branch: "political", path: "wartime_succession",
+      actions: [{ type: "event", target: "self", event: "yug_ev_sporazum" }],
       icon: "f-ballot", requires: ["yug_regency_council"], excludes: ["yug_unitary_regency"],
       modifiers: {}, reward: { spirit: { id: "yug_croatian_autonomy_bill_spirit", name: "Grant Croatian Autonomy", modifiers: { stability: 0.045, civOutput: 0.02 } } },
       text: "The cabinet offers Croatia control over a separate regional administration.",
@@ -232,6 +233,7 @@ module.exports = {
     },
     {
       id: "yug_officers_take_power", name: "Back the March Coup", days: 35, x: 16, y: 3, branch: "political", path: "wartime_succession",
+      actions: [{ type: "event", target: "self", event: "yug_ev_after_the_coup" }],
       icon: "f-soldier", requires: ["yug_tripartite_debate"], excludes: ["yug_ratify_tripartite_treaty"],
       modifiers: { manpowerRate: 0.004 }, reward: { ideology: "democratic" },
       text: "Officers depose the regency and seek support against a German attack.",

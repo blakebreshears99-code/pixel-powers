@@ -57,4 +57,6 @@ module.exports = [
       { text: "Put the units under the federal cabinet", ai: 40, modifiers: { manpowerRate: 0.003 } },
     ],
   },
+  {"id": "yug_ev_sporazum", "title": "The Banovina Agreement", "receiver": "YUG", "picture": "f-handshake", "text": "August 1939. Prime Minister Dragiša Cvetković and Croatian leader Vladko Maček have drafted an agreement creating a self-governing Banovina of Croatia, with Maček as deputy prime minister. The regency of Prince Paul can approve it, or keep central rule from Belgrade.", "options": [{"text": "Approve the Banovina agreement", "ai": 70, "modifiers": {"stability": 0.04}}, {"text": "Keep central rule from Belgrade", "ai": 30, "modifiers": {"ppPerDay": 0.03}}]},
+  {"id": "yug_ev_after_the_coup", "title": "The New Government Faces Berlin", "receiver": "YUG", "picture": "f-shield", "text": "March 1941. Officers under General Dušan Simović have overthrown the regency after it signed the Tripartite Pact, and crowds cheer in Belgrade. Simović's government can tell Berlin the pact still stands and avoid provoking Germany, or renounce it openly and mobilise.", "options": [{"text": "Tell Berlin the pact still stands", "ai": 70, "modifiers": {"stability": 0.03}}, {"text": "Renounce the pact openly and mobilise", "ai": 30, "modifiers": {"manpowerRate": 0.004, "stability": -0.03}}]},
 ];
