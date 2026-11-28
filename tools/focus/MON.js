@@ -149,6 +149,7 @@ module.exports = {
     },
     {
       id: "mon_japanese_war", name: "War Against Japan", days: 35, x: 8, y: 6, branch: "army",
+      actions: [{ type: "event", target: "self", event: "mon_ev_war_on_japan" }],
       icon: "f-swords",
       requires: ["mon_volunteer"],
       year: 1945,
@@ -231,6 +232,7 @@ module.exports = {
     },
     {
       id: "mon_postwar_order", name: "The Post-War Order", days: 35, x: 16, y: 4, branch: "diplomacy",
+      actions: [{ type: "event", target: "self", event: "mon_ev_independence_vote" }],
       icon: "f-flag",
       requires: ["mon_soviet_alliance"],
       year: 1945,
