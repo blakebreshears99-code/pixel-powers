@@ -21,6 +21,7 @@ module.exports = {
     },
     {
       id: "lat_german_pact", name: "The Molotov-Ribbentrop Pact", days: 70, x: 0, y: 2, branch: "political",
+      actions: [{ type: "event", target: "self", event: "lat_ev_baltic_germans" }],
       icon: "f-flag",
       requires: ["lat_state_building"],
       year: 1939,
@@ -37,6 +38,7 @@ module.exports = {
     },
     {
       id: "lat_soviet_occupation", name: "Soviet Occupation", days: 70, x: 0, y: 4, branch: "political",
+      actions: [{ type: "event", target: "self", event: "lat_ev_stay_in_place" }],
       icon: "f-flag",
       requires: ["lat_latgale"],
       year: 1940,
@@ -141,6 +143,7 @@ module.exports = {
     },
     {
       id: "lat_liberation_ops", name: "Liberation Operations", days: 70, x: 8, y: 4, branch: "army",
+      actions: [{ type: "event", target: "self", event: "lat_ev_central_council" }],
       icon: "f-swords",
       requires: ["lat_resistance"],
       year: 1944,
