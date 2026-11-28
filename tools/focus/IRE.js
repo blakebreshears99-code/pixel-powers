@@ -29,6 +29,7 @@ module.exports = {
     },
     {
       id: "ire_emergency_powers", name: "Emergency Powers", days: 70, x: 0, y: 3, branch: "political",
+      actions: [{ type: "event", target: "self", event: "ire_ev_censorship" }],
       icon: "f-fist",
       requires: ["ire_english_southern_irish"],
       year: 1939,
@@ -45,6 +46,7 @@ module.exports = {
     },
     {
       id: "ire_second_white", name: "The Lend-Lease Controversy", days: 70, x: 0, y: 5, branch: "political",
+      actions: [{ type: "event", target: "self", event: "ire_ev_belfast_blitz" }],
       icon: "f-flag",
       requires: ["ire_neutrality"],
       year: 1941,
@@ -197,6 +199,7 @@ module.exports = {
     },
     {
       id: "ire_post_war", name: "The Post-War State", days: 70, x: 16, y: 0, branch: "political",
+      actions: [{ type: "event", target: "self", event: "ire_ev_reply_to_churchill" }],
       icon: "f-crown",
       requires: ["ire_industry_1944"],
       year: 1945,
