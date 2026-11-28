@@ -295,10 +295,11 @@
       }
       addOpinion(to, from, 5, "Recent agreement");
     }
-    // a refused ultimatum is a reason for war
+    // asking is free: a plain "no" costs nothing. Only a refused ultimatum sours things, and it is a reason for war
     function refused(a) {
-      if (a.type === "cede") { goals.set(key(a.from, a.to), { ready: today() }); }
-      addOpinion(a.to, a.from, -3, "Recent quarrel");
+      if (a.type !== "cede") return;
+      goals.set(key(a.from, a.to), { ready: today() });
+      addOpinion(a.to, a.from, -3, "Refused ultimatum");
     }
 
     // ---- the player's own moves that need no answer ----
