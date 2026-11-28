@@ -60,12 +60,12 @@ module.exports = {
       text: "The coal and iron mines of the region are expanded and modernised, supplying fuel and steel to the railways and the factories."
     },
     {
-      id: "man_border_defence", name: "Defend the Southern Frontier", days: 70, x: 0, y: 2, branch: "military", path: "military",
+      id: "man_border_defence", name: "Defend the Soviet Frontier", days: 70, x: 0, y: 2, branch: "military", path: "military",
       icon: "f-fort",
       requires: ["man_army"],
       year: 1939,
       modifiers: { milOutput: 0.03, stability: 0.02 },
-      text: "Fortifications, observation posts and garrisons are built along the southern border, where the Chinese war effort is gathering strength."
+      text: "Fortifications, observation posts and garrisons are built along the northern and western frontiers facing the Soviet Union and Mongolia, where border clashes keep breaking out."
     },
     {
       id: "man_japanese_policy", name: "Tie to Japan", days: 70, x: 6, y: 3, branch: "political", path: "political",
@@ -76,12 +76,12 @@ module.exports = {
       text: "Manchukuo deepens its dependence on Japan: Japanese advisors take control of the economy and the army, and the state becomes a tool of the imperial war effort."
     },
     {
-      id: "man_enter_china_war", name: "The War Against China Continues", days: 70, x: 4, y: 3, branch: "military", path: "military",
+      id: "man_enter_china_war", name: "Guard the Rear", days: 70, x: 4, y: 3, branch: "military", path: "military",
       icon: "f-swords",
       requires: ["man_border_defence", "man_japanese_policy"],
       year: 1941,
       modifiers: { manpowerRate: 0.01, stability: -0.02 },
-      text: "The Manchukuo army deepens its commitment to the war against China, fighting alongside Japanese forces in the south since 1932 and now committing the state fully to the axis war."
+      text: "Manchukuo troops guard the rear of Japan's war in China, holding Jehol and the railway zones so that Japanese divisions can be sent south."
     },
     {
       id: "man_war_economy", name: "The War Economy", days: 70, x: 6, y: 4, branch: "economy", path: "economy",
@@ -108,12 +108,12 @@ module.exports = {
       text: "The chemical plants shift fully to war production, making explosives, fuel and munitions for the armies of Japan and Manchukuo."
     },
     {
-      id: "man_china_push", name: "The Southern Advance", days: 70, x: 2, y: 4, branch: "military", path: "military",
+      id: "man_china_push", name: "Guarding the Great Wall", days: 70, x: 2, y: 4, branch: "military", path: "military",
       icon: "f-tank",
       requires: ["man_enter_china_war"],
       year: 1943,
       modifiers: { manpowerRate: 0.01, milOutput: 0.02 },
-      text: "Manchukuo units press south into occupied China, hoping to seize territory and resources while the war against China grinds on."
+      text: "Manchukuo units are thrown against guerrillas in Jehol and along the Great Wall, freeing Japanese troops for the Pacific."
     },
     {
       id: "man_homefront", name: "Rationing in the Cities", days: 70, x: 8, y: 5, branch: "economy", path: "economy",
@@ -148,12 +148,12 @@ module.exports = {
       text: "In August 1945 the Soviet Union invades Manchukuo. The puppet army is outflanked and the state begins to collapse."
     },
     {
-      id: "man_chinese_liberation", name: "The Chinese Offensive", days: 35, x: 4, y: 6, branch: "military", path: "military",
+      id: "man_chinese_liberation", name: "The Collapse in the South", days: 35, x: 4, y: 6, branch: "military", path: "military",
       icon: "f-rifle",
       requires: ["man_soviet_invasion"],
       year: 1945,
       modifiers: { stability: -0.03, manpowerRate: -0.01 },
-      text: "Chinese forces push into the south of the region, cutting off the southern border and forcing the remnants of the Manchukuo army to fall back toward the core."
+      text: "Soviet and Mongolian columns cross the Greater Khingan from the west, and Chinese communist forces follow them into the south of the region as Japan surrenders."
     },
     {
       id: "man_capitulation", name: "The Capitulation", days: 35, x: 6, y: 7, branch: "political", path: "political",
