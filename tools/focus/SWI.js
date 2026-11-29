@@ -53,6 +53,7 @@ module.exports = {
     },
     {
       id: "swi_neutrality", name: "Neutrality", days: 70, x: 8, y: 2, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "swi_ev_national_redoubt" }],
       icon: "f-dove",
       requires: ["swi_pre_war"],
       year: 1939,

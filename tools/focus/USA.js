@@ -455,6 +455,7 @@ module.exports = {
     },
     {
       id: "usa_neutrality_statute", name: "Tighten the Neutrality Laws", days: 35, x: 19, y: 3, branch: "political", path: "hemisphere_first",
+      actions: [{ type: "event", target: "self", event: "usa_ev_cash_and_carry" }],
       icon: "f-dove", requires: ["usa_hemispheric_appropriations"], excludes: ["usa_trade_exemptions"],
       modifiers: { ppPerDay: 0.055 },
       text: "Congress bars most arms sales to countries fighting overseas.",

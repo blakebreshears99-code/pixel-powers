@@ -58,4 +58,5 @@ module.exports = [
     ],
   },
   {"id": "gre_ev_metaxas_line", "title": "The Border Line", "receiver": "GRE", "picture": "f-fort", "text": "1936. General Ioannis Metaxas's government begins a line of concrete forts along the Bulgarian border in Macedonia and Thrace. Some officers would rather spend the money on a mobile field army. Athens can build the forts, or the field army.", "options": [{"text": "Build the forts", "ai": 70, "modifiers": {"milOutput": 0.03}}, {"text": "Build the field army", "ai": 30, "modifiers": {"manpowerRate": 0.003}}]},
+  {"id": "gre_ev_fourth_of_august", "title": "Parliament in Crisis", "receiver": "GRE", "picture": "f-crown", "text": "August 1936. With a general strike called for the next day, Prime Minister Ioannis Metaxas asks King George II to suspend Parliament and parts of the constitution. The king can sign the decrees, or refuse and keep the elected Parliament.", "options": [{"text": "Suspend Parliament", "ai": 70, "modifiers": {"ppPerDay": 0.05}}, {"text": "Refuse and keep the elected Parliament", "ai": 30, "modifiers": {"stability": 0.03}}]},
 ];

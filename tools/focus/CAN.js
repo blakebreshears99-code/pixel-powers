@@ -207,6 +207,7 @@ module.exports = {
     // parliamentary_war
     {
       id: "can_king_cabinet", name: "Keep King’s Cabinet", days: 35, x: 17, y: 0, branch: "political", path: "parliamentary_war",
+      actions: [{ type: "event", target: "self", event: "can_ev_declaration" }],
       icon: "f-ballot", excludes: ["can_continental_caucus", "can_dominion_league", "can_relief_congress", "can_dominion_independence"],
       modifiers: {}, reward: { ideology: "democratic" },
       text: "King’s cabinet insists that Parliament decide Canada’s response to the European crisis.",
@@ -269,6 +270,7 @@ module.exports = {
     },
     {
       id: "can_joint_border_commission", name: "Create a Joint Border Survey", days: 35, x: 21, y: 1, branch: "political", path: "continental_defense",
+      actions: [{ type: "event", target: "self", event: "can_ev_ogdensburg" }],
       icon: "f-map", requires: ["can_continental_caucus"], excludes: ["can_provincial_compact"],
       modifiers: {}, reward: { spirit: { id: "can_joint_border_commission_spirit", name: "Create a Joint Border Survey", text: "Army engineers map airfields and rail routes for continental defence.", modifiers: { milOutput: 0.035, researchSpeed: 0.025 } } },
       text: "Army engineers map airfields and rail routes available for continental defence.",

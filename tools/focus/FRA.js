@@ -301,6 +301,7 @@ module.exports = {
     },
     {
       id: "fra_front", name: "Elect the Popular Front", days: 35, x: 16, y: 0, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "fra_ev_non_intervention" }],
       icon: "f-ballot", excludes: ["fra_royalist_convention", "fra_factory_strike_wave", "fra_veterans_leagues"],
       modifiers: {}, reward: { ideology: "democratic", civ: 1 },
       text: "A coalition wins the mandate to govern and begins talks with the unions.",

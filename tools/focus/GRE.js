@@ -208,6 +208,7 @@ module.exports = {
     // royal_government
     {
       id: "gre_metaxas_ministry", name: "Retain the Metaxas Cabinet", days: 35, x: 17, y: 0, branch: "political", path: "royal_government",
+      actions: [{ type: "event", target: "self", event: "gre_ev_fourth_of_august" }],
       icon: "f-flag", excludes: ["gre_coalition_vote", "gre_national_directorate", "gre_workers_amnesty"],
       modifiers: {}, reward: { ideology: "nonaligned" },
       text: "The king relies on Metaxas to run the government and prepare for external pressure.",

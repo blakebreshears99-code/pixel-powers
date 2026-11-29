@@ -117,6 +117,7 @@ module.exports = {
     },
     {
       id: "por_azores_crisis", name: "The Azores Crisis", days: 70, x: 6, y: 6, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "por_ev_azores_bases" }],
       icon: "f-swords",
       requires: ["por_declare_neutrality"],
       year: 1941,
