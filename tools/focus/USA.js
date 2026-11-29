@@ -484,9 +484,9 @@ module.exports = {
       text: "Congress funds a professional service to patrol the coast and escort commerce.",
     },
     {
-      id: "usa_continental_consensus", name: "Ratify the Hemisphere Policy", days: 70, x: 20, y: 6, branch: "political", path: "hemisphere_first",
+      id: "usa_continental_consensus", name: "Ratify the Hemisphere Policy", text: "Congress keeps future defence commitments inside the Western Hemisphere, and continental security guides policy.", days: 70, x: 20, y: 6, branch: "political", path: "hemisphere_first",
       icon: "f-ballot", requiresAny: ["usa_domestic_service_rolls", "usa_professional_coast_guard"],
-      modifiers: {}, reward: { spirit: { id: "usa_continental_consensus", name: "Continental Consensus", modifiers: { civOutput: 0.065, stability: 0.05 } } },
+      modifiers: {}, reward: { spirit: { id: "usa_continental_consensus", name: "Continental Consensus", text: "Congress keeps future defence commitments inside the Western Hemisphere, and continental security guides policy.", modifiers: { civOutput: 0.065, stability: 0.05 } } },
       text: "Congress limits future defence commitments to the Western Hemisphere.",
     },
     {
@@ -592,9 +592,9 @@ module.exports = {
       text: "Tenants elect public boards with authority over maintenance and rents.",
     },
     {
-      id: "usa_social_charter", name: "Ratify the Social Charter", days: 70, x: 24, y: 6, branch: "political", path: "socialist",
+      id: "usa_social_charter", name: "Ratify the Social Charter", text: "Public utilities and worker representation become part of a national charter, with policy carrying a shared social promise.", days: 70, x: 24, y: 6, branch: "political", path: "socialist",
       icon: "f-star", requiresAny: ["usa_public_housing_credit", "usa_tenant_control_boards"],
-      modifiers: {}, reward: { spirit: { id: "usa_social_charter", name: "Social Charter", modifiers: { stability: 0.07, researchSpeed: 0.03 } }, rename: { name: "American Commonwealth of Labor", short: "Labor America" } },
+      modifiers: {}, reward: { spirit: { id: "usa_social_charter", name: "Social Charter", text: "Public utilities and worker representation become part of a national charter, with policy carrying a shared social promise.", modifiers: { stability: 0.07, researchSpeed: 0.03 } }, rename: { name: "American Commonwealth of Labor", short: "Labor America" } },
       text: "Congress sets out a charter for public utilities and worker representation.",
     },
     {

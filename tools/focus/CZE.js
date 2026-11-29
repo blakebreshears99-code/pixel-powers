@@ -426,7 +426,7 @@ module.exports = {
       id: "cze_frontier_caretakers", name: "The Frontier Caretakers", days: 35, x: 29, y: 0, branch: "political", path: "frontier_caretakers",
       icon: "f-shield", excludes: ["cze_benes_mandate", "cze_mobilize_republic", "cze_hodza_conference", "cze_national_directorate", "cze_works_congress"],
       modifiers: {},
-      reward: { ideology: "nonaligned", spirit: { id: "cze_frontier_caretakers_spirit", name: "Frontier Mandate", modifiers: { stability: 0.04, ppPerDay: 0.015 } } },
+      reward: { ideology: "nonaligned", spirit: { id: "cze_frontier_caretakers_spirit", name: "Frontier Mandate", text: "Independent ministers and the general staff run the state together under a temporary mandate while the constitution is deadlocked.", modifiers: { stability: 0.04, ppPerDay: 0.015 } } },
       actions: [{ type: "event", target: "self", event: "cze_ev_frontier_caretakers" }],
       text: "A constitutional deadlock puts independent ministers and the general staff in charge under a temporary frontier mandate.",
     },

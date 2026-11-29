@@ -221,7 +221,7 @@ module.exports = {
     {
       id: "gre_protect_regional_supply", name: "Protect Regional Supply", days: 35, x: 18, y: 1, branch: "political", path: "royal_government",
       icon: "f-house", requires: ["gre_metaxas_ministry"], excludes: ["gre_direct_state_procurement"],
-      modifiers: {}, reward: { spirit: { id: "gre_protect_regional_supply_spirit", name: "Protect Regional Supply", modifiers: { stability: 0.045, civOutput: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "gre_protect_regional_supply_spirit", name: "Protect Regional Supply", text: "Relief and provisioning stay with local authorities, while the cabinet shields ordinary supply from national strain.", modifiers: { stability: 0.045, civOutput: 0.02 } } },
       text: "The cabinet keeps relief and provisioning under local authorities.",
     },
     {

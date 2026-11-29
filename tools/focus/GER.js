@@ -481,7 +481,7 @@ module.exports = {
     {
       id: "ger_constitutional_oath", name: "Swear the Crown to a Charter", days: 70, x: 20, y: 6, branch: "political", path: "monarchist",
       icon: "f-crown", requiresAny: ["ger_civil_service", "ger_crown_academy"],
-      modifiers: {}, reward: { spirit: { id: "ger_crown_compact", name: "Crown Compact", modifiers: { stability: 0.07, manpowerRate: 0.003 } }, rename: { name: "German Crown Federation", short: "Crown Germany" } },
+      modifiers: {}, reward: { spirit: { id: "ger_crown_compact", name: "Crown Compact", text: "The new monarch governs under a written charter, with law checked against royal will.", modifiers: { stability: 0.07, manpowerRate: 0.003 } }, rename: { name: "German Crown Federation", short: "Crown Germany" } },
       text: "The new monarch swears to govern under a written charter.",
     },
     {
@@ -589,7 +589,7 @@ module.exports = {
     {
       id: "ger_public_housing", name: "Rebuild Workers Housing", days: 70, x: 24, y: 6, branch: "political", path: "communist",
       icon: "f-house", requiresAny: ["ger_shop_delegates", "ger_housing_boards"],
-      modifiers: {}, reward: { spirit: { id: "ger_housing_compact", name: "Housing Compact", modifiers: { stability: 0.07, civOutput: 0.04 } } },
+      modifiers: {}, reward: { spirit: { id: "ger_housing_compact", name: "Housing Compact", text: "Steel towns see condemned homes replaced, and workers regain modest shelter.", modifiers: { stability: 0.07, civOutput: 0.04 } } },
       text: "A national programme replaces condemned homes in steel towns.",
     },
     {

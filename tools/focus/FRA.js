@@ -467,7 +467,7 @@ module.exports = {
     {
       id: "fra_oath_to_charter", name: "Swear the Charter Oath", days: 70, x: 20, y: 5, branch: "political", path: "monarchist",
       icon: "f-crown", requiresAny: ["fra_civil_peace", "fra_royal_police"],
-      modifiers: {}, reward: { spirit: { id: "fra_chartered_kingdom", name: "Chartered Kingdom", modifiers: { stability: 0.07, manpowerRate: 0.004 } }, rename: { name: "Chartered Kingdom of France", short: "Royal France" } },
+      modifiers: {}, reward: { spirit: { id: "fra_chartered_kingdom", name: "Chartered Kingdom", text: "The regent governs before the Assembly under a written charter, and law claims its place beside royal power.", modifiers: { stability: 0.07, manpowerRate: 0.004 } }, rename: { name: "Chartered Kingdom of France", short: "Royal France" } },
       text: "The regent swears to uphold the written charter in front of the Assembly.",
     },
     {
@@ -533,7 +533,7 @@ module.exports = {
     {
       id: "fra_union_government", name: "Seat a Union Government", days: 35, x: 24, y: 1, branch: "political", path: "communist",
       icon: "f-star", requires: ["fra_factory_strike_wave"],
-      modifiers: {}, reward: { ideology: "communist", spirit: { id: "fra_union_mandate", name: "Union Mandate", modifiers: { civOutput: 0.075, stability: -0.03 } } },
+      modifiers: {}, reward: { ideology: "communist", spirit: { id: "fra_union_mandate", name: "Union Mandate", text: "Strike-committee delegates govern, and factory pressure shapes the cabinet's choices.", modifiers: { civOutput: 0.075, stability: -0.03 } } },
       text: "Delegates from the strike committees form a cabinet.",
     },
     {

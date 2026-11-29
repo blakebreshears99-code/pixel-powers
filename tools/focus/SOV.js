@@ -476,9 +476,9 @@ module.exports = {
       text: "Special courts review the sentences of political prisoners still in custody.",
     },
     {
-      id: "sov_open_congress", name: "Legalise Party Debate", days: 70, x: 20, y: 5, branch: "political", path: "left_opposition",
+      id: "sov_open_congress", name: "Legalise Party Debate", text: "Competing party platforms are debated in print, and debate returns to politics.", days: 70, x: 20, y: 5, branch: "political", path: "left_opposition",
       icon: "f-speech", requiresAny: ["sov_reinstate_exiles", "sov_amnesty_courts"],
-      modifiers: {}, reward: { spirit: { id: "sov_open_congress", name: "Open Congress", modifiers: { stability: 0.06, researchSpeed: 0.04 } } },
+      modifiers: {}, reward: { spirit: { id: "sov_open_congress", name: "Open Congress", text: "Competing party platforms are debated in print, and debate returns to politics.", modifiers: { stability: 0.06, researchSpeed: 0.04 } } },
       text: "The new leadership allows competing party platforms to be debated in print.",
     },
     {
