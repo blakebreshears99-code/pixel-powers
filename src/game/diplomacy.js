@@ -73,6 +73,7 @@
   function createDiplomacy(ctx) {
     const { nations, factions, wars, guarantees, claims, doAction, joinWar, atWarWith, atWar, allies, factionOf, resources, army, clock, announce, transferStates, graph, states } = ctx;
     const playerId = () => (ctx.playerId ? ctx.playerId() : -1); // the human's nation (-1 when the computer plays everyone)
+    const human = id => (ctx.isHuman ? ctx.isHuman(id) : id === playerId()); // multiplayer: any of the people's nations
     let roll = ((ctx.seed || 1) ^ 0x7ea7e5) >>> 0;
     const chance = () => { roll = (Math.imul(roll, 1664525) + 1013904223) >>> 0; return roll / 0x100000000; };
     const leaders = new Map();    // nation id -> { name, title, manner } when events (not the calendar) changed who leads
@@ -425,11 +426,11 @@
         if (!A.states.length || !B.states.length || isMajor(b) || !["fascist", "communist"].includes(A.ideology)) continue;
         for (const G of nations) {
           const gId = G.id;
-          if (gId === b || gId === a || gId === playerId() || !isMajor(gId) || !G.states.length || G.ideology !== "democratic") continue;
+          if (gId === b || gId === a || human(gId) || !isMajor(gId) || !G.states.length || G.ideology !== "democratic") continue;
           if ((guarantees.get(gId) || new Set()).has(b) || opinion(gId, b) < -20 || chance() > 0.3) continue;
           guarantee(gId, b); // (announced by the guarantee itself; refused without the political power)
         }
-        if (b !== playerId() && !factionOf(b) && tension >= 40 && chance() < 0.25) {
+        if (!human(b) && !factionOf(b) && tension >= 40 && chance() < 0.25) {
           const lead = factions.filter(f => nations[f.leader]?.states.length && f.leader !== a && !allies(a).has(f.leader) && opinion(f.leader, a) < 0 && opinion(f.leader, b) >= 0)
             .sort((x, y) => power(y.leader) - power(x.leader))[0];
           if (lead) doAction({ type: "faction_join", target: "FROM" }, { root: b, from: lead.leader });
@@ -587,9 +588,8 @@
 
     // ---- governments that break their word: when a promise stands between them and a war they want ----
     function temptations() {
-      const me = playerId();
       for (const t of [...treaties]) for (const x of t.terms) {
-        if (x.type !== "noWar" || x.by === me || x.until <= today()) continue;
+        if (x.type !== "noWar" || human(x.by) || x.until <= today()) continue;
         const a = x.by, b = x.target, A = nations[a];
         if (!A.states.length || !nations[b].states.length || atWarWith(a, b)) continue;
         const want = goalOn(a, b) === "ready" || claimsOn(a, b);
@@ -597,7 +597,7 @@
         const odds = A.ideology === "fascist" || A.ideology === "communist" ? 0.12 : 0.01;
         if (chance() >= odds) continue;
         // half the time they explain themselves first; the other half the troops simply cross
-        if (b === me && chance() < 0.5) announce({ type: "letter", actor: a, target: b, purpose: "telling them plainly that you are tearing up the " + t.name + " and why: you no longer consider yourself bound by it, and your armies are marching", text: nations[a].name + " repudiates the " + t.name });
+        if (human(b) && chance() < 0.5) announce({ type: "letter", actor: a, target: b, purpose: "telling them plainly that you are tearing up the " + t.name + " and why: you no longer consider yourself bound by it, and your armies are marching", text: nations[a].name + " repudiates the " + t.name });
         breach(a, t, "attacked " + nations[b].name);
         doAction({ type: "war", target: "FROM" }, { root: a, from: b });
         break;
@@ -608,7 +608,7 @@
     const RISE = { conscription: ["extensive", "service", "adults", "scraping"], economy: ["partial", "war", "total"], trade: ["closed"] };
     const FALL = { conscription: ["volunteer", "disarmed"], economy: ["civilian"] };
     function lawChanged(n, cat, law) {
-      if (!law || n.id !== playerId()) return;
+      if (!law || !human(n.id)) return;
       const up = (RISE[cat] || []).includes(law.key), down = (FALL[cat] || []).includes(law.key);
       if (!up && !down) return;
       const watchers = nations.filter(x => x.id !== n.id && x.states.length && (isMajor(x.id) || neighbours(n.id).has(x.id)));
