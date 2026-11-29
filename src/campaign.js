@@ -1202,9 +1202,11 @@
   let buildType = "civ";
   const building = () => !$("c-build").hidden;
   // light green (empty) -> blue (full), HOI4-style
-  // green (plenty of room) -> yellow (half) -> red (full): reads at a glance, like a fuel gauge
-  const ramp = f => { f = Math.max(0, Math.min(1, f)); const a = f < 0.5 ? [40, 200, 90] : [250, 205, 40], z = f < 0.5 ? [250, 205, 40] : [225, 60, 45], t = f < 0.5 ? f * 2 : (f - 0.5) * 2;
-    return [0, 1, 2].map(i => Math.round(a[i] + (z[i] - a[i]) * t)).concat(225); };
+  // plenty of room (bright yellow-green) -> teal -> blue -> full (deep indigo): one clear scale, kind to colour-blind
+  // eyes and unlike any country's colour
+  const RAMP = [[190, 230, 60], [60, 200, 130], [40, 140, 170], [60, 70, 150], [45, 25, 90]];
+  const ramp = f => { f = Math.max(0, Math.min(1, f)) * (RAMP.length - 1); const i = Math.min(RAMP.length - 2, Math.floor(f)), t = f - i;
+    return RAMP[i].map((v, k) => Math.round(v + (RAMP[i + 1][k] - v) * t)).concat(235); };
   const fortBuild = () => window.PPConstruction.isFort(buildType);
   function fullness(s) {
     const lv = window.PPConstruction.MAX_LEVEL[buildType];
@@ -1580,6 +1582,7 @@
     }
     return "Holding " + pName(d.prov) + (A.supplyOf(d) < 0.7 ? " - short of supply" : "");
   }
+  const famLow = f => { const t = FAM_SHORT[f] || f; return /^A[AT] /.test(t) ? t : t.toLowerCase(); }; // "rifles", but "AA guns"
   const FAM_SHORT = { infantry_equipment: "Rifles", artillery: "Guns", anti_tank: "AT guns", anti_air: "AA guns", truck: "Lorries", apc: "Half-tracks", light_tank: "Light tanks", medium_tank: "Medium tanks", heavy_tank: "Heavy tanks" };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // one division as a card: bars, and (in detail) the equipment it holds model by model - old and new side by side
@@ -1690,7 +1693,8 @@
       $("ar-where").innerHTML = where ? "New divisions deploy to <b></b> <small>(open one of your states on the map to change)</small>" : "You have no state to deploy in";
       if (where) $("ar-where").querySelector("b").textContent = stName(where);
       // recruit: a card per division design - what it is made of, what it needs, how many to train
-      const templates = Object.entries(A.TEMPLATES).filter(([, t]) => !t.aiDesign);
+      const templates = Object.entries(A.TEMPLATES).filter(([, t]) => !t.aiDesign && (t.custom === undefined || t.custom === me))
+        .sort((x, y) => (y[1].custom !== undefined) - (x[1].custom !== undefined));
       const tb = $("ar-tpls"), sig = templates.map(([k, t]) => k + (trainCount.get(k) || 1) + Object.entries(t.need).map(([f, n]) => Math.floor(stockOf(f) / Math.max(1, n / 4))).join(".")).join() + "|" + Math.floor(A.manpowerFree(me) / 5000);
       if (tb.dataset.sig !== sig) {
         tb.dataset.sig = sig; tb.textContent = "";
@@ -1701,10 +1705,16 @@
           li.innerHTML = '<span class="ar2-badge r-' + roleOfTpl(k) + '"><svg aria-hidden="true"><use href="#' + ROLE_ICON[roleOfTpl(k)] + '"/></svg></span><div class="ar2-tn"><b></b><small></small></div>'
             + '<span class="ar2-kit"></span>'
             + '<span class="ar-n"><button type="button" class="ar-m" aria-label="Fewer">&minus;</button><b>' + n + '</b><button type="button" class="ar-p" aria-label="More">+</button></span><button type="button" class="ds-btn ds-ok ar-go">Train</button>';
-          li.querySelector(".ar2-tn b").textContent = T.name; li.querySelector(".ar2-tn small").textContent = Math.round(T.men * n / 100) / 10 + "K men · width " + T.width;
+          li.querySelector(".ar2-tn b").textContent = T.name; li.querySelector(".ar2-tn small").textContent = (T.custom !== undefined ? "your design · " : "") + Math.round(T.men * n / 100) / 10 + "K men · width " + T.width;
+          if (T.custom !== undefined) {
+            li.classList.add("mine");
+            const x = document.createElement("button"); x.type = "button"; x.className = "cq-x"; x.textContent = "×"; x.dataset.tip = "Delete this design";
+            x.addEventListener("click", () => { const r = game.army.dropTemplate(k); if (!r.ok) { telegram(r.why); return; } delete tb.dataset.sig; renderArmy(); });
+            li.appendChild(x);
+          }
           const kit = li.querySelector(".ar2-kit");
           kit.className = "ar2-kit " + (short.length ? "no" : "ok");
-          kit.textContent = short.length ? "✗ short of " + short.map(([f]) => (FAM_SHORT[f] || f).replace(/^(?!AA|AT)\w/, c => c.toLowerCase())).join(", ") : "✓ equipment ready";
+          kit.textContent = short.length ? "✗ short of " + short.map(([f]) => famLow(f)).join(", ") : "✓ equipment ready";
           li.dataset.tip = T.name + " - " + Object.entries(T.battalions).map(([bk, c]) => c + "× " + A.BATTALIONS[bk].name).join(", ") + "\n"
             + Object.entries(T.need).map(([f, x]) => { const have = Math.floor(stockOf(f)); return (have >= x * n ? "+" : "-") + (x * n).toLocaleString("en-GB") + "  " + (FAM_SHORT[f] || f) + " (" + have.toLocaleString("en-GB") + " in stock)"; }).join("\n")
             + (short.length ? "\nThey train anyway and fill up as equipment arrives" : "");
@@ -1740,12 +1750,23 @@
     const ul = $("ar-list"), lsig = mine.map(d => d.id + ":" + d.prov + ":" + d.path.length + ":" + Math.round(d.org) + ":" + Math.round(d.men / 100) + ":" + Math.round(A.fillOf(d) * 50) + ":" + A.battleOf(d) + ":" + (selected.has(d.id) ? 1 : 0)).join();
     if (ul.dataset.sig === lsig) return;
     ul.dataset.sig = lsig; ul.textContent = "";
-    const groups = [["In battle", d => A.battleOf(d)], ["On the move", d => d.path.length || d.retreat], ["Holding", () => true]];
-    const placed = new Set();
-    for (const [title, test] of groups) {
-      const ds = mine.filter(d => !placed.has(d.id) && test(d)); if (!ds.length) continue;
-      ds.forEach(d => placed.add(d.id));
-      const h = document.createElement("li"); h.className = "ar2-group"; h.textContent = title + " (" + ds.length + ")"; ul.appendChild(h);
+    // fronts: the divisions by air zone, the biggest front first, each under the general the player names to it
+    const fronts = new Map();
+    for (const d of mine) { const z = A.zoneOfProv(d.prov); if (!fronts.has(z)) fronts.set(z, []); fronts.get(z).push(d); }
+    const cmds = A.commandsOf(me);
+    for (const [z, ds] of [...fronts].sort((x, y) => (y[1].some(d => A.battleOf(d)) - x[1].some(d => A.battleOf(d))) || y[1].length - x[1].length)) {
+      const g = cmds.get(z), gen = g && generalById(g.id), h = document.createElement("li");
+      h.className = "ar2-front" + (ds.some(d => A.battleOf(d)) ? " fighting" : "");
+      h.innerHTML = '<span class="ar2-gface">' + (gen && gen.img ? '<img alt="" src="' + esc(gen.img) + '">' : '<svg aria-hidden="true"><use href="#f-star"/></svg>') + '</span>'
+        + '<div class="ar2-fn"><b></b><small></small></div><span class="ar2-gskill"></span>'
+        + '<button type="button" class="ds-btn ar2-gbtn">' + (g ? "Change general" : "Name a general") + '</button><button type="button" class="ds-btn ar2-fsel">Select ' + ds.length + '</button>';
+      h.querySelector(".ar2-fn b").textContent = (z && game.air ? game.air.zoneName(z) : "Elsewhere") + " front";
+      h.querySelector(".ar2-fn small").textContent = (g ? (gen && gen.fm ? "Field Marshal " : "General ") + g.name : "No general - no bonus") + " · " + ds.length + " divisions" + (ds.some(d => A.battleOf(d)) ? " · fighting" : "");
+      h.querySelector(".ar2-gskill").innerHTML = g ? '<span class="atk">+' + Math.round(g.atk * A.GEN_SKILL * 100) + '% attack</span><span class="def">+' + Math.round(g.def * A.GEN_SKILL * 100) + '% defence</span>' : "";
+      h.dataset.tip = g ? g.name + " - Commands the divisions on this front\n+" + Math.round(g.atk * A.GEN_SKILL * 100) + "%  Attack (skill " + g.atk + ")\n+" + Math.round(g.def * A.GEN_SKILL * 100) + "%  Defence (skill " + g.def + ")" : "No general - Name one to this front: every division here fights with his skills";
+      h.querySelector(".ar2-gbtn").addEventListener("click", ev => { ev.stopPropagation(); openGenPick(z); });
+      h.querySelector(".ar2-fsel").addEventListener("click", ev => { ev.stopPropagation(); selected.clear(); ds.forEach(d => selected.add(d.id)); renderUnitsPanel(); paintUnits(); const c = pCentre(ds[0].prov); if (c) map.panTo(c[0], c[1]); delete ul.dataset.sig; renderArmy(); });
+      ul.appendChild(h);
       for (const d of ds.sort((a, b) => weak(b) - weak(a) || a.id - b.id)) {
         const T = A.TEMPLATES[d.tpl], hp = health(d), li = document.createElement("li");
         li.className = "ar2-row" + (weak(d) ? " weak" : "") + (selected.has(d.id) ? " sel" : "") + (d.auto ? " auto" : "");
@@ -1764,6 +1785,73 @@
     }
     if (!mine.length) ul.innerHTML = '<li class="pd-empty">No divisions yet. Open Recruit to train some.</li>';
   }
+  // ---- generals (from your HOI4 install, tools/portraits.py): one per front ----
+  const generalsOf = () => ((window.PP_PORTRAITS && window.PP_PORTRAITS.generals) || {})[game.player.tag] || [];
+  const generalById = id => generalsOf().find(g => g.id === id) || null;
+  let genZone = 0;
+  function openGenPick(z) {
+    genZone = z;
+    const A = game.army, me = game.player.id, cmds = A.commandsOf(me), cur = cmds.get(z), list = $("ar-gp-list");
+    $("ar-gp-h").textContent = "General for the " + (z && game.air ? game.air.zoneName(z) : "") + " front";
+    list.textContent = "";
+    const gens = generalsOf();
+    if (!gens.length) list.innerHTML = '<li class="pd-empty">No generals imported for your country. Run Setup.bat to import them from Hearts of Iron IV.</li>';
+    for (const gen of gens) {
+      const where = [...cmds].find(([, g]) => g.id === gen.id), here = cur && cur.id === gen.id, li = document.createElement("li");
+      li.className = "adv-cand" + (here ? " on" : "");
+      li.innerHTML = '<span class="adv-face' + (gen.img ? ' photo"><img alt="" src="' + esc(gen.img) + '">' : '"><svg aria-hidden="true"><use href="#f-star"/></svg>') + '</span><div><b></b><small></small><ul class="adv-fx"></ul></div><button type="button" class="ds-btn"></button>';
+      li.querySelector("b").textContent = gen.name;
+      li.querySelector("small").textContent = (gen.fm ? "Field Marshal" : "General") + " · skill " + gen.skill + (where && !here ? " · now on the " + (game.air ? game.air.zoneName(where[0]) : "") + " front" : "");
+      for (const [t, v] of [["attack", gen.atk], ["defence", gen.def]]) { const x = document.createElement("li"); x.className = "good"; x.textContent = "+" + Math.round(v * A.GEN_SKILL * 100) + "% " + t; li.querySelector(".adv-fx").appendChild(x); }
+      const btn = li.querySelector("button");
+      btn.textContent = here ? "Relieve" : where ? "Move here" : "Appoint";
+      btn.addEventListener("click", () => {
+        A.setCommander(me, z, here ? null : gen); app.sfx.stamp?.();
+        if (!here) telegram(gen.name + " takes command of the " + (game.air ? game.air.zoneName(z) : "") + " front");
+        $("ar-genpick").hidden = true; delete $("ar-list").dataset.sig; renderArmy();
+      });
+      list.appendChild(li);
+    }
+    $("ar-genpick").hidden = false; $("ar-gp-x").focus();
+  }
+  $("ar-gp-x").addEventListener("click", () => { $("ar-genpick").hidden = true; });
+  // ---- the division designer ----
+  const dz = {};
+  function eqReady(f) { return game.equipmentList.some(x => x.id.replace(/_\d+$/, "") === f && game.canMake(game.player.id, x.id)); }
+  function openDesigner() {
+    const A = game.army, list = $("ar-dz-b"); list.textContent = "";
+    if (!Object.keys(dz).length) Object.assign(dz, { infantry: 9, artillery: 2 });
+    for (const [k, B] of Object.entries(A.BATTALIONS)) {
+      const ok = Object.keys(B.eq).every(eqReady), li = document.createElement("li");
+      li.className = "ar2-dzrow" + (ok ? "" : " locked");
+      li.innerHTML = '<b></b><small></small><span class="ar-n"><button type="button" class="ar-m" aria-label="Fewer">&minus;</button><b class="n">' + (dz[k] || 0) + '</b><button type="button" class="ar-p" aria-label="More">+</button></span>';
+      li.querySelector("b").textContent = B.name;
+      li.querySelector("small").textContent = ok ? "width " + B.width + " · " + Object.entries(B.eq).map(([f, n]) => n + " " + famLow(f)).join(", ") : "needs research: " + Object.keys(B.eq).filter(f => !eqReady(f)).map(f => famLow(f)).join(", ");
+      const set = n => { dz[k] = Math.max(0, Math.min(25, n)); li.querySelector(".n").textContent = dz[k]; designSum(); };
+      li.querySelector(".ar-m").addEventListener("click", ev => set((dz[k] || 0) - (ev.shiftKey ? 5 : 1)));
+      li.querySelector(".ar-p").addEventListener("click", ev => { if (ok) set((dz[k] || 0) + (ev.shiftKey ? 5 : 1)); else telegram(B.name + " needs research first"); });
+      list.appendChild(li);
+    }
+    designSum(); $("ar-designer").hidden = false; $("ar-dz-name").focus();
+  }
+  function designSum() {
+    const A = game.army, B = A.BATTALIONS; let width = 0, men = 0, speed = 99; const need = {};
+    for (const [k, c] of Object.entries(dz)) { if (!c) continue; width += B[k].width * c; men += B[k].men * c; speed = Math.min(speed, B[k].speed); for (const [f, n] of Object.entries(B[k].eq)) need[f] = (need[f] || 0) + n * c; }
+    const line = Object.entries(dz).some(([k, c]) => c && B[k].org);
+    const why = !line ? "Add infantry, cavalry or tanks" : width > 40 ? "Too wide - 40 at most" : "";
+    $("ar-dz-sum").innerHTML = '<div class="w' + (width > 40 ? " over" : "") + '"><span>Combat width</span><b>' + width + ' / 40</b><i><b style="width:' + Math.min(100, width / 40 * 100) + '%"></b></i></div>'
+      + '<div><span>Men</span><b>' + (men / 1000).toFixed(1) + 'K</b></div><div><span>Speed</span><b>' + (speed === 99 ? "-" : speed + " km/h") + '</b></div>'
+      + '<div class="need"><span>Equipment</span>' + Object.entries(need).map(([f, n]) => '<em>' + n.toLocaleString("en-GB") + " " + esc(famLow(f)) + "</em>").join("") + "</div>";
+    $("ar-dz-why").textContent = why; $("ar-dz-save").disabled = !!why;
+  }
+  $("ar-design").addEventListener("click", openDesigner);
+  $("ar-dz-x").addEventListener("click", () => { $("ar-designer").hidden = true; });
+  $("ar-dz-save").addEventListener("click", () => {
+    const r = game.army.designTemplate(game.player.id, $("ar-dz-name").value, dz);
+    if (!r.ok) { telegram(r.why); return; }
+    app.sfx.stamp?.(); telegram("New design filed - " + game.army.TEMPLATES[r.key].name);
+    $("ar-designer").hidden = true; delete $("ar-tpls").dataset.sig; renderArmy();
+  });
   function setArmyTab(open) {
     if (open) closeOtherScreens("army"); // the state panel stays: open a state to deploy there
     $("c-army").hidden = !open;

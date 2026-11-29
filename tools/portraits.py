@@ -65,8 +65,68 @@ def main():
                 except Exception as e: print("skipped", p.name, e); continue
                 g.setdefault(k, []).append("local/hoi4/portraits/" + dst.name)
         if g: generic[key] = g
-    (ROOT / "local/hoi4/portraits.js").write_text("window.PP_PORTRAITS = " + json.dumps({"named": named, "generic": generic}) + ";\n", encoding="utf-8")
-    print(len(named), "named portraits,", len(generic), "countries with generic ones")
+    generals = import_generals(D)
+    (ROOT / "local/hoi4/portraits.js").write_text("window.PP_PORTRAITS = " + json.dumps({"named": named, "generic": generic, "generals": generals}) + ";\n", encoding="utf-8")
+    print(len(named), "named portraits,", len(generic), "countries with generic ones,", sum(len(v) for v in generals.values()), "generals in", len(generals), "countries")
+
+def blocks(text):
+    """Top-level `key = { ... }` blocks of a Paradox script file, as (key, body) pairs."""
+    text = re.sub(r"#[^\n]*", "", text)
+    out, i, n = [], 0, len(text)
+    for m in re.finditer(r"(\w+)\s*=\s*\{", text):
+        if m.start() < i: continue
+        depth, j = 1, m.end()
+        while j < n and depth:
+            depth += {"{": 1, "}": -1}.get(text[j], 0); j += 1
+        out.append((m.group(1), text[m.end():j - 1])); i = j
+    return out
+
+def import_generals(D):
+    """Each country's generals and field marshals (common/characters): name, portrait, skill, attack and defence."""
+    loc = {}
+    for f in (D / "localisation/english").glob("*.yml"):
+        for m in re.finditer(r'^\s*([\w.]+):\d*\s*"(.*)"\s*$', f.read_text(encoding="utf-8-sig", errors="ignore"), re.M):
+            loc.setdefault(m.group(1), m.group(2))
+    gfx = {}
+    for f in (D / "interface").glob("*.gfx"):
+        for m in re.finditer(r'name\s*=\s*"?(GFX_\w+)"?\s*texturefile\s*=\s*"([^"]+)"', f.read_text(encoding="utf-8", errors="ignore")):
+            gfx[m.group(1)] = m.group(2)
+    out = {}
+    for f in sorted((D / "common/characters").glob("*.txt")):
+        tag = f.stem[:3]
+        if not re.fullmatch(r"[A-Z]{3}", tag): continue
+        try: text = f.read_text(encoding="utf-8-sig", errors="ignore")
+        except OSError: continue
+        top = blocks(text)
+        chars = top[0][1] if top and top[0][0] == "characters" else text
+        found = []
+        for cid, body in blocks(chars):
+            role = "fm" if re.search(r"\bfield_marshal\s*=", body) else "gen" if re.search(r"\bcorps_commander\s*=", body) else None
+            if not role: continue
+            if not cid.upper().startswith(tag + "_"): continue  # another country's general kept in this file
+            cmd =dict(blocks(body)).get("field_marshal" if role == "fm" else "corps_commander", "")
+            if re.search(r"\b(visible|allowed|available)\s*=", cmd) and re.search(r"has_government|has_country_flag|has_completed_focus|has_dlc", cmd):
+                continue  # this general appears only under another government or after an event: not one of 1936's
+            num =lambda k: int((re.search(r"\b" + k + r"\s*=\s*(\d+)", body) or [0, 1])[1])
+            key = (re.search(r"\bname\s*=\s*\"?([\w.]+)", body) or [0, cid])[1]
+            name = loc.get(key) or ""
+            for _ in range(3):  # "$erwin_rommel$" refers to another key
+                name = re.sub(r"\$([\w.]+)\$", lambda m: loc.get(m.group(1), m.group(1)), name)
+            if not name.strip() or "$" in name: name = " ".join(w if w in ("von", "de", "van", "der", "di", "da") else w.capitalize() for w in key.split("_")[1:])
+            pic = re.search(r"army\s*=\s*\{[^}]*large\s*=\s*\"?([\w./]+)", body)
+            src = pic and (gfx.get(pic.group(1)) or (pic.group(1) if pic.group(1).endswith((".dds", ".tga", ".png")) else None))
+            img = None
+            if src and (D / src).exists():
+                dst = OUT / ("gnl_%s_%s.png" % (tag, re.sub(r"\W", "", cid)[-40:]))
+                try: save(D / src, dst); img = "local/hoi4/portraits/" + dst.name
+                except Exception: img = None
+            if not name.strip(): continue
+            found.append({"id": tag + ":" + cid, "name": name, "img": img, "fm": role == "fm",
+                          "skill": num("skill"), "atk": num("attack_skill"), "def": num("defense_skill")})
+        if found:
+            found.sort(key=lambda g: (-g["fm"], -g["skill"], -(g["atk"] + g["def"])))
+            out[tag] = found[:16]
+    return out
 
 if __name__ == "__main__":
     main()

@@ -812,6 +812,43 @@
 
     // ---- battles ----
     let battleIdx = null;
+    // ---- generals: the player names a general to each front (an air zone); every division there fights with his
+    // attack and defence skill, GEN_SKILL a level. Stored with his skills so the rules need no outside data. ----
+    const GEN_SKILL = 0.03;
+    const command = new Map(); // nId -> Map(zone -> { id, name, atk, def })
+    const zoneOfProv = p => (G && G.zoneOf ? G.zoneOf[p] : 0) || 0;
+    function commanderOf(d) { const m = command.get(d.owner); return m ? m.get(zoneOfProv(d.prov)) || null : null; }
+    function setCommander(nId, zone, gen) {
+      if (!command.has(nId)) command.set(nId, new Map());
+      const m = command.get(nId);
+      if (!gen) { m.delete(zone); return { ok: true }; }
+      for (const [z, g] of m) if (g.id === gen.id && z !== zone) m.delete(z); // one front each
+      m.set(zone, { id: String(gen.id), name: String(gen.name).slice(0, 60), atk: Math.max(0, Math.min(7, gen.atk | 0)), def: Math.max(0, Math.min(7, gen.def | 0)) });
+      return { ok: true };
+    }
+    const commandsOf = nId => new Map(command.get(nId) || []);
+
+    // ---- division designs of the player's own (the War Office's designer) ----
+    let customSeq = 0;
+    function designTemplate(nId, name, battalions) {
+      const b = {};
+      for (const [k, c] of Object.entries(battalions || {})) { const n = c | 0; if (!BATTALIONS[k]) return { ok: false, why: "Unknown battalion" }; if (n > 0) b[k] = Math.min(25, n); }
+      const width = Object.entries(b).reduce((a, [k, c]) => a + BATTALIONS[k].width * c, 0);
+      if (!Object.keys(b).some(k => BATTALIONS[k].org)) return { ok: false, why: "A division needs at least one infantry, cavalry or tank battalion" };
+      if (width > 40) return { ok: false, why: "Too wide: " + width + " (40 at most)" };
+      const nm = String(name || "").trim().slice(0, 32) || "Division";
+      const key = "custom_" + nId + "_" + customSeq++;
+      TEMPLATES[key] = { name: nm, short: nm.replace(/ Division$/, ""), battalions: b, custom: nId };
+      TPL[key] = templateInfo(key);
+      return { ok: true, key };
+    }
+    function dropTemplate(key) {
+      const t = TEMPLATES[key]; if (!t || t.custom === undefined) return { ok: false, why: "Only your own designs can be deleted" };
+      if (divisions.some(d => d.tpl === key)) return { ok: false, why: "Divisions of this design still serve" };
+      delete TEMPLATES[key]; delete TPL[key];
+      return { ok: true };
+    }
+
     function battleOf(d) {
       if (!battleIdx) { battleIdx = new Map(); for (const [i, b] of battles) { for (const id of b.attackers) battleIdx.set(id, i); for (const id of b.defenders) battleIdx.set(id, i); } }
       return battleIdx.get(d.id) || 0;
@@ -820,8 +857,9 @@
       let soft = 0, hard = 0, def = 0, bt = 0, armour = 0, pierce = 0, w = 0, hardness = 0;
       for (const d of list) {
         const s = stats(d), sup = supplyOf(d), o = s.maxOrg ? Math.max(0.25, d.org / s.maxOrg) : 1;
+        const g = commanderOf(d), ga = g ? 1 + GEN_SKILL * g.atk : 1, gd = g ? 1 + GEN_SKILL * g.def : 1; // the front's general
         // a division that has held its ground digs in: up to +10% defence after ENTRENCH_DAYS standing still (+30% with Deep Planning)
-        soft += s.soft * sup * o; hard += s.hard * sup * o; def += s.defense * sup * (1 + entrenchMax(d.owner) * (d.dug || 0)); bt += s.breakthrough * sup;
+        soft += s.soft * sup * o * ga; hard += s.hard * sup * o * ga; def += s.defense * sup * (1 + entrenchMax(d.owner) * (d.dug || 0)) * gd; bt += s.breakthrough * sup * ga;
         armour += s.armour * s.width; hardness += s.hardness * s.width; w += s.width; pierce = Math.max(pierce, s.piercing);
       }
       return { soft, hard, def, bt, armour: w ? armour / w : 0, hardness: w ? hardness / w : 0, pierce };
@@ -2491,10 +2529,16 @@
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
         weariness: [...weariness], peace: [...peaceDay],
+        cmd: [...command].map(([n, m]) => [n, [...m]]), seq: customSeq,
+        tpls: Object.entries(TEMPLATES).filter(([, t]) => t.custom !== undefined).map(([k, t]) => [k, t.custom, t.name, t.battalions]),
       };
     }
     function load(s) {
       if (!s) return;
+      // the player's own designs first (divisions below may be of them), then the generals at the fronts
+      for (const [k, nId, name, b] of s.tpls || []) { TEMPLATES[k] = { name, short: String(name).replace(/ Division$/, ""), battalions: b, custom: nId }; TPL[k] = templateInfo(k); }
+      customSeq = s.seq || 0;
+      command.clear(); for (const [n, list] of s.cmd || []) command.set(n, new Map(list));
       divisions.length = 0; battles.clear(); idIndex.clear(); moved(); battleIdx = null;
       nextId = s.next || 1;
       // saves from before provinces hold states: put each division in its state's main province.
@@ -2534,7 +2578,7 @@
     }
 
     return {
-      TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf,
+      TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf, designTemplate, dropTemplate, setCommander, commanderOf, commandsOf, zoneOfProv, GEN_SKILL,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
       aiWar, aiRecruit, cutOff, setLandingTrace(fn) { landingTrace = fn; }, disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); }, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, exhaustionOf, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,

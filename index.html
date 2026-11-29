@@ -276,15 +276,25 @@
         <span class="ar2-acts"><button type="button" class="ds-btn ar-all" id="ar-all" data-tip="Generals - At war they man every front, fall back and attack where they are stronger">All to the generals</button><button type="button" class="ds-btn ar-all" id="ar-sel" data-tip="Select the whole army on the map">Select all</button></span>
       </div>
       <section class="ar2-pane" id="ar-p-obo" role="tabpanel" aria-labelledby="ar-t-obo">
+        <div class="adv-pick ar2-genpick" id="ar-genpick" role="dialog" aria-labelledby="ar-gp-h" hidden>
+          <header><h4 id="ar-gp-h"></h4><button type="button" class="lw-close" id="ar-gp-x" aria-label="Close">&times;</button></header>
+          <ol id="ar-gp-list"></ol>
+        </div>
         <div class="ar2-head" aria-hidden="true"><span>Division</span><span>Where</span><span>Strength</span><span>Org</span><span>Kit</span><span>Orders</span></div>
         <ol class="ar2-list" id="ar-list"></ol>
         <p class="lw-foot">Click a division to select it on the map (shift adds more), then click a state to send it - into enemy land is an attack. Red rows need attention: weak, disorganised or short of equipment.</p>
       </section>
       <section class="ar2-pane" id="ar-p-rec" role="tabpanel" aria-labelledby="ar-t-rec" hidden>
-        <p class="ar-where" id="ar-where"></p>
+        <div class="ar2-rechead"><p class="ar-where" id="ar-where"></p><button type="button" class="ds-btn" id="ar-design" data-tip="Division designer - Make a division of your own: choose its battalions">+ Design a division</button></div>
         <ol class="ar2-tpls" id="ar-tpls"></ol>
         <h4 class="pd-h4">In the depots</h4>
         <ol class="ar-queue ar2-queue" id="ar-queue"></ol>
+        <div class="adv-pick ar2-designer" id="ar-designer" role="dialog" aria-labelledby="ar-dz-h" hidden>
+          <header><h4 id="ar-dz-h">Division designer</h4><button type="button" class="lw-close" id="ar-dz-x" aria-label="Close">&times;</button></header>
+          <div class="ar2-dz"><div><label class="ar2-dzname">Name <input type="text" id="ar-dz-name" maxlength="32" value="Assault Division"></label><ol class="ar2-dzb" id="ar-dz-b"></ol></div>
+          <aside class="ar2-dzsum" id="ar-dz-sum"></aside></div>
+          <div class="ar2-go"><span class="ar2-dzwhy" id="ar-dz-why"></span><button type="button" class="ds-btn ds-ok" id="ar-dz-save">Save design</button></div>
+        </div>
         <p class="lw-foot">New divisions train in the depots for about two months, then deploy where you chose. They take equipment from the stockpile, newest models first.</p>
       </section>
     </aside>

@@ -665,3 +665,39 @@
 #c-research .rt-card.done::after { content: "\2713"; position: absolute; top: 6px; right: 8px; width: 20px; height: 20px; display: grid; place-items: center;
   font: 700 13px/1 var(--mono); color: #10200a; background: #6fbf4a; border-radius: 50%; }
 #c-focus .fo-card.done .fo-ic { background: linear-gradient(#b4e894, #4f9a35) !important; color: #10200a; }
+
+/* =================== round 5: army by front under its general; the division designer =================== */
+.ar2-front { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 8px;
+  background: #34352d; border: 1px solid #66634d; border-left: 4px solid #d9b45a; list-style: none; }
+.ar2-front.fighting { border-left-color: #e07a6a; }
+.ar2-gface { width: 40px; height: 54px; display: grid; place-items: center; overflow: hidden; background: #141510; border: 1px solid #66634d; }
+.ar2-gface img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.ar2-gface svg { width: 22px; height: 22px; color: #d9b45a; fill: currentColor; }
+.ar2-fn b { display: block; font-size: 13px; color: #f3ecd2; text-transform: uppercase; letter-spacing: 0.06em; }
+.ar2-fn small { font-size: 11px; color: #a39e86; }
+.ar2-gskill { display: grid; gap: 1px; font-size: 11px; font-weight: 700; } .ar2-gskill .atk { color: #e0a84a; } .ar2-gskill .def { color: #8fb3d9; }
+.ar2-front .ds-btn { font-size: 11px; padding: 4px 8px; }
+.ar2-genpick, .ar2-designer { left: 16px; right: 16px; top: 120px; bottom: 40px; max-height: none; }
+.ar2-rechead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ar2-tpl.mine { border-left: 4px solid #d9b45a; }
+.ar2-tpl { position: relative; }
+.ar2-tpl .cq-x { position: static; }
+.ar2-tpl.mine { grid-template-columns: 40px minmax(150px, 1fr) minmax(0, 1.2fr) auto auto 28px; }
+.ar2-dz { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; }
+.ar2-dz > div { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.ar2-dzname { display: flex; align-items: center; gap: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #a39e86; }
+.ar2-dzname input { flex: 1; font: 700 14px "Courier New", monospace; color: #ece6cf; background: #1c1d18; border: 1px solid #66634d; padding: 5px 8px; }
+.ar2-dzb { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.ar2-dzrow { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 5px 8px; background: #2c2d26; border: 1px solid #4d4c3c; }
+.ar2-dzrow > b { font-size: 12px; color: #ece6cf; } .ar2-dzrow small { font-size: 11px; color: #a39e86; }
+.ar2-dzrow.locked > b, .ar2-dzrow.locked small { color: #7c7865; }
+.ar2-dzrow .n { min-width: 22px; text-align: center; color: #ece6cf; }
+.ar2-dzsum { display: grid; gap: 10px; align-content: start; padding: 10px; background: #2c2d26; border: 1px solid #66634d; }
+.ar2-dzsum span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: #a39e86; }
+.ar2-dzsum b { font: 700 20px Georgia, serif; color: #f3ecd2; }
+.ar2-dzsum .w i { display: block; height: 6px; background: #141510; margin-top: 3px; } .ar2-dzsum .w i b { display: block; height: 100%; background: #8fc27a; }
+.ar2-dzsum .w.over b { color: #e07a6a; } .ar2-dzsum .w.over i b { background: #e07a6a; }
+.ar2-dzsum .need em { display: block; font-style: normal; font-size: 12px; color: #ece6cf; }
+.ar2-dzwhy { color: #e07a6a; font-size: 12px; font-weight: 700; margin-right: auto; }
+.ar2-designer .ar2-go { padding-top: 6px; }
+.cb-legend i { background: linear-gradient(90deg, rgb(190,230,60), rgb(60,200,130), rgb(40,140,170), rgb(60,70,150), rgb(45,25,90)) !important; }
