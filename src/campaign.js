@@ -135,6 +135,8 @@
     game.clock.onMonth(() => { const a = window.PPSettings && window.PPSettings.autosave; if (a === "off" || (a === "year" && game.clock.now().month !== 1)) return; saveNow(true); });
     game.onDiplomacy(onDiplomacy);
     game.onDiplomacy(e => { if (e.type === "government") onGovernment(e); else if (e.type === "rename") onRename(e); });
+    // the Factions map mode follows joins, leaves, new subjects and annexations as they happen
+    game.onDiplomacy(e => { if (mapMode === "factions" && ["faction", "puppet", "annex", "government", "liberated", "exile", "peace", "war"].includes(e.type)) paintMode(); });
     game.onEvent(() => showEvent());
     if (game.conference) setTimeout(openPeace, 0);
     // borders: the 1936 map, then anything this campaign has already changed (a loaded save)
@@ -2256,10 +2258,10 @@
   }
 
   // ---------- map modes: political (the usual), army (who holds the land), air (who holds the sky), navy (the seas),
-  // weather, supply, resistance, population and industry. Each has a legend above the switcher and a hover readout.
-  const MODES = ["political", "army", "air", "navy", "weather", "supply", "resistance", "population", "industry"];
+  // weather, supply, resistance, population, industry and factions. Each has a legend above the switcher and a hover readout.
+  const MODES = ["political", "army", "air", "navy", "weather", "supply", "resistance", "population", "industry", "factions"];
   // the modes that colour the map themselves (they keep their colours while other screens open and shut)
-  const OVERLAY_MODES = new Set(["army", "air", "navy", "supply", "resistance", "population", "industry"]);
+  const OVERLAY_MODES = new Set(["army", "air", "navy", "supply", "resistance", "population", "industry", "factions"]);
   let mapMode = "political", armyDirty = false;
   const modeBtn = m => document.querySelector('#c-modes [data-mode="' + m + '"]');
   const modeOn = m => { const b = modeBtn(m); return !!b && !b.hidden; };
@@ -2287,6 +2289,61 @@
   const POP_COL = [[236, 228, 252, 190], [205, 186, 244, 200], [170, 138, 230, 205], [136, 94, 212, 210], [104, 58, 186, 215], [74, 30, 148, 220]];
   const IND_STEPS = [1, 3, 6, 11, 21];
   const IND_COL = [[96, 100, 106, 205], [255, 236, 160, 195], [250, 206, 100, 205], [242, 160, 48, 210], [222, 108, 28, 215], [178, 58, 18, 220]];
+  // factions: the usual blocs keep their colours (Allies blue, Axis red-brown, Comintern red, Japan's sphere gold);
+  // any other faction gets one of its own; countries in none are grey; subjects stripe their overlord's colour
+  const BLOC = { allies: [62, 124, 228, 210], axis: [120, 52, 34, 220], comintern: [214, 38, 38, 210], sphere: [232, 186, 46, 215] };
+  const FAC_NONE = [118, 122, 128, 200];
+  const FAC_MORE = [[38, 178, 158], [150, 88, 214], [96, 186, 64], [240, 128, 36], [228, 96, 178], [84, 200, 232], [168, 168, 56], [196, 120, 92]].map(c => c.concat([210]));
+  const lighter = c => c.slice(0, 3).map(x => Math.round(x + (255 - x) * 0.45)).concat([c[3]]);
+  // each living faction (with members) and its colour, in founding order
+  function factionColours() {
+    const live = game.factions.filter(f => f.members.length).sort((a, b) => a.id - b.id), out = new Map(), used = new Set();
+    const blocOf = f => {
+      const n = f.name || "", L = game.nations[f.leader] || {};
+      if (/allies/i.test(n)) return "allies";
+      if (/comintern/i.test(n) && !/anti/i.test(n)) return "comintern";
+      if (/axis|steel|anti-comintern/i.test(n)) return "axis";
+      if (/prosperity|sphere/i.test(n) || L.tag === "JAP") return "sphere";
+      return { democratic: "allies", communist: "comintern", fascist: "axis" }[L.ideology] || null;
+    };
+    for (const f of live) { const b = blocOf(f); if (b && !used.has(b)) { used.add(b); out.set(f, BLOC[b]); } }
+    for (const f of live) {
+      if (out.has(f)) continue;
+      let k = f.id % FAC_MORE.length; for (let t = 0; t < FAC_MORE.length && used.has("m" + k); t++) k = (k + 1) % FAC_MORE.length;
+      used.add("m" + k); out.set(f, FAC_MORE[k]);
+    }
+    return out;
+  }
+  // the faction a nation counts with: its own, or else its overlord's; and whether it is a subject
+  function factionSide(o) {
+    const n = game.nations[o], lord = n && n.overlord != null && n.overlord >= 0 && n.overlord !== o ? n.overlord : -1;
+    return { f: game.factionOf(o) || (lord >= 0 ? game.factionOf(lord) : null), lord };
+  }
+  let facSig = "";
+  const facSignature = () => game.factions.map(f => f.id + ":" + f.leader + ":" + f.members.join(".")).join("|") + "/" + game.nations.map(n => n.overlord ?? "").join(",");
+  function factionLegend() {
+    const cols = factionColours(), mine = game.factionOf(game.player.id), rows = [];
+    const subjects = f => game.nations.filter(n => n.states.length && !game.factionOf(n.id) && n.overlord != null && n.overlord >= 0 && f.members.includes(n.overlord)).length;
+    for (const [f, c] of cols) {
+      const L = game.nations[f.leader], sub = subjects(f), count = f.members.length + sub;
+      rows.push({ c, label: (f === mine ? "★ " : "") + f.name + (f === mine ? " (yours)" : ""), mine: f === mine,
+        sub: (L ? L.name : "?") + " leads · " + count + " member" + (count === 1 ? "" : "s") });
+    }
+    rows.push(sw(FAC_NONE, "No faction"));
+    rows.push(sw(BLOC.allies, "Subject (striped)", lighter(BLOC.allies)));
+    return { h: "Factions", rows, foot: rows.length > 3 ? "" : "No alliances yet" };
+  }
+  function paintFactionMode() {
+    const cols = factionColours(), colours = new Map(), memo = new Map();
+    const tint = o => {
+      if (memo.has(o)) return memo.get(o);
+      const { f, lord } = factionSide(o), c = f ? cols.get(f) || FAC_NONE : FAC_NONE, t = lord >= 0 && f ? c.concat(lighter(c)) : c;
+      memo.set(o, t); return t;
+    };
+    game.states.forEach((s, i) => { if (s.owner >= 0) colours.set(i + 1, tint(s.owner)); });
+    map.setStateOverlay(colours);
+    const sig = facSignature(); if (sig !== facSig) { facSig = sig; renderLegend(); }
+  }
   const stepOf = (v, steps) => { let k = 0; while (k < steps.length && v >= steps[k]) k++; return k; };
   const rgba = c => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + Math.max(0.55, c[3] / 255).toFixed(2) + ")";
   const sw = (c, label, c2) => ({ c, c2, label });
@@ -2301,7 +2358,7 @@
     industry: { h: "Factories per state", rows: ["None", "1 - 2", "3 - 5", "6 - 10", "11 - 20", "21 and more"].map((l, i) => sw(IND_COL[i], l)), foot: "Civil + military + dockyards" },
   };
   function renderLegend() {
-    const L = LEGENDS[mapMode], box = $("cm-legend");
+    const L = mapMode === "factions" && game ? factionLegend() : LEGENDS[mapMode], box = $("cm-legend");
     box.hidden = !L; box.textContent = ""; box.className = "cm-legend cm-l-" + mapMode;
     if (!L) return;
     const h = document.createElement("b"); h.className = "cm-lh"; h.textContent = L.h; box.appendChild(h);
@@ -2312,6 +2369,8 @@
       else if (r.c2) s.style.background = "repeating-linear-gradient(135deg," + rgba(r.c) + " 0 3px," + rgba(r.c2) + " 3px 6px)";
       else s.style.background = rgba(r.c);
       const t = document.createElement("span"); t.textContent = r.label;
+      if (r.sub) { const d = document.createElement("small"); d.textContent = r.sub; t.appendChild(d); row.classList.add("two"); }
+      if (r.mine) row.classList.add("mine");
       row.append(s, t); box.appendChild(row);
     }
     if (L.foot) { const f = document.createElement("span"); f.className = "cm-foot"; f.textContent = L.foot; box.appendChild(f); }
@@ -2370,6 +2429,7 @@
     } else if (mapMode === "army" && A) paintArmyMode();
     else if (mapMode === "air" && game.air && G && G.zoneOf && map.hasProvinces()) paintAirMode();
     else if (mapMode === "navy" && game.navy && G && G.regionOf && map.hasProvinces()) paintNavyMode();
+    else if (mapMode === "factions") paintFactionMode();
     else if (mapMode === "population" || mapMode === "industry") {
       const colours = new Map(), pop = mapMode === "population";
       game.states.forEach((s, i) => { if (s.owner < 0) return; colours.set(i + 1, pop ? POP_COL[stepOf(s.manpower || 0, POP_STEPS)] : IND_COL[stepOf(factoriesIn(s), IND_STEPS)]); });
@@ -2453,6 +2513,16 @@
       if (!game.hasIndustry) return { key: "s" + s, h: stName(s), lines: ["No factory data on this map"] };
       return { key: "s" + s + ":" + factoriesIn(st), h: stName(s), lines: [(st.civ || 0) + "  Civil factories", (st.mil || 0) + "  Military factories", (st.dock || 0) + "  Dockyards", "Total " + factoriesIn(st)] };
     }
+    if (mapMode === "factions") {
+      if (!st || st.owner < 0) return null;
+      const o = st.owner, { f, lord } = factionSide(o), L = f ? game.nations[f.leader] : null;
+      const lines = [nat(o) + (o === me ? " (you)" : "")];
+      if (lord >= 0) lines.push("Subject of " + nat(lord));
+      lines.push(f ? "Faction: " + f.name + (f === game.factionOf(me) ? " (yours)" : "") : "In no faction");
+      if (L) lines.push("Led by " + L.name);
+      if (o !== me) lines.push(game.atWarWith(me, o) ? "At war with you" : "At peace with you");
+      return { key: "f" + s + ":" + lines.join(), h: stName(s), lines };
+    }
     if (mapMode === "army" && A) {
       const p = provs ? map.provinceAt(x, y) : s ? A.mainOf(s) : 0; if (!p) return null;
       const o = A.provCtrl(p), b = A.battles.get(p), here = A.divisions.filter(d => d.prov === p && !d.train);
@@ -2506,7 +2576,7 @@
       for (const l of info.lines) {
         const row = document.createElement("span"), kv = l.match(/^(\d+)\s{2,}(.+)$/);
         if (kv) { row.className = "kv"; const k = document.createElement("span"), v = document.createElement("i"); k.textContent = kv[2]; v.textContent = kv[1]; row.append(k, v); }
-        else { row.textContent = l; if (/^Total/.test(l)) row.className = "sum"; }
+        else { row.textContent = l; if (/^Total/.test(l)) row.className = "sum"; else if (/^At war with you/.test(l)) row.className = "war"; }
         card.appendChild(row);
       }
       card.className = "cm-hover cm-l-" + mapMode;
