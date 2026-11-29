@@ -271,7 +271,7 @@
     let areas = null, focusLat = 42, panTarget = null, highlightCanvas = null;
     let names = [], highlightId = -1, selectedNameShown = false; // curved country names
     let campaignNations = WM.nations;
-    let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], mapUnits = [], unitHits = [], mapWeather = [], mapRails = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
+    let stateGrid = null, stateShift = 0, stateHighlight = null, stateOverlay = null, mapPins = [], mapMarks = [], mapUnits = [], mapPlans = [], plansSig = "", unitHits = [], mapWeather = [], mapRails = [], baseFilter = "none"; // campaign: per-pixel states and the clicked one
     let stateCentres = null; // state index -> [lon, lat], filled on first use
     const zoomHooks = []; // told when the zoom step changes (the campaign re-groups its counters)
     let provGrid = null, provShift = 1, provLand = 65535, provBox = null, namesTimer = 0; // campaign: per-pixel provinces (the armies' map)
@@ -534,7 +534,9 @@
       unitHits = [];
       if (mapRails.length) drawRails(ox, oys, SW);
       if (mapWeather.length) drawWeather(ox, oys, SW);
+      if (mapPlans.length) drawPlans(ox, oys, SW, "lines");
       if (mapUnits.length) drawUnits(ox, oys, SW);
+      if (mapPlans.length) drawPlans(ox, oys, SW, "labels");
       if (highlightCanvas && highlightLabel && !selectedNameShown) drawLabel(ox, oys, SW); // plate only when no painted name is in view
       if (plane.on) drawPlane(ox, oys, SW);
     }
@@ -815,6 +817,86 @@
       }
       ctx.restore();
     }
+    // the player's armies: each army's order drawn on the map - an attack arrow to its target, its defended line,
+    // the reserve's post - and a plate with its general and how it is going ("RUNDSTEDT / attacking Poznan - winning")
+    // plans: [{ kind, colour, from: [lon, lat], to?, posts?: [[lon, lat]], post?, label, status, trend, trendColour, sel }]
+    function drawPlans(ox, oys, SW, pass) {
+      const u = Math.max(2, Math.round(dpr * 1.5));
+      const at = (lon, lat) => [(((toX(lon) % W) + W) % W) * scale - ox, toY(lat) * scale - oys];
+      const near = (x0, x) => { let dx = x - x0; if (dx > SW / 2) dx -= SW; if (dx < -SW / 2) dx += SW; return dx; };
+      const copies = (x, w, fn) => { for (let xx = ((x % SW) + SW) % SW - SW; xx < screen.width + SW; xx += SW) if (xx + w > -w && xx - w < screen.width) fn(xx); };
+      ctx.save();
+      for (const m of mapPlans) {
+        const [fx, fy] = at(m.from[0], m.from[1]);
+        if (pass === "lines" || (pass === "labels" && m.kind === "attack")) {
+          ctx.globalAlpha = m.sel ? 1 : 0.85;
+          if (m.kind === "attack" && m.to && pass === "labels") {
+            // a broad curved arrow from the army to its objective
+            const [tx0, ty] = at(m.to[0], m.to[1]), dx = near(fx, tx0), len = Math.hypot(dx, ty - fy);
+            if (len < 4 * u) continue;
+            const nx = -(ty - fy) / len, ny = dx / len, bend = Math.min(60 * u, len * 0.18);
+            copies(fx, Math.abs(dx) + 40 * u, xx => {
+              const sx = xx, sy = fy, ex = xx + dx, ey = ty, cx = (sx + ex) / 2 + nx * bend, cy = (sy + ey) / 2 + ny * bend;
+              const head = Math.min(18 * u, len * 0.45), ang = Math.atan2(ey - cy, ex - cx), bx = ex - Math.cos(ang) * head, by = ey - Math.sin(ang) * head;
+              ctx.lineCap = "round";
+              for (const [w, c] of [[11 * u, "#0b0b0b"], [7 * u, m.colour]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(cx, cy, bx, by); ctx.stroke();
+              }
+              const wing = head * 0.8;
+              ctx.beginPath(); ctx.moveTo(ex + Math.cos(ang) * u * 2, ey + Math.sin(ang) * u * 2);
+              ctx.lineTo(bx + Math.cos(ang + Math.PI / 2) * wing, by + Math.sin(ang + Math.PI / 2) * wing);
+              ctx.lineTo(bx + Math.cos(ang - Math.PI / 2) * wing, by + Math.sin(ang - Math.PI / 2) * wing); ctx.closePath();
+              ctx.fillStyle = m.colour; ctx.strokeStyle = "#0b0b0b"; ctx.lineWidth = 2 * u; ctx.fill(); ctx.stroke();
+              // the objective: a ring round it
+              ctx.beginPath(); ctx.arc(ex, ey, 7 * u, 0, Math.PI * 2); ctx.lineWidth = 3 * u; ctx.strokeStyle = "#0b0b0b"; ctx.stroke(); ctx.lineWidth = 1.5 * u; ctx.strokeStyle = m.colour; ctx.stroke();
+            });
+          } else if (m.posts && m.posts.length) {
+            // the line held: the posts joined nearest to nearest, a thick band (dashed for a reserve's watch)
+            const pts = m.posts.map(([lo, la]) => at(lo, la)).map(([x, y]) => [fx + near(fx, x), y]);
+            const chain = [pts.reduce((a, p) => (p[0] < a[0] ? p : a), pts[0])], left = pts.filter(p => p !== chain[0]);
+            while (left.length) { const last = chain[chain.length - 1]; let k = 0; for (let i = 1; i < left.length; i++) if (Math.hypot(left[i][0] - last[0], left[i][1] - last[1]) < Math.hypot(left[k][0] - last[0], left[k][1] - last[1])) k = i; chain.push(left.splice(k, 1)[0]); }
+            copies(fx, 400 * u, xx => {
+              const sh = xx - fx;
+              if (m.kind === "reserve") ctx.setLineDash([4 * u, 3 * u]);
+              for (const [w, c] of [[7 * u, "#0b0b0b"], [4 * u, m.colour]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.beginPath();
+                chain.forEach(([x, y], i) => {
+                  const prev = chain[i - 1];
+                  if (!i || Math.hypot(x - prev[0], y - prev[1]) > 90 * u) ctx.moveTo(x + sh, y); else ctx.lineTo(x + sh, y);
+                });
+                ctx.stroke();
+              }
+              ctx.setLineDash([]);
+              for (const [x, y] of chain) { ctx.fillStyle = "#0b0b0b"; ctx.fillRect(Math.round(x + sh - 3 * u), Math.round(y - 3 * u), 6 * u, 6 * u); ctx.fillStyle = m.colour; ctx.fillRect(Math.round(x + sh - 2 * u), Math.round(y - 2 * u), 4 * u, 4 * u); }
+            });
+          }
+          if (m.post && pass === "lines") { // the reserve's assembly point
+            const [px0, py] = at(m.post[0], m.post[1]), px = fx + near(fx, px0);
+            copies(fx, 40 * u, xx => { ctx.beginPath(); ctx.arc(px + xx - fx, py, 6 * u, 0, Math.PI * 2); ctx.lineWidth = 4 * u; ctx.strokeStyle = "#0b0b0b"; ctx.stroke(); ctx.lineWidth = 2 * u; ctx.strokeStyle = m.colour; ctx.stroke(); });
+          }
+          ctx.globalAlpha = 1;
+          if (pass === "lines") continue;
+        }
+        // plates on top: the general, and his order and how it goes
+        ctx.font = "bold " + (5 * u) + 'px "Press Start 2P", monospace'; ctx.textBaseline = "top"; ctx.textAlign = "left";
+        const l1 = String(m.label || "").toUpperCase(), l2 = m.status || "", l3 = m.trend || "";
+        const small = "bold " + (4 * u) + 'px "Press Start 2P", monospace';
+        const w1 = ctx.measureText(l1).width; ctx.font = small; const w2 = ctx.measureText(l2 + "  " + l3).width;
+        const bw = Math.ceil(Math.max(w1, w2) + 10 * u), bh = 17 * u;
+        copies(fx, bw, xx => {
+          const bx = Math.round(xx - bw / 2), by = Math.round(fy - 14 * u - bh);
+          ctx.fillStyle = "#0b0b0b"; ctx.fillRect(bx - u, by - u, bw + 2 * u, bh + 2 * u);
+          ctx.fillStyle = m.sel ? "#3b3624" : "rgba(28, 29, 24, 0.92)"; ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = m.colour; ctx.fillRect(bx, by, 3 * u, bh);
+          ctx.font = "bold " + (5 * u) + 'px "Press Start 2P", monospace'; ctx.fillStyle = m.sel ? "#ffd84a" : "#f3ecd2"; ctx.fillText(l1, bx + 6 * u, by + 2.5 * u);
+          ctx.font = small; ctx.fillStyle = "#c9c2a8"; ctx.fillText(l2, bx + 6 * u, by + 10 * u);
+          ctx.fillStyle = m.trendColour || "#d8d2bc"; ctx.fillText(l3, bx + 6 * u + ctx.measureText(l2 + "  ").width, by + 10 * u);
+          // a pointer down to the army
+          ctx.fillStyle = "#0b0b0b"; ctx.fillRect(Math.round(xx - u), by + bh, 2 * u, 8 * u);
+        });
+      }
+      ctx.restore();
+    }
     // ---- the front line: our side's land against the enemy's, a thick red seam along the border ----
     let frontCanvas = null, frontSig = "";
     function buildFront(pairs) {
@@ -1066,6 +1148,8 @@
       setPins(pins) { mapPins = pins || []; force = true; draw(); },
       setMarks(marks) { mapMarks = marks || []; force = true; draw(); },
       setUnits(units) { mapUnits = units || []; force = true; draw(); },
+      // the player's armies' orders (drawn under and over the counters); redrawn only when they change
+      setPlans(plans) { const sig = JSON.stringify(plans || []); if (sig === plansSig) return; plansSig = sig; mapPlans = plans || []; force = true; draw(); },
       // the player's front lines: [[ourProvince, enemyProvince], ...] (rebuilt only when they change)
       setFront(pairs) {
         const sig = pairs.length + ":" + pairs.reduce((a, [x, y]) => (a * 31 + x * 7 + y) % 1000000007, 0);

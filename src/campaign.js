@@ -140,6 +140,14 @@
       });
       game.army.on("division", (d, how) => { if (how === "deployed" && d.owner === game.player.id) { telegram(d.name + " deployed in " + pName(d.prov)); paintUnits(); } });
       game.army.on("battle", ev => { if (ev.type === "destroyed" && ev.division.owner === game.player.id) telegram(ev.division.name + " encircled and destroyed in " + stName(ev.state)); });
+      game.army.on("army", (a, type, x) => {
+        if (a.owner !== game.player.id) return;
+        const who = a.gen ? a.gen.name : a.name;
+        if (type === "taken") telegram(who + " has taken " + placeName(x) + " - " + a.name + " now holds the line there");
+        else if (type === "stalled") telegram(who + "'s attack toward " + placeName(x) + " has stalled - add divisions, try All-out, or pick another target");
+        else if (type === "losing") telegram(a.name + " is losing badly" + (x && x.org < 0.25 ? " - its divisions are worn out" : "") + " - consider Defend line or Reserve");
+        delete $("ar-list").dataset.sig; paintUnits();
+      });
       flushOccupation(); paintUnits();
     }
     // sea battles and lost fleets that concern us
@@ -1509,6 +1517,7 @@
       }
     }
     map.setFront(front);
+    if (map.setPlans) map.setPlans(armyPlans());
     // fleets: one counter per nation in each sea, at the sea's middle; your moving fleets show their course
     const N = game.navy;
     if (N) {
@@ -1571,7 +1580,7 @@
   function divisionStatus(d) {
     const A = game.army;
     if (d.train) return "Training - " + d.train + " days left";
-    if (d.auto && !game.atWar(d.owner)) return "Under the generals - waiting for war";
+    if (d.auto && !game.atWar(d.owner)) return "Under the high command - waiting for war";
     if (d.retreat) return "Falling back";
     const b = A.battleOf(d);
     if (b) return (b === d.prov ? "Defending " : "Attacking ") + pName(b);
@@ -1616,7 +1625,11 @@
     const list = [...selected].map(id => game.army.byId(id)).filter(Boolean);
     if (!list.length) { selected.clear(); box.hidden = true; return; }
     box.hidden = false;
-    $("un-h").textContent = list.length === 1 ? list[0].name : list.length + " divisions";
+    const arms = new Set(list.map(d => d.army || 0)), one = arms.size === 1 && list[0].army ? game.army.armyById(list[0].army) : null;
+    $("un-h").textContent = list.length === 1 ? list[0].name : one && game.army.divsOfArmy(one).length === list.length ? one.name + (one.gen ? " · " + one.gen.name.split(" ").pop() : "") : list.length + " divisions";
+    const fa = $("un-army"), ready = list.filter(d => !d.train);
+    fa.disabled = !ready.length || ready.length > game.army.ARMY_MAX;
+    fa.title = ready.length > game.army.ARMY_MAX ? "An army holds " + game.army.ARMY_MAX + " divisions at most" : "Form a new army from these " + ready.length + " divisions";
     const auto = list.every(d => d.auto);
     $("un-auto").setAttribute("aria-pressed", String(auto)); $("un-auto").classList.toggle("on", auto);
     const ul = $("un-list"); ul.textContent = "";
@@ -1637,16 +1650,24 @@
   function orderTo(index) {
     const list = [...selected].map(id => game.army.byId(id)).filter(Boolean);
     let ok = 0, days = 0, why = "";
-    for (const d of list) { const r = game.army.order(d, index); if (r.ok) { ok++; days = Math.max(days, r.days); d.auto = false; } else why = r.why; }
-    if (ok) { app.sfx.stamp?.(); telegram((ok === 1 ? "1 division" : ok + " divisions") + " ordered to " + pName(index) + (days ? " - about " + days + " days" : "")); }
+    let inArmy = 0;
+    for (const d of list) { const r = game.army.order(d, index); if (r.ok) { ok++; days = Math.max(days, r.days); d.auto = false; if (d.army) { d.manual = true; inArmy++; } } else why = r.why; }
+    if (ok) { app.sfx.stamp?.(); telegram((ok === 1 ? "1 division" : ok + " divisions") + " ordered to " + pName(index) + (days ? " - about " + days + " days" : "") + (inArmy ? " - then back to their army's order" : "")); }
     else if (why) telegram(why);
     renderUnitsPanel(); paintUnits();
   }
   $("un-close").addEventListener("click", clearSelection);
+  $("un-army").addEventListener("click", () => {
+    const ids = [...selected].filter(id => { const d = game.army.byId(id); return d && !d.train; });
+    const r = game.army.formArmy(game.player.id, ids); if (!r.ok) { telegram(r.why); return; }
+    const free = freeGenerals()[0]; if (free) game.army.setArmyGeneral(r.army.id, free);
+    app.sfx.stamp?.(); telegram(r.army.name + " formed - " + ids.length + " divisions" + (r.army.gen ? " under " + r.army.gen.name : "") + ". Give it an order on the Army screen");
+    renderUnitsPanel(); paintUnits(); if (armyOpen()) { delete $("ar-list").dataset.sig; renderArmy(); } else setArmyTab(true);
+  });
   $("un-auto").addEventListener("click", () => {
     const list = [...selected].map(id => game.army.byId(id)).filter(Boolean), on = !list.every(d => d.auto);
     for (const d of list) d.auto = on;
-    telegram(on ? list.length + " divisions under the generals - they hold and attack the fronts in war" : "You command them again");
+    telegram(on ? list.length + " divisions to the high command - at war they hold and attack the fronts" : "You command them again");
     renderUnitsPanel();
   });
   $("un-stop").addEventListener("click", () => { for (const id of selected) { const d = game.army.byId(id); if (d && !d.retreat) { d.path = []; d.prog = 0; } } renderUnitsPanel(); paintUnits(); });
@@ -1746,69 +1767,196 @@
       }
       return;
     }
-    // the order of battle: grouped - fighting first, then moving, then holding - the troubled ones marked
-    const ul = $("ar-list"), lsig = mine.map(d => d.id + ":" + d.prov + ":" + d.path.length + ":" + Math.round(d.org) + ":" + Math.round(d.men / 100) + ":" + Math.round(A.fillOf(d) * 50) + ":" + A.battleOf(d) + ":" + (selected.has(d.id) ? 1 : 0)).join();
+    // the order of battle: the armies under their generals, each with its one order; then the divisions in no army
+    const ul = $("ar-list"), armies = A.armiesOf(me);
+    const lsig = armyPick + "|" + [...armyShown].join(".") + "|" + selected.size + "|" + generalsOf().length + "|" + armies.map(a => a.id + a.name + a.order + a.target + a.aggr + (a.gen ? a.gen.id : "") + JSON.stringify(A.armyStatus(a))).join() + "|"
+      + mine.map(d => d.id + ":" + (d.army || 0) + ":" + d.prov + ":" + d.path.length + ":" + Math.round(d.org) + ":" + Math.round(d.men / 100) + ":" + Math.round(A.fillOf(d) * 50) + ":" + A.battleOf(d) + ":" + (selected.has(d.id) ? 1 : 0)).join();
     if (ul.dataset.sig === lsig) return;
     ul.dataset.sig = lsig; ul.textContent = "";
-    // fronts: the divisions by air zone, the biggest front first, each under the general the player names to it
-    const fronts = new Map();
-    for (const d of mine) { const z = A.zoneOfProv(d.prov); if (!fronts.has(z)) fronts.set(z, []); fronts.get(z).push(d); }
-    const cmds = A.commandsOf(me);
-    for (const [z, ds] of [...fronts].sort((x, y) => (y[1].some(d => A.battleOf(d)) - x[1].some(d => A.battleOf(d))) || y[1].length - x[1].length)) {
-      const g = cmds.get(z), gen = g && generalById(g.id), h = document.createElement("li");
-      h.className = "ar2-front" + (ds.some(d => A.battleOf(d)) ? " fighting" : "");
-      h.innerHTML = '<span class="ar2-gface">' + (gen && gen.img ? '<img alt="" src="' + esc(gen.img) + '">' : '<svg aria-hidden="true"><use href="#f-star"/></svg>') + '</span>'
-        + '<div class="ar2-fn"><b></b><small></small></div><span class="ar2-gskill"></span>'
-        + '<button type="button" class="ds-btn ar2-gbtn">' + (g ? "Change general" : "Name a general") + '</button><button type="button" class="ds-btn ar2-fsel">Select ' + ds.length + '</button>';
-      h.querySelector(".ar2-fn b").textContent = (z && game.air ? game.air.zoneName(z) : "Elsewhere") + " front";
-      h.querySelector(".ar2-fn small").textContent = (g ? (gen && gen.fm ? "Field Marshal " : "General ") + g.name : "No general - no bonus") + " · " + ds.length + " divisions" + (ds.some(d => A.battleOf(d)) ? " · fighting" : "");
-      h.querySelector(".ar2-gskill").innerHTML = g ? '<span class="atk">+' + Math.round(g.atk * A.GEN_SKILL * 100) + '% attack</span><span class="def">+' + Math.round(g.def * A.GEN_SKILL * 100) + '% defence</span>' : "";
-      h.dataset.tip = g ? g.name + " - Commands the divisions on this front\n+" + Math.round(g.atk * A.GEN_SKILL * 100) + "%  Attack (skill " + g.atk + ")\n+" + Math.round(g.def * A.GEN_SKILL * 100) + "%  Defence (skill " + g.def + ")" : "No general - Name one to this front: every division here fights with his skills";
-      h.querySelector(".ar2-gbtn").addEventListener("click", ev => { ev.stopPropagation(); openGenPick(z); });
-      h.querySelector(".ar2-fsel").addEventListener("click", ev => { ev.stopPropagation(); selected.clear(); ds.forEach(d => selected.add(d.id)); renderUnitsPanel(); paintUnits(); const c = pCentre(ds[0].prov); if (c) map.panTo(c[0], c[1]); delete ul.dataset.sig; renderArmy(); });
-      ul.appendChild(h);
-      for (const d of ds.sort((a, b) => weak(b) - weak(a) || a.id - b.id)) {
-        const T = A.TEMPLATES[d.tpl], hp = health(d), li = document.createElement("li");
-        li.className = "ar2-row" + (weak(d) ? " weak" : "") + (selected.has(d.id) ? " sel" : "") + (d.auto ? " auto" : "");
-        const bar = (k, v) => '<i class="ar2-bar ' + k + (v < 0.6 ? " low" : "") + '"><b style="width:' + Math.round(v * 100) + '%"></b><em>' + Math.round(v * 100) + "</em></i>";
-        li.innerHTML = '<span class="ar2-dn r-' + roleOfTpl(d.tpl) + '"><svg aria-hidden="true"><use href="#' + ROLE_ICON[roleOfTpl(d.tpl)] + '"/></svg><b></b><small></small></span><span class="ar2-loc"></span>'
-          + bar("str", hp.str) + bar("org", hp.org) + bar("kit", hp.kit) + '<span class="ar2-st"></span>';
-        li.querySelector(".ar2-dn b").textContent = d.name; li.querySelector(".ar2-dn small").textContent = d.auto ? "generals" : "";
-        li.querySelector(".ar2-loc").textContent = stName(A.stateOf(d.prov));
-        { const ds = divisionStatus(d); li.querySelector(".ar2-st").textContent = ds.startsWith("Holding ") ? (ds.endsWith("short of supply") ? "Short of supply" : "Holding") : ds.replace(/ \(~\d+ days\)$/, ""); }
-        li.dataset.tip = d.name + " - " + T.name + "\n" + Math.round(hp.str * 100) + "%  Strength (men)\n" + Math.round(hp.org * 100) + "%  Organisation\n" + Math.round(hp.kit * 100) + "%  Equipment\n" + divisionStatus(d);
-        li.tabIndex = 0;
-        const pick = ev => { if (!ev.shiftKey) selected.clear(); if (ev.shiftKey && selected.has(d.id)) selected.delete(d.id); else selected.add(d.id); renderUnitsPanel(); paintUnits(); const c = pCentre(d.prov); if (c && !ev.shiftKey) map.panTo(c[0], c[1]); delete ul.dataset.sig; renderArmy(); };
-        li.addEventListener("click", pick); li.addEventListener("keydown", e => { if (e.key === "Enter") pick(e); });
-        ul.appendChild(li);
+    const redo = () => { delete ul.dataset.sig; renderArmy(); paintUnits(); };
+    const divRow = d => {
+      const T = A.TEMPLATES[d.tpl], hp = health(d), li = document.createElement("li");
+      li.className = "ar2-row" + (weak(d) ? " weak" : "") + (selected.has(d.id) ? " sel" : "") + (d.auto ? " auto" : "") + (d.army ? " inarmy" : "");
+      const bar = (k, v) => '<i class="ar2-bar ' + k + (v < 0.6 ? " low" : "") + '"><b style="width:' + Math.round(v * 100) + '%"></b><em>' + Math.round(v * 100) + "</em></i>";
+      li.innerHTML = '<span class="ar2-dn r-' + roleOfTpl(d.tpl) + '"><svg aria-hidden="true"><use href="#' + ROLE_ICON[roleOfTpl(d.tpl)] + '"/></svg><b></b><small></small></span><span class="ar2-loc"></span>'
+        + bar("str", hp.str) + bar("org", hp.org) + bar("kit", hp.kit) + '<span class="ar2-st"></span>';
+      li.querySelector(".ar2-dn b").textContent = d.name; li.querySelector(".ar2-dn small").textContent = d.manual ? "by hand" : d.auto ? "high command" : "";
+      li.querySelector(".ar2-loc").textContent = stName(A.stateOf(d.prov));
+      { const ds = divisionStatus(d); li.querySelector(".ar2-st").textContent = ds.startsWith("Holding ") ? (ds.endsWith("short of supply") ? "Short of supply" : "Holding") : ds.replace(/ \(~\d+ days\)$/, ""); }
+      li.dataset.tip = d.name + " - " + T.name + "\n" + Math.round(hp.str * 100) + "%  Strength (men)\n" + Math.round(hp.org * 100) + "%  Organisation\n" + Math.round(hp.kit * 100) + "%  Equipment\n" + divisionStatus(d);
+      li.tabIndex = 0;
+      const pick = ev => { if (!ev.shiftKey) selected.clear(); if (ev.shiftKey && selected.has(d.id)) selected.delete(d.id); else selected.add(d.id); renderUnitsPanel(); const c = pCentre(d.prov); if (c && !ev.shiftKey) map.panTo(c[0], c[1]); redo(); };
+      li.addEventListener("click", pick); li.addEventListener("keydown", e => { if (e.key === "Enter") pick(e); });
+      return li;
+    };
+    const selIds = () => [...selected].filter(id => { const d = A.byId(id); return d && d.owner === me && !d.train; });
+    for (const a of armies) {
+      const ds = A.divsOfArmy(a).filter(d => !d.train), s = A.armyStatus(a), g = a.gen, gen = g && generalById(g.id);
+      const li = document.createElement("li");
+      li.className = "ar3-army o-" + a.order + (armyPick === a.id ? " picking" : "") + (s.battles ? " fighting" : "");
+      li.innerHTML = '<span class="ar2-gface">' + (gen && gen.img ? '<img alt="" src="' + esc(gen.img) + '">' : '<svg aria-hidden="true"><use href="#f-star"/></svg>') + '</span>'
+        + '<div class="ar3-main"><div class="ar3-top"><b class="ar3-name"></b><span class="ar3-gen"></span><span class="ar2-gskill"></span><span class="ar3-count"></span></div>'
+        + '<p class="ar3-status"><span class="ar3-ord"></span><span class="ar3-where"></span><b class="ar3-trend"></b></p>'
+        + '<div class="ar3-bars"><i class="ar2-bar str"><b style="width:' + Math.round(s.str * 100) + '%"></b><em>' + Math.round(s.str * 100) + '</em></i><i class="ar2-bar org"><b style="width:' + Math.round(s.org * 100) + '%"></b><em>' + Math.round(s.org * 100) + '</em></i></div></div>'
+        + '<div class="ar3-tools"><button type="button" class="ds-btn ar3-g"></button><button type="button" class="ds-btn ar3-sel">Select</button><button type="button" class="ds-btn ar3-add"></button><button type="button" class="ds-btn ar3-show"></button><button type="button" class="cq-x ar3-x" aria-label="Disband the army">&times;</button></div>'
+        + '<div class="ar3-orders" role="group" aria-label="Order"></div><div class="ar3-aggr" role="group" aria-label="Aggression"></div>';
+      li.querySelector(".ar3-name").textContent = a.name;
+      li.querySelector(".ar3-gen").textContent = g ? (gen && gen.fm ? "Field Marshal " : "General ") + g.name : "No general";
+      li.querySelector(".ar2-gskill").innerHTML = g ? '<span class="atk">+' + Math.round(g.atk * A.GEN_SKILL * 100) + '% attack</span><span class="def">+' + Math.round(g.def * A.GEN_SKILL * 100) + '% defence</span>' : '<span class="none">no bonus</span>';
+      li.querySelector(".ar2-gskill").dataset.tip = g ? g.name + " - His skills, for every division of " + a.name + "\n+" + Math.round(g.atk * A.GEN_SKILL * 100) + "%  Attack (skill " + g.atk + ")\n+" + Math.round(g.def * A.GEN_SKILL * 100) + "%  Defence (skill " + g.def + ")" : "No general - Appoint one: the army fights with his attack and defence skills";
+      const cnt = li.querySelector(".ar3-count"); cnt.textContent = ds.length + "/" + A.ARMY_MAX; cnt.dataset.tip = "Divisions - " + ds.length + " of at most " + A.ARMY_MAX + " in this army";
+      li.querySelector(".ar3-ord").textContent = ORDER_LABEL[a.order];
+      li.querySelector(".ar3-where").textContent = s.where ? (a.order === "attack" ? "toward " : "near ") + placeName(s.where) : "";
+      const tr = li.querySelector(".ar3-trend"); tr.textContent = s.trend; tr.className = "ar3-trend t-" + s.trend.replace(/ /g, "-"); tr.hidden = a.order === "hold" && s.trend === "holding";
+      tr.dataset.tip = "Status - " + s.trend + (s.battles ? "\n" + s.battles + " divisions in battle, " + Math.round(s.share * 100) + "% of the fighting going our way" : "") + "\n" + Math.round(s.str * 100) + "%  Strength\n" + Math.round(s.org * 100) + "%  Organisation";
+      // the four orders, one at a time
+      const ob = li.querySelector(".ar3-orders");
+      for (const o of ["hold", "defend", "attack", "reserve"]) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "ar3-o o-" + o + (a.order === o ? " on" : "") + (o === "attack" && armyPick === a.id ? " pick" : "");
+        b.setAttribute("aria-pressed", String(a.order === o));
+        b.innerHTML = '<svg aria-hidden="true"><use href="#' + ORDER_ICON[o] + '"/></svg>' + (o === "attack" && armyPick === a.id ? "Click the map…" : ORDER_BUTTON[o]);
+        b.dataset.tip = orderTip(o, a);
+        b.addEventListener("click", () => {
+          if (o === "attack") { armyPick = armyPick === a.id ? 0 : a.id; if (armyPick) app.toast("Click the target on the map for " + a.name + " - Esc cancels"); /* (a toast: a dispatch would block the map) */ canvas.classList.toggle("picking", !!armyPick); redo(); return; }
+          const r = A.setArmyOrder(a.id, o); if (!r.ok) { telegram(r.why); return; }
+          app.sfx.stamp?.(); armyPick = 0; canvas.classList.remove("picking"); redo();
+        });
+        ob.appendChild(b);
+      }
+      const ag = li.querySelector(".ar3-aggr");
+      AGGR.forEach(([label, tip], k) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "ar3-a a" + k + (a.aggr === k ? " on" : ""); b.textContent = label; b.dataset.tip = tip;
+        b.setAttribute("aria-pressed", String(a.aggr === k));
+        b.addEventListener("click", () => { A.setArmyAggression(a.id, k); redo(); });
+        ag.appendChild(b);
+      });
+      const gb = li.querySelector(".ar3-g"); gb.textContent = g ? "Change general" : "Appoint general"; gb.dataset.tip = "General - Pick who leads " + a.name + ": his attack and defence go to every division in it";
+      gb.addEventListener("click", () => openGenPick(a.id));
+      li.querySelector(".ar3-sel").dataset.tip = "Select " + a.name + " on the map - then you can move any division by hand; it rejoins the army's order after";
+      li.querySelector(".ar3-sel").addEventListener("click", () => { selected.clear(); ds.forEach(d => selected.add(d.id)); renderUnitsPanel(); const c = ds[0] && pCentre(A.armyCentre ? A.armyCentre(a) : ds[0].prov); if (c) map.panTo(c[0], c[1]); redo(); });
+      const add = li.querySelector(".ar3-add"), outside = selIds().filter(id => A.byId(id).army !== a.id);
+      add.textContent = "+ Add " + (outside.length || "");
+      add.disabled = !outside.length || ds.length + outside.length > A.ARMY_MAX;
+      add.dataset.tip = outside.length ? "Add the " + outside.length + " selected divisions to " + a.name + (add.disabled ? "\n-  No room: " + A.ARMY_MAX + " at most" : "") : "Add divisions - Select some on the map or below first";
+      add.addEventListener("click", () => { const r = A.addToArmy(a.id, outside); if (!r.ok) telegram(r.why); else telegram(r.n + " divisions join " + a.name); redo(); });
+      const show = li.querySelector(".ar3-show"); show.textContent = (armyShown.has(a.id) ? "Hide" : "Divisions") + " ▾"; show.dataset.tip = "List the divisions of " + a.name;
+      show.addEventListener("click", () => { if (armyShown.has(a.id)) armyShown.delete(a.id); else armyShown.add(a.id); redo(); });
+      const x = li.querySelector(".ar3-x"); x.dataset.tip = "Disband " + a.name + " - Its divisions stay, without an army or orders";
+      x.addEventListener("click", () => { A.disbandArmy(a.id); armyShown.delete(a.id); if (armyPick === a.id) armyPick = 0; telegram(a.name + " disbanded"); redo(); });
+      ul.appendChild(li);
+      if (armyShown.has(a.id)) for (const d of ds.sort((p, q) => weak(q) - weak(p) || p.id - q.id)) ul.appendChild(divRow(d));
+    }
+    // the divisions in no army: yours to move, or the high command's
+    const loose = mine.filter(d => !d.army);
+    const h = document.createElement("li"); h.className = "ar3-loose";
+    h.innerHTML = '<b>' + (armies.length ? "Not in an army" : "No armies yet") + '</b><small></small><button type="button" class="ds-btn ds-ok ar3-form"></button><button type="button" class="ds-btn ar3-auto">Organise into armies</button>';
+    h.querySelector("small").textContent = loose.length + " divisions" + (armies.length ? "" : " - form armies, give each a general and one order");
+    const form = h.querySelector(".ar3-form"), picked = selIds();
+    form.textContent = "Form army" + (picked.length ? " (" + picked.length + ")" : "");
+    form.disabled = !picked.length || picked.length > A.ARMY_MAX;
+    form.dataset.tip = picked.length > A.ARMY_MAX ? "Form army - " + A.ARMY_MAX + " divisions at most; you have " + picked.length + " selected" : picked.length ? "Form army - The " + picked.length + " selected divisions become a new army (they leave any old one)" : "Form army - Select divisions on the map or below first (shift adds more)";
+    form.addEventListener("click", () => {
+      const r = A.formArmy(me, picked); if (!r.ok) { telegram(r.why); return; }
+      const free = freeGenerals()[0]; if (free) A.setArmyGeneral(r.army.id, free);
+      app.sfx.stamp?.(); telegram(r.army.name + " formed - " + picked.length + " divisions" + (r.army.gen ? " under " + r.army.gen.name : "")); redo();
+    });
+    const auto = h.querySelector(".ar3-auto");
+    auto.disabled = !loose.length;
+    auto.dataset.tip = "Organise into armies - Group the divisions in no army by front, " + A.ARMY_MAX + " at most an army, each under the best free general, defending its line\n+  No micromanagement needed\n-  Replaces nothing: armies you formed stay as they are";
+    auto.addEventListener("click", () => { const n = organiseArmies(loose); if (n) { app.sfx.stamp?.(); telegram(n === 1 ? "1 army formed" : n + " armies formed"); } redo(); });
+    ul.appendChild(h);
+    for (const d of loose.sort((p, q) => weak(q) - weak(p) || A.zoneOfProv(p.prov) - A.zoneOfProv(q.prov) || p.id - q.id)) ul.appendChild(divRow(d));
+    if (!mine.length) ul.insertAdjacentHTML("beforeend", '<li class="pd-empty">No divisions yet. Open Recruit to train some.</li>');
+  }
+  // ---- armies: orders, aggression, generals ----
+  let armyPick = 0; // the army whose attack target the next map click picks
+  const armyShown = new Set(); // armies whose divisions are listed
+  const ORDER_LABEL = { hold: "Holding", defend: "Defending the line", attack: "Attacking", reserve: "In reserve" };
+  const ORDER_BUTTON = { hold: "Hold", defend: "Defend line", attack: "Attack…", reserve: "Reserve" };
+  const ORDER_ICON = { hold: "f-fort", defend: "f-shield", attack: "f-swords", reserve: "f-rail" };
+  const ORDER_COLOUR = { hold: "#9fb0c0", defend: "#5b9be0", attack: "#e8553d", reserve: "#d9a63a" };
+  const TREND_COLOUR = { winning: "#7fd65a", losing: "#ff6a52", stalled: "#e8b04a", "fighting hard": "#e8d27a" };
+  const AGGR = [
+    ["Careful", "Careful - Attack only with a clear edge (1.6 to 1)\n+  Fewer losses, divisions stay fresh\n-  Slower, chances missed"],
+    ["Balanced", "Balanced - Attack with a fair edge (1.3 to 1), as the computer does\n+  Steady progress\n-  Some costly attacks"],
+    ["All-out", "All-out - Attack at near even odds (1.05 to 1)\n+  Fast advance, the enemy kept off balance\n-  Heavy losses and tired divisions"],
+  ];
+  const placeName = p => { const G = game.army.graph, n = G && G.names && G.names[p]; return n || stName(game.army.stateOf(p)); };
+  function orderTip(o, a) {
+    const g = a.gen, atk = g ? Math.round(g.atk * game.army.GEN_SKILL * 100) : 0, def = g ? Math.round(g.def * game.army.GEN_SKILL * 100) : 0;
+    if (o === "hold") return "Hold - Stay where they stand and dig in\n+10%  Defence after ten days dug in" + (def ? "\n+" + def + "%  Defence from " + g.name : "") + "\n-  No ground taken, no gaps closed";
+    if (o === "defend") return "Defend line - Spread along the front near the army, more divisions where the enemy masses" + (def ? "\n+" + def + "%  Defence from " + g.name : "") + "\n+  No gap for the enemy to walk through\n-  Thin everywhere: no punch";
+    if (o === "attack") return "Attack toward - Then click a target on the map. The general attacks where he is stronger and moves up behind every gain" + (atk ? "\n+" + atk + "%  Attack from " + g.name : "") + "\n-  Casualties; divisions tire\n-  Attacks only at war";
+    return "Reserve - Wait behind the front near the army and plug any gap the enemy could walk into\n+  Fresh divisions where the line breaks\n-  Not on the line itself";
+  }
+  const freeGenerals = () => { const used = new Set(game.army.armiesOf(game.player.id).filter(a => a.gen).map(a => a.gen.id)); return generalsOf().filter(g => !used.has(g.id)).sort((x, y) => (y.atk + y.def) - (x.atk + x.def) || (y.skill || 0) - (x.skill || 0)); };
+  // one click to armies: the divisions in no army grouped by front (air zone), 24 at most each, the best free general each
+  function organiseArmies(list) {
+    const A = game.army, me = game.player.id, byZone = new Map();
+    for (const d of list) { const z = A.zoneOfProv(d.prov); if (!byZone.has(z)) byZone.set(z, []); byZone.get(z).push(d); }
+    let n = 0;
+    const gens = freeGenerals();
+    for (const ds of [...byZone.values()].sort((x, y) => y.length - x.length)) {
+      ds.sort((p, q) => p.prov - q.prov || p.id - q.id);
+      for (let i = 0; i < ds.length; i += A.ARMY_MAX) {
+        const r = A.formArmy(me, ds.slice(i, i + A.ARMY_MAX).map(d => d.id)); if (!r.ok) continue;
+        if (gens.length) A.setArmyGeneral(r.army.id, gens.shift());
+        A.setArmyOrder(r.army.id, game.atWar(me) ? "defend" : "hold");
+        n++;
       }
     }
-    if (!mine.length) ul.innerHTML = '<li class="pd-empty">No divisions yet. Open Recruit to train some.</li>';
+    return n;
   }
-  // ---- generals (from your HOI4 install, tools/portraits.py): one per front ----
+  // an army's line on the map, and its status: "Rundstedt - attacking Poznan - winning"
+  function armyPlans() {
+    const A = game.army, me = game.player.id, out = [];
+    if (!A.armiesOf) return out;
+    for (const a of A.armiesOf(me)) {
+      const ds = A.divsOfArmy(a).filter(d => !d.train); if (!ds.length) continue;
+      const s = A.armyStatus(a), from = pCentre(A.armyCentre ? A.armyCentre(a) : ds[0].prov); if (!from) continue;
+      const who = a.gen ? a.gen.name.split(" ").pop() : a.name;
+      const verb = { hold: "holding", defend: "defending", attack: "attacking", reserve: "reserve near" }[a.order];
+      const quiet = ["holding", "ready", "at peace"].includes(s.trend); // (nothing to add to the order itself)
+      const p = { kind: a.order, colour: ORDER_COLOUR[a.order], from, label: who, status: verb + (s.where ? " " + placeName(s.where) : ""), trend: quiet ? "" : s.trend, trendColour: TREND_COLOUR[s.trend] || "#d8d2bc",
+        sel: ds.some(d => selected.has(d.id)) || armyPick === a.id };
+      if (a.order === "attack" && a.target) p.to = pCentre(a.target);
+      if ((a.order === "defend" || a.order === "reserve") && a.line) p.posts = a.line.map(pCentre).filter(Boolean);
+      if (a.order === "reserve" && a.post) p.post = pCentre(a.post);
+      out.push(p);
+    }
+    return out;
+  }
+  function giveAttack(p) {
+    const A = game.army, a = A.armyById(armyPick); armyPick = 0; canvas.classList.remove("picking");
+    if (!a || !p) { renderArmy(); return; }
+    const r = A.setArmyOrder(a.id, "attack", p);
+    if (!r.ok) telegram(r.why);
+    else { app.sfx.stamp?.(); telegram(r.order === "attack" ? (a.gen ? a.gen.name : a.name) + " - attack toward " + placeName(p) : a.name + " moves to hold the line at " + placeName(p)); }
+    delete $("ar-list").dataset.sig; renderArmy(); paintUnits();
+  }
+  // ---- generals (from your HOI4 install, tools/portraits.py): one per army ----
   const generalsOf = () => ((window.PP_PORTRAITS && window.PP_PORTRAITS.generals) || {})[game.player.tag] || [];
   const generalById = id => generalsOf().find(g => g.id === id) || null;
-  let genZone = 0;
-  function openGenPick(z) {
-    genZone = z;
-    const A = game.army, me = game.player.id, cmds = A.commandsOf(me), cur = cmds.get(z), list = $("ar-gp-list");
-    $("ar-gp-h").textContent = "General for the " + (z && game.air ? game.air.zoneName(z) : "") + " front";
+  function openGenPick(armyId) {
+    const A = game.army, me = game.player.id, army = A.armyById(armyId); if (!army) return;
+    const cur = army.gen, list = $("ar-gp-list");
+    $("ar-gp-h").textContent = "General for " + army.name;
     list.textContent = "";
-    const gens = generalsOf();
+    const gens = generalsOf().slice().sort((x, y) => (y.atk + y.def) - (x.atk + x.def));
     if (!gens.length) list.innerHTML = '<li class="pd-empty">No generals imported for your country. Run Setup.bat to import them from Hearts of Iron IV.</li>';
     for (const gen of gens) {
-      const where = [...cmds].find(([, g]) => g.id === gen.id), here = cur && cur.id === gen.id, li = document.createElement("li");
+      const where = A.armiesOf(me).find(x => x.gen && x.gen.id === gen.id), here = cur && cur.id === gen.id, li = document.createElement("li");
       li.className = "adv-cand" + (here ? " on" : "");
       li.innerHTML = '<span class="adv-face' + (gen.img ? ' photo"><img alt="" src="' + esc(gen.img) + '">' : '"><svg aria-hidden="true"><use href="#f-star"/></svg>') + '</span><div><b></b><small></small><ul class="adv-fx"></ul></div><button type="button" class="ds-btn"></button>';
       li.querySelector("b").textContent = gen.name;
-      li.querySelector("small").textContent = (gen.fm ? "Field Marshal" : "General") + " · skill " + gen.skill + (where && !here ? " · now on the " + (game.air ? game.air.zoneName(where[0]) : "") + " front" : "");
+      li.querySelector("small").textContent = (gen.fm ? "Field Marshal" : "General") + " · skill " + gen.skill + (where && !here ? " · leads " + where.name : "");
       for (const [t, v] of [["attack", gen.atk], ["defence", gen.def]]) { const x = document.createElement("li"); x.className = "good"; x.textContent = "+" + Math.round(v * A.GEN_SKILL * 100) + "% " + t; li.querySelector(".adv-fx").appendChild(x); }
       const btn = li.querySelector("button");
       btn.textContent = here ? "Relieve" : where ? "Move here" : "Appoint";
       btn.addEventListener("click", () => {
-        A.setCommander(me, z, here ? null : gen); app.sfx.stamp?.();
-        if (!here) telegram(gen.name + " takes command of the " + (game.air ? game.air.zoneName(z) : "") + " front");
-        $("ar-genpick").hidden = true; delete $("ar-list").dataset.sig; renderArmy();
+        A.setArmyGeneral(army.id, here ? null : gen); app.sfx.stamp?.();
+        if (!here) telegram(gen.name + " takes command of " + army.name);
+        $("ar-genpick").hidden = true; delete $("ar-list").dataset.sig; renderArmy(); paintUnits();
       });
       list.appendChild(li);
     }
@@ -1865,15 +2013,17 @@
     if (open) closeOtherScreens("army"); // the state panel stays: open a state to deploy there
     $("c-army").hidden = !open;
     $("c-army-tab").setAttribute("aria-pressed", String(open));
-    if (open) { delete $("ar-tpls").dataset.sig; delete $("ar-list").dataset.sig; delete $("ar-queue").dataset.sig; $("ar-all").textContent = game.army.divisions.some(d => d.owner === game.player.id) && game.army.divisions.filter(d => d.owner === game.player.id).every(d => d.auto) ? "Take back command" : "All to the generals"; renderArmy(); app.sfx.page?.(); }
+    if (open) { delete $("ar-tpls").dataset.sig; delete $("ar-list").dataset.sig; delete $("ar-queue").dataset.sig; paintHighCommand(); renderArmy(); app.sfx.page?.(); }
   }
   $("c-army-tab").addEventListener("click", () => setArmyTab(!armyOpen()));
+  // the high command: the divisions in no army, run by the computer's own war plans (on or off)
+  const looseDivs = () => game.army.divisions.filter(d => d.owner === game.player.id && !d.army);
+  function paintHighCommand() { const l = looseDivs(), on = l.length > 0 && l.every(d => d.auto); $("ar-all").textContent = "High command: " + (on ? "on" : "off"); $("ar-all").setAttribute("aria-pressed", String(on)); $("ar-all").classList.toggle("on", on); }
   $("ar-all").addEventListener("click", () => {
-    const mine = game.army.divisions.filter(d => d.owner === game.player.id), on = !mine.every(d => d.auto);
-    for (const d of mine) d.auto = on;
-    telegram(on ? "The generals take command of all " + mine.length + " divisions" : "You command the army again");
-    $("ar-all").textContent = on ? "Take back command" : "All to the generals";
-    delete $("ar-list").dataset.sig; renderArmy();
+    const loose = looseDivs(), on = !loose.every(d => d.auto);
+    for (const d of loose) d.auto = on;
+    telegram(on ? "The high command takes the " + loose.length + " divisions in no army - at war they man the fronts and attack where stronger" : "You command the divisions in no army again");
+    paintHighCommand(); delete $("ar-list").dataset.sig; renderArmy();
   });
   $("ar-sel").addEventListener("click", () => { selected.clear(); for (const d of game.army.divisions) if (d.owner === game.player.id) selected.add(d.id); setArmyTab(false); renderUnitsPanel(); paintUnits(); });
   $("ar-close").addEventListener("click", () => { setArmyTab(false); $("c-army-tab").focus(); });
@@ -2510,6 +2660,7 @@
     canvas.classList.remove("dragging");
     if (tap && e.type === "pointerup" && app.current === "campaign") {
       const index = map.stateAt(e.clientX, e.clientY);
+      if (armyPick) { giveAttack(targetAt(e.clientX, e.clientY)); return; } // an army's attack target
       if (peaceOpen()) { if (index) peaceToggle(index); return; }
       if (diploOpen()) { const o = index ? game.states[index - 1].owner : -1; if (o >= 0 && o !== game.player.id) { app.sfx.click?.(); openDiplo(o); } return; }
       if (building()) {
@@ -2534,6 +2685,7 @@
     if (app.current !== "campaign" || !game) return;
     e.preventDefault();
     const index = targetAt(e.clientX, e.clientY);
+    if (armyPick) { giveAttack(index); return; }
     if (selected.size && index) orderTo(index);
   });
   canvas.addEventListener("pointercancel", endDrag);
@@ -2574,6 +2726,7 @@
       if (!$("c-news").hidden) { $("np-go").click(); return; }
       if (!$("c-event").hidden) return; // an event needs an answer
       if (!$("c-leave").hidden) closeLeave();
+      else if (armyPick) { armyPick = 0; canvas.classList.remove("picking"); delete $("ar-list").dataset.sig; renderArmy(); paintUnits(); }
       else if (diploOpen()) setDiploTab(false);
       else if (selected.size) clearSelection();
       else if (selFleets.size) { selFleets.clear(); paintUnits(); renderNavy(); }
