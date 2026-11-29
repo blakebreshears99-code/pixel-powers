@@ -1821,6 +1821,118 @@
         return hours;
       },
     };
+    // ---- the sync layer (src/game/sync.js; docs/sim-worker.md) ----
+    // The game run in a Web Worker is the real one; the page keeps a mirror built by the same createGame call and
+    // brings it up to date with the rows that changed. syncState() only reads (it drops no caches, unlike toSave),
+    // so a watched game plays exactly as an unwatched one.
+    // rows are split by how often they change, so a day's patch carries little: a nation's political power moves
+    // daily (nv), its stockpile too (nk), the rest of it seldom (n); a focus's progress daily (fc), what is done seldom
+    // (fd); a division's place and strength (d) apart from its equipment (q). The dice (rng) never travel.
+    const NATION_STATIC = new Set(["id", "states", "researched", "focuses", "ai", "politicalPower", "stability", "warSupport", "popFactor", "stockpile"]);
+    const noDice = o => { if (!o) return o; const { rng, roll, ...rest } = o; return rest; };
+    // full: every row. Otherwise (a light patch, between full ones) only what moves daily that the screens show at
+    // once: the clock, the player's own rows, every division's place and strength, the wars and the control map.
+    function syncState({ full = true, aiProduction = false } = {}) {
+      const rows = {}, me = game.player.id;
+      nations.forEach((n, i) => {
+        if (!full && i !== me) { rows["nv" + i] = [n.politicalPower, n.stability, n.warSupport, n.popFactor]; return; }
+        const row = { si: n.states.map(x => x.index) };
+        for (const k in n) if (!NATION_STATIC.has(k) && n[k] !== undefined) row[k] = n[k];
+        rows["n" + i] = row;
+        rows["nv" + i] = [n.politicalPower, n.stability, n.warSupport, n.popFactor];
+        rows["nk" + i] = n.stockpile;
+        const e = econ[i], f = e.focus.toSave();
+        rows["rr" + i] = [...e.researched];
+        rows["ra" + i] = e.research.active();
+        rows["fd" + i] = f.done; rows["fc" + i] = f.current;
+        rows["ec" + i] = e.construction.list();
+        if (i === game.player.id || aiProduction) rows["ep" + i] = e.production.toSave();
+      });
+      if (full) for (const st of stateList) { const row = {}; for (const k in st) { const v = st[k]; if (v === null || typeof v !== "object") row[k] = v; } rows["s" + st.index] = row; }
+      rows.pol = {
+        factions, wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start, joined: w.joined ?? null })),
+        guarantees: [...guarantees].map(([g, x]) => [g, [...x]]), claims: [...claims].map(([c, x]) => [c, [...x]]),
+        pending: pendingEvents.map(x => ({ id: x.ev.id, ev: x.ev.id.startsWith("_") || !events[x.ev.id] ? x.ev : 0, from: x.from })), focusQueue,
+        conference: conference ? (({ peace, hops, ...meta }) => ({ ...meta, peace: peace.toSave() }))(conference) : null,
+      };
+      if (full) {
+        rows.stk = { weeks: stockWeeks, made: madeEver }; rows.stkd = [flowCount, flowDays];
+        if (statsLog) rows.sta = statsLog.toSave();
+        if (diplo) rows.dip = noDice(diplo.toSave());
+        if (occ) rows.occ = noDice(occ.toSave());
+        if (navy) rows.nav = noDice(navy.toSave());
+        if (air) rows.air = noDice(air.toSave());
+      }
+      const A = army ? army.syncRows() : null;
+      if (A) {
+        rows.am = A.misc; rows.order = A.divs.map(d => d.id);
+        for (const d of A.divs) { const r = A.row(d, full || d.owner === me); if (r[11]) rows["q" + d.id] = r[11]; r[11] = 0; rows["d" + d.id] = r; }
+      }
+      return { t: clock.now(), rows, arrays: { ctrl: A ? A.ctrl : null, fort: fortLevels.fort, cfort: fortLevels.coastalFort } };
+    }
+    // a mirror: take the changed rows (parsed) and array entries ({ name: [index, value, ...] })
+    function applySync(t, rows, arrays = {}) {
+      if (t) clock.set(t);
+      const keys = Object.keys(rows), effects = new Set(), owners = [];
+      const each = (kind, fn) => { for (const k of keys) { const m = /^([a-z]+)(\d*)$/.exec(k); if (m && m[1] === kind) fn(rows[k], m[2] === "" ? -1 : +m[2]); } };
+      each("n", (v, i) => {
+        const n = nations[i]; if (!n) return;
+        for (const k of Object.keys(n)) if (!NATION_STATIC.has(k) && !(k in v)) n[k] = undefined;
+        for (const k in v) if (k !== "si") n[k] = v[k];
+        n.states = v.si.map(x => stateList[x - 1]).filter(Boolean);
+        econ[i].research.setSlots(n.researchSlots); effects.add(i);
+      });
+      each("nv", (v, i) => { const n = nations[i]; if (n) [n.politicalPower, n.stability, n.warSupport, n.popFactor] = v; });
+      each("nk", (v, i) => { if (nations[i]) nations[i].stockpile = v; });
+      each("s", (v, i) => { const st = stateList[i - 1]; if (!st) return; if (st.owner !== v.owner) owners.push(i); Object.assign(st, v); });
+      each("rr", (v, i) => {
+        const e = econ[i], active = rows["ra" + i] || e.research.active();
+        e.researched = new Set(v);
+        e.research = Research.createResearch({ techs: techList, slots: nations[i].researchSlots, researched: v });
+        e.research.loadActive(active); effects.add(i);
+      });
+      each("ra", (v, i) => { if (!rows["rr" + i]) econ[i].research.loadActive(v); });
+      for (const i of new Set(keys.filter(k => /^f[dc]\d/.test(k)).map(k => +k.slice(2)))) {
+        const F = econ[i].focus, cur = F.current;
+        F.load({ done: rows["fd" + i] || F.doneList(), current: "fc" + i in rows ? rows["fc" + i] : cur ? [cur.id, cur.daysLeft] : 0 });
+        if (rows["fd" + i]) effects.add(i);
+      }
+      each("ec", (v, i) => restoreConstruction(i, v));
+      each("ep", (v, i) => { try { econ[i].production.load(v); } catch (e) { /* a line this copy can't hold: the next full sync brings it */ } });
+      if (rows.pol) {
+        const d = rows.pol;
+        factions.splice(0, factions.length, ...d.factions);
+        wars.splice(0, wars.length, ...d.wars.map(w => ({ ...w, attackers: new Set(w.attackers), defenders: new Set(w.defenders) })));
+        guarantees.clear(); for (const [g, x] of d.guarantees) guarantees.set(g, new Set(x));
+        claims.clear(); for (const [c, x] of d.claims) claims.set(c, new Set(x));
+        pendingEvents.splice(0, pendingEvents.length, ...d.pending.map(x => ({ ev: x.ev || events[x.id], from: x.from })).filter(x => x.ev));
+        focusQueue = d.focusQueue.slice();
+        if (!d.conference) conference = null;
+        else { const { peace, ...meta } = d.conference; conference = meta; openConference(conference, peace); }
+        warSig = warSignature();
+      }
+      if (rows.stk) { stockWeeks = rows.stk.weeks; madeEver = rows.stk.made; }
+      if (rows.stkd) { flowCount = rows.stkd[0]; flowDays.splice(0, flowDays.length, ...rows.stkd[1]); }
+      if (rows.sta && Stats) statsLog = Stats.createHistory(rows.sta);
+      if (rows.dip && diplo) diplo.reload(rows.dip);
+      if (rows.occ && occ) occ.load(rows.occ);
+      if (rows.nav && navy) navy.load(rows.nav);
+      if (rows.air && air) air.load(rows.air, true);
+      for (const [name, type] of [["fort", "fort"], ["cfort", "coastalFort"]]) { const a = arrays[name]; if (a) for (let k = 0; k < a.length; k += 2) fortLevels[type][a[k]] = a[k + 1]; }
+      if (army) {
+        const divs = [], gone = [];
+        const num = k => k[1] >= "0" && k[1] <= "9";
+        for (const k of keys) if (k[0] === "d" && num(k)) { const r = rows[k].slice(); r[11] = rows["q" + k.slice(1)] ?? army.equipmentRows(+k.slice(1)); divs.push(r); }
+        for (const k of keys) if (k[0] === "q" && num(k) && !rows["d" + k.slice(1)]) army.setEquipmentRows(+k.slice(1), rows[k]);
+        if (rows.order) { const live = new Set(rows.order); for (const d of army.divisions) if (!live.has(d.id)) gone.push(d.id); }
+        army.applySync({ misc: rows.am, ctrl: arrays.ctrl, divs, gone, order: rows.order, owners });
+      }
+      alliesChanged();
+      for (const i of effects) refreshEffects(i);
+      return { owners };
+    }
+    game.syncState = syncState;
+    game.applySync = applySync;
     if (save) {
       save.nations.forEach((v, i) => {
         const n = nations[i]; if (!n) return;

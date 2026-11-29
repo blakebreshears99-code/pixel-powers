@@ -785,6 +785,8 @@
       assess, carryOut, refused, persuade, interests, proposalFor, answer, improve, guarantee, justify, goalOn, canDeclare, declare, planTargets, monthly,
       endNap: (a, b) => naps.delete(pair(a, b)), raiseTension, tensionFor, tension: () => tension, warTarget,
       talk, log, talkMood, access: (a, b) => access.has(key(a, b)), toSave, load,
+      // a mirror brought up to date (src/game/sync.js): everything replaced, not added to
+      reload(s) { mods.clear(); naps.clear(); access.clear(); goals.clear(); plans.length = 0; talk.clear(); asked.clear(); treaties.length = 0; leaders.clear(); load(s); },
       readLetter, assessTreaty, signTreaty, describeTerm, treatiesOf, bound, promiseNotToAttack, breach, treaties, lawChanged, leaderOf, setLeader,
     };
   }
