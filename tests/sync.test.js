@@ -58,6 +58,18 @@ assert.strictEqual(mirror.player.laws.economy, real.player.laws.economy);
 const clean = g => g.serialize().replace(/"savedAt":\d+/, "");
 assert.strictEqual(clean(real), clean(alone), "syncState leaves the game as it was");
 
+// a save made from the mirror (the page files one as it closes) is the real game's save
+{
+  const { patch } = tracker.diff(real.syncState({ full: true, aiProduction: true }));
+  const d = Sync.decode(patch); mirror.applySync(d.t, d.rows, d.arrays);
+  const a = clean(real), b = clean(mirror);
+  if (a !== b) {
+    const x = require('../src/game/save.js').deserialize(a).state, y = require('../src/game/save.js').deserialize(b).state;
+    const bad = Object.keys(x).filter(k => JSON.stringify(x[k]) !== JSON.stringify(y[k]));
+    assert.fail('mirror save differs in: ' + bad.join(', '));
+  }
+}
+
 // a reset row is sent again in full even when it has not changed
 tracker.reset(["pol", "d*"]);
 const again = tracker.diff(real.syncState({ full: false })).patch;

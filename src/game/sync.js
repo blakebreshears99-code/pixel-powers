@@ -51,18 +51,22 @@
   // fleet or a wing travels as a reference ({ $: kind, id }) plus, for things that may be gone by the time the
   // page looks (a destroyed division, a sunk fleet), a copy of the object.
   function packArgs(args, game) {
-    const states = new Set(game.states), nations = new Set(game.nations);
-    const divs = game.army ? new Set(game.army.divisions) : new Set();
-    const armies = game.army && game.army.armies ? new Set(game.army.armies) : new Set();
-    const fleets = game.navy && game.navy.fleets ? new Set(game.navy.fleets) : new Set();
-    const seen = new Map();
+    const A = game.army, N = game.navy, W = game.air, seen = new Map();
+    const kindOf = v => {
+      if (typeof v.index === "number" && game.states[v.index - 1] === v) return "s";
+      if (typeof v.id !== "number") return null;
+      if (game.nations[v.id] === v) return "n";
+      if (v.tpl !== undefined && v.eq) return "d"; // a division (perhaps one just destroyed)
+      if (A && A.armyById && A.armyById(v.id) === v) return "a";
+      if (N && N.fleets && v.ships && v.region !== undefined && (N.fleets.includes(v) || v.owner !== undefined)) return "f";
+      if (W && W.wings && v.planes && v.zone !== undefined) return "w";
+      return null;
+    };
     const pack = (v, depth) => {
       if (v === null || typeof v !== "object") return typeof v === "function" ? undefined : v;
-      if (states.has(v)) return { $: "s", id: v.index };
-      if (nations.has(v)) return { $: "n", id: v.id };
-      if (divs.has(v) || (v.tpl && v.eq && typeof v.id === "number" && depth === 0)) return { $: "d", id: v.id, copy: plain(v) };
-      if (armies.has(v)) return { $: "a", id: v.id, copy: plain(v) };
-      if (fleets.has(v)) return { $: "f", id: v.id, copy: plain(v) };
+      const kind = kindOf(v);
+      if (kind === "s" || kind === "n") return { $: kind, id: kind === "s" ? v.index : v.id };
+      if (kind) return { $: kind, id: v.id, copy: plain(v) };
       if (depth > 6) return undefined;
       if (seen.has(v)) return seen.get(v);
       if (v instanceof Set) return { $: "set", v: [...v].map(x => pack(x, depth + 1)) };
@@ -88,6 +92,7 @@
           case "d": return (game.army && game.army.byId(v.id)) || v.copy;
           case "a": return (game.army && game.army.armyById && game.army.armyById(v.id)) || v.copy;
           case "f": return (game.navy && game.navy.fleets && game.navy.fleets.find(f => f.id === v.id)) || v.copy;
+          case "w": return (game.air && game.air.wings && game.air.wings.find(w => w.id === v.id)) || v.copy;
           case "set": return new Set(v.v.map(un));
           case "map": return new Map(v.v.map(([a, b]) => [un(a), un(b)]));
         }
@@ -99,16 +104,22 @@
     return args.map(un);
   }
 
-  // which rows a player's order can change (the worker resends them in full after it): a prefix list, or null = all
+  // which rows a player's order can change (the worker resends them in full after it): a list, or null = all.
+  // Orders are named by their path on the game object ("build", "army.order"); "d*" is every division's row.
   const ME = "{me}";
+  const ARMY = ["d*", "q*", "am", "n" + ME, "nv" + ME, "nk" + ME];
   const ACTION_ROWS = {
-    build: ["ec" + ME], removeConstruction: ["ec" + ME], moveConstruction: ["ec" + ME],
+    build: ["ec" + ME], "construction.remove": ["ec" + ME], "construction.moveUp": ["ec" + ME],
     addLine: ["ep" + ME], setLineFactories: ["ep" + ME], switchLine: ["ep" + ME], removeLine: ["ep" + ME],
     startResearch: ["ra" + ME], cancelResearch: ["ra" + ME],
-    startFocus: ["ef" + ME, "pol"], cancelFocus: ["ef" + ME, "pol"], queueFocus: ["pol"], unqueueFocus: ["pol"],
-    setLaw: ["n" + ME], hireAdviser: ["n" + ME], dismissAdviser: ["n" + ME],
+    startFocus: ["fc" + ME, "nv" + ME, "pol"], cancelFocus: ["fc" + ME, "pol"], queueFocus: ["pol"], unqueueFocus: ["pol"],
+    setLaw: ["n" + ME, "nv" + ME], hireAdviser: ["n" + ME, "nv" + ME], dismissAdviser: ["n" + ME],
+    divSet: ["d*"],
+    "navy.order": ["nav"], "navy.setMission": ["nav"], "air.order": ["air"],
   };
-  const rowsFor = (name, me) => { const r = ACTION_ROWS[name]; return r ? r.map(x => x.replace(ME, me)) : null; };
+  for (const k of ["designTemplate", "dropTemplate", "setCommander", "formArmy", "addToArmy", "leaveArmy", "disbandArmy", "setArmyGeneral",
+    "setArmyOrder", "setArmyAggression", "recruit", "disband", "order", "splitArmy", "reassignArmy"]) ACTION_ROWS["army." + k] = ARMY;
+  const rowsFor = (path, me) => { const r = ACTION_ROWS[path]; return r ? r.map(x => x.replace(ME, me)) : null; };
 
   const api = { createTracker, decode, packArgs, unpackArgs, rowsFor, ACTION_ROWS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

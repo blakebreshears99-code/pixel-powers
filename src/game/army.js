@@ -2880,7 +2880,7 @@
     }
     // everything but the divisions and the control map (the mirror takes those row by row)
     function miscSave() {
-      return { next: nextId, lost: [...lost], battles: [...battles], expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
+      return { next: nextId, rng: rng.state(), lost: [...lost], battles: [...battles], expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
         weariness: [...weariness], peace: [...peaceDay], cmd: [...command].map(([n, m]) => [n, [...m]]), seq: customSeq,
@@ -2898,7 +2898,7 @@
           const m = u.misc;
           for (const [k, nId, name, b] of m.tpls || []) if (!TPL[k] || JSON.stringify(TEMPLATES[k]?.battalions) !== JSON.stringify(b)) { TEMPLATES[k] = { name, short: String(name).replace(/ Division$/, ""), battalions: b, custom: nId }; TPL[k] = templateInfo(k); batsOf.delete(k); }
           for (const k of Object.keys(TEMPLATES)) if (TEMPLATES[k].custom !== undefined && !(m.tpls || []).some(t => t[0] === k)) { delete TEMPLATES[k]; delete TPL[k]; batsOf.delete(k); }
-          customSeq = m.seq || 0; nextId = m.next || nextId;
+          customSeq = m.seq || 0; nextId = m.next || nextId; if (m.rng) rng.state(m.rng);
           command.clear(); for (const [n, list] of m.cmd || []) command.set(n, new Map(list));
           (m.lost || []).forEach((v, k) => { lost[k] = v; });
           battles.clear(); for (const [i, b] of m.battles || []) battles.set(i, b);

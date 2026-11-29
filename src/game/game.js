@@ -1827,9 +1827,8 @@
     // so a watched game plays exactly as an unwatched one.
     // rows are split by how often they change, so a day's patch carries little: a nation's political power moves
     // daily (nv), its stockpile too (nk), the rest of it seldom (n); a focus's progress daily (fc), what is done seldom
-    // (fd); a division's place and strength (d) apart from its equipment (q). The dice (rng) never travel.
+    // (fd); a division's place and strength (d) apart from its equipment (q). The dice travel in full patches only.
     const NATION_STATIC = new Set(["id", "states", "researched", "focuses", "ai", "politicalPower", "stability", "warSupport", "popFactor", "stockpile"]);
-    const noDice = o => { if (!o) return o; const { rng, roll, ...rest } = o; return rest; };
     // full: every row. Otherwise (a light patch, between full ones) only what moves daily that the screens show at
     // once: the clock, the player's own rows, every division's place and strength, the wars and the control map.
     function syncState({ full = true, aiProduction = false } = {}) {
@@ -1858,10 +1857,12 @@
       if (full) {
         rows.stk = { weeks: stockWeeks, made: madeEver }; rows.stkd = [flowCount, flowDays];
         if (statsLog) rows.sta = statsLog.toSave();
-        if (diplo) rows.dip = noDice(diplo.toSave());
-        if (occ) rows.occ = noDice(occ.toSave());
-        if (navy) rows.nav = noDice(navy.toSave());
-        if (air) rows.air = noDice(air.toSave());
+        // what a save of the mirror needs to play on like the real game (the page files one when it closes)
+        rows.meta = { hd: [...historyDone], rolls: [eventRoll, exileRoll, letterRoll], ai: ai ? nations.map((n, i) => ai.rngState(i)) : 0 };
+        if (diplo) rows.dip = diplo.toSave();
+        if (occ) rows.occ = occ.toSave();
+        if (navy) rows.nav = navy.toSave();
+        if (air) rows.air = air.toSave();
       }
       const A = army ? army.syncRows() : null;
       if (A) {
@@ -1914,6 +1915,11 @@
       if (rows.stk) { stockWeeks = rows.stk.weeks; madeEver = rows.stk.made; }
       if (rows.stkd) { flowCount = rows.stkd[0]; flowDays.splice(0, flowDays.length, ...rows.stkd[1]); }
       if (rows.sta && Stats) statsLog = Stats.createHistory(rows.sta);
+      if (rows.meta) {
+        historyDone.clear(); for (const k of rows.meta.hd) historyDone.add(k);
+        [eventRoll, exileRoll, letterRoll] = rows.meta.rolls;
+        if (ai && rows.meta.ai) rows.meta.ai.forEach((g, i) => { if (g) ai.setRngState(i, g); });
+      }
       if (rows.dip && diplo) diplo.reload(rows.dip);
       if (rows.occ && occ) occ.load(rows.occ);
       if (rows.nav && navy) navy.load(rows.nav);
