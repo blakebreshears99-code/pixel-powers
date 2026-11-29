@@ -139,14 +139,24 @@
     const ownerOfProv = p => { const s = states[stOf(p) - 1]; return s ? s.owner : -1; };
     const ctrl = new Int32Array(P + 1).fill(-1);      // who holds each province (occupation); its owner when at peace
     for (let p = 1; p <= P; p++) ctrl[p] = ownerOfProv(p);
-    // every province by its controller, in province order; rebuilt when any province has changed hands (ctrlStamp)
-    let ctrlStamp = 0, heldStamp = -1, heldBy = new Map();
+    // every province by its controller, in province order: kept up as provinces change hands (setHeld), rebuilt
+    // after a load
+    let heldBy = null;
     function provincesHeldBy(c) {
-      if (heldStamp !== ctrlStamp) {
-        heldBy = new Map(); heldStamp = ctrlStamp;
+      if (!heldBy) {
+        heldBy = new Map();
         for (let p = 1; p <= P; p++) { const x = ctrl[p]; let a = heldBy.get(x); if (!a) heldBy.set(x, a = []); a.push(p); }
       }
       return heldBy.get(c) || [];
+    }
+    const sortedIndex = (a, p) => { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < p) lo = m + 1; else hi = m; } return lo; };
+    function setHeld(p, c) { // ctrl[p] = c, and the index with it
+      const prev = ctrl[p]; if (prev === c) return;
+      ctrl[p] = c;
+      if (!heldBy) return;
+      const from = heldBy.get(prev); if (from) { const k = sortedIndex(from, p); if (from[k] === p) from.splice(k, 1); }
+      let to = heldBy.get(c); if (!to) heldBy.set(c, to = []);
+      to.splice(sortedIndex(to, p), 0, p);
     }
     const sctrl = new Int32Array(states.length + 1).fill(-1); // who holds each state: whoever holds most of its provinces
     for (const s of states) sctrl[s.index] = s.owner;
@@ -830,7 +840,7 @@
       const d0 = clock.now(), week = Math.floor((d0.year * 372 + d0.month * 31 + d0.day + nId) / 14); // every two weeks, staggered
       let c = logiCache.get(nId);
       const cap = capProv(nId); // (a fallen capital: the roads now run from the new one)
-      if (!c || c.week !== week || c.cap !== cap) { c = { week, cap, dist: hubDistances(nId) }; logiCache.set(nId, c); }
+      if (!c || c.week !== week || c.cap !== cap) { c = { week, cap, dist: hubDistances(nId, c && c.dist) }; logiCache.set(nId, c); }
       const k = c.dist[p];
       return k === undefined || !isFinite(k) ? 0.45 : Math.max(0.45, Math.min(1, 1.1 - 0.06 * k));
     }
@@ -838,7 +848,8 @@
     const OVERSEA_HUB = 4;
     let roughCost = null;
     const friendScratch = [];
-    function hubDistances(nId) {
+    let cutStamp = null, cutVal = null, cutGen = 0;
+    function hubDistances(nId, reuse) {
       if (!roughCost) {
         roughCost = new Float64Array(P + 1);
         for (let p = 0; p <= P; p++) { const t = G.terrain && G.terrain[p]; roughCost[p] = t === "mountain" || t === "jungle" || t === "marsh" ? 1.5 : 1; }
@@ -846,7 +857,11 @@
       // friendly(nId, p) for this search, by controller (0 unknown, 1 no, 2 yes): nothing changes hands while it runs
       const fr = friendScratch; fr.length = 0;
       const isFriendly = p => { const c = ctrl[p]; if (c < 0) return c === nId; let v = fr[c]; if (v === undefined) fr[c] = v = friendOf(nId, c) ? 2 : 1; return v === 2; };
-      const best = new Float32Array(P + 1).fill(Infinity), open = new Heap();
+      // (a railway cut by partisans, per province for this search: resistance changes only weekly)
+      if (!cutStamp) { cutStamp = new Uint32Array(P + 1); cutVal = new Uint8Array(P + 1); }
+      const gen = ++cutGen;
+      const railCut = p => { if (cutStamp[p] !== gen) { cutStamp[p] = gen; cutVal[p] = occupation.railCut(p) ? 1 : 0; } return cutVal[p] === 1; };
+      const best = (reuse || new Float32Array(P + 1)).fill(Infinity), open = new Heap(); // (the nation's last map, no longer read)
       const start = (p, c = 0) => { if (isFriendly(p) && best[p] > c) { best[p] = c; open.push(c, p); } };
       // (overseas - France in 1944, Libya, inland China - a railway town taken is no full depot: its lines wrecked and
       // cut off from home, it feeds as if OVERSEA_HUB provinces further off; the ports carry the rest, as in HOI4)
@@ -861,10 +876,10 @@
       const rail = G.rail, adj = G.adj;
       while (open.size) {
         const c = open.topKey, i = open.topValue; open.drop(); if (c > best[i]) continue;
-        const railI = rail && rail[i] && !(occupation && occupation.railCut(i)); // partisans blow the line
+        const railI = rail && rail[i] && !(occupation && railCut(i)); // partisans blow the line
         for (const j of adj[i]) {
           if (!isFriendly(j)) continue;
-          const w = c + (railI && rail[j] && !(occupation && occupation.railCut(j)) ? 0.3 : roughCost[j]);
+          const w = c + (railI && rail[j] && !(occupation && railCut(j)) ? 0.3 : roughCost[j]);
           if (w < best[j]) { best[j] = w; open.push(w, j); }
         }
       }
@@ -1286,7 +1301,7 @@
         }
         receiver = [...border].sort(([a, an], [b, bn]) => bn - an || a - b)[0]?.[0] ?? by;
       }
-      ctrl[p] = receiver; ctrlStamp++;
+      setHeld(p, receiver);
       if (ctrl[p] === prev) return;
       // An amphibious force needs a current route to its new port on the first day ashore.
       if (expeditions.get(by)?.landed && G.coast[p] && !G.adj[p].some(q => friendly(by, q))) {
@@ -1300,7 +1315,7 @@
     // a whole state (peace deals, scripted events)
     function occupy(s, by) { for (const p of provsOf(s)) occupyProv(p, by); }
     // set a province's controller outright (peace, capitulation, transfers); recount its state after
-    function setCtrl(p, c) { const prev = ctrl[p]; if (prev === c) return; ctrl[p] = c; ctrlStamp++; fire("province", p, c, prev); }
+    function setCtrl(p, c) { const prev = ctrl[p]; if (prev === c) return; setHeld(p, c); fire("province", p, c, prev); }
     function coreShareLost(nId, region = null) {
       let total = 0, lostV = 0;
       // victory points decide it (the capital most of all); every province counts for a little
@@ -2853,7 +2868,7 @@
       const same = !legacy || !here;
       if (same) (s.ctrl || []).forEach((c, k) => { ctrl[k + 1] = c; });
       else (s.ctrl || []).forEach((c, k) => { for (const p of provsOf(k + 1)) ctrl[p] = c; });
-      ctrlStamp++;
+      heldBy = null;
       for (const st of states) recount(st.index);
       supplyCache.clear(); ctrlVer++;
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
