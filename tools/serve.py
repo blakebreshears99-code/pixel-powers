@@ -7,8 +7,12 @@
   device (a Chromebook through a tunnel) can talk to the model running on this PC. Set PP_LLM to change where
   it is (default http://127.0.0.1:8090).
 
-Usage: python tools/serve.py [port]"""
-import http.server, sys, os, re, gzip, email.utils, urllib.request, urllib.error, threading
+- "public" (Play-Anywhere.bat): for a link from outside your home (Tailscale Funnel). Every request needs the
+  password in local/play-password.txt (made on first run, never committed), wrong guesses are slowed down and
+  locked out, and only the game's own files can be fetched (no .git, drafts, models or anything else).
+
+Usage: python tools/serve.py [port] [lan|public]"""
+import http.server, sys, os, re, gzip, email.utils, urllib.request, urllib.error, threading, base64, hmac, secrets, time
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 LLM = os.environ.get("PP_LLM", "http://127.0.0.1:8090").rstrip("/")
@@ -17,8 +21,64 @@ _gz = {}  # path -> (mtime, gzipped bytes)
 _gz_lock = threading.Lock()
 
 
+PUBLIC = {"on": False, "password": ""}
+# what a public visitor may fetch: the page, its styles, the code, the assets, your imported map, the envoys' relay
+ALLOWED = re.compile(r"^/(|index\.html|favicon\.ico|[a-z0-9_-]+\.css|assets/.*|src/.*|local/hoi4/.*|llm/.*)$")
+_fails = {}  # client -> [count, first failure time]
+_fails_lock = threading.Lock()
+
+
+def password_file():
+    path = os.path.join(ROOT, "local", "play-password.txt")
+    if not os.path.isfile(path):
+        abc = "abcdefghjkmnpqrstuvwxyz23456789"  # no look-alikes (l/1, o/0, i)
+        pw = "-".join("".join(secrets.choice(abc) for _ in range(4)) for _ in range(4))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(pw + chr(10))
+    with open(path, encoding="utf-8") as f:
+        return f.read().strip()
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    # ---- public mode: password and allowed paths, checked before anything else ----
+    def gate(self):
+        if not PUBLIC["on"]:
+            return True
+        who = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+        now = time.time()
+        with _fails_lock:
+            n, t0 = _fails.get(who, [0, now])
+            if now - t0 > 900:
+                n, t0 = 0, now
+            locked = n >= 20
+        if locked:
+            self.send_error(429, "Too many wrong passwords - try again in 15 minutes")
+            return False
+        ok = False
+        auth = self.headers.get("Authorization") or ""
+        if auth.startswith("Basic "):
+            try:
+                pw = base64.b64decode(auth[6:]).decode("utf-8").split(":", 1)[1]
+                ok = hmac.compare_digest(pw.encode(), PUBLIC["password"].encode())
+            except Exception:
+                ok = False
+        if not ok:
+            if auth:
+                with _fails_lock:
+                    _fails[who] = [n + 1, t0]
+                time.sleep(1.5)  # slows guessing
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="Pixel Powers", charset="UTF-8"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return False
+        if not ALLOWED.match(self.path.split("?")[0]) or ".." in self.path:
+            self.send_error(404)
+            return False
+        return True
 
     def log_message(self, fmt, *args):  # quiet: only errors
         if args and str(args[1])[:1] in "45":
@@ -26,6 +86,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     # ---- static files: gzip + caching ----
     def do_GET(self):
+        if not self.gate():
+            return
         if self.path.startswith("/llm/"):
             return self.relay("GET")
         path = self.translate_path(self.path)
@@ -105,6 +167,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.do_GET()
 
     def do_POST(self):
+        if not self.gate():
+            return
         if self.path.startswith("/llm/"):
             return self.relay("POST")
         self.send_error(405)
@@ -159,6 +223,11 @@ if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     # "lan": also reachable from other devices on your network (your Chromebook on the same Wi-Fi, or over Tailscale)
     lan = "lan" in sys.argv[2:]
+    if "public" in sys.argv[2:]:
+        # behind Tailscale Funnel (it connects from this PC), so listen on this PC only - never the open network
+        PUBLIC["on"], PUBLIC["password"] = True, password_file()
+        print(f"Pixel Powers (password protected) on http://127.0.0.1:{port}/ - the password is in local/play-password.txt")
+        http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
     print(f"Pixel Powers: http://localhost:{port}/  (close this window to stop)")
     if lan:
         import socket
