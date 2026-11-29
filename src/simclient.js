@@ -52,6 +52,7 @@
     const Sync = root.PPSync;
     const listeners = new Map(), undo = [], waiting = new Map();
     const hookCount = {};
+    let autosaveSent = (root.PPSettings && root.PPSettings.autosave) || "month";
     let seq = 0, failed = false, autosaveFn = null, stats = { busyMs: 0, simDays: 0 }, patches = 0, applyMs = 0;
     const on = (name, fn) => { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); };
     const replace = (obj, key, fn) => { const had = Object.prototype.hasOwnProperty.call(obj, key); undo.push([obj, key, obj[key], had]); obj[key] = fn; };
@@ -113,6 +114,8 @@
         } catch (err) { console.error("sim worker patch:", err); }
         applyMs += performance.now() - t0; patches++;
         if (m.stats) stats = m.stats;
+        const auto = (root.PPSettings && root.PPSettings.autosave) || "month"; // the Options may change while playing
+        if (auto !== autosaveSent) { autosaveSent = auto; worker.postMessage({ type: "settings", autosave: auto }); }
         for (const [name] of m.hooks) hookCount[name] = (hookCount[name] || 0) + 1;
         for (const [name, args] of m.hooks) {
           if (name === "autosave") { try { autosaveFn && autosaveFn(args[0]); } catch (err) { console.error(err); } continue; }

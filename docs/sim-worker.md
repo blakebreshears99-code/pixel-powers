@@ -75,6 +75,27 @@ never uses the worker and gives the same results as before.
 * worker: `syncState` + diff about 3 ms a patch;
 * page: decode + `applySync` about 2.5 ms a light patch, ~17 ms for the first full one.
 
+## Measured (headless Chrome, real GPU, May-Oct 1940 world war, speed 5, 20 s each)
+
+Page CPU throttled with DevTools; the worker can't be throttled that way, so `?simslow=N` (testing only) makes
+each of its days take N times as long. "Before" is the commit before this work.
+
+| CPU | mode | page long tasks /min | long-task ms /s | worst task | frame p95 | days /s |
+|----|----|----|----|----|----|----|
+| 1x | before | 42 | 69 | 208 ms | 6 ms | 8.0 |
+| 1x | page (`?sim=main`) | 15 | 16 | 84 ms | 6 ms | 8.0 |
+| 1x | worker | 3 | 3 | 60 ms | 6 ms | 8.0 |
+| 4x | before | 255 | 540 | 698 ms | 61 ms | 7.4 |
+| 4x | page | 249 | 418 | 465 ms | 50 ms | 7.8 |
+| 4x | worker | 42 | 56 | 262 ms | 17 ms | 8.0 |
+| 6x | before | 198 | 566 | 804 ms | 17 ms* | 2.7 |
+| 6x | page | 288 | 677 | 676 ms | 95 ms | 4.5 |
+| 6x | worker | 156 | 208 | 434 ms | 33 ms | 7.8 |
+
+(*before, 6x: the page fell so far behind that it dropped the speed itself; 2.7 days a second.) What is left on
+the page at 6x is drawing: the country names re-flow after borders change, the unit counters, and the patches
+(about 17 ms each at 6x, ~7 a second).
+
 ## Testing without a browser
 
 `tests/sync.test.js` plays a game and a mirror side by side in Node: 90 days of light and full patches with
