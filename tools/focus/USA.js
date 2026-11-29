@@ -180,6 +180,7 @@ module.exports = {
     },
     {
       id: "usa_armored_force_school", name: "Armored Force School", days: 35, x: 6, y: 3, branch: "military",
+      actions: [{ type: "event", target: "self", event: "usa_ev_armored_force" }],
       icon: "f-tank", requires: ["usa_medium_tank_orders"], requiresAny: [], excludes: [], year: 1940,
       modifiers: { researchSpeed: 0.03 },
       text: "New instructors train officers and mechanics assigned to formations still being assembled.",
@@ -224,6 +225,7 @@ module.exports = {
     },
     {
       id: "usa_convoy_routing", name: "Convoy Routing Centers", days: 35, x: 8, y: 3, branch: "navy",
+      actions: [{ type: "event", target: "self", event: "usa_ev_coastal_convoys" }],
       icon: "f-anchor", requires: ["usa_two_ocean_navy"], requiresAny: [], excludes: [], year: 1941,
       modifiers: {}, reward: { infra: 1 },
       text: "Coast stations gain staff to direct merchant sailings and coordinate available escorts.",
@@ -260,6 +262,7 @@ module.exports = {
     },
     {
       id: "usa_long_range_escort", name: "Long-Range Fighter Escort", days: 35, x: 13, y: 2, branch: "air",
+      actions: [{ type: "event", target: "self", event: "usa_ev_merlin_mustang" }],
       icon: "f-plane", requires: ["usa_pursuit_contracts"], requiresAny: [], excludes: [], year: 1942,
       modifiers: {}, reward: { tech: ["ftr_3"] },
       text: "Air staffs introduce fighters able to stay with bomber formations for more of their route.",

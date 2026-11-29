@@ -87,6 +87,7 @@ module.exports = {
     },
     {
       id: "cze_fortress_works", name: "Garrisons for the Forts", days: 70, x: 5, y: 1, branch: "military",
+      actions: [{ type: "event", target: "self", event: "cze_ev_border_forts" }],
       icon: "f-fort", requires: ["cze_frontier_inventory"],
       modifiers: {}, reward: { infra: 2 },
       text: "Permanent garrisons take over completed sections of the northern fortification belt.",
@@ -149,6 +150,7 @@ module.exports = {
     },
     {
       id: "cze_licensed_bombers", name: "Bomber License Talks", days: 35, x: 8, y: 1, branch: "air",
+      actions: [{ type: "event", target: "self", event: "cze_ev_soviet_bomber_licence" }],
       icon: "f-bomber", requires: ["cze_letnany_trials"], year: 1937,
       modifiers: {}, reward: { tech: ["bmb_1"] },
       text: "The air ministry secures foreign design access for twin-engine bombers.",

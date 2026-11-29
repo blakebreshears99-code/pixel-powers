@@ -184,6 +184,7 @@ module.exports = {
     },
     {
       id: "eng_airborne_school", name: "Airborne Training School", days: 35, x: 6, y: 4, branch: "military",
+      actions: [{ type: "event", target: "self", event: "eng_ev_parachute_troops" }],
       icon: "f-book", requires: ["eng_home_guard"], requiresAny: [], excludes: [], year: 1940,
       modifiers: { researchSpeed: 0.025 },
       text: "A new school tests which equipment soldiers can carry when dropped far from a depot.",

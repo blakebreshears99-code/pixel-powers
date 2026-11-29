@@ -128,6 +128,7 @@ module.exports = {
     },
     {
       id: "jap_mobilize", name: "Mobilization Schedules", days: 35, x: 5, y: 2, branch: "military",
+      actions: [{ type: "event", target: "self", event: "jap_ev_nomonhan" }],
       icon: "f-soldier", requires: ["jap_field_staff"], requiresAny: [], excludes: [], year: 1939,
       modifiers: { manpowerRate: 0.004 }, reward: { tech: ["doc_plan_2"] },
       text: "The army asks local commands to connect mobilization schedules to prepared field positions.",

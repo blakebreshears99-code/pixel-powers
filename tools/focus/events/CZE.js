@@ -73,4 +73,6 @@ module.exports = [
       { text: "Let the defence staff direct the funds", ai: 40, modifiers: { milOutput: 0.03 } },
     ],
   },
+  {"id": "cze_ev_border_forts", "title": "The Border Forts", "receiver": "CZE", "picture": "f-fort", "text": "1936. The Czechoslovak army begins a line of concrete forts along the German border, modelled on France's Maginot Line. The forts will take years and much of the defence budget. The general staff can build them, or spend the money on aircraft and tanks.", "options": [{"text": "Build the concrete forts", "ai": 70, "modifiers": {"milOutput": 0.035}}, {"text": "Spend the money on aircraft and tanks", "ai": 30, "modifiers": {"researchSpeed": 0.03}}]},
+  {"id": "cze_ev_soviet_bomber_licence", "title": "The Licensed Bomber", "receiver": "CZE", "picture": "f-bomber", "text": "1937. Under the new alliance with Moscow, Czechoslovakia can build the Soviet SB bomber under licence at the Avia works. Czech designers want time to finish a bomber of their own. Prague can take the licence, or wait for a Czech design.", "options": [{"text": "Take the Soviet licence", "ai": 70, "modifiers": {"milOutput": 0.035}}, {"text": "Wait for a Czech design", "ai": 30, "modifiers": {"researchSpeed": 0.03}}]},
 ];

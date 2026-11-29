@@ -394,6 +394,7 @@ module.exports = {
     },
     {
       id: "fra_national_resistance", name: "Coordinate the Resistance", days: 35, x: 16, y: 15, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "fra_ev_resistance_council" }],
       icon: "f-flag", requires: ["fra_free_authority"], year: 1943,
       modifiers: { manpowerRate: 0.006 },
       text: "Delegates work to bring scattered resistance organizations into contact with each other.",

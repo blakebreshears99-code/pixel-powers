@@ -123,6 +123,7 @@ module.exports = {
     },
     {
       id: "ger_panzer", name: "Panzer Divisions", days: 70, x: 5, y: 1, branch: "military",
+      actions: [{ type: "event", target: "self", event: "ger_ev_achtung_panzer" }],
       icon: "f-tank", requires: ["ger_army_staff"], requiresAny: [], excludes: [], year: 1937,
       modifiers: {}, reward: { mil: 2, tech: ["doc_armour"] },
       text: "Armor gets permanent formations with infantry and signals attached.",
@@ -202,6 +203,7 @@ module.exports = {
     },
     {
       id: "ger_raider_squadrons", name: "Cruiser Squadrons", days: 35, x: 9, y: 2, branch: "navy",
+      actions: [{ type: "event", target: "self", event: "ger_ev_graf_spee" }],
       icon: "f-ship", requires: ["ger_fleet_plan"], requiresAny: [], excludes: [], year: 1940,
       modifiers: {}, reward: { tech: ["cl_2"] },
       text: "The fleet trains long-range cruisers to operate with little shore support.",
