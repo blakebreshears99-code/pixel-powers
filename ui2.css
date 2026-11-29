@@ -965,3 +965,71 @@ body.screen-campaign:not(.no-ticker) .claws, body.screen-campaign:not(.no-ticker
 .ar-rname .ar-wait { display: block; font-style: normal; font-size: 10px; color: #d9a24a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ar-rname .ar-wait[hidden] { display: none; }
 .ar2-trn.waiting .ar-days { color: #d9a24a; }
+
+/* =================== small laptop screens: 1366x768, and the ~1366x650 a browser leaves of it =================== */
+/* top bar: resources and departments share the middle column instead of spilling under the clock */
+@media (min-width: 1100px) and (max-width: 1500px) and (min-height: 600px) {
+  .cbar.hoi .cres li { flex: 1 1 auto; min-width: 0; padding: 3px 6px 3px 6px; column-gap: 6px; }
+  .cbar.hoi .cres .lbl { overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.02em; }
+  .cdesk .dept { flex: 1 1 auto; min-width: 0; padding: 4px 3px 3px; }
+  .dept span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; letter-spacing: 0.02em; }
+  .cbar.hoi .cdate { padding: 0 10px; gap: 8px; }
+}
+/* narrower desktop windows: the middle never paints over the clock; it scrolls sideways if it must */
+@media (min-width: 861px) and (max-width: 1365px) {
+  .cbar.hoi .cres, .cbar.hoi .cdesk { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .cbar.hoi .cres::-webkit-scrollbar, .cbar.hoi .cdesk::-webkit-scrollbar { display: none; }
+  .cdesk .dept { flex: 1 1 auto; min-width: 0; padding-left: 3px; padding-right: 3px; }
+  .cbar.hoi .cres li { flex: 1 1 auto; }
+}
+@media (min-width: 1100px) and (max-width: 1300px) and (min-height: 600px) {
+  /* names move into the tooltips, as on the compact bar */
+  .cbar.hoi .cres li { min-width: 0; display: flex; gap: 6px; padding: 3px 8px; }
+  .cbar.hoi .cres .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cbar.hoi .cres b { font-size: 13px; }
+  .speeds button { min-width: 34px; height: 34px; }
+}
+@media (min-width: 861px) and (max-width: 1099px) {
+  .cbar.hoi .calendar, .cbar.hoi .dial { display: none !important; } /* the date already says it */
+  .cbar.hoi .cres li { flex: 0 0 auto; }
+  .cdesk .dept span { overflow: hidden; text-overflow: clip; white-space: nowrap; max-width: 100%; letter-spacing: 0; }
+}
+/* panels on the left: the zoom buttons would sit on top of them */
+#campaign:has(#c-navy:not([hidden]), #c-air:not([hidden]), #c-peace:not([hidden])) .zoombox { display: none; }
+@media (max-height: 900px) and (min-width: 861px) {
+  /* the map-mode switcher steps left of the right-hand cards instead of covering their bottom */
+  #campaign:has(#c-diplo:not([hidden])) .c-modes { right: calc(min(380px, 100vw - 32px) + 28px); }
+  #campaign:has(#state-panel:not([hidden])) .c-modes { right: calc(min(340px, 100vw - 32px) + 28px); }
+  /* the state report scrolls to its last row instead of running off the bottom */
+  .cstate.printer { display: flex; flex-direction: column; max-height: calc(100vh - var(--cbar-h, 105px) - 56px); }
+  .cstate.printer[hidden] { display: none; }
+  .printer .slot { flex: none; }
+  .printer .feed { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  .sheet { max-height: none; }
+  /* construction: tighter choices so the works orders keep room to scroll */
+  .cbuild { gap: 6px; padding: 10px 12px; }
+  .cbuild > :not(.cq-list) { flex-shrink: 0; }
+  .cbuild .cb-group { margin: 6px 0 2px; }
+  .cbuild .cb-pick button { min-height: 32px; }
+  .cbuild .cq-list { min-height: 48px; }
+  /* national focus: current focus, queue and spirits on one row, more room for the tree */
+  .fo-top { grid-template-columns: minmax(220px, 300px) minmax(0, 1fr) minmax(0, 1.3fr); }
+  .fo-spirits-box { align-self: center; }
+  /* division designer and general picker: fill the army card and scroll inside */
+  .ar2-genpick, .ar2-designer { top: 8px; bottom: 8px; }
+  .ar2-dz { grid-template-rows: minmax(0, 1fr); }
+  .ar2-dzsum { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  /* peace conference: the list of states takes the room that is left, the buttons stay on the card */
+  .cpeace > :not(.pc-list) { flex-shrink: 0; }
+  .cpeace .pc-list { flex: 1 1 auto; min-height: 96px; max-height: none; }
+  .cpeace .dp-hint:empty, .cpeace .pc-last:empty { display: none; }
+  .claws.cpeace { width: min(760px, calc(100vw - 32px)); }
+  .claws.cpeace .lw-foot { font-size: 11px; line-height: 1.35; }
+}
+@media (max-height: 720px) and (min-width: 861px) {
+  .cbuild .cb-group { display: none; } /* the three groups read clearly enough without their headings */
+  .cbuild .cb-pick ~ .cb-pick { margin-top: 6px; }
+  /* Laws: a little tighter so the adviser seats start on screen */
+  #c-laws .lw-law { min-height: 56px; }
+  .adv-pick { max-height: calc(100% - 60px); }
+}
