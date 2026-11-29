@@ -12,6 +12,7 @@ module.exports = {
     },
     {
       id: "ita_autarky", name: "Reduce Reliance on Imports", days: 70, x: 1, y: 1, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "ita_ev_autarky" }],
       icon: "f-factory", requires: ["ita_root"], requiresAny: [], excludes: [],
       modifiers: {}, reward: { civ: 2, infra: 1 },
       text: "Sanctions push ministries to seek Italian substitutes for hard-to-import inputs.",
@@ -357,7 +358,7 @@ module.exports = {
       id: "ita_rome_berlin_axis", name: "Guarantee Germany", days: 35, x: 17, y: 3, branch: "diplomacy", path: "fascist",
       icon: "f-shield", requires: ["ita_ethiopia"], year: 1936,
       modifiers: {},
-      actions: [{ type: "guarantee", target: "GER" }],
+      actions: [{ type: "event", target: "self", event: "ita_ev_axis_speech" }, { type: "guarantee", target: "GER" }],
       text: "Rome publicly pledges to defend Germany and dispatches a military liaison.",
     },
     {

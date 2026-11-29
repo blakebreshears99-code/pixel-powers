@@ -79,6 +79,7 @@ module.exports = {
     },
     {
       id: "ger_autobahn", name: "Autobahns", days: 70, x: 2, y: 1, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "ger_ev_autobahn_labour" }],
       icon: "f-rail", requires: ["ger_root"], requiresAny: [], excludes: [],
       modifiers: {}, reward: { infra: 3 },
       text: "Road crews bridge gaps between industrial towns and the national road network.",
@@ -91,6 +92,7 @@ module.exports = {
     },
     {
       id: "ger_perk_works", name: "Peenemünde Test Grounds", days: 70, x: 2, y: 3, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "ger_ev_peenemunde" }],
       icon: "f-flask", requires: ["ger_autobahn_motor"], requiresAny: [], excludes: [], year: 1937,
       modifiers: {}, reward: { researchSlot: 1 },
       text: "Researchers on the Baltic shore gain room for experiments beyond the capacity of city labs.",
@@ -193,6 +195,7 @@ module.exports = {
     },
     {
       id: "ger_fleet_plan", name: "Ocean Fleet Plan", days: 70, x: 9, y: 1, branch: "navy",
+      actions: [{ type: "event", target: "self", event: "ger_ev_plan_z" }],
       icon: "f-ship", requires: ["ger_fleet_review"], requiresAny: [], excludes: [], year: 1939,
       modifiers: {}, reward: { tech: ["bb_1"] },
       text: "The capital ship program reserves slips that would otherwise produce smaller hulls.",
@@ -289,6 +292,7 @@ module.exports = {
     },
     {
       id: "ger_jet", name: "Jet Fighter Trials", days: 70, x: 14, y: 3, branch: "air",
+      actions: [{ type: "event", target: "self", event: "ger_ev_me262" }],
       icon: "f-plane", requires: ["ger_radar"], requiresAny: [], excludes: [], year: 1944,
       modifiers: { researchSpeed: 0.04 },
       text: "Test crews try to make experimental turbines reliable enough for regular service.",

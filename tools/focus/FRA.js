@@ -98,6 +98,7 @@ module.exports = {
     },
     {
       id: "fra_research_office", name: "A National Research Office", days: 70, x: 2, y: 4, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "fra_ev_cnrs" }],
       icon: "f-flask", requires: ["fra_technical_apprentices"], requiresAny: [], excludes: [], year: 1939,
       modifiers: {}, reward: { researchSlot: 1 },
       text: "A public research office gives laboratories a common route to state funding.",

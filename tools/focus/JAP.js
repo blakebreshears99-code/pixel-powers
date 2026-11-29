@@ -297,6 +297,7 @@ module.exports = {
     },
     {
       id: "jap_conquest", name: "Seat a Military Cabinet", days: 35, x: 16, y: 0, branch: "political", path: "fascist",
+      actions: [{ type: "event", target: "self", event: "jap_ev_service_ministers" }],
       icon: "f-fist", excludes: ["jap_diplomacy", "jap_continental_staff", "jap_dockyard_strike", "jap_summon_privy_councillors"],
       modifiers: { ppPerDay: 0.04 }, reward: { ideology: "fascist" },
       text: "Service ministers take control of the cabinet and begin reviewing overseas commitments.",

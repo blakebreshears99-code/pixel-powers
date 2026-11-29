@@ -6,6 +6,7 @@ module.exports = {
   focuses: [
     {
       id: "sov_root", name: "Five-Year Plan", days: 35, x: 1, y: 0, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "sov_ev_third_plan" }],
       icon: "f-factory", requires: [], requiresAny: [], excludes: [],
       modifiers: {}, reward: { infra: 1 },
       text: "Gosplan rechecks the capacity of mines, railways and state plants before setting the next targets.",

@@ -97,6 +97,7 @@ module.exports = {
     },
     {
       id: "eng_scientific_advisers", name: "Scientific Advisory Board", days: 70, x: 2, y: 4, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "eng_ev_chain_home" }],
       icon: "f-flask", requires: ["eng_dispersed_orders"], requiresAny: [], excludes: [], year: 1938,
       modifiers: {}, reward: { researchSlot: 1 },
       text: "Civilian laboratories get a direct route to put promising research before the ministries.",
@@ -187,6 +188,7 @@ module.exports = {
     },
     {
       id: "eng_navy", name: "Admiralty Construction Plan", days: 70, x: 9, y: 0, branch: "navy",
+      actions: [{ type: "event", target: "self", event: "eng_ev_fourteen_inch" }],
       icon: "f-ship", requires: [], requiresAny: [], excludes: [],
       modifiers: {}, reward: { mil: 1 },
       text: "The Admiralty weighs battleship spending against the need to keep the trade routes open.",
@@ -247,6 +249,7 @@ module.exports = {
     },
     {
       id: "eng_fighter", name: "Fighter Squadrons", days: 35, x: 13, y: 1, branch: "air",
+      actions: [{ type: "event", target: "self", event: "eng_ev_spitfire_order" }],
       icon: "f-plane", requires: ["eng_air"], requiresAny: [], excludes: [],
       modifiers: {}, reward: { mil: 1, tech: ["ftr_1"] },
       text: "First-line squadrons begin to replace their biplanes with monoplanes.",
@@ -379,6 +382,7 @@ module.exports = {
     },
     {
       id: "eng_evacuation_register", name: "Register Civilian Evacuees", days: 35, x: 16, y: 14, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "eng_ev_pied_piper" }],
       icon: "f-rail", requires: ["eng_commons_authority"], year: 1939,
       modifiers: {}, reward: { infra: 1 },
       text: "Local authorities plan accommodation for families moved away from industrial cities.",
@@ -398,6 +402,7 @@ module.exports = {
     },
     {
       id: "eng_reconstruction_paper", name: "Plan Postwar Reconstruction", days: 35, x: 16, y: 17, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "eng_ev_beveridge" }],
       icon: "f-house", requires: ["eng_wartime_cabinet"], year: 1944,
       modifiers: {}, reward: { civ: 1 },
       text: "The government outlines the housing and employment measures it wants ready for peace.",

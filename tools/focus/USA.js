@@ -80,6 +80,7 @@ module.exports = {
     },
     {
       id: "usa_rural_electricity", name: "Rural Electrification", days: 35, x: 2, y: 1, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "usa_ev_rural_electrification" }],
       icon: "f-factory", requires: ["usa_root"], requiresAny: [], excludes: [],
       modifiers: {}, reward: { civ: 1, infra: 1 },
       text: "Local electric cooperatives string lines to farms and towns that commercial utilities passed over.",
@@ -270,6 +271,7 @@ module.exports = {
     },
     {
       id: "usa_heavy_aircraft_expansion", name: "Heavy Aircraft Expansion", days: 35, x: 12, y: 2, branch: "air",
+      actions: [{ type: "event", target: "self", event: "usa_ev_fifty_thousand" }],
       icon: "f-bomber", requires: ["usa_heavy_bomber_board"], requiresAny: [], excludes: [], year: 1940,
       modifiers: {}, reward: { mil: 1, tech: ["bmb_2"] },
       text: "Production orders give newer heavy bombers dedicated space in the major assembly plants.",
@@ -338,6 +340,7 @@ module.exports = {
     },
     {
       id: "usa_collective_bargaining", name: "Protect Collective Bargaining", days: 35, x: 16, y: 3, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "usa_ev_flint_strike" }],
       icon: "f-handshake", requiresAny: ["usa_administration_mandate", "usa_regional_relief_boards"], excludes: ["usa_labor_standards"], year: 1938,
       modifiers: { civOutput: 0.045 },
       text: "Federal mediators protect the right to negotiate industry agreements.",
