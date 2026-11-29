@@ -140,6 +140,7 @@
         }
       }
       game.remote = null;
+      if (game.paused === false) origPaused(false); // (the page's frame loop steps it from now on)
       if (root.PPApp && root.PPApp.toast) root.PPApp.toast("The simulation worker stopped: the game carries on in the page");
     }
 
@@ -153,6 +154,7 @@
       setDivisions(list) { for (const [id, f] of list) { const d = game.army.byId(id); if (d) Object.assign(d, f); } send("divSet", [list]); },
       stats: () => ({ ...stats, patches, applyMs, hooks: { ...hookCount } }),
       stop() { failed = true; try { worker.terminate(); } catch (e) { /* gone */ } },
+      local: () => fallBack(), // from now on the game runs on the page, from where the mirror stands
       get failed() { return failed; },
     };
     return game;
