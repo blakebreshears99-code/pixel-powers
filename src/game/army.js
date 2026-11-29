@@ -1923,7 +1923,7 @@
       const beachhead = overseas >= 0 ? operation.target : 0;
       const reserve = alliedReserves.get(nId);
       const supported = new Set();
-      const alliedFronts = !only && ctx.allyFronts?.[nId];
+      const alliedFronts = only ? null : ctx.allyFronts?.[nId]; // (null, not false: the player's high command has none)
       if (labels) for (const d of mine) if (labels[d.prov] >= 0 && labels[d.prov] !== labels[cap] &&
           G.adj[d.prov].some(p => enemies(nId, ctrl[p]))) supported.add(labels[d.prov]);
       if (beachhead) supported.add(overseas);
