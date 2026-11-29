@@ -83,4 +83,93 @@ module.exports = [
   },
   {"id": "pol_ev_central_district", "title": "Industrial district", "receiver": "POL", "picture": "f-factory", "text": "1937. Deputy Prime Minister Eugeniusz Kwiatkowski proposes a Central Industrial District between the Vistula and the San, far from the German and Soviet borders, built with state loans. The army wants the money for weapons now; Warsaw can build the district or arm at once.", "options": [{"text": "Build the Central Industrial District", "ai": 70, "modifiers": {"civOutput": 0.04}}, {"text": "Spend the money on arms now", "ai": 30, "modifiers": {"milOutput": 0.035}}]},
   {"id": "pol_ev_pyry_meeting", "title": "The Pyry Meeting", "receiver": "POL", "picture": "f-eye", "text": "July 1939. In a forest near Warsaw at Pyry, the Polish Cipher Bureau can show French and British codebreakers how Marian Rejewski and his colleagues broke the German Enigma cipher, and hand over copies of the machine, or keep the secret.", "options": [{"text": "Share the Enigma work at Pyry", "ai": 70, "modifiers": {"ppPerDay": 0.03}}, {"text": "Keep the secret", "ai": 30, "modifiers": {"researchSpeed": 0.035}}]},
+  {
+    id: "pol_ev_bereza", title: "The gates of Bereza Kartuska open", receiver: "POL", picture: "f-chain",
+    text: "The camp's last prisoners walk out: communists, nationalists, Ukrainian activists. The army asks that the most dangerous stay under watch. The new government promised to close the camp.",
+    options: [
+      { text: "Free them all, as promised", ai: 60, modifiers: { stability: 0.04 } },
+      { text: "Free most, watch the rest", ai: 40, modifiers: { ppPerDay: 0.035 } },
+    ],
+  },
+  {
+    id: "pol_ev_preventive_war", title: "Warsaw proposes a preventive war", receiver: "FRA", picture: "f-swords",
+    text: "The Polish envoy says the German army will never be weaker than it is today. Poland will march on East Prussia if France marches on the Rhine.",
+    options: [
+      { text: "Strike before Germany is ready", ai: 20, actions: [{ type: "war", by: "FROM", target: "GER" }] },
+      { text: "France will not start a war", ai: 80, actions: [{ type: "event", target: "FROM", event: "pol_ev_preventive_refused" }] },
+    ],
+  },
+  {
+    id: "pol_ev_preventive_refused", title: "Paris refuses the preventive war", receiver: "POL", picture: "f-speech",
+    text: "France will not march. The general staff says Poland cannot win alone, and asks for the money instead. A few colonels say a war started now is better than one started by Hitler.",
+    options: [
+      { text: "Spend the money on the army", ai: 100, modifiers: { milOutput: 0.045 } },
+      { text: "Strike East Prussia alone", ai: 0, actions: [{ type: "war", target: "GER", separate: true }] },
+    ],
+  },
+  {
+    id: "pol_ev_lublin_union", title: "Warsaw proposes a new Union of Lublin", receiver: "LIT", picture: "f-crown",
+    text: "Poland offers Lithuania a union of two nations under one federal crown, with Vilnius as a shared capital. Kaunas would give up its own army and foreign policy.",
+    options: [
+      { text: "Enter the union", ai: 35, actions: [{ type: "puppet", by: "FROM", target: "self" }] },
+      { text: "Lithuania keeps its own crown", ai: 65, modifiers: { stability: 0.03 } },
+    ],
+  },
+  {
+    id: "pol_ev_full_union", title: "The king asks for a full union", receiver: "LIT", picture: "f-crown",
+    text: "The Commonwealth's king asks the Lithuanian parliament to merge with the federal Sejm. Lithuania would become a province with its own language and laws.",
+    options: [
+      { text: "Become one Commonwealth", ai: 50, actions: [{ type: "annex", by: "FROM", target: "self" }] },
+      { text: "Stay a separate crown", ai: 50, modifiers: { stability: 0.03 } },
+    ],
+  },
+  {
+    id: "pol_ev_teschen_demand", title: "Poland demands Teschen", receiver: "CZE", picture: "f-speech",
+    text: "Warsaw demands the Teschen district within a day, and Polish troops wait at the border. The cabinet can give way, or refuse and see what Poland dares.",
+    options: [
+      { text: "Hand over Teschen", ai: 60, actions: [{ type: "cede", target: "FROM", states: ["Trans-Olza"] }] },
+      { text: "Refuse the ultimatum", ai: 40, actions: [{ type: "claim", by: "FROM", target: "self", states: ["Trans-Olza"] }] },
+    ],
+  },
+  {
+    id: "pol_ev_kaunas_demand", title: "Poland's ultimatum to Kaunas", receiver: "LIT", picture: "f-speech",
+    text: "Polish divisions stand on the border. Warsaw demands that Lithuania accept Polish protection and give up its foreign policy. Nobody else has promised to help.",
+    options: [
+      { text: "Accept Polish protection", ai: 55, actions: [{ type: "puppet", by: "FROM", target: "self" }] },
+      { text: "Refuse and fight", ai: 45, actions: [{ type: "war", by: "FROM", target: "self" }] },
+    ],
+  },
+  {
+    id: "pol_ev_madagascar", title: "Poland asks for Madagascar", receiver: "FRA", picture: "f-ship",
+    text: "The Polish government formally asks France to cede Madagascar for Polish settlers. The Colonial Ministry calls the request absurd. The Foreign Ministry says Poland is an ally worth keeping.",
+    options: [
+      { text: "Refuse politely", ai: 95, modifiers: { stability: 0.03 } },
+      { text: "Cede Madagascar to Poland", ai: 5, actions: [{ type: "cede", target: "FROM", states: ["Madagascar"] }] },
+    ],
+  },
+
+  {
+    id: "pol_ev_councils_lit", title: "Workers' councils in Kaunas", receiver: "LIT", picture: "f-fist",
+    text: "Dockers and railwaymen in Kaunas copy the councils of Warsaw. Polish money pays for the presses. The police ask for orders.",
+    options: [
+      { text: "The councils take power", ai: 30, actions: [{ type: "government", ideology: "communist" }, { type: "faction_join", target: "FROM" }] },
+      { text: "Break up the councils", ai: 70, modifiers: { stability: -0.03 } },
+    ],
+  },
+  {
+    id: "pol_ev_councils_lat", title: "Workers' councils in Riga", receiver: "LAT", picture: "f-fist",
+    text: "Dockers and railwaymen in Riga copy the councils of Warsaw. Polish money pays for the presses. The police ask for orders.",
+    options: [
+      { text: "The councils take power", ai: 30, actions: [{ type: "government", ideology: "communist" }, { type: "faction_join", target: "FROM" }] },
+      { text: "Break up the councils", ai: 70, modifiers: { stability: -0.03 } },
+    ],
+  },
+  {
+    id: "pol_ev_councils_est", title: "Workers' councils in Tallinn", receiver: "EST", picture: "f-fist",
+    text: "Dockers and railwaymen in Tallinn copy the councils of Warsaw. Polish money pays for the presses. The police ask for orders.",
+    options: [
+      { text: "The councils take power", ai: 30, actions: [{ type: "government", ideology: "communist" }, { type: "faction_join", target: "FROM" }] },
+      { text: "Break up the councils", ai: 70, modifiers: { stability: -0.03 } },
+    ],
+  },
 ];

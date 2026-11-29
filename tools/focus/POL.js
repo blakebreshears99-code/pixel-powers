@@ -22,7 +22,13 @@ module.exports = {
     },
     {
       "id": "pol_central_district",
-      "actions": [{"type": "event", "target": "self", "event": "pol_ev_central_district"}],
+      "actions": [
+        {
+          "type": "event",
+          "target": "self",
+          "event": "pol_ev_central_district"
+        }
+      ],
       "name": "Central Industry Zone",
       "days": 70,
       "x": 1,
@@ -623,7 +629,8 @@ module.exports = {
         "infra": 1,
         "spirit": {
           "id": "pol_mlawa_spirit",
-          "name": "Mława Bastion", "text": "Defenders watch the ridge, with concrete pillboxes holding the direct road shut against East Prussia.",
+          "name": "Mława Bastion",
+          "text": "Defenders watch the ridge, with concrete pillboxes holding the direct road shut against East Prussia.",
           "modifiers": {
             "milOutput": 0.035,
             "stability": 0.02
@@ -667,7 +674,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_wegierska_spirit",
-          "name": "Beskid Gate", "text": "Watchers in the forts guard the mountain pass, holding the way into southern Poland.",
+          "name": "Beskid Gate",
+          "text": "Watchers in the forts guard the mountain pass, holding the way into southern Poland.",
           "modifiers": {
             "milOutput": 0.03
           }
@@ -747,7 +755,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_10th_cav_spirit",
-          "name": "Black Brigade", "text": "Cavalry troops move like a hard-hitting spearhead, pressing forward with speed and edge.",
+          "name": "Black Brigade",
+          "text": "Cavalry troops move like a hard-hitting spearhead, pressing forward with speed and edge.",
           "modifiers": {
             "milOutput": 0.04,
             "trainingTime": -0.05
@@ -818,7 +827,13 @@ module.exports = {
     },
     {
       "id": "pol_enigma_breakthrough",
-      "actions": [{"type": "event", "target": "self", "event": "pol_ev_pyry_meeting"}],
+      "actions": [
+        {
+          "type": "event",
+          "target": "self",
+          "event": "pol_ev_pyry_meeting"
+        }
+      ],
       "name": "The Rejewski Decryption",
       "days": 70,
       "x": 8,
@@ -904,7 +919,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_peking_spirit",
-          "name": "Operation Peking", "text": "The fleet stays alert and ready to sail for Britain before the shooting starts.",
+          "name": "Operation Peking",
+          "text": "The fleet stays alert and ready to sail for Britain before the shooting starts.",
           "modifiers": {
             "stability": 0.025,
             "ppPerDay": 0.02
@@ -950,7 +966,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_piorun_spirit",
-          "name": "ORP Piorun Gallantry", "text": "The destroyer fights with fearless tenacity, standing against powerful ships.",
+          "name": "ORP Piorun Gallantry",
+          "text": "The destroyer fights with fearless tenacity, standing against powerful ships.",
           "modifiers": {
             "stability": 0.03,
             "ppPerDay": 0.025
@@ -1026,7 +1043,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_orzel_spirit",
-          "name": "Escape of the Orzeł", "text": "The escaped vessel slips onto Allied patrols without charts, keeping ahead by nerve and habit.",
+          "name": "Escape of the Orzeł",
+          "text": "The escaped vessel slips onto Allied patrols without charts, keeping ahead by nerve and habit.",
           "modifiers": {
             "stability": 0.035
           }
@@ -1104,7 +1122,8 @@ module.exports = {
         "infra": 1,
         "spirit": {
           "id": "pol_hel_spirit",
-          "name": "Hel Redoubt", "text": "The fortress stays fixed, holding its emplacements and dunes until the final surrender.",
+          "name": "Hel Redoubt",
+          "text": "The fortress stays fixed, holding its emplacements and dunes until the final surrender.",
           "modifiers": {
             "milOutput": 0.035,
             "stability": 0.03
@@ -1198,7 +1217,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_303_spirit",
-          "name": "303 Squadron Aces", "text": "Polish fighter pilots fly with sharp edge, taking more enemy aircraft than other Allied squadrons.",
+          "name": "303 Squadron Aces",
+          "text": "Polish fighter pilots fly with sharp edge, taking more enemy aircraft than other Allied squadrons.",
           "modifiers": {
             "milOutput": 0.045,
             "stability": 0.03
@@ -1412,7 +1432,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_national_unity_camp_spirit",
-          "name": "Organize the Unity Camp", "text": "Army leaders build a political organization for themselves, turning military discipline into a party-like force.",
+          "name": "Organize the Unity Camp",
+          "text": "Army leaders build a political organization for themselves, turning military discipline into a party-like force.",
           "modifiers": {
             "ppPerDay": 0.05,
             "stability": -0.02
@@ -1439,7 +1460,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_castle_and_staff_spirit",
-          "name": "Empower the Presidency", "text": "Civilian experts take charge of army procurement under the president, keeping buying steady and accountable.",
+          "name": "Empower the Presidency",
+          "text": "Civilian experts take charge of army procurement under the president, keeping buying steady and accountable.",
           "modifiers": {
             "stability": 0.045,
             "civOutput": 0.02
@@ -1554,7 +1576,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_westerplatte_spirit",
-          "name": "Westerplatte Outpost", "text": "An outpost holds the Danzig peninsula, with reinforcement and watch kept close to the depot.",
+          "name": "Westerplatte Outpost",
+          "text": "An outpost holds the Danzig peninsula, with reinforcement and watch kept close to the depot.",
           "modifiers": {
             "milOutput": 0.035,
             "stability": 0.025
@@ -1799,7 +1822,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_labor_bargain_spirit",
-          "name": "Guarantee Union Rights", "text": "Unions bargain in the open while arbitration keeps settlements binding.",
+          "name": "Guarantee Union Rights",
+          "text": "Unions bargain in the open while arbitration keeps settlements binding.",
           "modifiers": {
             "stability": 0.035,
             "milOutput": 0.025
@@ -1826,7 +1850,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_agrarian_seats_spirit",
-          "name": "Expand Rural Representation", "text": "Farming districts gain a larger voice in elections, pushing rural interests into national decisions.",
+          "name": "Expand Rural Representation",
+          "text": "Farming districts gain a larger voice in elections, pushing rural interests into national decisions.",
           "modifiers": {
             "ppPerDay": 0.04,
             "civOutput": 0.025
@@ -1852,7 +1877,14 @@ module.exports = {
         "stability": 0.04,
         "ppPerDay": 0.03
       },
-      "text": "The political detention camp at Bereza Kartuska is permanently shuttered and its prisoners released."
+      "text": "The political detention camp at Bereza Kartuska is permanently shuttered and its prisoners released.",
+      "actions": [
+        {
+          "type": "event",
+          "target": "self",
+          "event": "pol_ev_bereza"
+        }
+      ]
     },
     {
       "id": "pol_prague_channels",
@@ -2101,7 +2133,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_regional_charter_spirit",
-          "name": "Equal Votes for Members", "text": "Each prospective government weighs the same single vote on military commitments, keeping choices even.",
+          "name": "Equal Votes for Members",
+          "text": "Each prospective government weighs the same single vote on military commitments, keeping choices even.",
           "modifiers": {
             "stability": 0.045,
             "ppPerDay": 0.025
@@ -2128,7 +2161,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_regional_command_spirit",
-          "name": "Create a Joint General Staff", "text": "A permanent joint staff keeps plans ready, turning volunteer contingents into a coordinated force.",
+          "name": "Create a Joint General Staff",
+          "text": "A permanent joint staff keeps plans ready, turning volunteer contingents into a coordinated force.",
           "modifiers": {
             "milOutput": 0.04,
             "researchSpeed": 0.025
@@ -2347,7 +2381,8 @@ module.exports = {
         },
         "spirit": {
           "id": "pol_monarchy_spirit",
-          "name": "The Crown Restored", "text": "Across the federation, memory of the crown binds people under a constitutional king.",
+          "name": "The Crown Restored",
+          "text": "Across the federation, memory of the crown binds people under a constitutional king.",
           "modifiers": {
             "stability": 0.045,
             "ppPerDay": 0.04
@@ -2369,7 +2404,7 @@ module.exports = {
       "days": 35,
       "x": 24,
       "y": 9,
-      "branch": "economy",
+      "branch": "political",
       "path": "intermarium",
       "icon": "f-rail",
       "requires": [
@@ -2422,7 +2457,8 @@ module.exports = {
         "ideology": "fascist",
         "spirit": {
           "id": "pol_national_camp_spirit",
-          "name": "National Directorate", "text": "In Warsaw, hardliners and radical nationalists share a directorate, pushing a harsh nationalist line.",
+          "name": "National Directorate",
+          "text": "In Warsaw, hardliners and radical nationalists share a directorate, pushing a harsh nationalist line.",
           "modifiers": {
             "milOutput": 0.04,
             "stability": -0.015
@@ -2650,7 +2686,8 @@ module.exports = {
         "ideology": "communist",
         "spirit": {
           "id": "pol_strike_congress_spirit",
-          "name": "Warsaw Strike Congress", "text": "Rail and mining workers meet in a joint council, taking over when the ruling coalition breaks.",
+          "name": "Warsaw Strike Congress",
+          "text": "Rail and mining workers meet in a joint council, taking over when the ruling coalition breaks.",
           "modifiers": {
             "civOutput": 0.035,
             "ppPerDay": 0.02
@@ -2798,7 +2835,7 @@ module.exports = {
       "days": 35,
       "x": 28,
       "y": 4,
-      "branch": "military",
+      "branch": "political",
       "path": "strike_congress",
       "icon": "f-soldier",
       "requires": [
@@ -2821,7 +2858,7 @@ module.exports = {
       "days": 35,
       "x": 29,
       "y": 4,
-      "branch": "military",
+      "branch": "political",
       "path": "strike_congress",
       "icon": "f-rifle",
       "requires": [
@@ -2839,13 +2876,13 @@ module.exports = {
       "name": "Proletarian Republic",
       "days": 70,
       "x": 28,
-      "y": 5,
+      "y": 8,
       "branch": "political",
       "path": "strike_congress",
       "icon": "f-star",
       "requiresAny": [
-        "pol_red_army_cooperation",
-        "pol_workers_militias"
+        "pol_sc_peoples_war",
+        "pol_sc_export"
       ],
       "year": 1941,
       "modifiers": {
@@ -2911,7 +2948,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_ak_spirit",
-          "name": "Armia Krajowa", "text": "Dispersed resistance units join as one Home Army, moving under a supreme commander beyond the country.",
+          "name": "Armia Krajowa",
+          "text": "Dispersed resistance units join as one Home Army, moving under a supreme commander beyond the country.",
           "modifiers": {
             "manpowerRate": 0.003,
             "milOutput": 0.035
@@ -2953,7 +2991,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_burza_spirit",
-          "name": "Operation Tempest", "text": "The country feels ready for a coordinated uprising, aiming to free territory before foreign troops arrive.",
+          "name": "Operation Tempest",
+          "text": "The country feels ready for a coordinated uprising, aiming to free territory before foreign troops arrive.",
           "modifiers": {
             "milOutput": 0.04,
             "stability": 0.03
@@ -2977,7 +3016,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_warsaw_spirit",
-          "name": "Warsaw Uprising", "text": "The capital stands up against overwhelming armor and artillery, holding its streets under strain.",
+          "name": "Warsaw Uprising",
+          "text": "The capital stands up against overwhelming armor and artillery, holding its streets under strain.",
           "modifiers": {
             "stability": 0.04,
             "milOutput": 0.03
@@ -3046,7 +3086,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_anders_spirit",
-          "name": "Anders Army Formation", "text": "Hundreds of thousands of soldiers and civilians leave the eastern camps and form an army together.",
+          "name": "Anders Army Formation",
+          "text": "Hundreds of thousands of soldiers and civilians leave the eastern camps and form an army together.",
           "modifiers": {}
         }
       },
@@ -3093,7 +3134,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_cassino_spirit",
-          "name": "Monte Cassino Laurels", "text": "Polish soldiers hold the ruined mountain monastery, opening the way for the Allied advance.",
+          "name": "Monte Cassino Laurels",
+          "text": "Polish soldiers hold the ruined mountain monastery, opening the way for the Allied advance.",
           "modifiers": {
             "stability": 0.045,
             "milOutput": 0.04
@@ -3182,7 +3224,8 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_falaise_spirit",
-          "name": "Falaise Gap Seal", "text": "Polish tankers shut the gap, trapping thousands of retreating enemy troops.",
+          "name": "Falaise Gap Seal",
+          "text": "Polish tankers shut the gap, trapping thousands of retreating enemy troops.",
           "modifiers": {
             "milOutput": 0.04
           }
@@ -3218,138 +3261,1114 @@ module.exports = {
       "reward": {},
       "text": "From the ashes of world war, the sovereign Polish nation rises eternal and free."
     },
-    // Cold War branch (1946-1955)
     {
-      id: "pol_rebuild_warsaw", name: "Rebuilding the Capital", days: 70, x: 14, y: 11, branch: "economy",
-      icon: "f-factory", requiresAny: ["pol_resurgent_poland","pol_state_survival"], year: 1946,
-      modifiers: {"civBuild":0.02,"stability":0.01},
-      text: "Clearing millions of cubic meters of rubble from Warsaw allows urban reconstruction to begin along the Vistula.",
+      "id": "pol_rebuild_warsaw",
+      "name": "Rebuilding the Capital",
+      "days": 70,
+      "x": 14,
+      "y": 11,
+      "branch": "economy",
+      "icon": "f-factory",
+      "requiresAny": [
+        "pol_resurgent_poland",
+        "pol_state_survival"
+      ],
+      "year": 1946,
+      "modifiers": {
+        "civBuild": 0.02,
+        "stability": 0.01
+      },
+      "text": "Clearing millions of cubic meters of rubble from Warsaw allows urban reconstruction to begin along the Vistula."
     },
     {
-      id: "pol_central_industrial_district", name: "Industrial Basin Restoration", days: 70, x: 14, y: 12, branch: "economy",
-      icon: "f-gears", requires: ["pol_rebuild_warsaw"], year: 1947,
-      modifiers: {"civOutput":0.02,"ppPerDay":0.01},
-      text: "Silesian coal mines and southern metallurgical plants are repaired and integrated to fuel the national recovery.",
+      "id": "pol_central_industrial_district",
+      "name": "Industrial Basin Restoration",
+      "days": 70,
+      "x": 14,
+      "y": 12,
+      "branch": "economy",
+      "icon": "f-gears",
+      "requires": [
+        "pol_rebuild_warsaw"
+      ],
+      "year": 1947,
+      "modifiers": {
+        "civOutput": 0.02,
+        "ppPerDay": 0.01
+      },
+      "text": "Silesian coal mines and southern metallurgical plants are repaired and integrated to fuel the national recovery."
     },
     {
-      id: "pol_recovered_territories", name: "Integration of the Western Lands", days: 70, x: 14, y: 13, branch: "political",
-      icon: "f-flag", requires: ["pol_central_industrial_district"], year: 1948,
-      modifiers: {"stability":0.02,"popGrowth":0.005},
-      text: "Millions of resettled citizens are integrated into the modernized agriculture and industry of the recovered western provinces.",
+      "id": "pol_recovered_territories",
+      "name": "Integration of the Western Lands",
+      "days": 70,
+      "x": 14,
+      "y": 13,
+      "branch": "political",
+      "icon": "f-flag",
+      "requires": [
+        "pol_central_industrial_district"
+      ],
+      "year": 1948,
+      "modifiers": {
+        "stability": 0.02,
+        "popGrowth": 0.005
+      },
+      "text": "Millions of resettled citizens are integrated into the modernized agriculture and industry of the recovered western provinces."
     },
     {
-      id: "pol_army_reorganization", name: "Armed Forces Consolidation", days: 70, x: 14, y: 14, branch: "army",
-      icon: "f-soldier", requires: ["pol_recovered_territories"], year: 1949,
-      modifiers: {"milOutput":0.02,"manpowerRate":0.005},
-      text: "The postwar army standardizes rifle divisions and artillery regiments under unified staff doctrine.",
+      "id": "pol_army_reorganization",
+      "name": "Armed Forces Consolidation",
+      "days": 70,
+      "x": 14,
+      "y": 14,
+      "branch": "army",
+      "icon": "f-soldier",
+      "requires": [
+        "pol_recovered_territories"
+      ],
+      "year": 1949,
+      "modifiers": {
+        "milOutput": 0.02,
+        "manpowerRate": 0.005
+      },
+      "text": "The postwar army standardizes rifle divisions and artillery regiments under unified staff doctrine."
     },
     {
-      id: "pol_sanacja_reconstruction", name: "Postwar Reconstruction", days: 70, x: 16, y: 11, branch: "economy",
-      icon: "f-factory", requiresAny: ["pol_state_survival","pol_resurgent_poland"], year: 1946,
-      modifiers: {"ppPerDay":0.01,"civOutput":0.01},
-      text: "The technocratic cabinet rebuilds the ruined cities and rail lines of central Poland, and the old sanacja machine of ministries slowly learns to plan for peacetime again.",
+      "id": "pol_sanacja_reconstruction",
+      "name": "Postwar Reconstruction",
+      "days": 70,
+      "x": 16,
+      "y": 11,
+      "branch": "economy",
+      "icon": "f-factory",
+      "requiresAny": [
+        "pol_state_survival",
+        "pol_resurgent_poland"
+      ],
+      "year": 1946,
+      "modifiers": {
+        "ppPerDay": 0.01,
+        "civOutput": 0.01
+      },
+      "text": "The technocratic cabinet rebuilds the ruined cities and rail lines of central Poland, and the old sanacja machine of ministries slowly learns to plan for peacetime again."
     },
     {
-      id: "pol_sanacja_security_pact", name: "Western Security Arrangements", days: 70, x: 16, y: 12, branch: "diplomacy",
-      icon: "f-flag", requires: ["pol_sanacja_reconstruction"], year: 1947,
-      modifiers: {"stability":0.01},
-      text: "Warsaw seeks guarantees from its western neighbors against the eastern bloc, and the gendarmerie's old networks are folded into a new security council.",
+      "id": "pol_sanacja_security_pact",
+      "name": "Western Security Arrangements",
+      "days": 70,
+      "x": 16,
+      "y": 12,
+      "branch": "diplomacy",
+      "icon": "f-flag",
+      "requires": [
+        "pol_sanacja_reconstruction"
+      ],
+      "year": 1947,
+      "modifiers": {
+        "stability": 0.01
+      },
+      "text": "Warsaw seeks guarantees from its western neighbors against the eastern bloc, and the gendarmerie's old networks are folded into a new security council."
     },
     {
-      id: "pol_sanacja_constitution", name: "Constitutional Assembly", days: 70, x: 16, y: 13, branch: "political",
-      icon: "f-scales", requires: ["pol_sanacja_security_pact"], year: 1948,
-      modifiers: {"stability":0.01,"ppPerDay":0.01},
-      text: "The assembly at Warsaw drafts a new constitution for the free republic, and the technocrats settle the questions of the provinces, the cities and the countryside.",
+      "id": "pol_sanacja_constitution",
+      "name": "Constitutional Assembly",
+      "days": 70,
+      "x": 16,
+      "y": 13,
+      "branch": "political",
+      "icon": "f-scales",
+      "requires": [
+        "pol_sanacja_security_pact"
+      ],
+      "year": 1948,
+      "modifiers": {
+        "stability": 0.01,
+        "ppPerDay": 0.01
+      },
+      "text": "The assembly at Warsaw drafts a new constitution for the free republic, and the technocrats settle the questions of the provinces, the cities and the countryside."
     },
     {
-      id: "pol_sanacja_welfare", name: "Welfare System", days: 70, x: 16, y: 14, branch: "economy",
-      icon: "f-farm", requires: ["pol_sanacja_constitution"], year: 1949,
-      modifiers: {"popGrowth":0.005,"stability":0.01},
-      text: "The ministries set up pensions, health care and housing for the workers, and the country's long division between rich and poor slowly closes.",
+      "id": "pol_sanacja_welfare",
+      "name": "Welfare System",
+      "days": 70,
+      "x": 16,
+      "y": 14,
+      "branch": "economy",
+      "icon": "f-farm",
+      "requires": [
+        "pol_sanacja_constitution"
+      ],
+      "year": 1949,
+      "modifiers": {
+        "popGrowth": 0.005,
+        "stability": 0.01
+      },
+      "text": "The ministries set up pensions, health care and housing for the workers, and the country's long division between rich and poor slowly closes."
     },
     {
-      id: "pol_front_morges_reform", name: "Democratic Consolidation", days: 70, x: 21, y: 11, branch: "political",
-      icon: "f-flag", requiresAny: ["pol_free_elections_mandate","pol_resurgent_poland"], year: 1946,
-      modifiers: {"stability":0.01},
-      text: "The left-center coalition passes a wave of reforms, and the provinces, which had feared another war of factions, settle into a calmer and more open government.",
+      "id": "pol_front_morges_reform",
+      "name": "Democratic Consolidation",
+      "days": 70,
+      "x": 21,
+      "y": 11,
+      "branch": "political",
+      "icon": "f-flag",
+      "requiresAny": [
+        "pol_free_elections_mandate",
+        "pol_resurgent_poland"
+      ],
+      "year": 1946,
+      "modifiers": {
+        "stability": 0.01
+      },
+      "text": "The left-center coalition passes a wave of reforms, and the provinces, which had feared another war of factions, settle into a calmer and more open government."
     },
     {
-      id: "pol_front_morges_social_laws", name: "Social Legislation", days: 70, x: 21, y: 12, branch: "economy",
-      icon: "f-farm", requires: ["pol_front_morges_reform"], year: 1948,
-      modifiers: {"popGrowth":0.005,"stability":0.01},
-      text: "The parliament passes laws on workers' rights, education and land, and the countryside begins to feel the fruit of the republic's new, more generous government.",
+      "id": "pol_front_morges_social_laws",
+      "name": "Social Legislation",
+      "days": 70,
+      "x": 21,
+      "y": 12,
+      "branch": "economy",
+      "icon": "f-farm",
+      "requires": [
+        "pol_front_morges_reform"
+      ],
+      "year": 1948,
+      "modifiers": {
+        "popGrowth": 0.005,
+        "stability": 0.01
+      },
+      "text": "The parliament passes laws on workers' rights, education and land, and the countryside begins to feel the fruit of the republic's new, more generous government."
     },
     {
-      id: "pol_front_morges_european_union", name: "European Cooperation", days: 70, x: 21, y: 13, branch: "diplomacy",
-      icon: "f-flag", requires: ["pol_front_morges_social_laws"], year: 1950,
-      modifiers: {"stability":0.01},
-      text: "Warsaw takes the lead in a new European cooperation, and the customs, the railways and the ports of the republic are opened to the west in a wave of confidence.",
+      "id": "pol_front_morges_european_union",
+      "name": "European Cooperation",
+      "days": 70,
+      "x": 21,
+      "y": 13,
+      "branch": "diplomacy",
+      "icon": "f-flag",
+      "requires": [
+        "pol_front_morges_social_laws"
+      ],
+      "year": 1950,
+      "modifiers": {
+        "stability": 0.01
+      },
+      "text": "Warsaw takes the lead in a new European cooperation, and the customs, the railways and the ports of the republic are opened to the west in a wave of confidence."
     },
     {
-      id: "pol_intermarium_economy", name: "Federal Economic Union", days: 70, x: 24, y: 11, branch: "economy", path: "intermarium",
-      icon: "f-factory", requiresAny: ["pol_intermarium_hegemony","pol_resurgent_poland"], year: 1946,
-      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
-      text: "The federal council sets a common currency and a common plan for the members, and the ports and the rail lines of the region begin to trade as one.",
+      "id": "pol_intermarium_economy",
+      "name": "Federal Economic Union",
+      "days": 70,
+      "x": 24,
+      "y": 11,
+      "branch": "economy",
+      "path": "intermarium",
+      "icon": "f-factory",
+      "requiresAny": [
+        "pol_intermarium_hegemony",
+        "pol_resurgent_poland"
+      ],
+      "year": 1946,
+      "modifiers": {
+        "civOutput": 0.01,
+        "ppPerDay": 0.01
+      },
+      "text": "The federal council sets a common currency and a common plan for the members, and the ports and the rail lines of the region begin to trade as one."
     },
     {
-      id: "pol_intermarium_defense", name: "Regional Defense Force", days: 70, x: 24, y: 12, branch: "military", path: "intermarium",
-      icon: "f-soldier", requires: ["pol_intermarium_economy"], year: 1949,
-      modifiers: {"milOutput":0.01,"milBuild":0.01},
-      text: "The member states agree to a shared defense, and the border garrisons, which had been half-empty for so long, are refitted and given new orders.",
+      "id": "pol_intermarium_defense",
+      "name": "Regional Defense Force",
+      "days": 70,
+      "x": 24,
+      "y": 12,
+      "branch": "military",
+      "path": "intermarium",
+      "icon": "f-soldier",
+      "requires": [
+        "pol_intermarium_economy"
+      ],
+      "year": 1949,
+      "modifiers": {
+        "milOutput": 0.01,
+        "milBuild": 0.01
+      },
+      "text": "The member states agree to a shared defense, and the border garrisons, which had been half-empty for so long, are refitted and given new orders."
     },
     {
-      id: "pol_intermarium_council", name: "Common Council", days: 70, x: 24, y: 13, branch: "political", path: "intermarium",
-      icon: "f-scales", requires: ["pol_intermarium_defense"], year: 1953,
-      modifiers: {"stability":0.01},
-      text: "The council at Kaunas becomes the heart of the region, and the disputes between the member states are settled by the old habit of negotiation rather than by the army.",
+      "id": "pol_intermarium_council",
+      "name": "Common Council",
+      "days": 70,
+      "x": 24,
+      "y": 13,
+      "branch": "political",
+      "path": "intermarium",
+      "icon": "f-scales",
+      "requires": [
+        "pol_intermarium_defense"
+      ],
+      "year": 1953,
+      "modifiers": {
+        "stability": 0.01
+      },
+      "text": "The council at Kaunas becomes the heart of the region, and the disputes between the member states are settled by the old habit of negotiation rather than by the army."
     },
     {
-      id: "pol_national_camp_economy", name: "National Industrial Policy", days: 70, x: 26, y: 11, branch: "economy", path: "national_camp",
-      icon: "f-factory", requiresAny: ["pol_national_mobilization","pol_resurgent_poland"], year: 1946,
-      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
-      text: "The national camps set up their own factories and their own banks, and the industry of the republic, which had been in the hands of a few, is taken into the hands of many.",
+      "id": "pol_national_camp_economy",
+      "name": "National Industrial Policy",
+      "days": 70,
+      "x": 26,
+      "y": 11,
+      "branch": "economy",
+      "path": "national_camp",
+      "icon": "f-factory",
+      "requiresAny": [
+        "pol_national_mobilization",
+        "pol_resurgent_poland"
+      ],
+      "year": 1946,
+      "modifiers": {
+        "civOutput": 0.01,
+        "ppPerDay": 0.01
+      },
+      "text": "The national camps set up their own factories and their own banks, and the industry of the republic, which had been in the hands of a few, is taken into the hands of many."
     },
     {
-      id: "pol_national_camp_army", name: "Army Modernization", days: 70, x: 26, y: 12, branch: "army", path: "national_camp",
-      icon: "f-armor", requires: ["pol_national_camp_economy"], year: 1948,
-      modifiers: {"milOutput":0.01,"trainingTime":-0.01},
-      text: "The army takes up the new weapons and the new tactics, and the officers, trained in the old ways, are taught the lessons of the modern war.",
+      "id": "pol_national_camp_army",
+      "name": "Army Modernization",
+      "days": 70,
+      "x": 26,
+      "y": 12,
+      "branch": "army",
+      "path": "national_camp",
+      "icon": "f-armor",
+      "requires": [
+        "pol_national_camp_economy"
+      ],
+      "year": 1948,
+      "modifiers": {
+        "milOutput": 0.01,
+        "trainingTime": -0.01
+      },
+      "text": "The army takes up the new weapons and the new tactics, and the officers, trained in the old ways, are taught the lessons of the modern war."
     },
     {
-      id: "pol_national_camp_police", name: "National Guard", days: 70, x: 26, y: 13, branch: "army", path: "national_camp",
-      icon: "f-soldier", requires: ["pol_national_camp_army"], year: 1951,
-      modifiers: {"milBuild":0.01,"manpowerRate":0.01},
-      text: "The local militias are raised into a national guard, and the streets, which had been full of danger, are kept calm by the new order of the state.",
+      "id": "pol_national_camp_police",
+      "name": "National Guard",
+      "days": 70,
+      "x": 26,
+      "y": 13,
+      "branch": "army",
+      "path": "national_camp",
+      "icon": "f-soldier",
+      "requires": [
+        "pol_national_camp_army"
+      ],
+      "year": 1951,
+      "modifiers": {
+        "milBuild": 0.01,
+        "manpowerRate": 0.01
+      },
+      "text": "The local militias are raised into a national guard, and the streets, which had been full of danger, are kept calm by the new order of the state."
     },
     {
-      id: "pol_national_camp_constitution", name: "National Constitution", days: 70, x: 26, y: 14, branch: "political", path: "national_camp",
-      icon: "f-scales", requires: ["pol_national_camp_police"], year: 1954,
-      modifiers: {"stability":0.01},
-      text: "The national congress passes a constitution for the republic, and the old divisions between the regions are settled in a charter that promises order and prosperity.",
+      "id": "pol_national_camp_constitution",
+      "name": "National Constitution",
+      "days": 70,
+      "x": 26,
+      "y": 14,
+      "branch": "political",
+      "path": "national_camp",
+      "icon": "f-scales",
+      "requires": [
+        "pol_national_camp_police"
+      ],
+      "year": 1954,
+      "modifiers": {
+        "stability": 0.01
+      },
+      "text": "The national congress passes a constitution for the republic, and the old divisions between the regions are settled in a charter that promises order and prosperity."
     },
     {
-      id: "pol_strike_congress_labor", name: "Labor Organization", days: 70, x: 28, y: 11, branch: "economy",
-      icon: "f-farm", requiresAny: ["pol_socialist_commonwealth","pol_resurgent_poland"], year: 1946,
-      modifiers: {"popGrowth":0.005,"stability":0.01},
-      text: "The workers' congresses take up the organization of the factories, and the unions, which had been in the hands of the old bosses, are taken into the hands of the workers.",
+      "id": "pol_strike_congress_labor",
+      "name": "Labor Organization",
+      "days": 70,
+      "x": 28,
+      "y": 11,
+      "branch": "economy",
+      "icon": "f-farm",
+      "requiresAny": [
+        "pol_socialist_commonwealth",
+        "pol_resurgent_poland"
+      ],
+      "year": 1946,
+      "modifiers": {
+        "popGrowth": 0.005,
+        "stability": 0.01
+      },
+      "text": "The workers' congresses take up the organization of the factories, and the unions, which had been in the hands of the old bosses, are taken into the hands of the workers."
     },
     {
-      id: "pol_strike_congress_unions", name: "Union Congress", days: 70, x: 28, y: 12, branch: "political",
-      icon: "f-flag", requires: ["pol_strike_congress_labor"], year: 1948,
-      modifiers: {"stability":0.01},
-      text: "The union congress meets at Warsaw, and the agreements on wages, on the hours and on the conditions of work are signed by the representatives of the factories.",
+      "id": "pol_strike_congress_unions",
+      "name": "Union Congress",
+      "days": 70,
+      "x": 28,
+      "y": 12,
+      "branch": "political",
+      "icon": "f-flag",
+      "requires": [
+        "pol_strike_congress_labor"
+      ],
+      "year": 1948,
+      "modifiers": {
+        "stability": 0.01
+      },
+      "text": "The union congress meets at Warsaw, and the agreements on wages, on the hours and on the conditions of work are signed by the representatives of the factories."
     },
     {
-      id: "pol_strike_congress_planning", name: "Central Planning", days: 70, x: 28, y: 13, branch: "economy",
-      icon: "f-factory", requires: ["pol_strike_congress_unions"], year: 1949,
-      modifiers: {"civOutput":0.01,"ppPerDay":0.01},
-      text: "The planning offices set a common plan for the factories, and the industry of the republic, which had been in the hands of many, is taken into the hands of the state.",
+      "id": "pol_strike_congress_planning",
+      "name": "Central Planning",
+      "days": 70,
+      "x": 28,
+      "y": 13,
+      "branch": "economy",
+      "icon": "f-factory",
+      "requires": [
+        "pol_strike_congress_unions"
+      ],
+      "year": 1949,
+      "modifiers": {
+        "civOutput": 0.01,
+        "ppPerDay": 0.01
+      },
+      "text": "The planning offices set a common plan for the factories, and the industry of the republic, which had been in the hands of many, is taken into the hands of the state."
     },
     {
-      id: "pol_strike_congress_culture", name: "Cultural Policies", days: 70, x: 28, y: 14, branch: "political",
-      icon: "f-flag", requires: ["pol_strike_congress_planning"], year: 1950,
-      modifiers: {"stability":0.01},
-      text: "The congress sets up schools, libraries and the arts, and the country, which had been divided by the war, finds a common language of work and of hope.",
+      "id": "pol_strike_congress_culture",
+      "name": "Cultural Policies",
+      "days": 70,
+      "x": 28,
+      "y": 14,
+      "branch": "political",
+      "icon": "f-flag",
+      "requires": [
+        "pol_strike_congress_planning"
+      ],
+      "year": 1950,
+      "modifiers": {
+        "stability": 0.01
+      },
+      "text": "The congress sets up schools, libraries and the arts, and the country, which had been divided by the war, finds a common language of work and of hope."
     },
-  ],
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_fm_preventive_war",
+      "name": "Propose a Preventive War",
+      "x": 19,
+      "y": 6,
+      "year": 1937,
+      "path": "front_morges",
+      "icon": "f-swords",
+      "requires": [
+        "pol_western_staff"
+      ],
+      "actions": [
+        {
+          "type": "event",
+          "target": "FRA",
+          "event": "pol_ev_preventive_war"
+        }
+      ],
+      "text": "Warsaw asks Paris to march now, while the German army is still half-built. If France says no, Poland must decide alone."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_fm_czech_staff",
+      "name": "Joint Staff with Prague",
+      "x": 21,
+      "y": 5,
+      "year": 1938,
+      "path": "front_morges",
+      "icon": "f-handshake",
+      "requires": [
+        "pol_czech_friendship_treaty"
+      ],
+      "modifiers": {
+        "milOutput": 0.03
+      },
+      "actions": [
+        {
+          "type": "faction_invite",
+          "target": "CZE"
+        }
+      ],
+      "text": "Polish and Czechoslovak officers plan one defence of the Carpathians and the Moravian gate."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_fm_warsaw_prague_front",
+      "name": "Found the Warsaw-Prague Front",
+      "x": 22,
+      "y": 5,
+      "year": 1938,
+      "path": "front_morges",
+      "icon": "f-shield",
+      "requires": [
+        "pol_prut_shipping_protocol"
+      ],
+      "actions": [
+        {
+          "type": "faction_create",
+          "name": "Warsaw-Prague Front"
+        },
+        {
+          "type": "faction_invite",
+          "target": "CZE"
+        },
+        {
+          "type": "faction_invite",
+          "target": "ROM"
+        }
+      ],
+      "text": "Without waiting for Paris, the democracies between Germany and Russia found a front of their own."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_fm_stand_by_prague",
+      "name": "Stand by Prague",
+      "x": 22,
+      "y": 6,
+      "path": "front_morges",
+      "icon": "f-swords",
+      "requiresAny": [
+        "pol_fm_czech_staff",
+        "pol_fm_warsaw_prague_front"
+      ],
+      "when": {
+        "atWar": [
+          "GER",
+          "CZE"
+        ]
+      },
+      "modifiers": {
+        "stability": 0.03
+      },
+      "actions": [
+        {
+          "type": "war",
+          "target": "GER",
+          "support": "CZE"
+        }
+      ],
+      "text": "Germany has attacked Czechoslovakia. The Sejm votes to keep its word: Polish divisions cross into Silesia. (Only while Germany and Czechoslovakia are at war.)"
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "id": "pol_fm_east_prussia",
+      "name": "The East Prussian Question",
+      "x": 20,
+      "y": 7,
+      "year": 1939,
+      "path": "front_morges",
+      "icon": "f-map",
+      "requires": [
+        "pol_democratic_bastion"
+      ],
+      "modifiers": {
+        "milOutput": 0.04
+      },
+      "actions": [
+        {
+          "type": "claim",
+          "target": "GER",
+          "states": [
+            "Ermland-Masuren",
+            "Königsberg"
+          ]
+        }
+      ],
+      "text": "The government tells the world that an armed German exclave on Poland's coast cannot outlast the next war."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "id": "pol_fm_kwiatkowski_plan",
+      "name": "The Kwiatkowski Plan",
+      "x": 19,
+      "y": 8,
+      "year": 1939,
+      "path": "front_morges",
+      "icon": "f-factory",
+      "requires": [
+        "pol_democratic_bastion"
+      ],
+      "reward": {
+        "civ": 2
+      },
+      "modifiers": {
+        "civBuild": 0.04
+      },
+      "text": "A fifteen-year plan, voted in the open, moves industry, roads and schools east of the Vistula."
+    },
+    {
+      "days": 70,
+      "branch": "political",
+      "id": "pol_fm_eastern_pillar",
+      "name": "Pillar of the East",
+      "x": 21,
+      "y": 9,
+      "year": 1941,
+      "path": "front_morges",
+      "icon": "f-star",
+      "requires": [
+        "pol_free_elections_mandate"
+      ],
+      "reward": {
+        "spirit": {
+          "id": "pol_fm_pillar_spirit",
+          "name": "Pillar of the East",
+          "text": "A free Poland is the anchor that the small democracies of the east tie themselves to.",
+          "modifiers": {
+            "milOutput": 0.05,
+            "stability": 0.04
+          }
+        }
+      },
+      "actions": [
+        {
+          "type": "faction_invite",
+          "target": "LIT"
+        },
+        {
+          "type": "faction_invite",
+          "target": "LAT"
+        },
+        {
+          "type": "faction_invite",
+          "target": "EST"
+        }
+      ],
+      "text": "Free elections in wartime make Warsaw the capital that every small democracy between the seas looks to."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_int_northern_wing",
+      "name": "Invite the Baltic States",
+      "x": 23,
+      "y": 6,
+      "year": 1938,
+      "path": "intermarium",
+      "icon": "f-handshake",
+      "requires": [
+        "pol_riga_delegation"
+      ],
+      "actions": [
+        {
+          "type": "faction_invite",
+          "target": "LAT"
+        },
+        {
+          "type": "faction_invite",
+          "target": "EST"
+        },
+        {
+          "type": "faction_invite",
+          "target": "FIN"
+        }
+      ],
+      "text": "Envoys carry the same offer to Riga, Tallinn and Helsinki: one vote each, one shield for all."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_int_southern_wing",
+      "name": "Invite the Danube States",
+      "x": 25,
+      "y": 6,
+      "year": 1938,
+      "path": "intermarium",
+      "icon": "f-handshake",
+      "requiresAny": [
+        "pol_baltic_black_sea",
+        "pol_intermarium_treaty"
+      ],
+      "actions": [
+        {
+          "type": "faction_invite",
+          "target": "ROM"
+        },
+        {
+          "type": "faction_invite",
+          "target": "HUN"
+        },
+        {
+          "type": "faction_invite",
+          "target": "CZE"
+        }
+      ],
+      "text": "The federation looks south: Bucharest, Budapest and Prague are asked to close the gap between the Baltic and the Black Sea."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_int_lublin_union",
+      "name": "Renew the Union of Lublin",
+      "x": 24,
+      "y": 6,
+      "year": 1938,
+      "path": "intermarium",
+      "icon": "f-crown",
+      "requiresAny": [
+        "pol_kaunas_accord",
+        "pol_intermarium_treaty"
+      ],
+      "actions": [
+        {
+          "type": "event",
+          "target": "LIT",
+          "event": "pol_ev_lublin_union"
+        }
+      ],
+      "text": "Warsaw proposes to Kaunas what their crowns agreed in 1569: two nations, one commonwealth."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "id": "pol_int_prometheism",
+      "name": "Revive Prometheism",
+      "x": 23,
+      "y": 7,
+      "year": 1938,
+      "path": "intermarium",
+      "icon": "f-eye",
+      "requires": [
+        "pol_int_northern_wing"
+      ],
+      "modifiers": {
+        "ppPerDay": 0.03
+      },
+      "actions": [
+        {
+          "type": "claim",
+          "target": "SOV",
+          "states": [
+            "Minsk",
+            "Vitebsk",
+            "Bobruysk",
+            "Zhytomyr",
+            "Kiev",
+            "Vinnytsia",
+            "Proskuriv"
+          ]
+        }
+      ],
+      "text": "The old Promethean network is funded again: exiles from Belarus and Ukraine are promised free states beside the federation."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_int_eastern_opportunity",
+      "name": "The Eastern Opportunity",
+      "x": 25,
+      "y": 7,
+      "path": "intermarium",
+      "icon": "f-swords",
+      "requires": [
+        "pol_int_prometheism"
+      ],
+      "when": {
+        "atWar": [
+          "GER",
+          "SOV"
+        ]
+      },
+      "actions": [
+        {
+          "type": "war",
+          "target": "SOV"
+        }
+      ],
+      "text": "Russia is fighting for its life in the west. The federation marches for Minsk and Kiev. (Only while Germany and the Soviet Union are at war.)"
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "id": "pol_int_federal_army",
+      "name": "The Federal Army",
+      "x": 25,
+      "y": 9,
+      "year": 1940,
+      "path": "intermarium",
+      "icon": "f-soldier",
+      "requires": [
+        "pol_restore_monarchy"
+      ],
+      "modifiers": {
+        "manpowerRate": 0.0035,
+        "milOutput": 0.04
+      },
+      "text": "Every member sends a contingent to one army under one flag, with orders printed in five languages."
+    },
+    {
+      "days": 70,
+      "branch": "political",
+      "id": "pol_int_full_union",
+      "name": "Crown of the Commonwealth",
+      "x": 25,
+      "y": 10,
+      "year": 1941,
+      "path": "intermarium",
+      "icon": "f-crown",
+      "requires": [
+        "pol_int_lublin_union",
+        "pol_intermarium_hegemony"
+      ],
+      "actions": [
+        {
+          "type": "event",
+          "target": "LIT",
+          "event": "pol_ev_full_union"
+        }
+      ],
+      "text": "The king asks Kaunas to finish the union: one parliament, one army, one crown."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_nc_teschen_ultimatum",
+      "name": "Ultimatum to Prague",
+      "x": 27,
+      "y": 5,
+      "year": 1938,
+      "path": "national_camp",
+      "icon": "f-speech",
+      "requiresAny": [
+        "pol_national_camp_berlin",
+        "pol_national_camp_vistula"
+      ],
+      "actions": [
+        {
+          "type": "event",
+          "target": "CZE",
+          "event": "pol_ev_teschen_demand"
+        }
+      ],
+      "text": "Warsaw gives Prague a day to hand over Teschen and its Polish miners."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_nc_kaunas_ultimatum",
+      "name": "Ultimatum to Kaunas",
+      "x": 27,
+      "y": 6,
+      "year": 1938,
+      "path": "national_camp",
+      "icon": "f-speech",
+      "requires": [
+        "pol_nc_teschen_ultimatum"
+      ],
+      "actions": [
+        {
+          "type": "event",
+          "target": "LIT",
+          "event": "pol_ev_kaunas_demand"
+        }
+      ],
+      "text": "Troops gather on the Lithuanian border. Kaunas must accept Warsaw's protection, or face it."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_nc_colonies",
+      "name": "Colonies for Poland",
+      "x": 27,
+      "y": 7,
+      "year": 1938,
+      "path": "national_camp",
+      "icon": "f-ship",
+      "requires": [
+        "pol_nc_teschen_ultimatum"
+      ],
+      "modifiers": {
+        "ppPerDay": 0.03
+      },
+      "actions": [
+        {
+          "type": "event",
+          "target": "FRA",
+          "event": "pol_ev_madagascar"
+        }
+      ],
+      "text": "The Maritime and Colonial League has a million members and one demand: a colony. Warsaw asks Paris for Madagascar."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_nc_march_east",
+      "name": "March on Kiev",
+      "x": 26,
+      "y": 6,
+      "path": "national_camp",
+      "icon": "f-swords",
+      "requires": [
+        "pol_anticomintern_pact"
+      ],
+      "when": {
+        "atWar": [
+          "GER",
+          "SOV"
+        ]
+      },
+      "actions": [
+        {
+          "type": "war",
+          "target": "SOV",
+          "support": "GER"
+        }
+      ],
+      "text": "Germany is at war with Russia. The National Camp joins the crusade for the eastern marches. (Only while Germany and the Soviet Union are at war.)"
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "id": "pol_nc_eastern_settlement",
+      "name": "Settle the Eastern Marches",
+      "x": 26,
+      "y": 7,
+      "path": "national_camp",
+      "icon": "f-rifle",
+      "requires": [
+        "pol_nc_march_east"
+      ],
+      "reward": {
+        "mil": 1
+      },
+      "modifiers": {
+        "manpowerRate": 0.0035
+      },
+      "text": "Veterans are promised land in the east in return for twenty years in the reserve."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "id": "pol_nc_prussian_claim",
+      "name": "Reclaim Prussia and Silesia",
+      "x": 27,
+      "y": 8,
+      "year": 1939,
+      "path": "national_camp",
+      "icon": "f-map",
+      "requires": [
+        "pol_armed_neutrality_bloc"
+      ],
+      "modifiers": {
+        "milOutput": 0.04
+      },
+      "actions": [
+        {
+          "type": "claim",
+          "target": "GER",
+          "states": [
+            "Ermland-Masuren",
+            "Königsberg",
+            "Upper Silesia"
+          ]
+        }
+      ],
+      "text": "The Vistula League turns on its western neighbour: East Prussia and Upper Silesia are declared Polish land."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_nc_knife_west",
+      "name": "Strike While Berlin Looks West",
+      "x": 27,
+      "y": 9,
+      "path": "national_camp",
+      "icon": "f-swords",
+      "requires": [
+        "pol_nc_prussian_claim"
+      ],
+      "when": {
+        "atWar": [
+          "GER",
+          "FRA"
+        ]
+      },
+      "actions": [
+        {
+          "type": "war",
+          "target": "GER"
+        }
+      ],
+      "text": "The German army is in France. The Polish army is on the Oder. (Only while Germany and France are at war.)"
+    },
+    {
+      "days": 70,
+      "branch": "political",
+      "id": "pol_nc_great_power",
+      "name": "Great Power Poland",
+      "x": 26,
+      "y": 10,
+      "year": 1941,
+      "path": "national_camp",
+      "icon": "f-star",
+      "requiresAny": [
+        "pol_nc_eastern_settlement",
+        "pol_nc_knife_west"
+      ],
+      "reward": {
+        "rename": {
+          "name": "Greater Polish State",
+          "short": "Greater Poland"
+        },
+        "spirit": {
+          "id": "pol_nc_great_power_spirit",
+          "name": "Great Power Poland",
+          "text": "Mocarstwowa Polska: the regime promises an empire, and the country is drilled to deliver it.",
+          "modifiers": {
+            "milOutput": 0.05,
+            "manpowerRate": 0.004,
+            "stability": -0.02
+          }
+        }
+      },
+      "text": "The directorate proclaims a Greater Poland from the Baltic to the Black Sea."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "id": "pol_sc_red_corridor",
+      "name": "Let the Red Army Through",
+      "x": 28,
+      "y": 5,
+      "year": 1939,
+      "path": "strike_congress",
+      "icon": "f-rail",
+      "requires": [
+        "pol_red_army_cooperation"
+      ],
+      "reward": {
+        "mil": 1
+      },
+      "modifiers": {
+        "milOutput": 0.04
+      },
+      "text": "The question that wrecked every pre-war pact is settled: Soviet divisions may cross Poland to reach Germany."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_sc_peoples_war",
+      "name": "The War Against Fascism",
+      "x": 28,
+      "y": 6,
+      "year": 1939,
+      "path": "strike_congress",
+      "icon": "f-swords",
+      "requires": [
+        "pol_sc_red_corridor"
+      ],
+      "actions": [
+        {
+          "type": "claim",
+          "target": "GER",
+          "states": [
+            "Upper Silesia",
+            "Ermland-Masuren",
+            "Königsberg"
+          ]
+        },
+        {
+          "type": "war",
+          "target": "GER"
+        }
+      ],
+      "text": "The workers' state does not wait to be attacked. With Soviet tanks behind them, Polish divisions cross into Silesia."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "id": "pol_sc_export",
+      "name": "Export the Councils",
+      "x": 29,
+      "y": 5,
+      "year": 1938,
+      "path": "strike_congress",
+      "icon": "f-fist",
+      "requires": [
+        "pol_workers_militias"
+      ],
+      "actions": [
+        {
+          "type": "event",
+          "target": "LIT",
+          "event": "pol_ev_councils_lit"
+        },
+        {
+          "type": "event",
+          "target": "LAT",
+          "event": "pol_ev_councils_lat"
+        },
+        {
+          "type": "event",
+          "target": "EST",
+          "event": "pol_ev_councils_est"
+        }
+      ],
+      "text": "Couriers carry money, leaflets and printing presses to the Baltic ports. The councils of Warsaw call on Kaunas, Riga and Tallinn to follow."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "id": "pol_sc_land_reform",
+      "name": "Land to the Peasants",
+      "x": 29,
+      "y": 6,
+      "year": 1939,
+      "path": "strike_congress",
+      "icon": "f-house",
+      "requires": [
+        "pol_sc_export"
+      ],
+      "modifiers": {
+        "stability": 0.04,
+        "ppPerDay": 0.03
+      },
+      "reward": {
+        "infra": 1
+      },
+      "text": "Village councils break up the great estates and share the land, without Moscow's collective farms."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "id": "pol_sc_council_army",
+      "name": "The Council Army",
+      "x": 29,
+      "y": 7,
+      "year": 1940,
+      "path": "strike_congress",
+      "icon": "f-soldier",
+      "requiresAny": [
+        "pol_sc_land_reform",
+        "pol_sc_peoples_war"
+      ],
+      "modifiers": {
+        "manpowerRate": 0.004,
+        "trainingTime": -0.06
+      },
+      "text": "Factory militias become regular divisions; officers are elected, and the best of them are kept."
+    }
+  ]
 };
