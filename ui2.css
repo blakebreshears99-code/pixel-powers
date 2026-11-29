@@ -957,3 +957,11 @@ body.screen-campaign:not(.no-ticker) .claws, body.screen-campaign:not(.no-ticker
   .st-tabs button { padding: 6px 9px 5px; }
 }
 #campaign:has(#c-stats:not([hidden])) .c-modes, #campaign:has(#c-stats:not([hidden])) .zoombox { display: none; }
+
+/* depots: training goes only as far as the equipment (the lighter band is how far it can train now) */
+.ar-bars .rt-bar.trn { position: relative; overflow: hidden; }
+.ar-bars .rt-bar.trn u { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(201, 164, 90, 0.35); border-right: 1px solid #c9a45a; text-decoration: none; }
+.ar-bars .rt-bar.trn b { position: relative; }
+.ar-rname .ar-wait { display: block; font-style: normal; font-size: 10px; color: #d9a24a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-rname .ar-wait[hidden] { display: none; }
+.ar2-trn.waiting .ar-days { color: #d9a24a; }
