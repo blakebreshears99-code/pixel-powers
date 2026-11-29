@@ -241,6 +241,18 @@ class Store:
                 out.append(r)
         return sorted(out, key=lambda r: (order.get(r["status"], 3), -(r.get("created") or 0)))
 
+    def role(self, username):
+        with self.lock:
+            rec = self.accounts.get((username or "").lower())
+            return rec.get("role") if rec else None
+
+    def verify(self, username, password):
+        """Is this the account's password? (no login, no side effects - the owner re-entering it to unlock admin)"""
+        with self.lock:
+            rec = self.accounts.get((username or "").lower())
+            stored = rec["hash"] if rec else _DUMMY
+        return check_password(password or "", stored) and rec is not None
+
     def pending_count(self):
         with self.lock:
             return sum(1 for r in self.accounts.values() if r["status"] == "pending")

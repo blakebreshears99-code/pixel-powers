@@ -802,6 +802,7 @@
     out.textContent = "Log out";
     out.style.color = "var(--brass-hi)";
     tag.append("Playing as ", name, " · ", out);
+    if (me.owner) { const adm = document.createElement("a"); adm.href = "admin"; adm.textContent = "Admin"; adm.style.color = "var(--brass-hi)"; tag.append(" · ", adm); }
     screens.menu.append(tag);
     if (window.PPApp) window.PPApp.user = me.username;
   }).catch(() => {});

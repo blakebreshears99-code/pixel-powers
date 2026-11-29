@@ -158,6 +158,20 @@ def disabled_page():
 <a class="btn" href="/login">Back to log in</a>""")
 
 
+UNLOCK_SECONDS = 600
+_unlocks = {}  # session token hash -> time the owner's admin unlock ends
+
+
+def unlock_page(csrf, note=""):
+    body = f"""<h2>Owner admin</h2>{msg(note) if note else ""}
+<p class="small">Enter your password again to approve or change accounts (stays unlocked for 10 minutes).</p>
+<form method="post" action="/admin/unlock"><input type="hidden" name="csrf" value="{esc(csrf)}">
+<label for="p">Password</label><input id="p" name="password" type="password" maxlength="200" autocomplete="current-password" required autofocus>
+<button type="submit">Unlock</button></form>
+<p><a href="/">Back to the game</a></p>"""
+    return page("Owner admin", body)
+
+
 def locked_page():
     return page("Slow down", """<h2>Too many tries</h2>
 <p class="msg bad" role="alert">Too many wrong passwords or invite codes - try again in 15 minutes.</p>""")
@@ -305,12 +319,72 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path in ("/", "/index.html", "/api/me"):  # keep the cookie as alive as the session (30 days from now)
             self._extra = [("Set-Cookie", self.session_cookie(token))]
         if path == "/api/me":
-            self.send_json(200, {"username": user})
+            self.send_json(200, {"username": user, "owner": PUBLIC["store"].role(user) == "owner"})
+            return False
+        if path == "/admin" or path.startswith("/admin/"):
+            self.owner_admin(user, token, path)
             return False
         if not ALLOWED.match(path):
             self.send_error(404)
             return False
         return True
+
+    # ---- the owner's admin on the public link: the owner account only, unlocked by re-entering its password
+    #      (10 minutes), and every form carries a token tied to this session ----
+    def owner_admin(self, user, token, path):
+        store = PUBLIC["store"]
+        if store.role(user) != "owner":
+            return self.send_error(404)  # nobody else learns the page exists
+        h = accounts.token_hash(token)
+        csrf = hmac.new(ADMIN["csrf"].encode(), h.encode(), "sha256").hexdigest()
+        now = time.time()
+        unlocked = _unlocks.get(h, 0) > now
+        if self.command in ("GET", "HEAD"):
+            if path not in ("/admin", "/admin/"):
+                return self.send_error(404)
+            note = ADMIN_NOTES.get(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("done", [""])[0], "")
+            return self.send_page(200, admin_page(note, "/admin", csrf, remote=True) if unlocked else unlock_page(csrf))
+        if self.command != "POST":
+            return self.send_error(405)
+        origin = (self.headers.get("Origin") or "").lower()
+        host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "").lower()
+        if origin and origin.split("://", 1)[-1] != host:
+            self.close_connection = True
+            return self.send_error(403)
+        form = self.read_form()
+        if form is None:
+            return self.send_error(413)
+        if not hmac.compare_digest(form.get("csrf", "").encode(), csrf.encode()):
+            return self.send_error(403)
+        if path == "/admin/unlock":
+            if self.locked():
+                return self.send_page(429, locked_page())
+            if not store.verify(user, form.get("password", "")):
+                self.failed()
+                return self.send_page(401, unlock_page(csrf, "Wrong password."))
+            _unlocks[h] = now + UNLOCK_SECONDS
+            for k in [k for k, t in _unlocks.items() if t < now]:
+                del _unlocks[k]
+            return self.redirect("/admin")
+        if not unlocked:
+            return self.send_page(401, unlock_page(csrf, "Enter your password again to make changes."))
+        done = "gone"
+        if path == "/admin/do":
+            key, op = form.get("user", ""), form.get("op", "")
+            if store.role(key) == "owner" and op in ("disable", "delete", "signout"):
+                return self.redirect("/admin")  # the owner can't lock itself out from a browser away from home
+            ok = {"approve": lambda: store.set_status(key, "approved"), "disable": lambda: store.set_status(key, "disabled"),
+                  "enable": lambda: store.set_status(key, "approved"), "delete": lambda: store.delete(key),
+                  "signout": lambda: store.end_sessions(key)}.get(op, lambda: False)()
+            if ok:
+                done = {"approve": "approved", "disable": "disabled", "enable": "enabled", "delete": "deleted", "signout": "signedout"}[op]
+                print(f"{time.strftime('%H:%M')} admin (owner, remote): {op} {key}", flush=True)
+        elif path == "/admin/invite":
+            new_invite_code()
+            done = "invite"
+        else:
+            return self.send_error(404)
+        self.redirect("/admin?done=" + done)
 
     def login_route(self):
         if self.command != "POST":
@@ -547,13 +621,14 @@ def when(t):
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(t)) if t else ""
 
 
-def admin_page(note=""):
-    store, csrf, now = PUBLIC["store"], ADMIN["csrf"], time.time()
+def admin_page(note="", base="", csrf=None, remote=False):
+    store, now = PUBLIC["store"], time.time()
+    csrf = csrf or ADMIN["csrf"]
     rows = store.listing()
     pending = sum(1 for r in rows if r["status"] == "pending")
 
     def button(key, op, label, cls=""):
-        return (f'<form method="post" action="/do"><input type="hidden" name="csrf" value="{esc(csrf)}">'
+        return (f'<form method="post" action="{base}/do"><input type="hidden" name="csrf" value="{esc(csrf)}">'
                 f'<input type="hidden" name="user" value="{esc(key)}"><input type="hidden" name="op" value="{op}">'
                 f'<button type="submit"{" class=" + chr(34) + cls + chr(34) if cls else ""}>{label}</button></form>')
 
@@ -589,22 +664,26 @@ def admin_page(note=""):
     code = invite_code()
     owner_hint = "" if store.has_owner() else msg("No owner account yet: make yours below, then log in with it on the game's page like everyone else.", "good")
     title = f"({pending}) Admin" if pending else "Admin"
+    remote_end = '<p class="small">Owner admin on the public link. Making owner accounts is only possible on the PC.</p><!--END-->'
     body = f"""<h2>Accounts - {pending} waiting for approval</h2>{msg(note, "good")}{owner_hint}
-<p><a href="/">Refresh</a></p>
+<p><a href="{base}/">Refresh</a>{' &middot; <a href="/">Back to the game</a>' if remote else ''}</p>
 {table}
 <h2>Invite code</h2>
 <p>Friends sign up at <code>{signup_at}</code> with the invite code <code>{esc(code) if code else "(sign-ups closed)"}</code>.
 Every sign-up still waits for you to approve it.</p>
-<form method="post" action="/invite" class="inline"><input type="hidden" name="csrf" value="{esc(csrf)}">
+<form method="post" action="{base}/invite" class="inline"><input type="hidden" name="csrf" value="{esc(csrf)}">
 <button type="submit">New invite code</button></form>
 <p class="small">The old code stops working at once (accounts already made are not affected).</p>
-<h2>Add an approved account (yours)</h2>
+{remote_end if remote else ""}<h2>Add an approved account (yours)</h2>
 <form method="post" action="/owner"><input type="hidden" name="csrf" value="{esc(csrf)}"><div class="row">
 <div><label for="u">Username</label><input id="u" name="username" maxlength="20" autocomplete="off" required></div>
 <div><label for="p">Password (8+)</label><input id="p" name="password" type="password" minlength="8" maxlength="200" autocomplete="new-password" required></div>
 <div><label for="c">Again</label><input id="c" name="confirm" type="password" minlength="8" maxlength="200" autocomplete="new-password" required></div>
 <div><button type="submit">Create</button></div></div></form>
 <p class="small">This page only opens on this PC ({esc(PUBLIC["admin_url"])}); the public link cannot reach it.</p>"""
+    if remote:
+        body = body.split("<!--END-->")[0]
+        return page(title, body, css=ADMIN_CSS.replace('url("/font.ttf")', 'url("/assets/fonts/PressStart2P-Regular.ttf")'), h1="PIXEL POWERS")
     return page(title, body, css=ADMIN_CSS, h1="PIXEL POWERS", icon="/icon.svg")
 
 

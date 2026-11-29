@@ -115,7 +115,7 @@ class Accounts(unittest.TestCase):
         self.assertIn("pp_session=" + tok, h["Set-Cookie"])  # refreshed: the cookie slides with the session
         self.assertEqual(req(GAME, "GET", "/src/menu.js", cookie=tok)[0], 200)
         st, _, me = req(GAME, "GET", "/api/me", cookie=tok)
-        self.assertEqual((st, me), (200, '{"username": "Alice_1"}'))
+        self.assertEqual((st, me), (200, '{"username": "Alice_1", "owner": false}'))
 
     def test_one_session_per_account(self):
         first = self.approved("bob")
@@ -205,7 +205,40 @@ class Accounts(unittest.TestCase):
         self.assertEqual(st, 303)
         st, h, _ = self.login("theowner", "owner pass 1")
         self.assertEqual(st, 303)
-        self.assertEqual(req(GAME, "GET", "/api/me", cookie=token_of(h))[2], '{"username": "TheOwner"}')
+        self.assertEqual(req(GAME, "GET", "/api/me", cookie=token_of(h))[2], '{"username": "TheOwner", "owner": true}')
+
+    def test_owner_admin_on_the_public_link(self):
+        st, _, _ = req(ADMIN, "POST", "/owner", {"csrf": self.csrf(), "username": "Boss", "password": "boss pass 12", "confirm": "boss pass 12"})
+        self.assertEqual(st, 303)
+        boss = token_of(self.login("boss", "boss pass 12")[1])
+        friend = self.approved("nina_f")
+        # a friend (even signed in) gets "not found"; signed-out visitors get nothing
+        self.assertEqual(req(GAME, "GET", "/admin", cookie=friend)[0], 404)
+        self.assertEqual(req(GAME, "GET", "/admin")[0], 401)
+        self.assertIn('"owner": false', req(GAME, "GET", "/api/me", cookie=friend)[2])
+        # the owner sees the unlock form first; changes need the password again
+        st, _, pg = req(GAME, "GET", "/admin", cookie=boss)
+        self.assertEqual(st, 200)
+        self.assertIn("Unlock", pg)
+        csrf = re.search(r'name="csrf" value="([^"]+)"', pg).group(1)
+        self.signup("olga")
+        self.assertEqual(req(GAME, "POST", "/admin/do", {"csrf": csrf, "op": "approve", "user": "olga"}, cookie=boss)[0], 401)
+        self.assertEqual(req(GAME, "POST", "/admin/unlock", {"csrf": "wrong", "password": "boss pass 12"}, cookie=boss)[0], 403)
+        self.assertEqual(req(GAME, "POST", "/admin/unlock", {"csrf": csrf, "password": "nope nope"}, cookie=boss)[0], 401)
+        self.assertEqual(req(GAME, "POST", "/admin/unlock", {"csrf": csrf, "password": "boss pass 12"}, cookie=boss,
+                             headers={"Origin": "https://evil.example"})[0], 403)
+        self.assertEqual(req(GAME, "POST", "/admin/unlock", {"csrf": csrf, "password": "boss pass 12"}, cookie=boss)[0], 303)
+        st, _, pg = req(GAME, "GET", "/admin", cookie=boss)
+        self.assertIn("olga", pg)
+        self.assertNotIn("Add an approved account", pg)  # owner accounts are made on the PC only
+        # a friend's session can't use the owner's token
+        self.assertEqual(req(GAME, "POST", "/admin/do", {"csrf": csrf, "op": "approve", "user": "olga"}, cookie=friend)[0], 404)
+        st, h, _ = req(GAME, "POST", "/admin/do", {"csrf": csrf, "op": "approve", "user": "olga"}, cookie=boss)
+        self.assertEqual((st, h["Location"]), (303, "/admin?done=approved"))
+        self.assertEqual(self.login("olga")[0], 303)
+        # the owner can't lock itself out from away
+        req(GAME, "POST", "/admin/do", {"csrf": csrf, "op": "disable", "user": "boss"}, cookie=boss)
+        self.assertEqual(req(GAME, "GET", "/api/me", cookie=boss)[0], 200)
 
     def test_admin_page_is_not_on_the_public_port_and_guards_itself(self):
         tok = self.approved("liam")
