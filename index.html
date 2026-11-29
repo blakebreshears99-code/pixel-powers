@@ -37,7 +37,7 @@
   </script>
   <link rel="preload" href="assets/fonts/PressStart2P-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="style.css?v=p38">
-  <link rel="stylesheet" href="screens.css?v=p38">
+  <link rel="stylesheet" href="screens.css?v=p48">
   <link rel="stylesheet" href="ui2.css?v=p44">
 </head>
 <body class="screen-menu">
@@ -52,7 +52,7 @@
     <nav id="buttons" aria-label="Main menu" aria-keyshortcuts="ArrowUp ArrowDown Home End">
       <button type="button" class="btn primary" data-go="play"><span>Play</span></button>
       <button type="button" class="btn" data-go="load"><span>Load</span><small class="tagline" id="load-tag">No saves</small></button>
-      <button type="button" class="btn" data-go="multiplayer"><span>Multiplayer</span><small class="tagline">Soon</small></button>
+      <button type="button" class="btn" data-go="multiplayer"><span>Multiplayer</span><small class="tagline">2-6 players</small></button>
       <button type="button" class="btn" data-go="options"><span>Options</span></button>
       <button type="button" class="btn" data-go="credits"><span>Credits</span></button>
       <button type="button" class="btn" data-go="quit"><span>Quit</span></button>
@@ -543,8 +543,23 @@
   <section id="multiplayer" class="screen" data-screen="multiplayer" hidden>
     <div class="panel dialog" role="dialog" aria-modal="true" aria-labelledby="mp-h">
       <h2 id="mp-h" class="h2">Multiplayer</h2>
-      <div class="dialog-body">
-        <p class="note">Online play is coming in a later version.</p>
+      <div class="dialog-body mp-body">
+        <div id="mp-home">
+          <div class="mp-row"><label id="mp-name-l" for="mp-name">Your name</label> <input id="mp-name" maxlength="20" autocomplete="nickname" spellcheck="false"><span id="mp-user" hidden></span></div>
+          <h3 class="slots-head">Host a game</h3>
+          <div class="mp-row"><label>Nation <select id="mp-nation"></select></label> <label>Difficulty <select id="mp-diff"></select></label></div>
+          <div class="mp-row"><button type="button" class="btn" id="mp-host"><span>Host game</span></button></div>
+          <h3 class="slots-head">Join a game <button type="button" class="mp-small" id="mp-refresh">Refresh</button></h3>
+          <ul class="slots" id="mp-games"></ul>
+        </div>
+        <div id="mp-lobby" hidden>
+          <h3 class="slots-head" id="mp-lobby-h">Lobby</h3>
+          <ul class="mp-players" id="mp-players"></ul>
+          <div class="mp-row"><label>Your nation <select id="mp-my-nation"></select></label> <label class="mp-check"><input type="checkbox" id="mp-ready"> Ready</label></div>
+          <p class="note" id="mp-lobby-note"></p>
+          <div class="mp-row"><button type="button" class="btn" id="mp-start" hidden><span>Start game</span></button> <button type="button" class="btn" id="mp-leave"><span>Leave lobby</span></button></div>
+        </div>
+        <p class="soon" id="mp-msg" aria-live="polite"></p>
       </div>
       <div class="actions">
         <button type="button" class="btn primary" data-back><span>Back</span></button>
@@ -716,20 +731,22 @@
   <script src="src/game/peace.js?v=p38" defer></script>
   <script src="src/game/oob1936.js?v=p38" defer></script>
   <script src="src/game/treaty.js?v=p38" defer></script>
-  <script src="src/game/diplomacy.js?v=p45" defer></script>
+  <script src="src/game/diplomacy.js?v=p48" defer></script>
   <script src="src/game/focus.js?v=p38" defer></script>
   <script src="src/game/focusData.js?v=p38" defer></script>
   <script src="src/game/stats.js?v=p39" defer></script>
   <script src="src/game/ai.js?v=p38" defer></script>
   <script src="src/game/advisers.js?v=p38" defer></script>
   <script src="src/game/sync.js?v=p45" defer></script>
-  <script src="src/game/game.js?v=p45" defer></script>
+  <script src="src/game/lockstep.js?v=p48" defer></script>
+  <script src="src/game/game.js?v=p48" defer></script>
   <script src="src/tooltip.js?v=p38" defer></script>
   <script src="src/game/start1936.js?v=p38" defer></script>
   <script src="src/menu.js?v=p47" defer></script>
   <script src="src/diplomat.js?v=p38" defer></script>
   <script src="src/wire.js?v=p38" defer></script>
-  <script src="src/simclient.js?v=p45" defer></script>
-  <script src="src/campaign.js?v=p45" defer></script>
+  <script src="src/simclient.js?v=p48" defer></script>
+  <script src="src/campaign.js?v=p48" defer></script>
+  <script src="src/mpclient.js?v=p48" defer></script>
 </body>
 </html>

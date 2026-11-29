@@ -6,6 +6,7 @@
   const $ = id => document.getElementById(id);
   const map = app.map, canvas = $("world"), screen = $("campaign");
   let game = null, rafId = 0, last = 0, selectedState = 0, statesReady = null;
+  let mp = null; // multiplayer (src/mpclient.js): { host, me, leave() ... } while this campaign is shared
 
   // ---------- states are loaded only when a campaign starts ----------
   function loadStates() {
@@ -75,6 +76,40 @@
     app.show("campaign");
     showNewspaper();
   }
+  // ---------- multiplayer (src/mpclient.js, docs/multiplayer.md) ----------
+  // the same game on every player's computer: the mirror shows this player's nation, the worker runs the host's
+  // game in lockstep. text: a checkpoint to start from (rejoin, resync); else the game starts from its parameters.
+  async function beginMP({ params, humans, primary, me, text = null, hooks }) {
+    if (!window.PPSimClient || !window.PPSimClient.wanted()) { app.toast("Multiplayer needs the background simulation (Options > Campaign > Simulation: Background)"); return null; }
+    let ws;
+    try { ws = await loadStates(); } catch (e) { console.error(e); app.toast("State data failed to load - reload and try again."); return null; }
+    map.loadStates(ws); map.loadProvinces(ws.provinces); map.setOwnerSource(v => (game && game.army ? game.army.provCtrl(v) ?? -1 : -1));
+    const start = (window.PP_STARTS || {})["1936"];
+    const g0 = text ? window.PPGame.loadGame(text, { map: WM, states: ws.states, world: ws, starts: window.PP_STARTS || {}, estimate: app.estimate }).game
+      : window.PPGame.createGame({ map: WM, states: ws.states, world: ws, start, estimate: app.estimate, ...params, player: primary, humans });
+    g0.player = g0.nations[me]; // (the worker's game keeps the host's nation as its player, the same on every copy)
+    const g = await simulated(g0, text ? { text, mp: hooks } : { params: { ...params, player: primary, humans }, mp: hooks });
+    if (!g.remote || !g.remote.mp) { app.toast("The simulation could not start in the background: multiplayer is not possible here"); return null; }
+    mp = hooks;
+    setup(g);
+    slot = -1;
+    app.show("campaign");
+    mpControls();
+    if (!text) showNewspaper();
+    run();
+    return g;
+  }
+  // only the host keeps time: the others see the speed but can't change it
+  function mpControls() {
+    const others = !!mp && !mp.host;
+    for (const b of [$("c-pause"), ...document.querySelectorAll("#campaign [data-speed]")]) {
+      b.classList.toggle("mp-locked", others);
+      if (others) { b.dataset.mpTitle = b.title || ""; b.title = "Host controls time"; b.setAttribute("aria-disabled", "true"); }
+      else if (b.dataset.mpTitle !== undefined) { b.title = b.dataset.mpTitle; delete b.dataset.mpTitle; b.removeAttribute("aria-disabled"); }
+    }
+  }
+  // the relay's clock changed (the mirror has it already): show it
+  function mpClock() { if (!game) return; renderSpeed(); run(); }
   // ---------- the simulation worker (src/simclient.js, docs/sim-worker.md) ----------
   // The game built here becomes a mirror of the same game run in a Web Worker, so the clock's work leaves the page;
   // ?sim=main (or no Worker support) keeps it all here, as before.
@@ -321,6 +356,7 @@
     $("dial-needle").style.setProperty("--a", game.paused ? "-75deg" : game.speed === window.PPGame.TURBO ? "85deg" : ["-75deg", "-45deg", "-15deg", "15deg", "45deg", "70deg"][game.speed] || "0deg");
   }
   function setPaused(p) {
+    if (mp && !mp.host) return; // (multiplayer: the host keeps time)
     if (p && uiDirty && game) { uiDirty = false; renderDaily(); $("c-date").textContent = dispatchTime(); } // show where things stand
     game.setPaused(p);
     renderSpeed();
@@ -330,7 +366,7 @@
   // ---------- time ----------
   function frame(t) {
     rafId = 0;
-    if (!game || app.current !== "campaign" || game.paused || document.hidden) return;
+    if (!game || app.current !== "campaign" || (game.paused && !mp) || document.hidden) return;
     const dt = last ? (t - last) / 1000 : 0;
     last = t;
     const t0 = performance.now(), stepped = game.step(dt);
@@ -352,7 +388,7 @@
     if (lagWin.length < 10 || t - lagWin[0][2] < 1800 || t - lastDrop < 8000) return;
     const fps = lagWin.length / ((t - lagWin[0][2]) / 1000), sim = lagWin.reduce((a, x) => a + x[1], 0) / lagWin.length;
     const sp = game.speed;
-    if (fps < 20 && sim > 12 && sp > 1 && sp !== window.PPGame.TURBO) {
+    if (fps < 20 && sim > 12 && sp > 1 && sp !== window.PPGame.TURBO && !mp) {
       game.setSpeed(sp - 1); renderSpeed(); lastDrop = t; lagWin.length = 0;
       telegram("Slowing to speed " + (sp - 1) + " - the world can't keep up");
     }
@@ -1246,12 +1282,24 @@
     }
     return parts.join("; ") || "No other effects";
   }
-  let eventWasPaused = true;
+  let eventWasPaused = true, eventTimer = 0;
+  const MP_EVENT_SECONDS = 60; // multiplayer: an event waits this long for its player, then takes its first option
   function showEvent() {
     const p = game.pendingEvents[0];
     if (!p) return;
     const ev = p.ev, box = $("c-event");
-    if (box.hidden) { eventWasPaused = game.paused; setPaused(true); }
+    if (box.hidden && !mp) { eventWasPaused = game.paused; setPaused(true); }
+    clearInterval(eventTimer);
+    if (mp) {
+      const until = Date.now() + MP_EVENT_SECONDS * 1000, g = game;
+      const tick = () => {
+        const left = Math.ceil((until - Date.now()) / 1000);
+        if (game !== g || box.hidden) { clearInterval(eventTimer); return; }
+        $("ev-kicker").dataset.mpLeft = left > 0 ? left + "s to answer" : "";
+        if (left <= 0) { clearInterval(eventTimer); $("ev-opts").querySelector("button")?.click(); }
+      };
+      eventTimer = setInterval(tick, 1000); tick();
+    }
     $("ev-kicker").textContent = (p.from !== undefined && p.from !== game.player.id ? "From " + game.nations[p.from].name + " — " : "") + game.clock.label().replace(/^\d\d:00, /, "");
     $("ev-use").setAttribute("href", "#" + (ev.picture || "f-flag"));
     const sender = p.from !== undefined && p.from !== game.player.id ? game.nations[p.from] : null;
@@ -1275,8 +1323,9 @@
       b.querySelector(".ev-o-eff").textContent = optionSummary(o, ev);
       b.addEventListener("click", () => {
         game.answerEvent(i); app.sfx.stamp?.();
+        clearInterval(eventTimer);
         if (game.pendingEvents.length) { showEvent(); return; }
-        box.hidden = true; setInert(false); setPaused(eventWasPaused);
+        box.hidden = true; setInert(false); if (!mp) setPaused(eventWasPaused);
         renderBar(); renderFocus(); paintBuildMap(); $("c-name").focus();
       });
       opts.appendChild(b);
@@ -3353,6 +3402,7 @@
   document.querySelectorAll("#campaign [data-speed]").forEach(b => b.addEventListener("click", e => {
     // secret testing speed: shift-click the fastest button = uncapped (as many days as each frame allows)
     const turbo = e.shiftKey && b.dataset.speed === "5";
+    if (mp && (turbo || !mp.host)) return;
     game.setSpeed(turbo ? window.PPGame.TURBO : Number(b.dataset.speed));
     b.classList.toggle("turbo", turbo);
     if (turbo) telegram("Uncapped speed - testing only");
@@ -3372,6 +3422,7 @@
   $("c-menu").addEventListener("click", askLeave);
   $("c-stay").addEventListener("click", closeLeave);
   $("c-leave-go").addEventListener("click", () => {
+    if (mp) { const m = mp; mp = null; m.leave(); mpControls(); $("c-leave").hidden = true; setInert(false); app.back(); return; } // (the PC keeps the shared game)
     if (!saveNow(true)) return; // saving failed (the toast says why): stay, nothing is lost
     $("c-leave").hidden = true; setInert(false); app.back();
   });
@@ -3411,7 +3462,7 @@
     if (ARROW && !(e.target.closest && e.target.closest("input, textarea, select"))) { e.preventDefault(); if (map.isPaused()) map.panBy(ARROW[0] * 120, ARROW[1] * 120); else map.glide(ARROW[0] * 900, ARROW[1] * 900); return; }
     if (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_") { map.zoomBy(e.key === "+" || e.key === "=" ? 1 : -1); paintMarks(); return; }
     if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
-    else if (e.key >= "1" && e.key <= "5" && e.key.length === 1) { game.setSpeed(Number(e.key)); setPaused(false); }
+    else if (e.key >= "1" && e.key <= "5" && e.key.length === 1) { if (mp && !mp.host) return; game.setSpeed(Number(e.key)); setPaused(false); }
     else if (e.key === "b" || e.key === "B") setBuildTab(!building());
     else if (e.key === "r" || e.key === "R") setResearchTab(!researching());
     else if (e.key === "f" || e.key === "F") setFocusTab(!focusing());
@@ -3448,6 +3499,7 @@
   app.focusTarget.campaign = () => $("c-name"); // no focus ring on Play until someone tabs to it
   app.onLeave.campaign = () => {
     resumeSet(null); // back at the menu: a reload stays there
+    if (mp) { const m = mp; mp = null; m.leave(); mpControls(); }
     if (game) game.setPaused(true);
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
@@ -3473,7 +3525,7 @@
     canvas.style.cursor = "";
   };
 
-  window.PPCampaign = { begin, loadSlot, save: saveNow, get game() { return game; }, get map() { return map; } };
+  window.PPCampaign = { begin, beginMP, mpClock, loadSlot, save: saveNow, get game() { return game; }, get map() { return map; }, get mp() { return mp; } };
 
   // ---------- refresh: carry on where you were ----------
   // closing or reloading the page files the campaign quietly and notes its slot for this tab;
@@ -3481,7 +3533,7 @@
   const RESUME = "pp.resume";
   const resumeSet = v => { try { if (v == null) sessionStorage.removeItem(RESUME); else sessionStorage.setItem(RESUME, String(v)); } catch (e) { /* private mode */ } };
   window.addEventListener("pagehide", () => {
-    if (app.current !== "campaign" || !game) return;
+    if (app.current !== "campaign" || !game || mp) return;
     if (saveNow(true)) resumeSet(slot);
   });
 
