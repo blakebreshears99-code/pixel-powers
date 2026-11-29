@@ -908,7 +908,7 @@
       // an attack on our own side's land: the army goes there and holds the line
       if (order === "attack" && friendly(a.owner, target)) { order = "defend"; a.at = target; }
       else a.at = order === "attack" ? target : centreOf(ds) || a.at;
-      Object.assign(a, { order, target: order === "attack" ? target : 0, since: campaignDay(), best: Infinity, bestDay: campaignDay(), stalled: false, post: 0 });
+      Object.assign(a, { order, target: order === "attack" ? target : 0, since: campaignDay(), best: Infinity, bestDay: campaignDay(), stalled: false, post: 0, line: null });
       // the new order takes over at once (divisions moved by hand finish their move first)
       for (const d of ds) if (!d.manual) { if (order === "attack") { if (!battleOf(d) && !d.retreat) { d.path = []; d.prog = 0; } } else callOff(d); }
       return { ok: true, order };
@@ -938,6 +938,7 @@
       if (!ds.length) return;
       const nId = a.owner, reach = connected(nId);
       const line = frontNear(nId, reach, a.at || centreOf(ds), Math.max(1, Math.ceil(ds.length / 2)));
+      a.line = line; // (for the map)
       if (!line.length) return;
       const posts = new Map(line.map(i => [i, { i, quota: 1, has: 0, w: 1 + hostileNear(nId, i) }]));
       let left = ds.length - line.length;
@@ -964,6 +965,7 @@
       const nId = a.owner, reach = connected(nId), war = atWarAny(nId), at = a.at || centreOf(ds);
       const line = frontNear(nId, reach, at, Math.max(4, Math.ceil(ds.length / 2)));
       const onLine = new Set(line);
+      a.line = line;
       if (!a.post || ctrl[a.post] !== nId || onLine.has(a.post)) {
         const rear = new Set();
         for (const i of line) for (const j of G.adj[i]) if (ctrl[j] === nId && reach.has(j) && !onLine.has(j) && !G.adj[j].some(k => enemies(nId, ctrl[k]))) rear.add(j);
@@ -2751,7 +2753,7 @@
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
         weariness: [...weariness], peace: [...peaceDay],
         cmd: [...command].map(([n, m]) => [n, [...m]]), seq: customSeq,
-        armies: forces.map(a => ({ ...a, best: Number.isFinite(a.best) ? a.best : null, warned: Number.isFinite(a.warned) ? a.warned : null })), armySeq,
+        armies: forces.map(({ line, ...a }) => ({ ...a, best: Number.isFinite(a.best) ? a.best : null, warned: Number.isFinite(a.warned) ? a.warned : null })), armySeq,
         tpls: Object.entries(TEMPLATES).filter(([, t]) => t.custom !== undefined).map(([k, t]) => [k, t.custom, t.name, t.battalions]),
       };
     }
@@ -2812,7 +2814,7 @@
 
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf, designTemplate, dropTemplate, setCommander, commanderOf, commandsOf, zoneOfProv, GEN_SKILL,
-      ARMY_MAX, BOLDNESS, armies: forces, armiesOf, armyById, armyOf, divsOfArmy, formArmy, addToArmy, leaveArmy, disbandArmy, setArmyGeneral, setArmyOrder, setArmyAggression, armyStatus, runArmies,
+      ARMY_MAX, BOLDNESS, armies: forces, armiesOf, armyById, armyOf, divsOfArmy, armyCentre: a => centreOf(divsOfArmy(a).filter(d => !d.train)), formArmy, addToArmy, leaveArmy, disbandArmy, setArmyGeneral, setArmyOrder, setArmyAggression, armyStatus, runArmies,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
       aiWar, aiRecruit, cutOff, setLandingTrace(fn) { landingTrace = fn; }, disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); }, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, exhaustionOf, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
