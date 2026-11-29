@@ -63,6 +63,7 @@ module.exports = {
     },
     {
       id: "ire_war_economy", name: "The War Economy", days: 70, x: 4, y: 0, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "ire_ev_irish_shipping" }],
       icon: "f-factory",
       requires: ["ire_emergency_powers"],
       year: 1939,

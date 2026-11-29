@@ -208,6 +208,7 @@ module.exports = {
     // neutral_to_exile
     {
       id: "hol_colijn_ministry", name: "Retain the Colijn Ministry", days: 35, x: 17, y: 0, branch: "political", path: "neutral_to_exile",
+      actions: [{ type: "event", target: "self", event: "hol_ev_gold_standard" }],
       icon: "f-ballot", excludes: ["hol_border_cooperation", "hol_corporate_directorate", "hol_dockworkers_congress", "hol_crown_commission"],
       modifiers: {}, reward: { ideology: "democratic" },
       text: "The cabinet maintains neutrality and orders a review of the Dutch frontier defences.",
@@ -233,6 +234,7 @@ module.exports = {
     },
     {
       id: "hol_authorize_london_cabinet", name: "Plan a London Cabinet", days: 35, x: 16, y: 3, branch: "political", path: "neutral_to_exile",
+      actions: [{ type: "event", target: "self", event: "hol_ev_to_london" }],
       icon: "f-flag", requires: ["hol_frontier_emergency_cabinet"], excludes: ["hol_neutral_waterline_policy"],
       modifiers: { ppPerDay: 0.035 },
       text: "Ministers authorize a second seat of government and closer British support.",

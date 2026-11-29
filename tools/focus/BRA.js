@@ -38,6 +38,7 @@ module.exports = {
     },
     {
       id: "bra_rubber_diplomacy", name: "Rubber Diplomacy", days: 70, x: 2, y: 2, branch: "diplomacy", path: "diplomacy",
+      actions: [{ type: "event", target: "self", event: "bra_ev_washington_accords" }],
       icon: "f-handshake",
       requires: ["bra_rubber"],
       year: 1938,

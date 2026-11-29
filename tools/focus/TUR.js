@@ -209,6 +209,7 @@ module.exports = {
     // armed_neutrality
     {
       id: "tur_kemalist_cabinet", name: "Retain the Kemalist Cabinet", days: 35, x: 17, y: 0, branch: "political", path: "armed_neutrality",
+      actions: [{ type: "event", target: "self", event: "tur_ev_montreux" }],
       icon: "f-flag", excludes: ["tur_assembly_reformers", "tur_regional_caucus", "tur_state_directorate", "tur_rail_coal_congress"],
       modifiers: {}, reward: { ideology: "nonaligned" },
       text: "The government pursues sovereignty over the Straits while avoiding an exclusive foreign alignment.",
@@ -234,6 +235,7 @@ module.exports = {
     },
     {
       id: "tur_adopt_armed_neutrality", name: "Adopt Armed Neutrality", days: 35, x: 16, y: 3, branch: "political", path: "armed_neutrality",
+      actions: [{ type: "event", target: "self", event: "tur_ev_ankara_treaty" }],
       icon: "f-dove", requires: ["tur_montreux_convention"], excludes: ["tur_allied_assistance_mandate"],
       modifiers: { stability: 0.04 },
       text: "The cabinet keeps the Straits under Turkish control and avoids a permanent alignment.",

@@ -217,6 +217,7 @@ module.exports = {
     },
     {
       id: "bel_diplomatic_isolation", name: "Diplomatic Isolation", days: 60, x: 3, y: 0, branch: "diplomacy",
+      actions: [{ type: "event", target: "self", event: "bel_ev_independence_policy" }],
       icon: "f-handshake",
       requires: ["bel_return_to_neutrality"],
       year: 1937,
