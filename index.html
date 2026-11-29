@@ -274,16 +274,18 @@
       <div class="ar2-tabs" role="tablist" aria-label="Army screen">
         <button type="button" role="tab" id="ar-t-obo" aria-selected="true" data-tip="Order of battle - Every division: where it is, its strength, organisation and equipment">Order of battle</button>
         <button type="button" role="tab" id="ar-t-rec" aria-selected="false" data-tip="Recruit - Train new divisions and see who is in the depots">Recruit <small id="ar-qn"></small></button>
-        <span class="ar2-acts"><button type="button" class="ds-btn ar-all" id="ar-all" data-tip="Generals - At war they man every front, fall back and attack where they are stronger">All to the generals</button><button type="button" class="ds-btn ar-all" id="ar-sel" data-tip="Select the whole army on the map">Select all</button></span>
+        <span class="ar2-acts"><button type="button" class="ds-btn ar-all" id="ar-all" aria-pressed="false" data-tip="High command - Divisions in no army: at war the computer's own plans man every front, fall back and attack where stronger
++  Nothing to manage
+-  No general's bonus, no say in where they attack">High command: off</button><button type="button" class="ds-btn ar-all" id="ar-sel" data-tip="Select the whole army on the map">Select all</button></span>
       </div>
       <section class="ar2-pane" id="ar-p-obo" role="tabpanel" aria-labelledby="ar-t-obo">
         <div class="adv-pick ar2-genpick" id="ar-genpick" role="dialog" aria-labelledby="ar-gp-h" hidden>
           <header><h4 id="ar-gp-h"></h4><button type="button" class="lw-close" id="ar-gp-x" aria-label="Close">&times;</button></header>
           <ol id="ar-gp-list"></ol>
         </div>
-        <div class="ar2-head" aria-hidden="true"><span>Division</span><span>Where</span><span>Strength</span><span>Org</span><span>Kit</span><span>Orders</span></div>
+        <div class="ar2-head" aria-hidden="true" hidden><span>Division</span><span>Where</span><span>Strength</span><span>Org</span><span>Kit</span><span>Orders</span></div>
         <ol class="ar2-list" id="ar-list"></ol>
-        <p class="lw-foot">Click a division to select it on the map (shift adds more), then click a state to send it - into enemy land is an attack. Red rows need attention: weak, disorganised or short of equipment.</p>
+        <p class="lw-foot">Form armies of up to 24 divisions, give each a general and one order. You can still move any division by hand: it does that, then rejoins its army's order.</p>
       </section>
       <section class="ar2-pane" id="ar-p-rec" role="tabpanel" aria-labelledby="ar-t-rec" hidden>
         <div class="ar2-rechead"><p class="ar-where" id="ar-where"></p><button type="button" class="ds-btn" id="ar-design" data-tip="Division designer - Make a division of your own: choose its battalions">+ Design a division</button></div>
@@ -357,7 +359,7 @@
       <button type="button" class="ds-btn ds-ok" id="nt-ok">OK</button>
     </div>
     <aside class="cunits" id="c-units" aria-labelledby="un-h" hidden>
-      <header><b id="un-h">Division</b><button type="button" class="ds-btn un-stop" id="un-auto" aria-pressed="false" title="Generals: at war they man the fronts, fall back and attack where they are stronger">Generals</button><button type="button" class="ds-btn un-stop" id="un-stop" title="Cancel their orders">Halt</button><button type="button" class="rn-close" id="un-close" aria-label="Deselect" title="Deselect (Esc)">&times;</button></header>
+      <header><b id="un-h">Division</b><button type="button" class="ds-btn un-stop un-army" id="un-army" title="Form a new army from these divisions">Form army</button><button type="button" class="ds-btn un-stop" id="un-auto" aria-pressed="false" title="High command: at war the computer's plans man the fronts and attack where stronger">Auto</button><button type="button" class="ds-btn un-stop" id="un-stop" title="Cancel their orders">Halt</button><button type="button" class="rn-close" id="un-close" aria-label="Deselect" title="Deselect (Esc)">&times;</button></header>
       <p class="un-hint">Click a state to move there - right-click works too. Esc deselects.</p>
       <ol class="ar-list" id="un-list"></ol>
     </aside>

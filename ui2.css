@@ -721,3 +721,54 @@ body.screen-campaign:not(.no-ticker) #ticker { display: flex; z-index: 40; }
 body.screen-campaign:not(.no-ticker) .c-modes { bottom: 68px; }
 body.screen-campaign:not(.no-ticker) #campaign .zoombox { bottom: 72px; }
 body.screen-campaign:not(.no-ticker) .claws, body.screen-campaign:not(.no-ticker) .cresearch.hoitree { bottom: 40px; }
+/* =================== round 6: armies under generals, one order each =================== */
+.ar3-army { --oc: #9fb0c0; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "face main tools" "face orders aggr";
+  gap: 6px 12px; align-items: center; margin-top: 8px; padding: 8px 10px; list-style: none;
+  background: #34352d; border: 1px solid #66634d; border-left: 5px solid var(--oc); }
+.ar3-army.o-hold { --oc: #9fb0c0; } .ar3-army.o-defend { --oc: #5b9be0; } .ar3-army.o-attack { --oc: #e8553d; } .ar3-army.o-reserve { --oc: #d9a63a; }
+.ar3-army.fighting { box-shadow: inset 0 0 0 1px rgba(232, 85, 61, 0.45); }
+.ar3-army.picking { outline: 2px dashed #ffd84a; outline-offset: 2px; }
+.ar3-army > .ar2-gface { grid-area: face; align-self: start; }
+.ar3-main { grid-area: main; min-width: 0; display: grid; gap: 3px; }
+.ar3-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ar3-name { font-size: 14px; color: #f3ecd2; text-transform: uppercase; letter-spacing: 0.06em; }
+.ar3-gen { font-size: 12px; color: #d8d2bc; }
+.ar3-army .ar2-gskill { display: flex; gap: 8px; } .ar3-army .ar2-gskill .none { color: #7c7865; font-weight: 400; }
+.ar3-count { margin-left: auto; font: 700 12px var(--mono, monospace); color: #ece6cf; background: #1c1d18; border: 1px solid #4d4c3c; padding: 1px 6px; }
+.ar3-status { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; color: #c9c2a8; }
+.ar3-ord { font-weight: 700; color: var(--oc); text-transform: uppercase; letter-spacing: 0.06em; }
+.ar3-trend { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; padding: 1px 6px; background: #1c1d18; border: 1px solid #4d4c3c; color: #d8d2bc; }
+.ar3-trend.t-winning { color: #10200a; background: #7fd65a; border-color: #4f9a35; }
+.ar3-trend.t-losing { color: #2a0c08; background: #ff6a52; border-color: #b03a2a; }
+.ar3-trend.t-stalled { color: #2a1c04; background: #e8b04a; border-color: #a87a24; }
+.ar3-trend.t-fighting-hard { color: #2a2404; background: #e8d27a; border-color: #a8963a; }
+.ar3-bars { display: flex; gap: 8px; max-width: 260px; } .ar3-bars .ar2-bar { flex: 1; }
+.ar3-tools { grid-area: tools; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; align-self: start; }
+.ar3-tools .ds-btn { font-size: 11px; padding: 4px 8px; } .ar3-tools .ds-btn:disabled { opacity: 0.45; cursor: default; }
+.ar3-tools .cq-x { position: static; }
+.ar3-orders { grid-area: orders; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.ar3-o { --c: #9fb0c0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; cursor: pointer;
+  font: 700 12px "Courier New", Courier, monospace; text-transform: uppercase; letter-spacing: 0.06em;
+  color: #ece6cf; background: #26271f; border: 1px solid #4d4c3c; border-bottom: 3px solid var(--c); }
+.ar3-o svg { width: 15px; height: 15px; fill: currentColor; color: var(--c); flex: none; }
+.ar3-o.o-hold { --c: #9fb0c0; } .ar3-o.o-defend { --c: #5b9be0; } .ar3-o.o-attack { --c: #e8553d; } .ar3-o.o-reserve { --c: #d9a63a; }
+.ar3-o:hover { background: #3a3a30; border-color: var(--c); }
+.ar3-o.on { color: #141510; background: var(--c); border-color: var(--c); } .ar3-o.on svg { color: #141510; }
+.ar3-o.pick { color: #141510; background: #ffd84a; border-color: #ffd84a; } .ar3-o.pick svg { color: #141510; }
+.ar3-aggr { grid-area: aggr; display: flex; } 
+.ar3-a { padding: 8px 9px; cursor: pointer; font: 700 11px "Courier New", Courier, monospace; text-transform: uppercase; color: #a39e86; background: #26271f; border: 1px solid #4d4c3c; margin-left: -1px; }
+.ar3-a:hover { color: #ece6cf; }
+.ar3-a.on.a0 { color: #0c1a2a; background: #8fb3d9; border-color: #8fb3d9; }
+.ar3-a.on.a1 { color: #1e1f1a; background: #d9b45a; border-color: #d9b45a; }
+.ar3-a.on.a2 { color: #2a0c08; background: #ff6a52; border-color: #ff6a52; }
+.ar3-loose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding: 6px 8px; list-style: none; border-top: 2px solid #66634d; }
+.ar3-loose b { font-size: 13px; color: #f3ecd2; text-transform: uppercase; letter-spacing: 0.06em; } .ar3-loose small { font-size: 11px; color: #a39e86; margin-right: auto; }
+.ar3-loose .ds-btn { font-size: 11px; padding: 5px 10px; } .ar3-loose .ds-btn:disabled { opacity: 0.45; cursor: default; }
+.claws .ar2-row.inarmy { border-left-color: #5a5a48; padding-left: 22px; }
+.claws .ds-btn.ar-all.on { color: #10200a; background: #8fc27a; border-color: #4f9a35; }
+#world.picking { cursor: crosshair; }
+.cunits .un-army { color: #10200a; background: #d9b45a; border-color: #b08d3a; } .cunits .un-army:disabled { opacity: 0.5; }
+@media (max-width: 760px) {
+  .ar3-army { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "face main" "tools tools" "orders orders" "aggr aggr"; }
+  .ar3-tools { justify-content: flex-start; }
+}
