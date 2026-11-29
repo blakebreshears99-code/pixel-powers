@@ -7,6 +7,34 @@
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="assets/icon.svg?v=3" type="image/svg+xml">
   <title>Pixel Powers</title>
+  <script>
+  // Public link (Play-Anywhere): report how loading went to the PC (local/client-log.txt), so a problem on a device we
+  // can't see (a school Chromebook) can be read there; and if the session ended while loading, go back to the login.
+  (function () {
+    var t0 = Date.now(), failed = [], errors = [], sent = false;
+    addEventListener("error", function (e) {
+      var el = e.target;
+      if (el && el !== window && (el.src || el.href)) failed.push(String(el.src || el.href).replace(location.origin, ""));
+      else if (e.message) errors.push(String(e.message).slice(0, 200) + " @" + String(e.filename || "").replace(location.origin, "") + ":" + e.lineno);
+    }, true);
+    addEventListener("unhandledrejection", function (e) { errors.push("promise: " + String(e.reason && (e.reason.stack || e.reason)).slice(0, 300)); });
+    function report(stage) {
+      if (sent && stage !== "late") return; sent = true;
+      fetch("api/me", { cache: "no-store" }).then(function (r) {
+        if (r.status === 401 && failed.length) { location.href = "login?why=elsewhere"; return; }
+        if (!r.ok) return r.json().then(function () {});
+        return r.json().then(function (me) { if (!me || !me.username) return; // at home (Play.bat): nobody to report to
+        var d = { stage: stage, ms: Date.now() - t0, failed: failed.slice(0, 20), errors: errors.slice(0, 20), ua: navigator.userAgent,
+          cores: navigator.hardwareConcurrency, screen: screen.width + "x" + screen.height, view: innerWidth + "x" + innerHeight,
+          map: !!(window.WORLDMAP && window.WORLDMAP.nations), worker: typeof Worker, gl: !!document.createElement("canvas").getContext("webgl") };
+        fetch("api/log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).catch(function () {});
+        });
+      }).catch(function () {});
+    }
+    addEventListener("load", function () { setTimeout(function () { report("load"); }, 3000); });
+    setTimeout(function () { report("late"); }, 60000);
+  })();
+  </script>
   <link rel="preload" href="assets/fonts/PressStart2P-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="style.css?v=p38">
   <link rel="stylesheet" href="screens.css?v=p38">

@@ -159,6 +159,7 @@ def disabled_page():
 
 
 UNLOCK_SECONDS = 600
+_log_lock = threading.Lock()
 _unlocks = {}  # session token hash -> time the owner's admin unlock ends
 
 
@@ -321,6 +322,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/me":
             self.send_json(200, {"username": user, "owner": PUBLIC["store"].role(user) == "owner"})
             return False
+        if path == "/api/log" and self.command == "POST":
+            self.client_log(user)
+            return False
         if path == "/admin" or path.startswith("/admin/"):
             self.owner_admin(user, token, path)
             return False
@@ -385,6 +389,39 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         else:
             return self.send_error(404)
         self.redirect("/admin?done=" + done)
+
+    # how loading went on a player's device (index.html posts it): one line in local/client-log.txt, size-limited
+    def client_log(self, user):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > 8192:
+            self.close_connection = True
+            return self.send_error(413)
+        raw = self.rfile.read(n)
+        self._body_read = True
+        try:
+            data = json.loads(raw.decode("utf-8", "replace"))
+            if not isinstance(data, dict):
+                raise ValueError
+        except ValueError:
+            return self.send_error(400)
+        line = json.dumps({"t": time.strftime("%Y-%m-%d %H:%M:%S"), "user": user, "ip": self.client_ip(), **{k: data[k] for k in list(data)[:16]}})[:4000]
+        path = os.path.join(LOCAL, "client-log.txt")
+        with _log_lock:
+            try:
+                if os.path.getsize(path) > 1_000_000:
+                    os.replace(path, path + ".old")
+            except OSError:
+                pass
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        bad = data.get("failed") or data.get("errors") or not data.get("map")
+        print(f"{time.strftime('%H:%M')} {user}'s page: {'PROBLEM - see local/client-log.txt' if bad else 'loaded fine'} ({data.get('ms')} ms)", flush=True)
+        self.send_response(204)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def login_route(self):
         if self.command != "POST":
