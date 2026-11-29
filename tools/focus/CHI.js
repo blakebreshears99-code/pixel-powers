@@ -39,8 +39,7 @@ module.exports = {
     },
     {
       id: "chi_southwest_road", name: "The Southwest Road Plan", days: 35, x: 0, y: 1, branch: "economy",
-      actions: [{ type: "event", target: "self", event: "chi_ev_burma_road" }],
-      icon: "f-rail", requires: ["chi_resources_commission"],
+            icon: "f-rail", requires: ["chi_resources_commission"],
       modifiers: {}, reward: { infra: 2 },
       text: "Road crews concentrate on links between Sichuan and the southwestern border provinces.",
     },
@@ -215,8 +214,7 @@ module.exports = {
     // united_front
     {
       id: "chi_xian_bargain", name: "Maintain Nationalist Rule", days: 35, x: 17, y: 0, branch: "political", path: "united_front",
-      actions: [{ type: "event", target: "self", event: "chi_ev_xian" }],
-      icon: "f-flag", excludes: ["chi_provincial_parley", "chi_civilian_rights_league", "chi_blue_shirt_directorate", "chi_red_reconstruction"],
+            icon: "f-flag", excludes: ["chi_provincial_parley", "chi_civilian_rights_league", "chi_blue_shirt_directorate", "chi_red_reconstruction"],
       modifiers: {}, reward: { ideology: "nonaligned" },
       text: "The Nationalist government remains in office and seeks an end to civil fighting.",
     },

@@ -61,8 +61,7 @@ module.exports = {
     },
     {
       id: "arg_neutrality", name: "Neutrality", days: 70, x: 8, y: 2, branch: "political", path: "political",
-      actions: [{ type: "event", target: "self", event: "arg_ev_break_relations" }],
-      icon: "f-dove",
+            icon: "f-dove",
       requires: ["arg_pre_war"],
       year: 1939,
       modifiers: { stability: 0.03 },

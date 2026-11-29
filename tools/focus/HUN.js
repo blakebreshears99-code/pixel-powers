@@ -94,8 +94,7 @@ module.exports = {
     },
     {
       id: "hun_jansa_tables", name: "New Honvéd Establishments", days: 35, x: 5, y: 2, branch: "military",
-      actions: [{ type: "event", target: "self", event: "hun_ev_gyor_programme" }],
-      icon: "f-soldier", requires: ["hun_infantry_refit"], year: 1938,
+            icon: "f-soldier", requires: ["hun_infantry_refit"], year: 1938,
       modifiers: { manpowerRate: 0.004 },
       text: "Staff planners expand regimental establishments as restrictions on rearmament are relaxed.",
     },

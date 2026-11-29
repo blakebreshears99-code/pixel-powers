@@ -29,8 +29,7 @@ module.exports = {
     },
     {
       id: "ast_war_cabinet", name: "Wartime Cabinet Reorganised", days: 35, x: 0, y: 3, branch: "political",
-      actions: [{ type: "event", target: "self", event: "ast_ev_divisions_home" }],
-      icon: "f-fist",
+            icon: "f-fist",
       requires: ["ast_cabinet_security"],
       year: 1940,
       modifiers: {  },

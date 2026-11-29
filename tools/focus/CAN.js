@@ -270,8 +270,8 @@ module.exports = {
     },
     {
       id: "can_joint_border_commission", name: "Create a Joint Border Survey", days: 35, x: 21, y: 1, branch: "political", path: "continental_defense",
-      actions: [{ type: "event", target: "self", event: "can_ev_ogdensburg" }],
-      icon: "f-map", requires: ["can_continental_caucus"], excludes: ["can_provincial_compact"],
+      actions: [{ type: "event", target: "self", event: "can_ev_ogdensburg_board" }],
+            icon: "f-map", requires: ["can_continental_caucus"], excludes: ["can_provincial_compact"],
       modifiers: {}, reward: { spirit: { id: "can_joint_border_commission_spirit", name: "Create a Joint Border Survey", text: "Army engineers map airfields and rail routes for continental defence.", modifiers: { milOutput: 0.035, researchSpeed: 0.025 } } },
       text: "Army engineers map airfields and rail routes available for continental defence.",
     },

@@ -207,8 +207,7 @@ module.exports = {
     // wartime_succession
     {
       id: "yug_regency_council", name: "Retain the Yugoslav Regency", days: 35, x: 17, y: 0, branch: "political", path: "wartime_succession",
-      actions: [{ type: "event", target: "self", event: "yug_ev_sporazum" }],
-      icon: "f-flag", excludes: ["yug_federal_conference", "yug_palace_neutralists", "yug_state_renewal", "yug_workers_partisans"],
+            icon: "f-flag", excludes: ["yug_federal_conference", "yug_palace_neutralists", "yug_state_renewal", "yug_workers_partisans"],
       modifiers: {}, reward: { ideology: "nonaligned" },
       text: "The regency holds the cabinet together while its neighbours come under pressure.",
     },
