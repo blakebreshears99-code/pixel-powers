@@ -94,6 +94,7 @@ module.exports = {
     },
     {
       id: "hun_jansa_tables", name: "New Honvéd Establishments", days: 35, x: 5, y: 2, branch: "military",
+      actions: [{ type: "event", target: "self", event: "hun_ev_gyor_programme" }],
       icon: "f-soldier", requires: ["hun_infantry_refit"], year: 1938,
       modifiers: { manpowerRate: 0.004 },
       text: "Staff planners expand regimental establishments as restrictions on rearmament are relaxed.",
@@ -145,6 +146,7 @@ module.exports = {
     },
     {
       id: "hun_open_air_service", name: "Recognize the Air Force", days: 35, x: 9, y: 2, branch: "air",
+      actions: [{ type: "event", target: "self", event: "hun_ev_bled_agreement" }],
       icon: "f-plane", requires: ["hun_fighter_orders"], year: 1938,
       modifiers: { ppPerDay: 0.035 },
       text: "The formerly clandestine service assumes open responsibility for bases and training.",
@@ -211,7 +213,7 @@ module.exports = {
       id: "hun_axis_entry", name: "Join the German Alliance", days: 35, x: 12, y: 4, branch: "diplomacy", path: "horthy_regency",
       icon: "f-handshake", requires: ["hun_axis_dependency_bill"],
       modifiers: {}, reward: { ideology: "fascist" },
-      actions: [{ type: "faction_join", target: "GER" }],
+      actions: [{ type: "event", target: "self", event: "hun_ev_tripartite" }, { type: "faction_join", target: "GER" }],
       text: "Hungary accepts German alignment and joins Berlin’s alliance.",
     },
     {

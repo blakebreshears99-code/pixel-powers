@@ -207,6 +207,7 @@ module.exports = {
     // wartime_republic
     {
       id: "fin_red_earth_cabinet", name: "Keep the Red-Earth Cabinet", days: 35, x: 17, y: 0, branch: "political", path: "wartime_republic",
+      actions: [{ type: "event", target: "self", event: "fin_ev_red_earth" }],
       icon: "f-ballot", excludes: ["fin_nordic_committee", "fin_lapua_successors", "fin_red_reconciliation", "fin_reserve_mandate"],
       modifiers: {}, reward: { ideology: "democratic" },
       text: "The Agrarian and Social Democratic parties keep the government together as tensions rise.",
@@ -219,6 +220,7 @@ module.exports = {
     },
     {
       id: "fin_civil_evacuation_act", name: "Fund Civil Evacuation", days: 35, x: 18, y: 1, branch: "political", path: "wartime_republic",
+      actions: [{ type: "event", target: "self", event: "fin_ev_karelian_evacuees" }],
       icon: "f-rail", requires: ["fin_red_earth_cabinet"], excludes: ["fin_reserve_budget_act"],
       modifiers: {}, reward: { spirit: { id: "fin_civil_evacuation_act_spirit", name: "Fund Civil Evacuation", text: "Reception centres and reserve rolling stock move civilians, and care and mobility rise together.", modifiers: { stability: 0.05, civOutput: 0.02 } } },
       text: "Parliament funds reception centres and reserve rolling stock for civilians.",
@@ -232,6 +234,7 @@ module.exports = {
     },
     {
       id: "fin_reject_forced_transfer", name: "Reject a Forced Transfer", days: 35, x: 16, y: 3, branch: "political", path: "wartime_republic",
+      actions: [{ type: "event", target: "self", event: "fin_ev_soviet_demands" }],
       icon: "f-shield", requires: ["fin_isthmus_emergency_cabinet"], excludes: ["fin_authorize_moscow_talks"],
       modifiers: { milOutput: 0.035 },
       text: "Parliament keeps the frontier intact and tells the army to hold its positions.",
