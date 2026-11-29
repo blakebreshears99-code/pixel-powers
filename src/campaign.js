@@ -954,6 +954,12 @@
     box.hidden = false; setInert("c-event"); app.sfx.telegraph?.();
     opts.querySelector("button")?.focus();
   }
+  // the ticker's wording for generic news (src/wire.js): varied cable headlines; other news keeps its own text
+  let wireSeed = 0;
+  function wireLine(e) {
+    const W = window.PP_WIRE, N = id => (id != null && game.nations[id] ? game.nations[id].name : null);
+    return W ? W.headline(e, N(e.actor), N(e.target), wireSeed++) : e.text.toUpperCase();
+  }
   function onDiplomacy(e) {
     if (e.quiet) return; // the campaign dispatch already describes this government change
     const me = game.player.id, mine = e.actor === me || e.target === me || e.from === me;
@@ -962,7 +968,7 @@
     if (e.type === "leader" && e.actor !== me && (game.diplomacy.isMajor(e.actor) || game.diplomacy.neighbours(me).has(e.actor))) { telegram(e.text); recentNews.unshift(e.text.toUpperCase()); app.setHeadlines(recentNews, "World wire"); return; }
     const big = ["war", "annex", "puppet", "faction", "peace", "capitulate", "news"].includes(e.type);
     if (big || mine) {
-      recentNews.unshift(e.text.toUpperCase()); recentNews.length = Math.min(recentNews.length, 8);
+      recentNews.unshift(wireLine(e)); recentNews.length = Math.min(recentNews.length, 8);
       app.setHeadlines(recentNews, "World wire");
     }
     const grave = ["war", "capitulate", "peace", "annex"].includes(e.type); // war on us, a surrender, the peace: the dispatch
