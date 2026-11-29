@@ -788,6 +788,24 @@
   syncSegs();
   applySettings();
 
+  // ---------- who is playing: the public link has accounts (tools/serve.py); at home /api/me names nobody ----------
+  fetch("api/me", { credentials: "same-origin", cache: "no-store" }).then(r => (r.ok ? r.json() : null)).then(me => {
+    if (!me || typeof me.username !== "string" || $("whoami")) return;
+    const tag = document.createElement("p");
+    tag.id = "whoami";
+    tag.style.cssText = "position:fixed;top:60px;right:14px;margin:0;font-size:9px;line-height:1.6;color:var(--steel-mid);text-shadow:2px 2px 0 var(--ink);z-index:5";
+    const name = document.createElement("b");
+    name.textContent = me.username;
+    name.style.color = "var(--steel-hi)";
+    const out = document.createElement("a");
+    out.href = "logout";
+    out.textContent = "Log out";
+    out.style.color = "var(--brass-hi)";
+    tag.append("Playing as ", name, " · ", out);
+    screens.menu.append(tag);
+    if (window.PPApp) window.PPApp.user = me.username;
+  }).catch(() => {});
+
   // shared with src/campaign.js (loaded after this file)
   window.PPApp = {
     show, back, map, sfx, setHeadlines, toast: say,
