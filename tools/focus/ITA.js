@@ -199,6 +199,7 @@ module.exports = {
     },
     {
       id: "ita_fleet3", name: "Carrier Conversion Study", days: 70, x: 9, y: 2, branch: "navy",
+      actions: [{ type: "event", target: "self", event: "ita_ev_aquila" }],
       icon: "f-ship", requires: ["ita_fleet2"], requiresAny: [], excludes: [], year: 1941,
       modifiers: {}, reward: { tech: ["cv_1"] },
       text: "Designers test whether a merchant hull can become a usable fleet carrier.",
