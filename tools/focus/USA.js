@@ -116,6 +116,7 @@ module.exports = {
     },
     {
       id: "usa_army_review", name: "Plan Army Expansion", days: 35, x: 5, y: 0, branch: "military",
+      actions: [{ type: "event", target: "self", event: "usa_ev_selective_service" }],
       icon: "f-soldier", requires: [], requiresAny: [], excludes: [],
       modifiers: { ppPerDay: 0.025 },
       text: "The War Department weighs a larger field army against the facilities needed to train it.",
@@ -200,6 +201,7 @@ module.exports = {
     },
     {
       id: "usa_carrier_fleet", name: "Fleet Carrier Program", days: 70, x: 9, y: 2, branch: "navy",
+      actions: [{ type: "event", target: "self", event: "usa_ev_two_ocean_navy" }],
       icon: "f-ship", requires: ["usa_fast_battleships"], requiresAny: [], excludes: [], year: 1938,
       modifiers: {}, reward: { mil: 1, tech: ["cv_1"] },
       text: "Carrier orders include long-term plans for air groups, refits and trained crews.",
@@ -329,6 +331,7 @@ module.exports = {
     },
     {
       id: "usa_labor_standards", name: "Pass Federal Labor Standards", days: 35, x: 15, y: 3, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "usa_ev_fair_labor" }],
       icon: "f-gears", requiresAny: ["usa_administration_mandate", "usa_regional_relief_boards"], excludes: ["usa_collective_bargaining"], year: 1938,
       modifiers: { stability: 0.035 },
       text: "Congress adopts a nationwide minimum wage and limits working hours.",

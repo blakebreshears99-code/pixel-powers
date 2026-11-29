@@ -121,4 +121,5 @@ module.exports = [
       { text: "Retain an independent straits policy", ai: 40, modifiers: { stability: 0.045 } },
     ],
   },
+  {"id": "sov_ev_evacuation_council", "title": "Evacuation Council", "receiver": "SOV", "picture": "f-factory", "text": "June 1941. German armies advance deep into Soviet territory. The new Evacuation Council under Nikolai Shvernik can load whole factories, machines and workers onto trains bound for the Urals and Siberia, or keep them producing where they stand for as long as possible.", "options": [{"text": "Move the plants east on the trains", "ai": 70, "modifiers": {"milOutput": 0.04}}, {"text": "Keep the factories producing in place", "ai": 30, "modifiers": {"civOutput": 0.035}}]},
 ];

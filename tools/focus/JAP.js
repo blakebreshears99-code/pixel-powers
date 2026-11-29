@@ -315,6 +315,7 @@ module.exports = {
     },
     {
       id: "jap_united_army", name: "Form a Mobilisation Cabinet", days: 35, x: 16, y: 2, branch: "political", path: "fascist",
+      actions: [{ type: "event", target: "self", event: "jap_ev_mobilization_law" }],
       icon: "f-soldier", requiresAny: ["jap_army_ministry", "jap_navy_cabinet_seats"],
       modifiers: {}, reward: { mil: 1 },
       text: "The services agree to route new contracts through a military cabinet.",
@@ -339,6 +340,7 @@ module.exports = {
     },
     {
       id: "jap_naval_construction_credits", name: "Fund Naval Construction", days: 35, x: 16, y: 4, branch: "political", path: "fascist",
+      actions: [{ type: "event", target: "self", event: "jap_ev_yamato" }],
       icon: "f-ship", requiresAny: ["jap_press", "jap_press_pool"], excludes: ["jap_summit"], year: 1939,
       modifiers: { milBuild: 0.05 },
       text: "The cabinet sets aside credit for firms that can expand the fleet.",

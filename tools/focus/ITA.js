@@ -371,7 +371,7 @@ module.exports = {
       id: "ita_military_pact", name: "Join the German Pact", days: 35, x: 17, y: 5, branch: "diplomacy", path: "fascist",
       icon: "f-handshake", requires: ["ita_albanian_invasion"], excludes: ["ita_italian_pact"], year: 1939,
       modifiers: {},
-      actions: [{ type: "faction_join", target: "GER" }],
+      actions: [{ type: "event", target: "self", event: "ita_ev_pact_of_steel" }, { type: "faction_join", target: "GER" }],
       text: "Rome seeks formal membership in the alliance led by Berlin.",
     },
     {

@@ -723,7 +723,7 @@ module.exports = {
       id: "fra_monnet_plan", name: "The Monnet Plan", days: 70, x: 1, y: 25, branch: "economy", path: "democratic",
       icon: "f-factory", requires: ["fra_last_production"], year: 1946,
       modifiers: {"ppPerDay":0.01,"civOutput":0.01},
-      text: "The reconstruction cabinet adopts Paul Monnet's plan, tying the national budget to heavy industry, steel, electricity and coal, and redirecting every free franc into the factory floor.",
+      text: "The reconstruction cabinet adopts Jean Monnet's plan, tying the national budget to heavy industry, steel, electricity and coal, and redirecting every free franc into the factory floor.",
     },
     {
       id: "fra_reconstruction_credit", name: "Reconstruction Credit", days: 70, x: 1, y: 26, branch: "economy", path: "democratic",

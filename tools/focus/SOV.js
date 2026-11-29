@@ -36,6 +36,7 @@ module.exports = {
     },
     {
       id: "sov_industrial_evacuation", name: "Rail the Plants East", days: 70, x: 1, y: 5, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "sov_ev_evacuation_council" }],
       icon: "f-rail", requires: ["sov_ring"], requiresAny: [], excludes: [], year: 1941,
       modifiers: {}, reward: { mil: 3, tech: ["dispersed_2"] },
       text: "Railway officials set aside wagons for entire production lines headed to the interior.",

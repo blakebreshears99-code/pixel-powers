@@ -74,4 +74,5 @@ module.exports = [
       { text: "Fund rural cooperatives first", ai: 45, modifiers: { civOutput: 0.045 } },
     ],
   },
+  {"id": "ita_ev_pact_of_steel", "title": "Pact of Steel", "receiver": "ITA", "picture": "f-handshake", "text": "May 1939. Foreign Minister Galeazzo Ciano and Joachim von Ribbentrop draft the Pact of Steel, binding Italy to fight beside Germany in any war. Italian generals say the army will not be ready before 1943. Mussolini can sign, or keep Italy's hands free.", "options": [{"text": "Sign the Pact of Steel", "ai": 70, "modifiers": {"ppPerDay": 0.04}}, {"text": "Keep Italy's hands free", "ai": 30, "modifiers": {"stability": 0.03}}]},
 ];
