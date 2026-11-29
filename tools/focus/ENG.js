@@ -78,6 +78,7 @@ module.exports = {
     },
     {
       id: "eng_shadow_factories", name: "Shadow Factories", days: 70, x: 2, y: 1, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "eng_ev_shadow_factories" }],
       icon: "f-factory", requires: ["eng_root"], requiresAny: [], excludes: [],
       modifiers: {}, reward: { mil: 2, tech: ["tools_1"] },
       text: "Car makers set up parallel plants with government money and civilian production methods.",
@@ -324,6 +325,7 @@ module.exports = {
     },
     {
       id: "eng_conscript", name: "Introduce Conscription", days: 35, x: 15, y: 3, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "eng_ev_conscription" }],
       icon: "f-soldier", requiresAny: ["eng_fiscal", "eng_defence_bonds"], excludes: ["eng_voluntary_reserve"], year: 1939,
       modifiers: { manpowerRate: 0.005 },
       text: "The Commons forms a trained reserve through compulsory service.",
@@ -389,6 +391,7 @@ module.exports = {
     },
     {
       id: "eng_wartime_cabinet", name: "A Wartime Coalition", days: 35, x: 16, y: 16, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "eng_ev_may_1940" }],
       icon: "f-ballot", requires: ["eng_commons_authority"], year: 1940,
       modifiers: {}, reward: { spirit: { id: "eng_wartime_coalition", name: "Wartime Coalition", modifiers: { ppPerDay: 0.07, stability: 0.04 } } },
       text: "Party leaders form a small cabinet and share responsibility for the conduct of the war.",

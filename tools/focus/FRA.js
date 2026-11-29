@@ -341,6 +341,7 @@ module.exports = {
     },
     {
       id: "fra_defense_credits", name: "Pass National Defence Credits", days: 35, x: 16, y: 4, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "fra_ev_rearmament_plan" }],
       icon: "f-shield", requiresAny: ["fra_franc_stabilization", "fra_capital_levy"], year: 1938,
       modifiers: {}, reward: { mil: 1 },
       text: "The Assembly votes a larger budget for the armed forces.",

@@ -24,6 +24,7 @@ module.exports = {
     },
     {
       id: "ger_steel_corps", name: "The Salzgitter Works", days: 70, x: 1, y: 3, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "ger_ev_salzgitter" }],
       icon: "f-steel", requires: ["ger_steel"], requiresAny: [], excludes: [], year: 1937,
       modifiers: {}, reward: { mil: 3 },
       text: "A new works bets on iron ore that private firms deemed too costly.",
@@ -301,6 +302,7 @@ module.exports = {
     },
     {
       id: "ger_four_year_drive", name: "Fund Four-Year Rearmament", days: 70, x: 16, y: 1, branch: "political", path: "fascist",
+      actions: [{ type: "event", target: "self", event: "ger_ev_four_year_plan" }],
       icon: "f-factory", requires: ["ger_rhineland"],
       modifiers: {}, reward: { mil: 2 },
       text: "Berlin shifts public investment into steel and arms production.",
@@ -331,6 +333,7 @@ module.exports = {
     },
     {
       id: "ger_volks", name: "Build the Wolfsburg Plant", days: 35, x: 15, y: 4, branch: "political", path: "fascist",
+      actions: [{ type: "event", target: "self", event: "ger_ev_volkswagen" }],
       icon: "f-gears", requiresAny: ["ger_rally", "ger_general_staff_latitude"], excludes: ["ger_synthetic_fuel_sites"], year: 1938,
       modifiers: {}, reward: { civ: 1 },
       text: "A new motor plant gives industry a civilian order book alongside rearmament.",
