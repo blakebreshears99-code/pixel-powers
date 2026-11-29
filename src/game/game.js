@@ -1660,7 +1660,10 @@
       army.beginPlanPhase();
       const dayNo = date.year * 372 + date.month * 31 + date.day;
       for (const n of nations) {
-        if (n === game.player && !aiPlayer) { if ((dayNo + n.id) % 2 === 0) army.aiWar(n.id, 1.3, d => d.auto); continue; } // the player's generals: divisions handed to them
+        if (n === game.player && !aiPlayer) { // the player's generals: divisions handed to the high command, then the armies' orders
+          if ((dayNo + n.id) % 2 === 0) { army.aiWar(n.id, 1.3, d => d.auto && !d.army); army.runArmies(n.id); }
+          continue;
+        }
         if (!n.states.length || !ai) continue;
         if ((dayNo + n.id) % 14 === 0) {
           const targets = upcomingWars(n.id);

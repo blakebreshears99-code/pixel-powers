@@ -145,7 +145,7 @@
     const stateWeight = new Float64Array(states.length + 1);
     for (const s of states) for (const p of provsOf(s.index)) stateWeight[s.index] += victoryWeight(p);
     const battles = new Map();         // province -> { attackers: [ids], defenders: [ids], days, lastAtt, lastDef }
-    const hooks = { battle: [], occupy: [], province: [], capitulate: [], division: [] };
+    const hooks = { battle: [], occupy: [], province: [], capitulate: [], division: [], army: [] };
     const fire = (k, ...a) => { for (const fn of hooks[k]) fn(...a); };
     const ctrlOf = s => sctrl[s];      // a STATE's controller (economy, diplomacy, the map's colours)
     const provCtrl = p => ctrl[p];     // a PROVINCE's controller
@@ -817,7 +817,8 @@
     const GEN_SKILL = 0.03;
     const command = new Map(); // nId -> Map(zone -> { id, name, atk, def })
     const zoneOfProv = p => (G && G.zoneOf ? G.zoneOf[p] : 0) || 0;
-    function commanderOf(d) { const m = command.get(d.owner); return m ? m.get(zoneOfProv(d.prov)) || null : null; }
+    // (a division in an army fights under the army's general; else under the front's, as old saves name them)
+    function commanderOf(d) { if (d.army) { const a = armyById(d.army); if (a && a.gen) return a.gen; } const m = command.get(d.owner); return m ? m.get(zoneOfProv(d.prov)) || null : null; }
     function setCommander(nId, zone, gen) {
       if (!command.has(nId)) command.set(nId, new Map());
       const m = command.get(nId);
@@ -827,6 +828,221 @@
       return { ok: true };
     }
     const commandsOf = nId => new Map(command.get(nId) || []);
+
+    // ---- armies (the player's): up to 24 divisions under a general, one order at a time - Hold (stay and dig in),
+    // Defend line (spread along the front near the army), Attack toward a province (the general pushes there with the
+    // computer's own attack logic, restricted to his army), Reserve (wait behind the line, plug gaps). The army's
+    // general gives its divisions his attack and defence, GEN_SKILL a level. A division moved by hand carries that
+    // out, then returns to its army's order. The computer's own nations never form armies. ----
+    const ARMY_MAX = 24, ARMY_ORDERS = ["hold", "defend", "attack", "reserve"];
+    const BOLDNESS = [1.6, 1.3, 1.05]; // careful, balanced, all-out: the edge an attack wants before it goes in
+    const STALL_DAYS = 30, WARN_DAYS = 30;
+    const forces = []; // { id, owner, name, gen, order, target, at, aggr, since, best, bestDay, stalled, warned, post }
+    let armySeq = 1;
+    const armyById = id => forces.find(a => a.id === id) || null;
+    const armiesOf = nId => forces.filter(a => a.owner === nId);
+    const divsOfArmy = a => divsOf(a.owner).filter(d => d.army === a.id);
+    const armyOf = d => (d && d.army ? armyById(d.army) : null);
+    const skill = v => Math.max(0, Math.min(7, v | 0));
+    const cleanGen = gen => ({ id: String(gen.id), name: String(gen.name).slice(0, 60), atk: skill(gen.atk), def: skill(gen.def) });
+    function armyName(nId) {
+      const used = new Set(armiesOf(nId).map(a => a.name));
+      for (let k = 1; ; k++) if (!used.has(ordinal(k) + " Army")) return ordinal(k) + " Army";
+    }
+    // the division standing nearest all the others: where the army is
+    function centreOf(list) {
+      let best = 0, cost = Infinity;
+      for (const d of list) { const c = list.reduce((a, e) => a + (G ? G.dist(d.prov, e.prov) : 0), 0); if (c < cost) { cost = c; best = d.prov; } }
+      return best;
+    }
+    const goalOf = d => d.path.at(-1) ?? d.prov;
+    // stop attacking (a new order that is not an attack): out of the battles it started, its march cancelled
+    function callOff(d) {
+      if (d.retreat) return;
+      let left = false;
+      for (const [i, b] of battles) if (b.attackers.includes(d.id)) { b.attackers = b.attackers.filter(x => x !== d.id); left = true; if (!b.attackers.length) battles.delete(i); }
+      if (left) battleIdx = null;
+      d.attack = 0; if (!battleOf(d)) { d.path = []; d.prog = 0; }
+    }
+    function formArmy(nId, ids, opts = {}) {
+      const list = [...new Set(ids)].map(byId).filter(d => d && d.owner === nId && !d.train);
+      if (!list.length) return { ok: false, why: "Select some divisions first" };
+      if (list.length > ARMY_MAX) return { ok: false, why: "An army holds " + ARMY_MAX + " divisions at most - you picked " + list.length };
+      const a = { id: armySeq++, owner: nId, name: String(opts.name || armyName(nId)).slice(0, 40), gen: null, order: "hold", target: 0, at: centreOf(list), aggr: 1, since: campaignDay() };
+      forces.push(a);
+      // (a division on the march finishes it first, then takes the army's order)
+      for (const d of list) { d.army = a.id; d.auto = false; d.manual = d.path.length > 0 || !!battleOf(d); }
+      if (opts.gen) setArmyGeneral(a.id, opts.gen);
+      return { ok: true, army: a };
+    }
+    function addToArmy(id, ids) {
+      const a = armyById(id); if (!a) return { ok: false, why: "No such army" };
+      const list = [...new Set(ids)].map(byId).filter(d => d && d.owner === a.owner && !d.train && d.army !== a.id);
+      const room = ARMY_MAX - divsOfArmy(a).length;
+      if (list.length > room) return { ok: false, why: a.name + " has room for " + room + " more (" + ARMY_MAX + " at most)" };
+      for (const d of list) { d.army = a.id; d.auto = false; d.manual = d.path.length > 0 || !!battleOf(d); }
+      return { ok: true, n: list.length };
+    }
+    function leaveArmy(ids) { for (const d of ids.map(byId)) if (d) { d.army = 0; d.manual = false; } return { ok: true }; }
+    function disbandArmy(id) {
+      const a = armyById(id); if (!a) return { ok: false, why: "No such army" };
+      for (const d of divsOfArmy(a)) { d.army = 0; d.manual = false; }
+      forces.splice(forces.indexOf(a), 1);
+      return { ok: true };
+    }
+    function setArmyGeneral(id, gen) {
+      const a = armyById(id); if (!a) return { ok: false, why: "No such army" };
+      if (!gen) { a.gen = null; return { ok: true }; }
+      const g = cleanGen(gen);
+      for (const b of armiesOf(a.owner)) if (b !== a && b.gen && b.gen.id === g.id) b.gen = null; // one army each
+      const m = command.get(a.owner); if (m) for (const [z, c] of m) if (c.id === g.id) m.delete(z); // (and off any old front)
+      a.gen = g;
+      return { ok: true };
+    }
+    function setArmyAggression(id, level) { const a = armyById(id); if (!a) return { ok: false, why: "No such army" }; a.aggr = Math.max(0, Math.min(2, level | 0)); return { ok: true }; }
+    function setArmyOrder(id, order, target = 0) {
+      const a = armyById(id); if (!a) return { ok: false, why: "No such army" };
+      if (!ARMY_ORDERS.includes(order)) return { ok: false, why: "Unknown order" };
+      if (order === "attack" && !(G && target >= 1 && target <= P)) return { ok: false, why: "Pick a target on the map" };
+      const ds = divsOfArmy(a).filter(d => !d.train);
+      // an attack on our own side's land: the army goes there and holds the line
+      if (order === "attack" && friendly(a.owner, target)) { order = "defend"; a.at = target; }
+      else a.at = order === "attack" ? target : centreOf(ds) || a.at;
+      Object.assign(a, { order, target: order === "attack" ? target : 0, since: campaignDay(), best: Infinity, bestDay: campaignDay(), stalled: false, post: 0 });
+      // the new order takes over at once (divisions moved by hand finish their move first)
+      for (const d of ds) if (!d.manual) { if (order === "attack") { if (!battleOf(d) && !d.retreat) { d.path = []; d.prog = 0; } } else callOff(d); }
+      return { ok: true, order };
+    }
+    // our land along the front (enemy land next door; at peace, or with no war front near, any foreign border),
+    // nearest a point: the k nearest provinces
+    function frontNear(nId, reach, at, k, warOnly = false) {
+      const war = atWarAny(nId), line = [], border = [];
+      for (const i of reach) {
+        if (!friendly(nId, i)) continue;
+        let foe = false, foreign = false;
+        for (const j of G.adj[i]) {
+          const c = ctrl[j]; if (c < 0 || friendly(nId, j)) continue;
+          if (war && enemies(nId, c)) { foe = true; break; }
+          foreign = true;
+        }
+        if (foe) line.push(i); else if (foreign && ctrl[i] === nId) border.push(i);
+      }
+      const near = list => list.sort((a, b) => G.dist(a, at) - G.dist(b, at) || a - b);
+      near(line);
+      if (!warOnly && (!line.length || G.dist(line[0], at) > 500)) return near(border).slice(0, k);
+      return line.slice(0, k);
+    }
+    const hostileNear = (nId, i) => G.adj[i].reduce((n, j) => n + (enemies(nId, ctrl[j]) ? enemyDivsIn(nId, j).length : 0), 0);
+    // spread along the front near the army: one division a sector at least, more where the enemy is massed
+    function defendLine(a, ds) {
+      if (!ds.length) return;
+      const nId = a.owner, reach = connected(nId);
+      const line = frontNear(nId, reach, a.at || centreOf(ds), Math.max(1, Math.ceil(ds.length / 2)));
+      if (!line.length) return;
+      const posts = new Map(line.map(i => [i, { i, quota: 1, has: 0, w: 1 + hostileNear(nId, i) }]));
+      let left = ds.length - line.length;
+      while (left-- > 0) { let best = null; for (const p of posts.values()) if (!best || p.w / (p.quota + 1) > best.w / (best.quota + 1)) best = p; best.quota++; }
+      const free = [];
+      for (const d of ds) {
+        if (battleOf(d)) { const p = posts.get(d.prov); if (p) p.has++; continue; }
+        const p = posts.get(goalOf(d));
+        if (p && p.has < p.quota) { p.has++; continue; }
+        free.push(d);
+      }
+      for (const d of free) {
+        let best = null, cost = Infinity;
+        for (const p of posts.values()) if (p.has < p.quota) { const c = G.dist(d.prov, p.i) / (p.has ? 1 : 3); if (c < cost) { cost = c; best = p; } }
+        if (!best) break;
+        const path = route(d, best.i, true);
+        if (path === null) continue;
+        d.path = path; d.prog = 0; best.has++;
+      }
+    }
+    // wait behind the front near the army; at war, send a division to any sector of it the enemy could walk into
+    function reserveLine(a, ds) {
+      if (!ds.length) return;
+      const nId = a.owner, reach = connected(nId), war = atWarAny(nId), at = a.at || centreOf(ds);
+      const line = frontNear(nId, reach, at, Math.max(4, Math.ceil(ds.length / 2)));
+      const onLine = new Set(line);
+      if (!a.post || ctrl[a.post] !== nId || onLine.has(a.post)) {
+        const rear = new Set();
+        for (const i of line) for (const j of G.adj[i]) if (ctrl[j] === nId && reach.has(j) && !onLine.has(j) && !G.adj[j].some(k => enemies(nId, ctrl[k]))) rear.add(j);
+        a.post = [...rear].sort((x, y) => Number(!!G.rail?.[y]) - Number(!!G.rail?.[x]) || vpOf(y) - vpOf(x) || G.dist(x, at) - G.dist(y, at) || x - y)[0] ||
+          (ctrl[at] === nId ? at : 0);
+      }
+      const idle = [];
+      for (const d of ds) {
+        if (battleOf(d)) continue;
+        // (a division plugging a gap stays while it is the only one there)
+        const g = goalOf(d);
+        if (onLine.has(g) && hostileNear(nId, g) && !divsAt(g).some(u => u !== d && friendOf(nId, u.owner) && !u.path.length)) continue;
+        idle.push(d);
+      }
+      if (war) for (const i of line) {
+        if (!hostileNear(nId, i)) continue;
+        if (divisions.some(u => friendOf(nId, u.owner) && !u.train && goalOf(u) === i)) continue; // held, or help on the way
+        let best = null, cost = Infinity;
+        for (const d of idle) { const c = G.dist(d.prov, i); if (c < cost) { cost = c; best = d; } }
+        if (!best) break;
+        const path = route(best, i, true);
+        if (path === null) continue;
+        best.path = path; best.prog = 0; idle.splice(idle.indexOf(best), 1);
+      }
+      if (a.post) for (const d of idle) {
+        if (goalOf(d) === a.post) continue;
+        const path = route(d, a.post, true);
+        if (path !== null) { d.path = path; d.prog = 0; }
+      }
+    }
+    // how the army is doing: its battles (the share of the fighting going our way), its strength
+    function armyStatus(a) {
+      const ds = divsOfArmy(a).filter(d => !d.train), war = atWarAny(a.owner);
+      let n = 0, sum = 0, org = 0, men = 0;
+      for (const d of ds) {
+        org += d.org / (stats(d).maxOrg || 1); men += Math.min(1, d.men / TPL[d.tpl].men);
+        const i = battleOf(d), b = i && battles.get(i); if (!b) continue;
+        n++; sum += b.attackers.includes(d.id) ? b.share ?? 0.5 : 1 - (b.share ?? 0.5);
+      }
+      const share = n ? sum / n : null, k = ds.length || 1;
+      let trend;
+      if (!ds.length) trend = "no divisions";
+      else if (n) trend = share >= 0.55 ? "winning" : share <= 0.42 ? "losing" : "fighting hard";
+      else if (!war) trend = a.order === "attack" ? "waiting for war" : "at peace";
+      else if (a.order === "attack") trend = a.stalled ? "stalled" : ds.some(d => d.path.length) ? "moving up" : "looking for an opening";
+      else if (ds.some(d => d.path.length && !d.manual)) trend = "moving into place";
+      else trend = a.order === "reserve" ? "ready" : "holding";
+      return { order: a.order, where: a.order === "attack" ? a.target : a.at, trend, battles: n, share, divisions: ds.length, org: org / k, str: men / k, aggr: a.aggr, stalled: !!a.stalled };
+    }
+    // the player's armies carry out their orders (every two days, from game.js); telegrams go out through on("army", ...)
+    function runArmies(nId) {
+      if (!G) return;
+      const today = campaignDay(), war = atWarAny(nId);
+      for (const d of divsOf(nId)) if (d.army && d.manual && !d.path.length && !battleOf(d) && !d.retreat) d.manual = false; // done: back under orders
+      for (const a of armiesOf(nId)) {
+        const all = divsOfArmy(a).filter(d => !d.train);
+        if (!all.length) continue;
+        const ds = all.filter(d => !d.manual && !d.retreat);
+        if (a.order === "attack") {
+          if (friendOf(nId, ctrl[a.target])) { // taken: hold it
+            const where = a.target;
+            Object.assign(a, { order: "defend", at: where, target: 0, since: today, stalled: false });
+            fire("army", a, "taken", where);
+            defendLine(a, ds);
+            continue;
+          }
+          if (!war) continue;
+          aiWar(nId, BOLDNESS[a.aggr] ?? 1.3, d => d.army === a.id && !d.manual, { goal: a.target, width: Math.max(3, Math.ceil(all.length / 3)) });
+          const near = Math.min(...all.map(d => G.dist(d.prov, a.target)));
+          if (near < (a.best ?? Infinity) - 20) { a.best = near; a.bestDay = today; a.stalled = false; }
+          else if (!a.stalled && today - (a.bestDay ?? today) >= STALL_DAYS) { a.stalled = true; fire("army", a, "stalled", a.target); }
+        } else if (a.order === "defend") defendLine(a, ds);
+        else if (a.order === "reserve") reserveLine(a, ds);
+        if (war) {
+          const s = armyStatus(a);
+          if (s.battles >= 2 && (s.share < 0.3 || s.org < 0.25) && today - (a.warned ?? -Infinity) >= WARN_DAYS) { a.warned = today; fire("army", a, "losing", s); }
+        }
+      }
+    }
 
     // ---- division designs of the player's own (the War Office's designer) ----
     let customSeq = 0;
@@ -1541,7 +1757,9 @@
       }
       return phases;
     }
-    function aiWar(nId, boldness = 1.3, only = null) {
+    // aim (the player's armies only, with only): { goal, width } - fight in the sector of `width` front provinces nearest
+    // the goal, push toward it, guard nothing else. Without an aim aiWar is exactly the computer's own war.
+    function aiWar(nId, boldness = 1.3, only = null, aim = null) {
       if (!G || !atWarAny(nId)) {
         frontContact.delete(nId);
         alliedReserves.delete(nId);
@@ -1636,8 +1854,10 @@
         return score;
       };
       const homeland = p => ownerOfProv(p) === nId && (!homelands[nId] || homelands[nId].has(stOf(p)));
+      const sector = aim ? new Set(frontNear(nId, reach, aim.goal, aim.width, true)) : null;
       for (const i of reach) {
         if (!friendly(nId, i)) continue;
+        if (sector && !sector.has(i)) continue;
         const own = ctrl[i] === nId;
         // Stay on national fronts or the immediate part of an ally's line that we can support.
         const ally = !own && alliedFronts?.has(ctrl[i]) && sameSide(nId, ctrl[i]) ? ctrl[i] : -1;
@@ -1654,7 +1874,7 @@
           threat += enemyPower(j) * (isSea(i, j) ? 0.3 : 1);
           if (homeland(j)) threat += vpOf(j) * 4 + (j === cap ? 200 : 0);
         }
-        const planned = foeNb.some(j => targets.has(ctrl[j]));
+        const planned = !!aim || foeNb.some(j => targets.has(ctrl[j]));
         if (foeNb.length) {
           const pressure = Math.min(...foeNb.map(j => foesAt(j).length));
           const opportunity = Math.max(...foeNb.map(j => (1 + Math.min(1, vpOf(j) / 12) +
@@ -1749,7 +1969,7 @@
         .sort((a, b) => (b.landing - a.landing) || (b.planned - a.planned) || b.opportunity - a.opportunity);
       // Schwerpunkt: an army that outnumbers the enemy facing it masses its surplus on one open sector and keeps it there
       // (with no edge, massing only thins the line for the enemy to walk through - the arena showed it)
-      if (uses(nId, "mass") && !spearheads.length && !homeCrisis && mine.length >= 8) {
+      if (uses(nId, "mass") && !aim && !spearheads.length && !homeCrisis && mine.length >= 8) {
         const facing = new Set(fronts.flatMap(f => f.foeNb.filter(j => !isSea(f.i, j))));
         const foes = [...facing].reduce((n, j) => n + foesAt(j).length, 0);
         // (an enemy corner or bulge - our ground on half its land borders or more - is pinched off by attacks from both
@@ -1946,7 +2166,8 @@
         const direction = veteran ? objective : Math.min(2, vpOf(j) / 12) + 0.5 * objective;
         const advantage = ratio(units);
         if (advantage >= needed) options.push({ ...a, ratio, needed, minimum, origins, defenders, support,
-          score: Math.min(4, advantage) + direction + Math.min(1, support / 4) + (closesPocket ? 1.5 : 0) - fort * 0.15 });
+          score: Math.min(4, advantage) + direction + Math.min(1, support / 4) + (closesPocket ? 1.5 : 0) - fort * 0.15 +
+            (aim ? 3 / (1 + G.dist(j, aim.goal) / 150) : 0) }); // (an army's general pushes toward his objective)
       }
       options.sort((a, b) => b.score - a.score || a.j - b.j);
       for (const a of options) {
@@ -2524,12 +2745,13 @@
         // exact values, the dice and the battles under way, so a loaded game plays on exactly as it would have
         next: nextId, rng: rng.state(), ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost],
         divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, d.men, d.org, d.train, d.retreat || 0, d.path, d.prog, d.name,
-          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0, d.plan || 0, d.cut || 0]),
+          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0, d.plan || 0, d.cut || 0, d.army || 0, d.manual ? 1 : 0]),
         battles: [...battles].map(([i, b]) => [i, b]), expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
         weariness: [...weariness], peace: [...peaceDay],
         cmd: [...command].map(([n, m]) => [n, [...m]]), seq: customSeq,
+        armies: forces.map(a => ({ ...a, best: Number.isFinite(a.best) ? a.best : null, warned: Number.isFinite(a.warned) ? a.warned : null })), armySeq,
         tpls: Object.entries(TEMPLATES).filter(([, t]) => t.custom !== undefined).map(([k, t]) => [k, t.custom, t.name, t.battalions]),
       };
     }
@@ -2553,7 +2775,7 @@
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
       weariness.clear(); for (const [id, d] of s.weariness || []) weariness.set(id, d);
       peaceDay.clear(); for (const [id, d] of s.peace || []) peaceDay.set(id, d);
-      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug, plan, cut] of s.divs || []) {
+      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug, plan, cut, armyId, manual] of s.divs || []) {
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
         if (!(prov >= 1 && prov <= P)) continue; // a position this map doesn't have
@@ -2564,6 +2786,7 @@
         if (cut) d.cut = cut; // (days cut off: the breakout waits for five)
         if (dug && same) d.dug = dug; // (dug in on this map's provinces only)
         if (plan && same) d.plan = plan;
+        if (armyId) { d.army = armyId; if (manual) d.manual = true; }
         divisions.push(d); idIndex.set(id, d);
       }
       // older saves carry no dice (0) and no battles: those start afresh, as they always did
@@ -2575,10 +2798,21 @@
       frontContact.clear(); for (const [n, contact] of s.fronts || []) frontContact.set(n, new Map(contact));
       battlePlans.clear(); for (const [n, plan] of s.plans || []) battlePlans.set(n, plan);
       dealt.clear(); for (const [k, v] of s.dealt || []) dealt.set(k, v);
+      forces.length = 0; armySeq = s.armySeq || 1;
+      for (const a of s.armies || []) forces.push({ ...a, best: a.best ?? Infinity, warned: a.warned ?? -Infinity });
+      for (const d of divisions) if (d.army && !armyById(d.army)) { d.army = 0; d.manual = false; }
+      // a save from before armies: each general named to a front leads an army of the divisions there (24 at most)
+      if (!s.armies) for (const [nId, m] of command) for (const [z, gen] of [...m]) {
+        const here = divisions.filter(d => d.owner === nId && !d.train && !d.army && zoneOfProv(d.prov) === z).sort((a, b) => a.id - b.id).slice(0, ARMY_MAX);
+        if (!here.length) continue;
+        const r = formArmy(nId, here.map(d => d.id), { gen });
+        if (r.ok) { r.army.order = "defend"; for (const d of here) d.manual = false; }
+      }
     }
 
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf, designTemplate, dropTemplate, setCommander, commanderOf, commandsOf, zoneOfProv, GEN_SKILL,
+      ARMY_MAX, BOLDNESS, armies: forces, armiesOf, armyById, armyOf, divsOfArmy, formArmy, addToArmy, leaveArmy, disbandArmy, setArmyGeneral, setArmyOrder, setArmyAggression, armyStatus, runArmies,
       deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
       aiWar, aiRecruit, cutOff, setLandingTrace(fn) { landingTrace = fn; }, disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); }, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, exhaustionOf, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
