@@ -69,10 +69,28 @@
     try { ws = await loadStates(); } catch (e) { console.error(e); app.toast("State data failed to load - reload and try again."); return; }
     map.loadStates(ws); map.loadProvinces(ws.provinces); map.setOwnerSource(v => (game && game.army ? game.army.provCtrl(v) ?? -1 : -1)); // land pixels follow who holds them
     const start = (window.PP_STARTS || {})["1936"];
-    setup(window.PPGame.createGame({ map: WM, states: ws.states, world: ws, start, player: nationId, estimate: app.estimate, difficulty, custom, historicalAI }));
+    const params = { player: nationId, difficulty, custom, historicalAI, seed: Math.floor(Math.random() * 0x7fffffff) };
+    setup(await simulated(window.PPGame.createGame({ map: WM, states: ws.states, world: ws, start, estimate: app.estimate, ...params }), { params }));
     slot = -1;
     app.show("campaign");
     showNewspaper();
+  }
+  // ---------- the simulation worker (src/simclient.js, docs/sim-worker.md) ----------
+  // The game built here becomes a mirror of the same game run in a Web Worker, so the clock's work leaves the page;
+  // ?sim=main (or no Worker support) keeps it all here, as before.
+  function simulated(g, init) {
+    if (!window.PPSimClient || !window.PPSimClient.wanted()) return Promise.resolve(g);
+    const abs = u => new URL(u, location.href).href;
+    const hoi4 = WM.source === "hoi4";
+    const rules = [...document.querySelectorAll("script[src]")].map(x => x.getAttribute("src")).filter(u => /^src\/game\//.test(u));
+    const scripts = [hoi4 ? "local/hoi4/worldmap.js" : "src/worldmap.js", hoi4 ? "local/hoi4/worldstates.js" : "src/worldstates.js", ...rules].map(abs);
+    const estimates = WM.nations.map((_, i) => app.estimate(i));
+    return window.PPSimClient.start({ mirror: g, scripts, estimates, autosave: (window.PPSettings && window.PPSettings.autosave) || "month", ...init });
+  }
+  // a few fields of the player's divisions, set by the screens (in the worker too, when it runs the game)
+  function setDivs(list) {
+    if (game.remote) { game.remote.setDivisions(list); return; }
+    for (const [id, f] of list) { const d = game.army.byId(id); if (d) Object.assign(d, f); }
   }
   // a new campaign opens on the morning paper
   // while a campaign dialog is open, everything else (bar, panels, map) ignores clicks and focus
@@ -118,7 +136,9 @@
     if (selectedState) renderPanel();
   }
   function setup(g) {
+    if (game && game !== g && game.remote) game.remote.stop(); // the last campaign's worker
     game = g;
+    if (game.remote) game.remote.onAutosave(text => saveNow(true, text)); // made in the worker, on the month's turn
     if (window.PPFlags) window.PPFlags.customOf = id => game && game.nations[id] && game.nations[id].flag;
     if (!ws0Owner.size) { const idx = new Map(g.nations.map(n => [n.tag, n.id])); g.nations.forEach(n => idx.set(n.name, n.id)); (window.WORLDSTATES?.states || []).forEach((s, i) => ws0Owner.set(i + 1, idx.get(s.owner) ?? -1)); }
     // the panels redraw once a day - or once a frame at the uncapped testing speed
@@ -1708,7 +1728,9 @@
     localStorage.setItem("pp.save." + slot, slots[slot].text);
     localStorage.setItem("pp.saves", JSON.stringify(slots.map(meta)));
   }
-  function saveNow(quiet) {
+  // text: a save already made (the worker's autosave); else the game's own (with the worker, the mirror's: the real
+  // game as of the last full patch - the Save button asks the worker instead)
+  function saveNow(quiet, text) {
     if (!game) return false;
     const slots = readSlots();
     while (slots.length < 3) slots.push(null);
@@ -1716,7 +1738,7 @@
       slot = slots.findIndex(x => !x);
       if (slot < 0) slot = slots.reduce((o, x, i) => (x.savedAt < slots[o].savedAt ? i : o), 0);
     }
-    slots[slot] = { nation: game.player.fullName, tag: game.player.tag, date: game.clock.label().replace(/^\d\d:00, /, ""), savedAt: Date.now(), text: game.serialize() };
+    slots[slot] = { nation: game.player.fullName, tag: game.player.tag, date: game.clock.label().replace(/^\d\d:00, /, ""), savedAt: Date.now(), text: text || game.serialize() };
     // storage full: give up the oldest other campaign, one at a time, rather than fail to save this one
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -1740,7 +1762,8 @@
     let ws;
     try { ws = await loadStates(); } catch (e) { app.toast("State data failed to load - reload and try again."); return; }
     try {
-      const { game: g } = window.PPGame.loadGame(s.text, { map: WM, states: ws.states, world: ws, starts: window.PP_STARTS || {}, estimate: app.estimate });
+      const { game: g0 } = window.PPGame.loadGame(s.text, { map: WM, states: ws.states, world: ws, starts: window.PP_STARTS || {}, estimate: app.estimate });
+      const g = await simulated(g0, { text: s.text });
       map.loadStates(ws); map.loadProvinces(ws.provinces); map.setOwnerSource(v => (game && game.army ? game.army.provCtrl(v) ?? -1 : -1)); // land pixels follow who holds them
       setup(g);
       slot = i;
@@ -1989,7 +2012,9 @@
     const list = [...selected].map(id => game.army.byId(id)).filter(Boolean);
     let ok = 0, days = 0, why = "";
     let inArmy = 0;
-    for (const d of list) { const r = game.army.order(d, index); if (r.ok) { ok++; days = Math.max(days, r.days); d.auto = false; if (d.army) { d.manual = true; inArmy++; } } else why = r.why; }
+    const set = [];
+    for (const d of list) { const r = game.army.order(d, index); if (r.ok) { ok++; days = Math.max(days, r.days); set.push([d.id, d.army ? { auto: false, manual: true } : { auto: false }]); if (d.army) inArmy++; } else why = r.why; }
+    if (set.length) setDivs(set);
     if (ok) { app.sfx.stamp?.(); telegram((ok === 1 ? "1 division" : ok + " divisions") + " ordered to " + pName(index) + (days ? " - about " + days + " days" : "") + (inArmy ? " - then back to their army's order" : "")); }
     else if (why) telegram(why);
     renderUnitsPanel(); paintUnits();
@@ -2004,11 +2029,11 @@
   });
   $("un-auto").addEventListener("click", () => {
     const list = [...selected].map(id => game.army.byId(id)).filter(Boolean), on = !list.every(d => d.auto);
-    for (const d of list) d.auto = on;
+    setDivs(list.map(d => [d.id, { auto: on }]));
     telegram(on ? list.length + " divisions to the high command - at war they hold and attack the fronts" : "You command them again");
     renderUnitsPanel();
   });
-  $("un-stop").addEventListener("click", () => { for (const id of selected) { const d = game.army.byId(id); if (d && !d.retreat) { d.path = []; d.prog = 0; } } renderUnitsPanel(); paintUnits(); });
+  $("un-stop").addEventListener("click", () => { setDivs([...selected].map(id => game.army.byId(id)).filter(d => d && !d.retreat).map(d => [d.id, { path: [], prog: 0 }])); renderUnitsPanel(); paintUnits(); });
 
   // the War Office: train divisions, see the whole army
   // where new divisions deploy: the state picked (any of ours you open on the map while the Army screen is open), else the capital
@@ -2368,7 +2393,7 @@
   function paintHighCommand() { const l = looseDivs(), on = l.length > 0 && l.every(d => d.auto); $("ar-all").textContent = "High command: " + (on ? "on" : "off"); $("ar-all").setAttribute("aria-pressed", String(on)); $("ar-all").classList.toggle("on", on); }
   $("ar-all").addEventListener("click", () => {
     const loose = looseDivs(), on = !loose.every(d => d.auto);
-    for (const d of loose) d.auto = on;
+    setDivs(loose.map(d => [d.id, { auto: on }]));
     telegram(on ? "The high command takes the " + loose.length + " divisions in no army - at war they man the fronts and attack where stronger" : "You command the divisions in no army again");
     paintHighCommand(); delete $("ar-list").dataset.sig; renderArmy();
   });
@@ -3350,7 +3375,10 @@
     if (!saveNow(true)) return; // saving failed (the toast says why): stay, nothing is lost
     $("c-leave").hidden = true; setInert(false); app.back();
   });
-  $("c-save").addEventListener("click", () => saveNow(false));
+  $("c-save").addEventListener("click", () => {
+    if (!game || !game.remote) { saveNow(false); return; }
+    const g = game; g.remote.save().then(text => { if (game === g) saveNow(false, text); });
+  });
   $("c-log").addEventListener("click", () => { if (!$("c-note").hidden) { $("c-note").hidden = true; return; } showDispatch(notes, notes.length ? "Last " + notes.length + " messages" : "No messages yet"); });
   document.addEventListener("keydown", e => {
     if (app.current !== "campaign" || !game) return;
