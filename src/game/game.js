@@ -839,6 +839,8 @@
       if (r.researchSlot) { n.researchSlots += r.researchSlot; e.research.setSlots(n.researchSlots); }
       if (r.spirit && !n.spirits.some(s => s.id === r.spirit.id)) n.spirits.push(r.spirit);
       if (r.removeSpirit) n.spirits = n.spirits.filter(s => s.id !== r.removeSpirit);
+      if (r.color) { n.color = r.color; n.keepColor = true; } // a focus can repaint the nation (the Winter Throne turns Poland white)
+      if (r.flag) n.flag = r.flag; // ... and give it a flag of its own (src/flags.js CUSTOM)
       if (r.ideology && r.ideology !== n.ideology) {
         n.ideology = r.ideology;
         const names = (map.info && map.info[whoId] && map.info[whoId].names) || {};
@@ -1766,7 +1768,7 @@
         if (army) army.dropCaches(); // see army.dropCaches: the game after a save plays on as its loaded copy would
         return {
           start: start.id, mapId, difficulty, historicalAI, historyDone: [...historyDone], seed, aiPlayer: aiPlayer ? 1 : 0, rolls: [eventRoll, exileRoll, letterRoll], custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
-          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, color: n.keepColor ? n.color : 0, pop: n.popFactor || 1,
+          nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, color: n.keepColor ? n.color : 0, flag: n.flag || 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0, adv: n.advisers || 0 })),
           states: stateList.map(s => [s.civ || 0, s.mil || 0, s.infra || 0, s.extraSlots || 0, s.manpower || 0, s.core ?? -1, s.dock || 0, null, null, s.stronghold, s.aa || 0, s.airbase || 0, s.hub || 0]), shared: shared ? 1 : 0,
@@ -1827,6 +1829,7 @@
         if (v.name) n.fullName = v.name;
         if (v.mapName) n.mapName = v.mapName;
         if (v.color) { n.color = v.color; n.keepColor = true; }
+        if (v.flag) n.flag = v.flag;
         if (v.pop) n.popFactor = v.pop;
         if (v.prod) { try { econ[i].production.load(v.prod); } catch (e) { /* an older save: no lines */ } }
         if (v.stock) n.stockpile = v.stock;

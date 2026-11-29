@@ -172,4 +172,44 @@ module.exports = [
       { text: "Break up the councils", ai: 70, modifiers: { stability: -0.03 } },
     ],
   },
+  {
+    id: "pol_ev_wt_coup", title: "The January Coup", receiver: "POL", picture: "f-swords",
+    text: "Snow buries Warsaw. Marshal Zima's cavalry holds the bridges, the radio and the Belweder. The President has signed his resignation. Zima must decide what Poland becomes.",
+    options: [
+      { text: "A regency: the throne will wait for its king", ai: 60, modifiers: { stability: 0.04 } },
+      { text: "A war state: the army is the nation", ai: 40, modifiers: { milOutput: 0.045 } },
+    ],
+  },
+  {
+    id: "pol_ev_wt_throne", title: "The throne in the Royal Castle", receiver: "POL", picture: "f-crown",
+    text: "Workmen set an empty throne in the Royal Castle, its cushion white. Zima says it is kept for a king to be crowned in Riga. The bishops ask who that king will be.",
+    options: [
+      { text: "Whoever takes the Baltic", ai: 50, modifiers: { ppPerDay: 0.04 } },
+      { text: "That is not for priests to ask", ai: 50, modifiers: { milOutput: 0.035 } },
+    ],
+  },
+  {
+    id: "pol_ev_wt_kaunas", title: "One sentence from Warsaw", receiver: "LIT", picture: "f-speech",
+    text: "The Winter Throne's envoy hands over a single line: kneel, or meet the throne. Polish ski battalions wait across the frozen border. No one else has promised to help.",
+    options: [
+      { text: "Kneel to the Winter Throne", ai: 30, actions: [{ type: "annex", by: "FROM", target: "self" }] },
+      { text: "Meet it in the snow", ai: 70, actions: [{ type: "war", by: "FROM", target: "self" }] },
+    ],
+  },
+  {
+    id: "pol_ev_wt_konigsberg", title: "The Winter Throne asks for East Prussia", receiver: "GER", picture: "f-speech",
+    text: "Warsaw's Regent asks for Königsberg and East Prussia, and promises eternal friendship in return. The General Staff calls the white army small. The Foreign Office calls it a nuisance on our flank.",
+    options: [
+      { text: "Refuse the Regent", ai: 85, modifiers: { milOutput: 0.03 } },
+      { text: "Cede East Prussia for peace in the east", ai: 15, actions: [{ type: "cede", target: "FROM", states: ["Königsberg", "Ermland-Masuren"] }] },
+    ],
+  },
+  {
+    id: "pol_ev_wt_crowned", title: "Crowned in Riga", receiver: "POL", picture: "f-crown",
+    text: "In Riga cathedral, in the snow, the empty throne is filled. Zima can take the crown himself, or place it on a young prince and remain the power behind it.",
+    options: [
+      { text: "Zima crowns himself", ai: 50, modifiers: { milOutput: 0.045 } },
+      { text: "Crown a prince, keep the regency", ai: 50, modifiers: { stability: 0.04 } },
+    ],
+  },
 ];

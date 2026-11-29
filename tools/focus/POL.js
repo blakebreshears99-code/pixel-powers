@@ -1,6 +1,6 @@
 'use strict';
 
-// Historical path is sanacja. Alternatives: front_morges, intermarium, national_camp, strike_congress.
+// Historical path is sanacja. Alternatives: front_morges, intermarium, national_camp, strike_congress, winter_throne.
 module.exports = {
   "tag": "POL",
   "focuses": [
@@ -1407,7 +1407,8 @@ module.exports = {
         "pol_front_morges",
         "pol_federal_delegates",
         "pol_national_camp",
-        "pol_strike_congress"
+        "pol_strike_congress",
+        "pol_wt_january_coup"
       ],
       "reward": {
         "ideology": "nonaligned"
@@ -1793,7 +1794,8 @@ module.exports = {
         "pol_sanacja_cabinet",
         "pol_federal_delegates",
         "pol_national_camp",
-        "pol_strike_congress"
+        "pol_strike_congress",
+        "pol_wt_january_coup"
       ],
       "reward": {
         "ideology": "democratic",
@@ -2108,7 +2110,8 @@ module.exports = {
         "pol_sanacja_cabinet",
         "pol_front_morges",
         "pol_national_camp",
-        "pol_strike_congress"
+        "pol_strike_congress",
+        "pol_wt_january_coup"
       ],
       "reward": {
         "ideology": "nonaligned"
@@ -2451,7 +2454,8 @@ module.exports = {
         "pol_sanacja_cabinet",
         "pol_front_morges",
         "pol_federal_delegates",
-        "pol_strike_congress"
+        "pol_strike_congress",
+        "pol_wt_january_coup"
       ],
       "reward": {
         "ideology": "fascist",
@@ -2680,7 +2684,8 @@ module.exports = {
         "pol_sanacja_cabinet",
         "pol_front_morges",
         "pol_federal_delegates",
-        "pol_national_camp"
+        "pol_national_camp",
+        "pol_wt_january_coup"
       ],
       "reward": {
         "ideology": "communist",
@@ -4369,6 +4374,364 @@ module.exports = {
         "trainingTime": -0.06
       },
       "text": "Factory militias become regular divisions; officers are elected, and the best of them are kept."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "path": "winter_throne",
+      "id": "pol_wt_january_coup",
+      "name": "The January Coup",
+      "x": 35,
+      "y": 0,
+      "excludes": [
+        "pol_sanacja_cabinet",
+        "pol_front_morges",
+        "pol_federal_delegates",
+        "pol_national_camp",
+        "pol_strike_congress"
+      ],
+      "icon": "f-swords",
+      "reward": {
+        "ideology": "fascist"
+      },
+      "actions": [
+        {
+          "type": "event",
+          "target": "self",
+          "event": "pol_ev_wt_coup"
+        }
+      ],
+      "text": "In a blizzard that closes every road out of Warsaw, the Wilno district's cavalry rides into the capital. By morning Marshal Kazimierz Zima rules Poland."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "path": "winter_throne",
+      "id": "pol_wt_ski_legions",
+      "name": "Raise the Ski Legions",
+      "x": 34,
+      "y": 1,
+      "requires": [
+        "pol_wt_january_coup"
+      ],
+      "icon": "f-rifle",
+      "modifiers": {
+        "milOutput": 0.035,
+        "trainingTime": -0.05
+      },
+      "text": "Every highland and forest village sends its best skiers. White-clad battalions train to move where no truck can."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "path": "winter_throne",
+      "id": "pol_wt_wolves_of_wilno",
+      "name": "The Wolves of Wilno",
+      "x": 36,
+      "y": 1,
+      "requires": [
+        "pol_wt_january_coup"
+      ],
+      "icon": "f-eye",
+      "reward": {
+        "spirit": {
+          "id": "pol_wt_wolves_spirit",
+          "name": "The Wolves of Wilno",
+          "text": "The officers who made the coup run the army, the police and the press, and answer only to the Regent.",
+          "modifiers": {
+            "manpowerRate": 0.0035,
+            "stability": -0.02
+          }
+        }
+      },
+      "text": "Zima's frontier officers call themselves the Wolves. They swear an oath to the throne, not to any man who sits on it."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "path": "winter_throne",
+      "id": "pol_wt_proclaim",
+      "name": "Proclaim the Winter Throne",
+      "x": 35,
+      "y": 2,
+      "requiresAny": [
+        "pol_wt_ski_legions",
+        "pol_wt_wolves_of_wilno"
+      ],
+      "icon": "f-crown",
+      "reward": {
+        "rename": {
+          "name": "Winter Throne of Poland",
+          "short": "Winterpoland"
+        },
+        "color": "#e8ecf1",
+        "flag": "winter_throne",
+        "spirit": {
+          "id": "pol_wt_empty_throne",
+          "name": "The Empty Throne",
+          "text": "A throne stands empty in the Royal Castle, kept for a king who will be crowned on the Baltic shore. Until then, the Regent rules.",
+          "modifiers": {
+            "stability": 0.04,
+            "ppPerDay": 0.04
+          }
+        }
+      },
+      "actions": [
+        {
+          "type": "event",
+          "target": "self",
+          "event": "pol_ev_wt_throne"
+        }
+      ],
+      "text": "The red of the old flag is struck off. Poland becomes the Winter Throne: white banners, white uniforms, and a throne that waits for the north."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "path": "winter_throne",
+      "id": "pol_wt_frozen_marsh",
+      "name": "Frozen Marsh Doctrine",
+      "x": 34,
+      "y": 3,
+      "year": 1937,
+      "requires": [
+        "pol_wt_proclaim"
+      ],
+      "icon": "f-map",
+      "reward": {
+        "mil": 1
+      },
+      "modifiers": {
+        "milOutput": 0.04
+      },
+      "text": "The staff studies 1812 and 1920: the northern marshes stop every army in summer, and carry every army in January."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "path": "winter_throne",
+      "id": "pol_wt_amber_coast",
+      "name": "Claim the Amber Coast",
+      "x": 36,
+      "y": 3,
+      "year": 1937,
+      "requires": [
+        "pol_wt_proclaim"
+      ],
+      "icon": "f-flag",
+      "actions": [
+        {
+          "type": "claim",
+          "target": "LIT"
+        },
+        {
+          "type": "claim",
+          "target": "LAT"
+        },
+        {
+          "type": "claim",
+          "target": "EST"
+        },
+        {
+          "type": "claim",
+          "target": "GER",
+          "states": [
+            "Königsberg",
+            "Ermland-Masuren"
+          ]
+        }
+      ],
+      "text": "The Regent names the throne's inheritance: every shore from Königsberg to the Gulf of Finland, where the amber washes up."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "path": "winter_throne",
+      "id": "pol_wt_first_snow",
+      "name": "The First Snow: Kaunas",
+      "x": 35,
+      "y": 4,
+      "year": 1937,
+      "requires": [
+        "pol_wt_frozen_marsh",
+        "pol_wt_amber_coast"
+      ],
+      "icon": "f-speech",
+      "actions": [
+        {
+          "type": "event",
+          "target": "LIT",
+          "event": "pol_ev_wt_kaunas"
+        }
+      ],
+      "text": "On the night of the first snow, Warsaw sends Kaunas one sentence: kneel to the Winter Throne, or meet it."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "path": "winter_throne",
+      "id": "pol_wt_icebreakers",
+      "name": "Icebreaker Flotilla",
+      "x": 34,
+      "y": 5,
+      "year": 1938,
+      "requires": [
+        "pol_wt_first_snow"
+      ],
+      "icon": "f-anchor",
+      "reward": {
+        "infra": 1
+      },
+      "modifiers": {
+        "civOutput": 0.03
+      },
+      "text": "Gdynia builds icebreakers so that the throne's ships can sail when the Baltic freezes and everyone else's cannot."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "path": "winter_throne",
+      "id": "pol_wt_second_snow",
+      "name": "The Second Snow: Riga",
+      "x": 35,
+      "y": 5,
+      "year": 1938,
+      "requires": [
+        "pol_wt_first_snow"
+      ],
+      "icon": "f-swords",
+      "actions": [
+        {
+          "type": "war",
+          "target": "LAT"
+        }
+      ],
+      "text": "The ski legions cross the frozen Daugava at dawn. Riga is the city where the throne's king is to be crowned."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "path": "winter_throne",
+      "id": "pol_wt_white_pact",
+      "name": "The White Pact",
+      "x": 36,
+      "y": 5,
+      "year": 1938,
+      "requires": [
+        "pol_wt_first_snow"
+      ],
+      "icon": "f-handshake",
+      "actions": [
+        {
+          "type": "faction_create",
+          "name": "White Pact"
+        },
+        {
+          "type": "faction_invite",
+          "target": "FIN"
+        }
+      ],
+      "text": "The Regent offers Helsinki an alliance of the snow countries: a front against Moscow that no summer army can break."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "path": "winter_throne",
+      "id": "pol_wt_third_snow",
+      "name": "The Third Snow: Tallinn",
+      "x": 35,
+      "y": 6,
+      "year": 1938,
+      "requires": [
+        "pol_wt_second_snow"
+      ],
+      "icon": "f-swords",
+      "actions": [
+        {
+          "type": "war",
+          "target": "EST"
+        }
+      ],
+      "text": "The last of the Baltic capitals. The legions march north along the frozen coast to the Gulf of Finland."
+    },
+    {
+      "days": 35,
+      "branch": "diplomacy",
+      "path": "winter_throne",
+      "id": "pol_wt_fourth_snow",
+      "name": "The Fourth Snow: Königsberg",
+      "x": 36,
+      "y": 7,
+      "year": 1939,
+      "requires": [
+        "pol_wt_third_snow"
+      ],
+      "icon": "f-speech",
+      "actions": [
+        {
+          "type": "event",
+          "target": "GER",
+          "event": "pol_ev_wt_konigsberg"
+        }
+      ],
+      "text": "Only East Prussia stands between the throne and an unbroken coast. Warsaw asks Berlin for it, once."
+    },
+    {
+      "days": 35,
+      "branch": "political",
+      "path": "winter_throne",
+      "id": "pol_wt_long_winter",
+      "name": "The Long Winter",
+      "x": 34,
+      "y": 7,
+      "year": 1939,
+      "requires": [
+        "pol_wt_third_snow"
+      ],
+      "icon": "f-shield",
+      "modifiers": {
+        "manpowerRate": 0.004,
+        "trainingTime": -0.06
+      },
+      "text": "Every man between seventeen and fifty learns to ski, shoot and sleep in the snow."
+    },
+    {
+      "days": 70,
+      "branch": "political",
+      "path": "winter_throne",
+      "id": "pol_wt_crowned_in_riga",
+      "name": "Crowned in Riga",
+      "x": 35,
+      "y": 8,
+      "year": 1940,
+      "requiresAny": [
+        "pol_wt_fourth_snow",
+        "pol_wt_long_winter"
+      ],
+      "icon": "f-crown",
+      "reward": {
+        "rename": {
+          "name": "Winter Empire of the North",
+          "short": "Winter Empire"
+        },
+        "spirit": {
+          "id": "pol_wt_crowned_spirit",
+          "name": "The Throne Is Filled",
+          "text": "Crowned in Riga cathedral in the snow, the king of the north rules from Königsberg to Tallinn.",
+          "modifiers": {
+            "milOutput": 0.05,
+            "stability": 0.04
+          }
+        }
+      },
+      "actions": [
+        {
+          "type": "event",
+          "target": "self",
+          "event": "pol_ev_wt_crowned"
+        }
+      ],
+      "text": "On midwinter's day, in Riga cathedral, the empty throne finally gets its king."
     }
   ]
 };

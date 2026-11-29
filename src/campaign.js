@@ -113,11 +113,13 @@
   function onRename(e) {
     const n = game.nations[e.actor];
     map.setNationLabel(n.id, n.mapName || n.fullName);
-    if (n === game.player) { $("c-name").textContent = n.fullName; $("c-plate").title = n.fullName; app.sfx.horn?.(); }
+    if (n.keepColor) map.setNationColour(n.id, n.color); // a new name can come with a new colour and flag
+    if (n === game.player) { paintPlayerFlag(); $("c-plate").style.setProperty("--c", n.color); $("c-name").textContent = n.fullName; $("c-plate").title = n.fullName; app.sfx.horn?.(); }
     if (selectedState) renderPanel();
   }
   function setup(g) {
     game = g;
+    if (window.PPFlags) window.PPFlags.customOf = id => game && game.nations[id] && game.nations[id].flag;
     if (!ws0Owner.size) { const idx = new Map(g.nations.map(n => [n.tag, n.id])); g.nations.forEach(n => idx.set(n.name, n.id)); (window.WORLDSTATES?.states || []).forEach((s, i) => ws0Owner.set(i + 1, idx.get(s.owner) ?? -1)); }
     // the panels redraw once a day - or once a frame at the uncapped testing speed
     game.onDay(() => { uiDirty = true; }); // the frame loop refreshes the screens, at most every 150 ms

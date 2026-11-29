@@ -727,6 +727,8 @@
     function drawFlag(owner, ideology, x, y, w, h) {
       const F = window.WORLDMAP && window.WORLDMAP.flags, img = flagImage();
       if (!F || !img || owner == null || owner < 0) return false;
+      const own = window.PPFlags && window.PPFlags.customImage && window.PPFlags.customImage(owner);
+      if (own) { ctx.imageSmoothingEnabled = true; ctx.drawImage(own, x, y, w, h); ctx.imageSmoothingEnabled = false; return true; }
       const col = Math.max(0, F.cols.indexOf(ideology));
       const hd = useHd(F), fw = hd ? F.hd.w : F.w, fh = hd ? F.hd.h : F.h; // full-quality flags are drawn smooth, pixel ones crisp
       ctx.imageSmoothingEnabled = hd; if (hd) ctx.imageSmoothingQuality = "high";
