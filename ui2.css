@@ -580,10 +580,71 @@
 #c-focus .fo-card.done .rt-meta { color: #9fd18a; }
 #c-focus .fo-jump { border-bottom: 3px solid var(--br, #9a8f70) !important; }
 #c-focus .fo-jump .ic { color: var(--br); }
-.cb-legend i { background: linear-gradient(90deg, rgb(60,185,80), rgb(235,200,60), rgb(205,55,45)) !important; height: 10px; }
+.cb-legend i { background: linear-gradient(90deg, rgb(40,200,90), rgb(250,205,40), rgb(225,60,45)) !important; height: 10px; }
 /* research fills the screen */
 #c-research.hoitree { max-width: none; right: max(16px, env(safe-area-inset-right)); }
 #c-research .rt-tree { grid-template-columns: 52px repeat(var(--cols, 4), minmax(190px, 1fr)); }
 #c-laws .lw-scroll { display: flex; flex-direction: column; } #c-laws .lw-scroll > * { flex: none; min-height: auto; }
 #c-focus .fo-card.locked .fo-ic { background: linear-gradient(color-mix(in srgb, var(--br) 35%, #6f6a5a), color-mix(in srgb, var(--br) 25%, #3d3a30)); } #c-focus .fo-card.locked .rt-name { background: color-mix(in srgb, var(--br) 14%, #2c2a22); }
 #campaign:has(#c-research:not([hidden])) .c-modes, #campaign:has(#c-focus:not([hidden])) .c-modes, #campaign:has(#c-research:not([hidden])) .zoombox, #campaign:has(#c-focus:not([hidden])) .zoombox { display: none; }
+
+/* =================== round 4 =================== */
+/* icons on the dark screens draw in their text colour (they were black on black) */
+.claws svg, .cresearch svg { fill: currentColor; }
+/* politics: each article of law its own colour */
+#c-laws .lw-sec { --lc: #c9b98a; }
+#c-laws .lw-sec:nth-child(1) { --lc: #a9c47a; } #c-laws .lw-sec:nth-child(2) { --lc: #e0b04e; }
+#c-laws .lw-sec:nth-child(3) { --lc: #7fb3e0; } #c-laws .lw-sec:nth-child(4) { --lc: #c49ae0; }
+#c-laws .lw-sec h4 { color: var(--lc); } #c-laws .lw-sec h4::before { color: var(--lc); }
+#c-laws .lw-law { border-top: 3px solid color-mix(in srgb, var(--lc) 45%, #2c2d26); }
+#c-laws .lw-law .lw-ic { color: var(--lc); }
+#c-laws .lw-law.dear .lw-ic { color: color-mix(in srgb, var(--lc) 45%, #2c2d26); opacity: 1; }
+#c-laws .lw-law.on { border-color: var(--lc); box-shadow: inset 0 0 0 1px var(--lc); background: color-mix(in srgb, var(--lc) 16%, #2c2d26); }
+#c-laws .lw-law.on .lw-ic { color: var(--lc); }
+#c-laws .adv-seat:not(.on) .adv-face svg { color: #d8ccae; opacity: 0.55; }
+#c-laws .adv-seat.seat-army:not(.on) .adv-face { background: #3a4428; } #c-laws .adv-seat.seat-air:not(.on) .adv-face { background: #2c3e52; }
+#c-laws .adv-seat.seat-navy:not(.on) .adv-face { background: #243549; } #c-laws .adv-seat.seat-pol:not(.on) .adv-face { background: #4a2620; }
+/* production: plates coloured by kind - land olive, guns brass, armour green, air blue, ships steel */
+.claws .pd2-line { --kc: #c9b98a; }
+.claws .k-infantry, .claws .k-transport { --kc: #a9c47a; } .claws .k-artillery, .claws .k-anti_tank, .claws .k-anti_air { --kc: #e0b04e; }
+.claws .k-tank, .claws .k-armor { --kc: #8fb05a; } .claws .k-plane, .claws .k-air { --kc: #7fb3e0; } .claws .k-ship { --kc: #6f9fd6; }
+.claws .pd2-line .pd2-plate { background: color-mix(in srgb, var(--kc) 22%, #141510); border-color: var(--kc); }
+.claws .pd2-line .pd2-plate .pd-ic { color: var(--kc); }
+.claws .pd2-line .pd2-fam { color: var(--kc); }
+.claws .pd2-line { border-left: 4px solid var(--kc); }
+.claws .pd2-pick .ic { color: var(--kc, #c9b98a); }
+/* army: role colours on the badges, compact recruit rows, depots under them */
+.claws .r-infantry { --rc: #a9c47a; } .claws .r-motorized { --rc: #e0b04e; } .claws .r-armor { --rc: #8fb05a; }
+.claws .r-cavalry { --rc: #c49a6c; } .claws .r-mountain { --rc: #b7c3cf; } .claws .r-garrison { --rc: #9a8f70; }
+.claws .ar2-badge { background: color-mix(in srgb, var(--rc, #9a8f70) 22%, #141510); border-color: var(--rc, #66634d); }
+.claws .ar2-badge svg { color: var(--rc, #d9b45a); }
+.claws .ar2-dn svg { color: var(--rc, #a39e86); }
+.ar2-tpls { display: grid; grid-template-columns: 1fr; gap: 4px; max-height: none; flex: 1 1 auto; min-height: 0; overflow: auto; align-content: start; }
+.ar2-tpl { grid-template-columns: 40px minmax(150px, 1fr) minmax(0, 1.2fr) auto auto; grid-template-rows: auto; align-items: center; gap: 10px; padding: 5px 8px; }
+.ar2-tpl .ar2-badge { grid-row: auto; width: 38px; height: 34px; }
+.ar2-tpl .ar2-badge svg { width: 20px; height: 20px; }
+.ar2-kit { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.claws .ar2-kit.ok { color: var(--wr-good); } .claws .ar2-kit.no { color: var(--wr-bad); }
+.ar2-tpl .ar-go { min-width: 90px; }
+.ar2-queue { flex: 0 1 auto; max-height: 34%; }
+.ar2-trn { grid-template-columns: 30px minmax(0, 1fr) 140px 44px 28px !important; }
+.ar2-trn > .ar-days { grid-column: 4; } .ar2-trn > .cq-x { grid-column: 5; }
+.claws .ar2-row { font-size: 12px; }
+.claws .ar2-dn small:empty { display: none; }
+.claws .ar2-dn { grid-template-columns: 18px 1fr; }
+/* focus: the running focus glows; the loose progress bar under it goes (the days left say it) */
+#c-focus .fo-card .rt-bar { display: none; }
+#c-focus .fo-card.on .rt-meta { color: #f0c36a; font-weight: 700; }
+/* research: categories coloured like the focus branches */
+#c-research .rt-card { border-left-color: var(--br, #8d8063); }
+#c-research .rt-card .ic { background: color-mix(in srgb, var(--br, #8d8063) 35%, #efe8d2); color: #1d2427; }
+#c-research .rt-card.done { background: color-mix(in srgb, var(--br) 30%, #d9e3cc); border-left-color: var(--br); }
+#c-research .rt-card.locked, #c-research .rt-card.excluded { border-left-color: color-mix(in srgb, var(--br) 50%, #3a4649); }
+#c-research .rt-card.locked .ic { background: color-mix(in srgb, var(--br) 30%, #5a6366); }
+#c-research .rt-tab { border-left-color: var(--br, #3a4649); }
+#c-research .rt-tab .ic { color: var(--br); }
+#c-research .rt-tab[aria-selected="true"] { border-left-color: var(--br); background: color-mix(in srgb, var(--br) 25%, #e9e2c8); }
+#c-research .rt-tab[aria-selected="true"] .ic { color: #1d2427; }
+#c-research .rt-tab .rt-count { background: linear-gradient(var(--br), var(--br)) no-repeat left bottom / var(--done, 0%) 3px, linear-gradient(#3a4649, #3a4649) no-repeat left bottom / 100% 3px; }
+#c-research .rt-card.open, #c-research .rt-card.on { border-left-color: var(--br); } #c-research .rt-card.open .ic, #c-research .rt-card.on .ic, #c-research .rt-card.done .ic { background: color-mix(in srgb, var(--br) 45%, #efe8d2) !important; color: #1d2427; } #c-research .rt-card.open { background: color-mix(in srgb, var(--br) 10%, #efe8d2); }
+#c-research .rt-card .rt-ic { background: color-mix(in srgb, var(--br, #8d8063) 45%, #efe8d2) !important; border-color: color-mix(in srgb, var(--br) 70%, #1d2427) !important; } #c-research .rt-card .rt-ic .ic { background: transparent !important; } #c-research .rt-card.locked .rt-ic, #c-research .rt-card.excluded .rt-ic { background: color-mix(in srgb, var(--br) 30%, #5a6366) !important; }
