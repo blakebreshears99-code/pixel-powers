@@ -157,5 +157,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     os.chdir(ROOT)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    # "lan": also reachable from other devices on your network (your Chromebook on the same Wi-Fi, or over Tailscale)
+    lan = "lan" in sys.argv[2:]
     print(f"Pixel Powers: http://localhost:{port}/  (close this window to stop)")
-    http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    if lan:
+        import socket
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(("192.0.2.1", 9)); ip = s.getsockname()[0]; s.close()
+        except OSError:
+            ip = "<this PC's address>"
+        print(f"On your other devices (same Wi-Fi): http://{ip}:{port}/")
+    http.server.ThreadingHTTPServer(("0.0.0.0" if lan else "127.0.0.1", port), Handler).serve_forever()
