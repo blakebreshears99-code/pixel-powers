@@ -221,13 +221,13 @@ module.exports = {
       id: "chi_xian_truce", name: "Pause the Civil War", days: 35, x: 16, y: 1, branch: "political", path: "united_front",
       actions: [{ type: "event", target: "self", event: "chi_ev_xian" }],
       icon: "f-dove", requires: ["chi_xian_bargain"], excludes: ["chi_central_division_command"],
-      modifiers: {}, reward: { spirit: { id: "chi_xian_truce_spirit", name: "Pause the Civil War", modifiers: { stability: 0.05, manpowerRate: 0.003 } } },
+      modifiers: {}, reward: { spirit: { id: "chi_xian_truce_spirit", name: "Pause the Civil War", text: "The army suspends its campaigns against the Communists and prepares a national front.", modifiers: { stability: 0.05, manpowerRate: 0.003 } } },
       text: "The army suspends its campaigns against the Communists to prepare a national front.",
     },
     {
       id: "chi_central_division_command", name: "Keep Nationalist Command", days: 35, x: 18, y: 1, branch: "political", path: "united_front",
       icon: "f-soldier", requires: ["chi_xian_bargain"], excludes: ["chi_xian_truce"],
-      modifiers: {}, reward: { spirit: { id: "chi_central_division_command_spirit", name: "Keep Nationalist Command", modifiers: { milOutput: 0.045, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "chi_central_division_command_spirit", name: "Keep Nationalist Command", text: "The central divisions keep their own chain of command inside any joint campaign.", modifiers: { milOutput: 0.045, ppPerDay: 0.02 } } },
       text: "The central divisions keep their own chain of command in any joint campaign.",
     },
     {
@@ -275,13 +275,13 @@ module.exports = {
     {
       id: "chi_council_of_provinces", name: "Give Provinces Equal Votes", days: 35, x: 21, y: 1, branch: "political", path: "provincial_federation",
       icon: "f-ballot", requires: ["chi_provincial_parley"], excludes: ["chi_federal_garrison_bill"],
-      modifiers: {}, reward: { spirit: { id: "chi_council_of_provinces_spirit", name: "Give Provinces Equal Votes", modifiers: { stability: 0.04, ppPerDay: 0.035 } } },
+      modifiers: {}, reward: { spirit: { id: "chi_council_of_provinces_spirit", name: "Give Provinces Equal Votes", text: "Every province holds a veto over changes to federal revenue sharing.", modifiers: { stability: 0.04, ppPerDay: 0.035 } } },
       text: "Every province gets a veto over changes to federal revenue sharing.",
     },
     {
       id: "chi_federal_garrison_bill", name: "Pool Provincial Garrisons", days: 35, x: 23, y: 1, branch: "political", path: "provincial_federation",
       icon: "f-soldier", requires: ["chi_provincial_parley"], excludes: ["chi_council_of_provinces"],
-      modifiers: {}, reward: { spirit: { id: "chi_federal_garrison_bill_spirit", name: "Pool Provincial Garrisons", modifiers: { milOutput: 0.035, manpowerRate: 0.004 } } },
+      modifiers: {}, reward: { spirit: { id: "chi_federal_garrison_bill_spirit", name: "Pool Provincial Garrisons", text: "Provincial commanders set aside reserve formations for common defence together.", modifiers: { milOutput: 0.035, manpowerRate: 0.004 } } },
       text: "Provincial commanders set aside reserve formations for common defence.",
     },
     {
@@ -328,13 +328,13 @@ module.exports = {
     {
       id: "chi_assembly_elections", name: "Elect an Assembly", days: 35, x: 24, y: 1, branch: "political", path: "civilian_constitution",
       icon: "f-ballot", requires: ["chi_civilian_rights_league"], excludes: ["chi_civilian_audit"],
-      modifiers: {}, reward: { spirit: { id: "chi_assembly_elections_spirit", name: "Elect an Assembly", modifiers: { stability: 0.045, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "chi_assembly_elections_spirit", name: "Elect an Assembly", text: "The government calls open elections in districts able to hold a ballot.", modifiers: { stability: 0.045, ppPerDay: 0.02 } } },
       text: "The government calls open elections in districts able to hold a ballot.",
     },
     {
       id: "chi_civilian_audit", name: "Audit the Army Budget", days: 35, x: 26, y: 1, branch: "political", path: "civilian_constitution",
       icon: "f-book", requires: ["chi_civilian_rights_league"], excludes: ["chi_assembly_elections"],
-      modifiers: {}, reward: { spirit: { id: "chi_civilian_audit_spirit", name: "Audit the Army Budget", modifiers: { civOutput: 0.035, milOutput: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "chi_civilian_audit_spirit", name: "Audit the Army Budget", text: "A civilian commission reviews military contracts and gives the assembly access to the accounts.", modifiers: { civOutput: 0.035, milOutput: 0.025 } } },
       text: "A civilian commission reviews military contracts and gives the assembly access to the accounts.",
     },
     {
@@ -376,7 +376,7 @@ module.exports = {
       id: "chi_blue_shirt_directorate", name: "Empower the Blue Shirts", days: 35, x: 27, y: 0, branch: "political", path: "blue_shirt_directorate",
       icon: "f-fist", excludes: ["chi_xian_bargain", "chi_provincial_parley", "chi_civilian_rights_league", "chi_red_reconstruction"],
       modifiers: {},
-      reward: { ideology: "fascist", spirit: { id: "chi_blue_shirt_directorate_spirit", name: "Blue Shirt Directorate", modifiers: { milOutput: 0.04, stability: -0.015 } }, rename: { name: "Chinese National Directorate", short: "National China" } },
+      reward: { ideology: "fascist", spirit: { id: "chi_blue_shirt_directorate_spirit", name: "Blue Shirt Directorate", text: "The Nanjing cabinet grants the Blue Shirts emergency authority over the party and provincial administrations.", modifiers: { milOutput: 0.04, stability: -0.015 } }, rename: { name: "Chinese National Directorate", short: "National China" } },
       actions: [{ type: "event", target: "self", event: "chi_ev_blue_shirt_directorate" }],
       text: "The Nanjing cabinet grants the Blue Shirts emergency authority over the party and provincial administrations.",
     },
@@ -424,7 +424,7 @@ module.exports = {
       id: "chi_red_reconstruction", name: "The Reconstruction Congress", days: 35, x: 29, y: 0, branch: "political", path: "red_reconstruction",
       icon: "f-star", excludes: ["chi_xian_bargain", "chi_provincial_parley", "chi_civilian_rights_league", "chi_blue_shirt_directorate"],
       modifiers: {},
-      reward: { ideology: "communist", spirit: { id: "chi_red_reconstruction_spirit", name: "Reconstruction Councils", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Chinese Workers' Republic", short: "Red China" } },
+      reward: { ideology: "communist", spirit: { id: "chi_red_reconstruction_spirit", name: "Reconstruction Councils", text: "An expanded truce lets rural councils and urban unions build a revolutionary coalition in central China.", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Chinese Workers' Republic", short: "Red China" } },
       actions: [{ type: "event", target: "self", event: "chi_ev_red_reconstruction" }],
       text: "An expanded truce lets rural councils and urban unions form a revolutionary coalition in central China.",
     },
