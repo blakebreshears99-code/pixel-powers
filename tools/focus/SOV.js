@@ -25,6 +25,7 @@ module.exports = {
     },
     {
       id: "sov_tanks", name: "Expand Kharkiv Tractor Works", days: 70, x: 1, y: 3, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "sov_ev_koshkin_tank" }],
       icon: "f-factory", requires: ["sov_steel"], requiresAny: [], excludes: [], year: 1938,
       modifiers: {}, reward: { mil: 2, tech: ["tools_2"] },
       text: "The tractor works add shops that can switch to military production.",
@@ -152,6 +153,7 @@ module.exports = {
     },
     {
       id: "sov_rocket_institute", name: "Rocket Research Institute", days: 35, x: 4, y: 3, branch: "military",
+      actions: [{ type: "event", target: "self", event: "sov_ev_katyusha" }],
       icon: "f-flask", requires: ["sov_artillery_directorate"], requiresAny: [], excludes: [], year: 1941,
       modifiers: { researchSpeed: 0.03 },
       text: "Army engineers reserve time and space for experimental launchers.",

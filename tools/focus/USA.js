@@ -37,6 +37,7 @@ module.exports = {
     },
     {
       id: "usa_production_board", name: "War Production Board", days: 70, x: 1, y: 6, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "usa_ev_last_cars" }],
       icon: "f-factory", requires: ["usa_recovery"], requiresAny: [], excludes: [], year: 1942,
       modifiers: {}, reward: { mil: 2, tech: ["tools_3"] },
       text: "A national board reconciles competing orders for materials and factory time.",
@@ -61,6 +62,7 @@ module.exports = {
     },
     {
       id: "usa_bonds", year: 1940, name: "Public Investment Bonds", days: 35, x: 0, y: 4, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "usa_ev_defense_bonds" }],
       icon: "f-coin", requires: ["usa_steel2"], requiresAny: [], excludes: [],
       modifiers: {}, reward: { civ: 2 },
       text: "Long-term debt finances projects whose costs cannot be met from current revenues.",

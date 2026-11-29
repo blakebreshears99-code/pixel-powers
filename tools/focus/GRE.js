@@ -117,6 +117,7 @@ module.exports = {
     },
     {
       id: "gre_frontier_works", name: "Survey the Rupel Sector", days: 35, x: 6, y: 1, branch: "military",
+      actions: [{ type: "event", target: "self", event: "gre_ev_metaxas_line" }],
       icon: "f-fort", requires: ["gre_papagos_staff"], year: 1936,
       modifiers: {}, reward: { infra: 1 },
       text: "Army engineers compare existing forts with plans for an extended frontier defense line.",

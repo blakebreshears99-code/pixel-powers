@@ -392,7 +392,7 @@ module.exports = {
       id: "jap_break_with_washington", name: "Declare War on the USA", days: 70, x: 16, y: 13, branch: "diplomacy", path: "fascist",
       icon: "f-swords", requires: ["jap_southern_choice", "jap_national_mobilization"], year: 1941,
       modifiers: {},
-      actions: [{ type: "war", target: "USA" }, { type: "war", target: "ENG" }],
+      actions: [{ type: "event", target: "self", event: "jap_ev_oil_embargo" }, { type: "war", target: "USA" }, { type: "war", target: "ENG" }],
       text: "Tokyo declares war on Washington and London in a bid to seize the Pacific initiative.",
     },
     {

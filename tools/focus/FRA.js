@@ -330,6 +330,7 @@ module.exports = {
     },
     {
       id: "fra_franc_stabilization", name: "Stabilise the Franc", days: 35, x: 15, y: 3, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "fra_ev_blum_pause" }],
       icon: "f-coin", requiresAny: ["fra_paid_leave", "fra_shorter_workweek"], excludes: ["fra_capital_levy"], year: 1937,
       modifiers: {}, reward: { civ: 1 },
       text: "The Treasury settles on a new exchange rate to give exporters a predictable price.",

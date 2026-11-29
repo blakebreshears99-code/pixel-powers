@@ -418,6 +418,7 @@ module.exports = {
     },
     {
       id: "ger_last_levies", name: "Last Reserve Levies", days: 35, x: 16, y: 15, branch: "political", path: "fascist",
+      actions: [{ type: "event", target: "self", event: "ger_ev_volkssturm" }],
       icon: "f-soldier", requires: ["ger_direct_orders"], year: 1944,
       modifiers: { manpowerRate: 0.008, stability: -0.06 },
       text: "The regime sweeps increasingly young and old recruits into its exhausted ranks.",

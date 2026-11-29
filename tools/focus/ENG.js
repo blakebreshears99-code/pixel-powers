@@ -176,6 +176,7 @@ module.exports = {
     },
     {
       id: "eng_home_guard", name: "Home Guard Depots", days: 35, x: 6, y: 3, branch: "military",
+      actions: [{ type: "event", target: "self", event: "eng_ev_local_defence" }],
       icon: "f-soldier", requires: ["eng_regular_reserves"], requiresAny: [], excludes: [], year: 1940,
       modifiers: {}, reward: { infra: 1 },
       text: "Local depots issue equipment and relieve regular units of some civil defense duties.",

@@ -386,7 +386,7 @@ module.exports = {
       id: "ita_mediterranean_war", name: "Declare War on Britain", days: 35, x: 16, y: 13, branch: "diplomacy", path: "fascist",
       icon: "f-swords", requires: ["ita_imperial_government"], requiresAny: ["ita_military_pact", "ita_italian_pact"], year: 1940,
       modifiers: {},
-      actions: [{ type: "war", target: "ENG" }],
+      actions: [{ type: "event", target: "self", event: "ita_ev_june_1940" }, { type: "war", target: "ENG" }],
       text: "Rome orders war with Britain over control of the Mediterranean approaches.",
     },
     {

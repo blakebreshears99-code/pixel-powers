@@ -57,4 +57,5 @@ module.exports = [
       { text: "Set a floor for farm prices", ai: 40, modifiers: { civOutput: 0.03 } },
     ],
   },
+  {"id": "gre_ev_metaxas_line", "title": "The Border Line", "receiver": "GRE", "picture": "f-fort", "text": "1936. General Ioannis Metaxas's government begins a line of concrete forts along the Bulgarian border in Macedonia and Thrace. Some officers would rather spend the money on a mobile field army. Athens can build the forts, or the field army.", "options": [{"text": "Build the forts", "ai": 70, "modifiers": {"milOutput": 0.03}}, {"text": "Build the field army", "ai": 30, "modifiers": {"manpowerRate": 0.003}}]},
 ];
