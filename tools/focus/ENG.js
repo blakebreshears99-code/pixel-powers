@@ -303,12 +303,14 @@ module.exports = {
     },
     {
       id: "eng_national_government", name: "Back the National Government", days: 35, x: 16, y: 0, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "eng_ev_abdication" }],
       icon: "f-ballot", excludes: ["eng_stand_by_edward", "eng_union_congress", "eng_emergency_directorate"],
       modifiers: { ppPerDay: 0.03 }, reward: { ideology: "democratic" },
       text: "The Commons keeps the cross-party government in office.",
     },
     {
       id: "eng_coalition", name: "Give the Coalition a War Board", days: 35, x: 15, y: 1, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "eng_ev_dynamo" }],
       icon: "f-ballot", requires: ["eng_national_government"], excludes: ["eng_cabinet_rearmament"],
       modifiers: { stability: 0.03 },
       text: "Party delegates get seats on a standing board for rearmament.",
