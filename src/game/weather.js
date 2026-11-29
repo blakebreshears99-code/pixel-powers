@@ -49,11 +49,12 @@
     }
 
     // ---- the day's weather in a zone (z > 0 land zone, z < 0 sea) ----
-    const cache = new Map(); let cacheDay = -1;
+    let landCache = [], seaCache = [], cacheDay = -1; // the day's weather by zone (land z, sea -z)
     function today(z) {
       const d = clock.now(), day = d.year * 372 + d.month * 31 + d.day;
-      if (day !== cacheDay) { cache.clear(); cacheDay = day; }
-      let w = cache.get(z); if (w) return w;
+      if (day !== cacheDay) { landCache = []; seaCache = []; cacheDay = day; }
+      const cache = z > 0 ? landCache : seaCache, slot = z > 0 ? z : -z;
+      let w = cache[slot]; if (w) return w;
       const c = (z > 0 ? land[z - 1] : sea[-z - 1]);
       if (!c) return { sky: "clear", mud: false, t: 15 };
       const [tmin, tmax, ...wts] = c[(d.month - 1 + 12) % 12];
@@ -69,7 +70,7 @@
       const wet = k === 1 || k === 2, wetBefore = hash(seed, day - 1, z) * total < sky6[0] ? false : true;
       const mud = z > 0 && t > -2 && hash(seed + 11, day, z) * 100 < wts[5] * (wet ? 0.9 : wetBefore ? 0.3 : 0.05);
       w = { sky: SKY[k], mud, t: Math.round(t) };
-      cache.set(z, w);
+      cache[slot] = w;
       return w;
     }
     const zoneOfProv = p => (G.zoneOf ? G.zoneOf[p] : 0);

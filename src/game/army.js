@@ -98,6 +98,17 @@
       if (K.length) { let i = 0; const n = K.length; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && K[c + 1] < K[c]) c++; if (K[c] >= k) break; K[i] = K[c]; V[i] = V[c]; i = c; } K[i] = k; V[i] = v; }
     }
   }
+  const NONE = Object.freeze([]);
+  // a yes/no remembered per pair of nations (a table for the nations there are; a Map past them)
+  class PairMemo {
+    constructor(n) { this.n = n; this.t = new Uint8Array(n * n); this.more = new Map(); }
+    get(a, b) {
+      if (a < this.n && b < this.n) { const x = this.t[a * this.n + b]; return x === 0 ? undefined : x === 2; }
+      return this.more.get(a * 4096 + b);
+    }
+    set(a, b, v) { if (a < this.n && b < this.n) this.t[a * this.n + b] = v ? 2 : 1; else this.more.set(a * 4096 + b, v); }
+    clear() { this.t.fill(0); this.more.clear(); }
+  }
   // a seeded generator whose state a save can carry (state() reads it, state(s) sets it)
   function mulberry32(a) {
     const next = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -246,9 +257,9 @@
       doc_fire: { art: 0.10, losses: -0.05 }, doc_fire_2: { support: 0.15 }, doc_plan: { plan: 0.15 }, doc_plan_2: { def: 0.15 },
       doc_mass: { orgRegen: 0.15 }, doc_mass_2: { reinforce: -0.10 },
     };
-    const doctrineMemo = new Map(); // nId -> totals (cleared daily: research finishes between days)
+    const doctrineMemo = []; // nId -> totals (cleared daily: research finishes between days)
     function doctrineOf(nId) {
-      let b = doctrineMemo.get(nId);
+      let b = doctrineMemo[nId];
       if (b) return b;
       b = { key: "" };
       for (const [id, fx] of Object.entries(DOCTRINE)) {
@@ -261,7 +272,7 @@
         b.key += sp.id + ",";
         for (const [k, v] of Object.entries(sp.army)) b[k] = (b[k] || 0) + v;
       }
-      doctrineMemo.set(nId, b);
+      doctrineMemo[nId] = b;
       return b;
     }
     const docOf = (nId, k) => doctrineOf(nId)[k] || 0;
@@ -562,21 +573,22 @@
 
     // ---- who may stand where ----
     // at war? asked thousands of times a day: remembered for the length of one day's step (see beginTick)
-    let warMemo = null, warNations = null, industrialPressure = null;
+    let warMemo = null, warNations = null, industrialPressure = null; // (warMemo: warPairs while a tick runs, else null)
+    const warPairs = new PairMemo(nations.length);
     let tickDate = null, dayNumber = 0, calendarDay = 0;
     const activeBelligerents = () => new Set(wars.flatMap(w => [...w.attackers, ...w.defenders]));
     const enemies = (a, b) => {
       if (a < 0 || b < 0 || a === b) return false;
       if (!warMemo) return atWarWith(a, b);
-      const k = a * 4096 + b; let v = warMemo.get(k); if (v === undefined) { v = atWarWith(a, b); warMemo.set(k, v); } return v;
+      let v = warMemo.get(a, b); if (v === undefined) { v = atWarWith(a, b); warMemo.set(a, b, v); } return v;
     };
-    let friendMemo = new Map();
+    const friendMemo = new PairMemo(nations.length);
     let accessCheck = () => false, planCheck = () => [];
     let navy = null; // navy.js, once there are seas: landings need a fleet holding the sea; supply crosses safe seas
     let air = null;  // air.js: who holds the sky over a battle, and dive bombers joining it
     let weather = null; // weather.js: mud, snow and frost
     let occupation = null; // occupation.js: resistance in held land
-    const friendOf = (a, c) => { if (c === a) return true; if (c < 0) return false; const k = a * 4096 + c; let v = friendMemo.get(k); if (v === undefined) { v = allies(a).has(c) || sameSide(a, c) || accessCheck(c, a); friendMemo.set(k, v); } return v; };
+    const friendOf = (a, c) => { if (c === a) return true; if (c < 0) return false; let v = friendMemo.get(a, c); if (v === undefined) { v = allies(a).has(c) || sameSide(a, c) || accessCheck(c, a); friendMemo.set(a, c, v); } return v; };
     const friendly = (nId, i) => friendOf(nId, ctrl[i]);
     function sameSide(a, b) { return wars.some(w => (w.attackers.has(a) && w.attackers.has(b)) || (w.defenders.has(a) && w.defenders.has(b))); }
     const sidesAgainst = (a, foe) => wars.flatMap(w => w.attackers.has(a) && w.defenders.has(foe) ? [w.attackers] : w.defenders.has(a) && w.attackers.has(foe) ? [w.defenders] : []);
@@ -837,7 +849,7 @@
     const logiCache = new Map();
     function logistics(nId, p) {
       if (!G || !G.hubs || !G.hubs.length) return 1;
-      const d0 = clock.now(), week = Math.floor((d0.year * 372 + d0.month * 31 + d0.day + nId) / 14); // every two weeks, staggered
+      const d0 = tickDate || clock.now(), week = Math.floor(((tickDate ? dayNumber : d0.year * 372 + d0.month * 31 + d0.day) + nId) / 14); // every two weeks, staggered
       let c = logiCache.get(nId);
       const cap = capProv(nId); // (a fallen capital: the roads now run from the new one)
       if (!c || c.week !== week || c.cap !== cap) { c = { week, cap, dist: hubDistances(nId, c && c.dist) }; logiCache.set(nId, c); }
@@ -1508,14 +1520,14 @@
       }
       for (const s of touched) recount(s);
       if (touched.size) { supplyCache.clear(); ctrlVer++; }
-      friendMemo = new Map();
+      friendMemo.clear();
       for (const d of divisions) if (!passable(d.owner, d.prov)) { const c = capProv(d.owner); if (c) { relocate(d, c); d.path = []; d.attack = 0; } }
       for (const d of divisions) if (d.path.length && !d.path.every(j => passable(d.owner, j))) d.path = [];
     }
 
     // ---- the day ----
     function day() {
-      friendMemo = new Map(); battleIdx = null; doctrineMemo.clear();
+      friendMemo.clear(); battleIdx = null; doctrineMemo.length = 0;
       // movement and attacks
       for (const d of divisions) {
         if (d.train) {
@@ -1952,9 +1964,11 @@
         // Stay on national fronts or the immediate part of an ally's line that we can support.
         const ally = !own && alliedFronts?.has(ctrl[i]) && sameSide(nId, ctrl[i]) ? ctrl[i] : -1;
         if (!own && ally < 0 && !(overseas >= 0 && labels[i] === overseas) && !supported.has(labels?.[i]) && !nearby.has(i) && !G.adj[i].some(j => ctrl[j] === nId)) continue;
-        const foeNb = G.adj[i].filter(j => enemies(nId, ctrl[j]));
-        const priorityAlly = ally >= 0 && foeNb.some(j => enemies(ally, ctrl[j])) ? ally : -1;
-        if (!foeNb.length) for (const j of G.sea[i]) if (enemies(nId, ctrl[j]) && canEnter(nId, i, j)) foeNb.push(j);
+        // (most of the land is behind the line: no array made for it)
+        let foeNb = null;
+        for (const j of G.adj[i]) if (enemies(nId, ctrl[j])) (foeNb ||= []).push(j);
+        const priorityAlly = ally >= 0 && foeNb && foeNb.some(j => enemies(ally, ctrl[j])) ? ally : -1;
+        if (!foeNb) { for (const j of G.sea[i]) if (enemies(nId, ctrl[j]) && canEnter(nId, i, j)) (foeNb ||= []).push(j); foeNb ||= NONE; }
         for (const j of foeNb) if (!contact.has(ctrl[j])) contact.set(ctrl[j], today);
         const home = foeNb.some(homeland);
         const line = fortLevel(i, false);
@@ -2171,7 +2185,17 @@
       // feeds so many divisions) - spread it over our own states with room, nearest first
       if (uses(nId, "quarters")) {
         const load = new Map(), room = s => supplyCapacity(states[s - 1], nId);
-        for (const x of divisions) if (!x.train && friendOf(nId, x.owner)) { const s = stOf(x.path.at(-1) ?? x.prov); load.set(s, (load.get(s) || 0) + 1); }
+        // (every friendly division in the field, by where it stands or is going; counted nation by nation)
+        indexPositions();
+        for (const list of byOwner.values()) {
+          let asked = false, friend = false;
+          for (const x of list) {
+            if (x.train) continue;
+            if (!asked) { asked = true; friend = friendOf(nId, x.owner); }
+            if (!friend) break;
+            const s = stOf(x.path.at(-1) ?? x.prov); load.set(s, (load.get(s) || 0) + 1);
+          }
+        }
         const homes = nations[nId].states.map(s => s.index).filter(s => { const m = mainOf(s); return ctrl[m] === nId && reach.has(m); });
         let seaPorts = null;
         // (idle beyond what the post where it stands wants: the capital's guard is two divisions, not the army)
@@ -2921,7 +2945,7 @@
       on(type, fn) { hooks[type].push(fn); },
       remove: (d, how) => removeDivision(d, how),
       place: (d, p) => { d.dug = d.plan = 0; relocate(d, p); }, // put a division somewhere outright (scenarios, tests): not dug in
-      bindDiplomacy(access, plans) { accessCheck = access; planCheck = plans; friendMemo = new Map(); },
+      bindDiplomacy(access, plans) { accessCheck = access; planCheck = plans; friendMemo.clear(); },
       bindNavy(n) { navy = n; supplyCache.clear(); },
       bindAir(a) { air = a; },
       bindWeather(w) { weather = w; },
@@ -2930,7 +2954,7 @@
         tickDate = date;
         dayNumber = date.year * 372 + date.month * 31 + date.day;
         calendarDay = Date.UTC(date.year, date.month - 1, date.day) / 86400000;
-        warMemo = new Map();
+        warMemo = warPairs; warMemo.clear();
         warNations = activeBelligerents();
         industrialPressure = new Map();
       },
