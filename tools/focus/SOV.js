@@ -333,6 +333,7 @@ module.exports = {
     },
     {
       id: "sov_contract_incentives", name: "Pay Skilled Workers a Bonus", days: 35, x: 16, y: 3, branch: "political", path: "communist",
+      actions: [{ type: "event", target: "self", event: "sov_ev_stakhanovites" }],
       icon: "f-coin", requiresAny: ["sov_agitation", "sov_production_specialists"], excludes: ["sov_labor_booklets"], year: 1938,
       modifiers: { civOutput: 0.045 },
       text: "Workers receive higher pay for filling skilled jobs at priority plants.",

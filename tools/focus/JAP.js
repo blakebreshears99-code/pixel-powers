@@ -403,6 +403,7 @@ module.exports = {
     },
     {
       id: "jap_homeland_plans", name: "Mobilise the Home Front", days: 35, x: 16, y: 15, branch: "political", path: "fascist",
+      actions: [{ type: "event", target: "self", event: "jap_ev_student_draft" }],
       icon: "f-shield", requires: ["jap_break_with_washington"], year: 1944,
       modifiers: { manpowerRate: 0.006, stability: -0.04 },
       text: "The cabinet demands more labor and recruits as the war cuts into its supplies.",

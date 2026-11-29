@@ -325,6 +325,7 @@ module.exports = {
     },
     {
       id: "ger_rally", name: "Absorb Civic Associations", days: 35, x: 15, y: 3, branch: "political", path: "fascist",
+      actions: [{ type: "event", target: "self", event: "ger_ev_hitler_youth_law" }],
       icon: "f-fist", requiresAny: ["ger_press", "ger_ministry_censors"], excludes: ["ger_general_staff_latitude"],
       modifiers: { stability: -0.03, ppPerDay: 0.05 },
       text: "Party officials take over civic associations and use their offices to organise the home front.",
@@ -399,7 +400,7 @@ module.exports = {
       id: "ger_polish_invasion", name: "Declare War on Poland", days: 35, x: 18, y: 6, branch: "diplomacy", path: "fascist",
       icon: "f-swords", requiresAny: ["ger_rome_pact", "ger_fight_without_rome"], excludes: ["ger_polish_ultimatum"], year: 1939,
       modifiers: {},
-      actions: [{ type: "war", target: "POL" }],
+      actions: [{ type: "event", target: "self", event: "ger_ev_moscow_pact" }, { type: "war", target: "POL" }],
       text: "Berlin orders an invasion without a final round of talks with Warsaw.",
     },
     {

@@ -22,6 +22,7 @@ module.exports = {
     },
     {
       "id": "pol_central_district",
+      "actions": [{"type": "event", "target": "self", "event": "pol_ev_central_district"}],
       "name": "Central Industry Zone",
       "days": 70,
       "x": 1,

@@ -13,6 +13,7 @@ module.exports = {
     },
     {
       id: "tur_karabuk_contract", name: "An Agreement for Karabük", days: 70, x: 1, y: 1, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "tur_ev_karabuk" }],
       icon: "f-factory", requires: ["tur_state_investments"], year: 1937,
       modifiers: {}, reward: { civ: 2 },
       text: "A British-backed project begins work on an integrated steel plant near coal and rail links.",

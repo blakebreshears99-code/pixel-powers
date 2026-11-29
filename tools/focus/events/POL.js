@@ -81,4 +81,5 @@ module.exports = [
       { text: "Coordinate with the resistance inside Poland", ai: 30, modifiers: { ppPerDay: 0.04, milOutput: 0.025 } },
     ],
   },
+  {"id": "pol_ev_central_district", "title": "Industrial district", "receiver": "POL", "picture": "f-factory", "text": "1937. Deputy Prime Minister Eugeniusz Kwiatkowski proposes a Central Industrial District between the Vistula and the San, far from the German and Soviet borders, built with state loans. The army wants the money for weapons now; Warsaw can build the district or arm at once.", "options": [{"text": "Build the Central Industrial District", "ai": 70, "modifiers": {"civOutput": 0.04}}, {"text": "Spend the money on arms now", "ai": 30, "modifiers": {"milOutput": 0.035}}]},
 ];

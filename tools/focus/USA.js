@@ -315,6 +315,7 @@ module.exports = {
     },
     {
       id: "usa_state_relief_grants", name: "Fund State Relief Offices", days: 35, x: 16, y: 1, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "usa_ev_relief_1938" }],
       icon: "f-coin", requires: ["usa_newdeal"], excludes: ["usa_social_insurance"],
       modifiers: { civBuild: 0.045 },
       text: "Congress grants the states funds to run larger local relief offices.",

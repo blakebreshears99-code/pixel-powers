@@ -7,6 +7,7 @@ module.exports = {
     // Economy
     {
       id: "chi_resources_commission", name: "Survey Resources", days: 35, x: 1, y: 0, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "chi_ev_resources_plan" }],
       icon: "f-factory",
       modifiers: {}, reward: { infra: 1 },
       text: "Nanjing sends engineers to count plants and power sources across the interior.",
@@ -25,6 +26,7 @@ module.exports = {
     },
     {
       id: "chi_chongqing_arsenals", name: "Chongqing Arsenal Belt", days: 70, x: 1, y: 3, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "chi_ev_yangtze_evacuation" }],
       icon: "f-rifle", requires: ["chi_factory_evacuation"], year: 1938,
       modifiers: {}, reward: { mil: 2 },
       text: "Relocated shops reopen in separate districts around the wartime capital.",
