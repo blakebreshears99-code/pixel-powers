@@ -335,7 +335,7 @@
       telegram("Slowing to speed " + (sp - 1) + " - the world can't keep up");
     }
   }
-  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir(); renderStock();
+  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir(); renderStock(); renderStats();
     // weekly and monthly refreshes (the screens skip days at speed, so by elapsed time, not by the date)
     const now = game.clock.now(), dn = now.year * 372 + now.month * 31 + now.day, mo = now.year * 12 + now.month;
     // map modes repaint weekly; the army mode every other day while land changes hands
@@ -428,7 +428,7 @@
   // one screen at a time: opening any of them closes every other
   function closeOtherScreens(keep) {
     const S = { research: [researching, setResearchTab], focus: [focusing, setFocusTab], laws: [lawsOpen, setLawsTab], build: [building, setBuildTab],
-      prod: [prodOpen, setProdTab], stock: [stockOpen, setStockTab], army: [armyOpen, setArmyTab], navy: [navyOpen, setNavyTab], air: [airOpen, setAirTab], diplo: [diploOpen, setDiploTab] };
+      prod: [prodOpen, setProdTab], stock: [stockOpen, setStockTab], stats: [statsOpen, setStatsTab], army: [armyOpen, setArmyTab], navy: [navyOpen, setNavyTab], air: [airOpen, setAirTab], diplo: [diploOpen, setDiploTab] };
     for (const [k, [isOpen, set]] of Object.entries(S)) if (k !== keep && isOpen()) set(false);
   }
   function setResearchTab(open) {
@@ -728,6 +728,314 @@
   }
   $("c-prod-tab").addEventListener("click", () => setProdTab(!prodOpen()));
   $("pd-close").addEventListener("click", () => { setProdTab(false); $("c-prod-tab").focus(); });
+
+  // ---------- statistics: the nation against the world, month by month (game.stats keeps the history) ----------
+  const statsOpen = () => !$("c-stats").hidden;
+  const ST = { tab: "overview", sort: "fac", dir: -1, cmp: "fac", share: "fac", mil: "divs", eco: "fac", sig: "", charts: new Map() };
+  const ST_COL = ["#338ced", "#e76624", "#00a888", "#9887ef", "#e24d8b", "#0aac23"], ST_ME = "#d9b45a", ST_OTHER = "#5d5b4c"; // checked for colour-blind separation on the panel
+  const SF = (window.PPStats && window.PPStats.F) || {};
+  // each figure: name, how to read it off a row, icon, unit ("%" or count), and what "men"-type rows are kept in (thousands)
+  const MET = {
+    fac: ["Factories", r => r[SF.civ] + r[SF.mil] + r[SF.dock], "i-civ"], civ: ["Civil works", r => r[SF.civ], "i-civ"], mil: ["Arms works", r => r[SF.mil], "i-mil"],
+    dock: ["Dockyards", r => r[SF.dock], "f-anchor"], divs: ["Divisions", r => r[SF.divs], "f-rifle"], men: ["Men in the field", r => r[SF.men] * 1000, "f-soldier"],
+    man: ["Manpower", r => r[SF.man] * 1000, "i-man"], planes: ["Aircraft", r => r[SF.planes], "f-plane"], ships: ["Warships", r => r[SF.ships], "f-ship"],
+    states: ["States", r => r[SF.states], "f-map"], stab: ["Stability", r => r[SF.stab], "i-stab", "%"], ws: ["War support", r => r[SF.ws], "f-fist", "%"],
+    pop: ["Population", r => r[SF.pop] * 1000, "i-pop"], lost: ["Casualties", r => r[SF.lost] * 1000, "f-swords"],
+  };
+  const sNum = (v, unit) => unit === "%" ? Math.round(v) + "%" : v >= 1e4 ? big(v) : Math.round(v).toLocaleString("en-GB");
+  const natName = id => { const n = game.nations[id]; return n ? (n.mapName || n.name || n.fullName) : "?"; };
+  const monthNo = d => Math.floor(d / 10000) * 12 + (Math.floor(d / 100) % 100 - 1) + ((d % 100) - 1) / 31;
+  const S_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const dText = d => (d % 100) + " " + S_MON[Math.floor(d / 100) % 100 - 1] + " " + Math.floor(d / 10000);
+  const mText = x => S_MON[Math.floor(x) % 12] + " " + Math.floor(x / 12);
+  const flagI = id => '<i class="flag" data-flag="' + id + '"></i>';
+  function paintFlags(root) {
+    for (const el of root.querySelectorAll("[data-flag]")) { const n = game.nations[+el.dataset.flag], small = el.closest(".st-bars, .st-wars, .st-facts, .st-mem"); if (!(n && window.PPFlags && window.PPFlags.paint(el, n.id, n.ideology, small ? 0.7 : 1))) { el.hidden = false; el.classList.add("st-sw"); el.style.background = colourOf(+el.dataset.flag); } }
+  }
+  // the nations the charts compare: you, and the six largest by factories (their colours stay put across tabs)
+  function stCast(rows) {
+    const me = game.player.id, hist = game.stats ? game.stats.samples : [], lastR = hist.length ? hist[hist.length - 1].r : {};
+    const pool = Object.keys(lastR).map(Number).filter(i => i !== me && rows[i]);
+    const top = pool.sort((a, b) => MET.fac[1](rows[b]) - MET.fac[1](rows[a])).slice(0, ST_COL.length).sort((a, b) => a - b);
+    const col = new Map(top.map((id, k) => [id, ST_COL[k]])); col.set(me, ST_ME);
+    return { ids: [me, ...top], col };
+  }
+  // ---- charts: inline SVG drawn at the size it is shown, with a crosshair and the figures on hover ----
+  function chartBox(key, h = 190) { return '<div class="st-chart" data-chart="' + key + '" style="height:' + h + 'px"></div>'; }
+  function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+  function drawChart(el, c) {
+    const W = Math.max(240, el.clientWidth), H = el.clientHeight || 190, L = 46, R = c.labels === false ? 12 : 86, T = 10, B = 22;
+    const xs = c.xs, n = xs.length;
+    if (n < 2) { el.innerHTML = '<p class="st-wait">The chart builds month by month: come back on the 1st.</p>'; return; }
+    let max = 0; for (const s of c.series) for (const v of s.vals) if (v != null && v > max) max = v;
+    if (c.unit === "%" && max <= 100) max = Math.max(max, c.fixed100 ? 100 : 0);
+    const ym = niceMax(max), x0 = xs[0], x1 = xs[n - 1], px = x => L + (x - x0) / Math.max(1e-9, x1 - x0) * (W - L - R), py = v => T + (1 - v / ym) * (H - T - B);
+    let g = "";
+    for (let k = 0; k <= 4; k++) { const v = ym * k / 4, y = Math.round(py(v)) + 0.5; g += '<line class="g" x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '"/><text class="ya" x="' + (L - 6) + '" y="' + (y + 3) + '">' + sNum(v, c.unit) + "</text>"; }
+    const y0 = Math.floor(x0 / 12), y1 = Math.floor(x1 / 12), span = Math.max(1, y1 - y0), every = span > 8 ? 2 : 1;
+    for (let y = y0 + 1; y <= y1; y += every) { const x = Math.round(px(y * 12)) + 0.5; g += '<line class="gx" x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '"/><text class="xa" x="' + x + '" y="' + (H - 6) + '">' + y + "</text>"; }
+    if (y1 === y0 || x1 - x0 < 12) for (let m = Math.ceil(x0); m <= x1; m += Math.max(1, Math.round((x1 - x0) / 6))) { const x = Math.round(px(m)) + 0.5; g += '<text class="xa" x="' + x + '" y="' + (H - 6) + '">' + mText(m).slice(0, 3) + "</text>"; }
+    // the series: the player's last so it is drawn on top; a gap where a nation was not counted
+    const order = c.series.slice().sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0));
+    let lines = "", ends = [];
+    for (const s of order) {
+      let d = "", pen = false, lx = 0, ly = 0;
+      s.vals.forEach((v, i) => { if (v == null) { pen = false; return; } const X = px(xs[i]).toFixed(1), Y = py(v).toFixed(1); d += (pen ? "L" : "M") + X + " " + Y; pen = true; lx = +X; ly = +Y; });
+      if (!d) continue;
+      if (c.area && s.me) lines += '<path class="ar" style="fill:' + s.col + '" d="' + d + "L" + lx + " " + (H - B) + "L" + px(xs[s.vals.findIndex(v => v != null)]).toFixed(1) + " " + (H - B) + 'Z"/>';
+      lines += '<path class="ln' + (s.me ? " me" : "") + '" style="stroke:' + s.col + '" d="' + d + '"/>';
+      if (s.vals[n - 1] != null) { lines += '<circle class="dot" cx="' + lx + '" cy="' + ly + '" r="' + (s.me ? 4 : 3) + '" style="fill:' + s.col + '"/>'; ends.push({ y: ly, s }); }
+    }
+    // direct labels at the right end, nudged apart so they don't collide
+    if (c.labels !== false) {
+      ends.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 12) ends[i].y = ends[i - 1].y + 12;
+      const over = ends.length ? ends[ends.length - 1].y - (H - B) : 0; if (over > 0) for (const e of ends) e.y -= over;
+      for (const e of ends) lines += '<text class="lab' + (e.s.me ? " me" : "") + '" x="' + (W - R + 8) + '" y="' + (e.y + 3.5).toFixed(1) + '"><tspan class="sw" style="fill:' + e.s.col + '">&#9632;</tspan> ' + esc(e.s.name.length > 11 ? e.s.name.slice(0, 10) + "." : e.s.name) + "</text>";
+    }
+    el.innerHTML = '<svg class="st-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(c.title || "Chart") + '">' + g
+      + '<line class="axis" x1="' + L + '" x2="' + (W - R) + '" y1="' + (H - B + 0.5) + '" y2="' + (H - B + 0.5) + '"/>' + lines + '<line class="cross" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" hidden/></svg>';
+    ST.charts.set(el, { ...c, px, L, R, W });
+  }
+  function chartHover(el, e) {
+    const c = ST.charts.get(el), tip = $("st-hover"); if (!c) return;
+    const r = el.getBoundingClientRect(), x = e.clientX - r.left;
+    if (x < c.L - 4 || x > c.W - c.R + 4) { chartLeave(el); return; }
+    let best = 0, bd = Infinity; c.xs.forEach((v, i) => { const d = Math.abs(c.px(v) - x); if (d < bd) { bd = d; best = i; } });
+    const cross = el.querySelector(".cross"); if (cross) { cross.removeAttribute("hidden"); cross.setAttribute("x1", c.px(c.xs[best])); cross.setAttribute("x2", c.px(c.xs[best])); }
+    const rows = c.series.filter(s => s.vals[best] != null).sort((a, b) => b.vals[best] - a.vals[best]);
+    tip.innerHTML = "<b>" + dText(c.ds[best]) + "</b>" + rows.map(s => '<span class="' + (s.me ? "me" : "") + '"><i style="background:' + s.col + '"></i>' + esc(s.name) + "<em>" + sNum(s.vals[best], c.unit) + "</em></span>").join("");
+    tip.hidden = false;
+    const pr = $("c-stats").getBoundingClientRect(), tw = tip.offsetWidth;
+    let left = e.clientX - pr.left + 16; if (left + tw > pr.width - 8) left = e.clientX - pr.left - tw - 16;
+    tip.style.left = left + "px"; tip.style.top = (e.clientY - pr.top + 12) + "px";
+  }
+  function chartLeave(el) { $("st-hover").hidden = true; const cross = el && el.querySelector(".cross"); if (cross) cross.setAttribute("hidden", ""); }
+  // a chart of one figure through time: you and the largest nations, or a single line
+  function compareChart(key, cast, unit) {
+    const hist = game.stats ? game.stats.samples : [], f = MET[key][1];
+    return { title: MET[key][0], unit: MET[key][3] || unit, xs: hist.map(s => monthNo(s.d)), ds: hist.map(s => s.d), fixed100: true,
+      series: cast.ids.map(id => ({ name: natName(id), col: cast.col.get(id), me: id === game.player.id, vals: hist.map(s => s.r[id] ? f(s.r[id]) : null) })) };
+  }
+  function worldChart(key, label) {
+    const hist = game.stats ? game.stats.samples : [], f = MET[key][1];
+    return { title: label || MET[key][0], unit: MET[key][3], xs: hist.map(s => monthNo(s.d)), ds: hist.map(s => s.d), labels: false, area: true,
+      series: [{ name: "World", col: "#8fb3d9", me: true, vals: hist.map(s => f(s.w)) }] };
+  }
+  function shareChart(key) {
+    const hist = game.stats ? game.stats.samples : [], f = MET[key][1], me = game.player.id;
+    return { title: "Your share of the world's " + MET[key][0].toLowerCase(), unit: "%", xs: hist.map(s => monthNo(s.d)), ds: hist.map(s => s.d), labels: false, area: true,
+      series: [{ name: natName(me) + " share", col: ST_ME, me: true, vals: hist.map(s => s.r[me] && f(s.w) ? Math.round(1000 * f(s.r[me]) / f(s.w)) / 10 : null) }] };
+  }
+  const chips = (group, keys, on) => '<div class="st-chips" role="group">' + keys.map(k => '<button type="button" data-st-pick="' + group + ":" + k + '" aria-pressed="' + (k === on) + '">' + icn(MET[k][2]) + MET[k][0] + "</button>").join("") + "</div>";
+  const legend = cast => '<ul class="st-legend">' + cast.ids.map(id => '<li class="' + (id === game.player.id ? "me" : "") + '"><i style="background:' + cast.col.get(id) + '"></i>' + esc(natName(id)) + "</li>").join("") + "</ul>";
+  // a tile: the figure, its rank in the world, and a sparkline of your own history
+  function stTile(key, rows, opts = {}) {
+    const me = game.player.id, f = MET[key][1], mine = rows[me] ? f(rows[me]) : 0, unit = MET[key][3];
+    const alive = rows.map((r, i) => r ? i : -1).filter(i => i >= 0), rank = 1 + alive.filter(i => f(rows[i]) > mine).length;
+    const world = alive.reduce((a, i) => a + f(rows[i]), 0), hist = game.stats ? game.stats.samples : [];
+    const pts = hist.map(s => s.r[me] ? f(s.r[me]) : 0);
+    const first = pts.find(v => v > 0) ?? pts[0] ?? mine, ch = first ? (mine - first) / first : 0;
+    const sub = unit === "%" ? "world average " + Math.round(world / Math.max(1, alive.length)) + "%" : world ? (100 * mine / world).toFixed(mine / world < 0.1 ? 1 : 0) + "% of the world" : "";
+    const delta = unit !== "%" && hist.length > 1 && first ? '<em class="' + (ch > 0.005 ? "up" : ch < -0.005 ? "down" : "") + '">' + (ch >= 0 ? "+" : "") + Math.round(ch * 100) + "% since " + Math.floor(hist[0].d / 10000) + "</em>" : "";
+    return '<div class="st-tile" data-tip="' + esc(MET[key][0] + " - " + sNum(mine, unit) + ", #" + rank + " of " + alive.length + " nations" + (sub ? "\n" + sub : "")) + '">'
+      + '<header>' + icn(MET[key][2]) + "<span>" + MET[key][0] + '</span><b class="rk">#' + rank + "</b></header>"
+      + "<strong>" + sNum(mine, unit) + "</strong><small>" + sub + "</small>" + delta + tileSpark(pts) + "</div>";
+  }
+  // a tile's sparkline: scaled to its own low and high, so small changes show
+  function tileSpark(pts) {
+    const W = 220, H = 30;
+    if (pts.length < 2) return '<svg class="sk2-spark st" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true"><line x1="0" y1="' + (H - 2) + '" x2="' + W + '" y2="' + (H - 2) + '"/></svg>';
+    let lo = Math.min(...pts), hi = Math.max(...pts); if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    const pad = (hi - lo) * 0.15; lo = Math.max(0, lo - pad); hi += pad;
+    const xy = pts.map((v, i) => [(i * W / (pts.length - 1)).toFixed(1), (H - 2 - (v - lo) / (hi - lo) * (H - 6)).toFixed(1)]);
+    const line = xy.map(([x, y], i) => (i ? "L" : "M") + x + " " + y).join(" "), [lx, ly] = xy[xy.length - 1];
+    return '<svg class="sk2-spark st" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="' + line + " L" + W + " " + H + " L0 " + H + ' Z"/><path class="l" d="' + line + '"/><circle cx="' + lx + '" cy="' + ly + '" r="2.5"/></svg>';
+  }
+  // horizontal bars: label, value, colour
+  function bars(list, unit, max) {
+    const top = max || Math.max(1, ...list.map(x => x.v));
+    return '<ol class="st-bars' + (list.some(x => x.flag != null) ? " flags" : "") + '">' + list.map(x => '<li class="' + (x.me ? "me" : "") + '"' + (x.tip ? ' data-tip="' + esc(x.tip) + '"' : "") + ">" + (x.flag != null ? flagI(x.flag) : x.icon ? icn(x.icon) : "<span></span>")
+      + '<span class="nm">' + esc(x.name) + "</span><b>" + (x.text || sNum(x.v, unit)) + '</b><i><b style="width:' + Math.max(1, 100 * x.v / top).toFixed(1) + "%;" + (x.col ? "background:" + x.col : "") + '"></b></i></li>').join("") + "</ol>";
+  }
+  // one 100% bar split between nations (or groups), with a legend under it
+  function shareBar(parts) {
+    const tot = parts.reduce((a, p) => a + p.v, 0) || 1;
+    return '<div class="st-stack">' + parts.filter(p => p.v > 0).map(p => '<i style="flex-grow:' + p.v + ";background:" + p.col + '" data-tip="' + esc(p.name + " - " + sNum(p.v) + " (" + (100 * p.v / tot).toFixed(1) + "%)") + '"></i>').join("") + "</div>"
+      + '<ul class="st-legend">' + parts.filter(p => p.v > 0).map(p => '<li class="' + (p.me ? "me" : "") + '"><i style="background:' + p.col + '"></i>' + esc(p.name) + " <em>" + (100 * p.v / tot).toFixed(1) + "%</em></li>").join("") + "</ul>";
+  }
+  const techCount = id => game.techs.reduce((a, t) => a + (game.isResearched(t.id, id) ? 1 : 0), 0);
+  const focusCount = id => { try { return game.focusOf(id).doneList().length; } catch (e) { return 0; } };
+  const stWars = () => { const W = window.PPStats, t = game.stats ? game.stats.tally.wars : {}, live = new Set(game.wars.map(w => String(w.id)));
+    return Object.entries(t).map(([id, w]) => ({ id, name: w[0], from: w[1], to: w[2], a: w[3], b: w[4], n: w[5], live: live.has(id), days: W.warDays(w) })); };
+  const killsBy = me => game.army ? game.nations.reduce((a, n) => a + (n.id !== me ? game.army.kills(me, n.id) : 0), 0) : 0;
+  function funFacts(rows) {
+    const alive = rows.map((r, i) => r ? i : -1).filter(i => i >= 0), me = game.player.id, T = game.stats ? game.stats.tally : { sg: {}, dl: {}, ss: {} };
+    const best = (f, low) => alive.reduce((b, i) => (b < 0 || (low ? f(i) < f(b) : f(i) > f(b))) ? i : b, -1);
+    const out = [];
+    const add = (icon, what, id, val) => { if (id >= 0) out.push({ icon, what, id, val }); };
+    const by = k => i => MET[k][1](rows[i]);
+    add("f-map", "Largest nation", best(by("states")), sNum(MET.states[1](rows[best(by("states"))])) + " states");
+    add("i-civ", "Industrial giant", best(by("fac")), sNum(MET.fac[1](rows[best(by("fac"))])) + " factories");
+    add("f-rifle", "Largest army", best(by("divs")), sNum(MET.divs[1](rows[best(by("divs"))])) + " divisions");
+    add("f-plane", "Largest air force", best(by("planes")), sNum(MET.planes[1](rows[best(by("planes"))])) + " aircraft");
+    add("f-ship", "Largest navy", best(by("ships")), sNum(MET.ships[1](rows[best(by("ships"))])) + " warships");
+    add("i-pop", "Most people", best(by("pop")), big(MET.pop[1](rows[best(by("pop"))])));
+    const lost = best(by("lost")); if (lost >= 0 && rows[lost][SF.lost] > 0) add("f-swords", "Heaviest losses", lost, big(MET.lost[1](rows[lost])) + " men");
+    const gain = Object.entries(T.sg || {}).filter(([i]) => rows[i]).sort((a, b) => b[1] - a[1])[0]; if (gain && gain[1] > 0) add("f-flag", "Most states changed hands to", +gain[0], gain[1] + " states");
+    const wars = stWars().sort((a, b) => b.days - a.days);
+    if (wars.length) out.push({ icon: "f-swords", what: "Longest war" + (wars[0].live ? " (still on)" : ""), id: wars[0].a, val: wars[0].days + " days", sub: wars[0].name });
+    const tech = alive.map(i => [i, techCount(i)]).sort((a, b) => b[1] - a[1])[0]; if (tech) add("i-flask", "Most advanced", tech[0], tech[1] + " technologies");
+    const fo = alive.map(i => [i, focusCount(i)]).sort((a, b) => b[1] - a[1])[0]; if (fo && fo[1]) add("i-flag", "Busiest planners", fo[0], fo[1] + " focuses done");
+    const stab = best(by("stab")); add("i-stab", "Most settled", stab, rows[stab][SF.stab] + "% stability");
+    const shaky = best(by("stab"), true); add("i-stab", "Least settled", shaky, rows[shaky][SF.stab] + "% stability");
+    const hist = game.stats ? game.stats.samples : [];
+    if (hist.length > 1 && hist[0].r[me] && rows[me]) { const a = MET.fac[1](hist[0].r[me]), b = MET.fac[1](rows[me]); out.push({ icon: "i-mil", what: "Your industry since " + dText(hist[0].d), id: me, val: (b >= a ? "+" : "") + (b - a) + " factories" }); }
+    return '<ul class="st-facts">' + out.map(f => '<li class="' + (f.id === me ? "me" : "") + '">' + icn(f.icon) + '<span class="wh">' + esc(f.what) + "</span>" + flagI(f.id) + '<span class="nm">' + esc(f.sub || natName(f.id)) + "</span><b>" + esc(f.val) + "</b></li>").join("") + "</ul>";
+  }
+  const stSec = (title, body, cls) => '<section class="st-sec ' + (cls || "") + '"><h4 class="pd-h4">' + title + "</h4>" + body + "</section>";
+  // ---- the tabs ----
+  function stOverview(rows, cast) {
+    const me = game.player.id;
+    return '<div class="st-tiles five">' + ["fac", "mil", "divs", "men", "planes", "ships", "states", "man", "stab", "ws"].map(k => stTile(k, rows)).join("") + "</div>"
+      + '<div class="st-cols"><div class="st-stack-col">'
+      + stSec("You against the great powers", chips("cmp", ["fac", "mil", "divs", "planes", "ships", "states", "man"], ST.cmp) + chartBox("cmp", 240) + legend(cast))
+      + stSec("Your share of the world", chips("share", ["fac", "mil", "divs", "planes", "ships", "pop"], ST.share) + chartBox("share", 170)) + "</div>"
+      + '<div class="st-stack-col side">' + stSec("Fun facts", funFacts(rows))
+      + stSec("Where " + esc(natName(me)) + " stands", bars(["fac", "divs", "planes", "ships", "states", "pop"].map(k => {
+        const alive = rows.filter(Boolean), f = MET[k][1], mine = rows[me] ? f(rows[me]) : 0, w = alive.reduce((a, r) => a + f(r), 0) || 1;
+        return { name: MET[k][0], icon: MET[k][2], v: 100 * mine / w, text: (100 * mine / w).toFixed(1) + "%", col: ST_ME, tip: MET[k][0] + " - " + sNum(mine) + " of the world's " + sNum(w) };
+      }), "%", 0)) + "</div></div>";
+  }
+  const COLS = [["fac", "Fact."], ["civ", "Civ"], ["mil", "Arms"], ["dock", "Dock"], ["divs", "Div."], ["men", "Men"], ["planes", "Air"], ["ships", "Ships"], ["states", "States"], ["man", "Manpower"], ["pop", "People"], ["stab", "Stab."], ["ws", "War sup."], ["tech", "Tech"], ["focus", "Focus"], ["lost", "Losses"]];
+  function stRankings(rows) {
+    const me = game.player.id, alive = rows.map((r, i) => r ? i : -1).filter(i => i >= 0);
+    const extra = new Map(alive.map(i => [i, { tech: techCount(i), focus: focusCount(i) }]));
+    const val = (i, k) => k === "tech" || k === "focus" ? extra.get(i)[k] : k === "name" ? natName(i) : MET[k][1](rows[i]);
+    const sorted = alive.slice().sort((a, b) => { const x = val(a, ST.sort), y = val(b, ST.sort); return (typeof x === "string" ? x.localeCompare(y) : x - y) * ST.dir || a - b; });
+    const max = Object.fromEntries(COLS.map(([k]) => [k, Math.max(1, ...alive.map(i => val(i, k)))]));
+    const unit = k => MET[k] && MET[k][3];
+    const th = (k, label, tip) => '<th scope="col" class="' + (ST.sort === k ? "on" : "") + '" aria-sort="' + (ST.sort === k ? (ST.dir < 0 ? "descending" : "ascending") : "none") + '"><button type="button" data-st-sort="' + k + '"' + (tip ? ' data-tip="' + esc(tip) + '"' : "") + ">" + label + (ST.sort === k ? (ST.dir < 0 ? " &#9660;" : " &#9650;") : "") + "</button></th>";
+    const fct = i => { const f = game.factionOf(i); return f ? f.name : ""; };
+    return '<div class="st-rankwrap"><table class="st-rank"><thead><tr><th scope="col">#</th>' + th("name", "Nation") + COLS.map(([k, l]) => th(k, l, k === "tech" ? "Technologies researched" : k === "focus" ? "National focuses completed" : MET[k][0])).join("") + "</tr></thead><tbody>"
+      + sorted.map((i, r) => '<tr class="' + (i === me ? "me" : "") + (game.atWar(i) ? " war" : "") + '"><td class="rk">' + (r + 1) + '</td><th scope="row">' + flagI(i) + "<span>" + esc(natName(i)) + "</span>" + (fct(i) ? '<small data-tip="' + esc(fct(i)) + '">' + icn("i-faction") + "</small>" : "") + "</th>"
+        + COLS.map(([k]) => { const v = val(i, k), on = ST.sort === k; return "<td" + (on ? ' class="on" style="--w:' + (100 * v / max[k]).toFixed(1) + '%"' : "") + ">" + sNum(v, unit(k)) + "</td>"; }).join("") + "</tr>").join("")
+      + "</tbody></table></div>";
+  }
+  // who has killed whom: the bloodiest pairs of the campaign (men put out of action, from the army's own count)
+  function rivalries(rows) {
+    if (!game.army) return "";
+    const alive = rows.map((r, i) => r ? i : -1).filter(i => i >= 0), me = game.player.id, pairs = [];
+    for (const a of alive) for (const b of alive) if (a !== b) { const k = game.army.kills(a, b); if (k >= 500) pairs.push([a, b, k]); }
+    pairs.sort((x, y) => y[2] - x[2]);
+    const mine = pairs.filter(p => p[0] === me || p[1] === me).slice(0, 6);
+    const list = ps => bars(ps.map(([a, b, k]) => ({ name: natName(a) + " → " + natName(b), flag: a, v: k, me: a === me, text: big(k), tip: natName(a) + " put " + big(k) + " men of " + natName(b) + " out of action" })));
+    return '<div class="st-cols">' + stSec("Deadliest rivalries", pairs.length ? list(pairs.slice(0, 8)) : '<p class="pd-empty">No blood spilt yet.</p>', "half")
+      + stSec("Your battles", mine.length ? list(mine) : '<p class="pd-empty">Your army has not fought yet.</p>', "half") + "</div>";
+  }
+  function stMilitary(rows, cast) {
+    const me = game.player.id, T = game.stats ? game.stats.tally : { dl: {}, ss: {}, sg: {}, sl: {} }, mine = rows[me] || [];
+    const tile = (label, v, sub, cls, icon) => '<div class="st-tile sm ' + (cls || "") + '"><header>' + icn(icon) + "<span>" + label + "</span></header><strong>" + v + "</strong><small>" + sub + "</small></div>";
+    const killed = killsBy(me), lost = (mine[SF.lost] || 0) * 1000;
+    const wars = stWars().sort((a, b) => (b.live - a.live) || b.days - a.days), wmax = Math.max(1, ...wars.map(w => w.days));
+    const losers = rows.map((r, i) => r && r[SF.lost] > 0 ? i : -1).filter(i => i >= 0).sort((a, b) => rows[b][SF.lost] - rows[a][SF.lost]).slice(0, 8);
+    return '<div class="st-tiles">' + tile("Divisions", sNum(mine[SF.divs] || 0), sNum((mine[SF.men] || 0) * 1000) + " men in the field", "", "f-rifle")
+      + tile("Enemy casualties", big(killed), "men your divisions put out of action", killed > lost ? "ok" : "", "f-swords")
+      + tile("Our casualties", big(lost), "men killed, wounded or taken", lost > killed && lost ? "bad" : "", "f-soldier")
+      + tile("Divisions destroyed", sNum(T.dl[me] || 0), "of ours, wiped out in battle", T.dl[me] ? "bad" : "", "f-shield")
+      + tile("Ships lost", sNum(Math.round(T.ss[me] || 0)), "of ours, sent to the bottom", T.ss[me] >= 1 ? "bad" : "", "f-anchor")
+      + tile("States won / lost", "+" + (T.sg[me] || 0) + " / &minus;" + (T.sl[me] || 0), "changed hands, every cause", "", "f-flag")
+      + tile("Aircraft", sNum(mine[SF.planes] || 0), "in your air wings", "", "f-plane")
+      + tile("Warships", sNum(mine[SF.ships] || 0), "in your fleets", "", "f-ship") + "</div>"
+      + '<div class="st-cols">' + stSec("Armed forces through time", chips("mil", ["divs", "men", "planes", "ships", "lost"], ST.mil) + chartBox("mil", 230) + legend(cast), "wide")
+      + stSec("Heaviest losses", losers.length ? bars(losers.map(i => ({ name: natName(i), flag: i, v: rows[i][SF.lost] * 1000, me: i === me, text: big(rows[i][SF.lost] * 1000) }))) : '<p class="pd-empty">No battles fought yet.</p>', "side") + "</div>"
+      + rivalries(rows)
+      + stSec("Wars of the campaign", wars.length ? '<ol class="st-wars">' + wars.map(w => '<li class="' + (w.live ? "live" : "") + ([w.a, w.b].includes(me) ? " me" : "") + '"><span class="sides">' + (w.a >= 0 ? flagI(w.a) : "") + '<em>vs</em>' + (w.b >= 0 ? flagI(w.b) : "") + '</span><span class="nm">' + esc(w.name) + '</span><small>' + dText(w.from) + (w.live ? " - today" : " - " + dText(w.to)) + "</small><b>" + w.days + ' days</b><i><b style="width:' + Math.max(1, 100 * w.days / wmax).toFixed(1) + '%"></b></i><span class="st-tag">' + (w.live ? "Raging" : "Over") + "</span></li>").join("") + "</ol>" : '<p class="pd-empty">The world is at peace - for now.</p>');
+  }
+  function stEconomy(rows, cast) {
+    const me = game.player.id, r = game.stockReport(), mine = rows[me] || [];
+    const made = Object.entries(r.madeEver).filter(([, n]) => n >= 1).sort((a, b) => b[1] - a[1]), total = made.reduce((a, [, n]) => a + n, 0);
+    const alive = rows.map((x, i) => x ? i : -1).filter(i => i >= 0), techs = alive.map(i => techCount(i)), myT = techCount(me), myF = focusCount(me);
+    const rankOf = (v, list) => 1 + list.filter(x => x > v).length;
+    const fam = {}; for (const [id, n] of made) fam[famOf(id)] = (fam[famOf(id)] || 0) + n;
+    const tile = (label, v, sub, icon) => '<div class="st-tile sm"><header>' + icn(icon) + "<span>" + label + "</span></header><strong>" + v + "</strong><small>" + sub + "</small></div>";
+    const others = alive.filter(i => !cast.ids.includes(i)).reduce((a, i) => a + MET.fac[1](rows[i]), 0);
+    return '<div class="st-tiles">' + stTile("civ", rows) + stTile("mil", rows) + stTile("dock", rows) + stTile("pop", rows)
+      + tile("Research", myT + " techs", "#" + rankOf(myT, techs) + " in the world; average " + Math.round(techs.reduce((a, b) => a + b, 0) / Math.max(1, techs.length)), "i-flask")
+      + tile("National focus", myF + " done", "#" + rankOf(myF, alive.map(focusCount)) + " in the world" + (game.focus.current ? "; one under way" : ""), "i-flag") + "</div>"
+      + '<div class="st-cols">' + stSec("Industry through time", chips("eco", ["fac", "civ", "mil", "dock", "pop"], ST.eco) + chartBox("eco", 230) + legend(cast), "wide")
+      + stSec("Everything made, ever", made.length ? '<p class="st-big"><b>' + n0(total) + "</b> pieces of equipment since the campaign began</p>" + bars(Object.entries(fam).sort((a, b) => b[1] - a[1]).slice(0, 9).map(([f, n]) => ({ name: FAM_NAME[f] || f, icon: FAM_ICON[f] || "f-gears", v: n, col: "#8fb3d9" })))
+        : '<p class="pd-empty">Nothing made yet - your production lines fill this in.</p>', "side") + "</div>"
+      + stSec("Who owns the world's industry", shareBar(cast.ids.map(i => ({ name: natName(i), v: MET.fac[1](rows[i] || [0, 0, 0]), col: cast.col.get(i), me: i === me })).concat([{ name: "Everyone else", v: others, col: ST_OTHER }])))
+      + '<div class="st-cols">' + stSec("Most produced models", made.length ? bars(made.slice(0, 10).map(([id, n]) => { const e = game.equipById.get(id); return { name: e ? e.name : id, icon: FAM_ICON[famOf(id)] || "f-gears", v: n, col: "#8fb3d9" }; })) : '<p class="pd-empty">None yet.</p>', "half")
+      + stSec("Research and focus, the leaders", bars(alive.map(i => ({ i, t: techCount(i) })).sort((a, b) => b.t - a.t || (a.i === me ? -1 : 0)).slice(0, 8).map(x => ({ name: natName(x.i), flag: x.i, v: x.t, me: x.i === me, text: x.t + " techs", tip: natName(x.i) + " - " + x.t + " technologies, " + focusCount(x.i) + " focuses done" })), "", 0), "half") + "</div>";
+  }
+  const ST_IDEO = { democratic: ["Democratic", "#3a6fc0"], fascist: ["Fascist", "#8a6a45"], communist: ["Communist", "#b02a24"], nonaligned: ["Non-aligned", "#8a8070"] };
+  function stWorld(rows) {
+    const alive = rows.map((r, i) => r ? i : -1).filter(i => i >= 0), w = window.PPStats.totals(rows), me = game.player.id;
+    const tile = (label, v, sub, icon) => '<div class="st-tile sm"><header>' + icn(icon) + "<span>" + label + "</span></header><strong>" + v + "</strong><small>" + sub + "</small></div>";
+    const atWar = alive.filter(i => game.atWar(i)).length;
+    const groups = game.factions.filter(f => f.members.some(m => rows[m])).map(f => ({ name: f.name, lead: f.leader, ids: f.members.filter(m => rows[m]) }));
+    const inF = new Set(groups.flatMap(g => g.ids)); groups.push({ name: "Unaligned", lead: -1, ids: alive.filter(i => !inF.has(i)) });
+    const sum = (ids, k) => ids.reduce((a, i) => a + MET[k][1](rows[i]), 0), fmax = Math.max(1, ...groups.map(g => sum(g.ids, "fac")));
+    const ideo = {}; for (const i of alive) { const k = game.nations[i].ideology in ST_IDEO ? game.nations[i].ideology : "nonaligned"; ideo[k] = (ideo[k] || 0) + MET.fac[1](rows[i]); }
+    const ideoN = {}; for (const i of alive) { const k = game.nations[i].ideology in ST_IDEO ? game.nations[i].ideology : "nonaligned"; ideoN[k] = (ideoN[k] || 0) + 1; }
+    return '<div class="st-tiles">' + tile("Nations", alive.length, atWar + " at war today", "i-flag") + tile("Wars", game.wars.length, stWars().length + " fought this campaign", "f-swords")
+      + tile("Factories", sNum(MET.fac[1](w)), sNum(w[SF.civ]) + " civil, " + sNum(w[SF.mil]) + " arms, " + sNum(w[SF.dock]) + " docks", "i-civ")
+      + tile("Divisions", sNum(w[SF.divs]), big(w[SF.men] * 1000) + " men under arms", "f-rifle") + tile("Aircraft", sNum(w[SF.planes]), "in every air force", "f-plane")
+      + tile("Warships", sNum(w[SF.ships]), "on every sea", "f-ship") + tile("People", big(w[SF.pop] * 1000), "world population", "i-pop")
+      + tile("Casualties", big(w[SF.lost] * 1000), "all wars, all sides", "f-soldier") + "</div>"
+      + '<div class="st-multi">' + [["fac", "World factories"], ["divs", "World divisions"], ["planes", "World aircraft"], ["ships", "World warships"]].map(([k, l]) => '<div class="st-mini"><h5>' + icn(MET[k][2]) + l + "</h5>" + chartBox("w-" + k, 120) + "</div>").join("") + "</div>"
+      + stSec("Alliances compared", '<div class="st-rankwrap"><table class="st-rank st-fac"><thead><tr><th scope="col">Faction</th><th scope="col">Members</th><th scope="col">Factories</th><th scope="col">Divisions</th><th scope="col">Aircraft</th><th scope="col">Warships</th><th scope="col">States</th><th scope="col">People</th><th scope="col" class="barcol">Industry</th></tr></thead><tbody>'
+        + groups.map(g => '<tr class="' + (g.ids.includes(me) ? "me" : "") + '"><th scope="row">' + (g.lead >= 0 ? flagI(g.lead) : "") + "<span>" + esc(g.name) + '</span></th><td><span class="st-mem">' + g.ids.slice(0, 8).map(flagI).join("") + (g.ids.length > 8 ? "<em>+" + (g.ids.length - 8) + "</em>" : "") + "</span></td>"
+          + ["fac", "divs", "planes", "ships", "states"].map(k => "<td>" + sNum(sum(g.ids, k)) + "</td>").join("") + "<td>" + big(sum(g.ids, "pop")) + '</td><td class="barcol"><i class="st-mbar"><b style="width:' + (100 * sum(g.ids, "fac") / fmax).toFixed(1) + '%"></b></i></td></tr>').join("") + "</tbody></table></div>")
+      + '<div class="st-cols">' + stSec("Industry by ideology", shareBar(Object.entries(ST_IDEO).map(([k, [n, c]]) => ({ name: n, v: ideo[k] || 0, col: c }))), "half")
+      + stSec("Nations by ideology", shareBar(Object.entries(ST_IDEO).map(([k, [n, c]]) => ({ name: n + " (" + (ideoN[k] || 0) + ")", v: ideoN[k] || 0, col: c }))), "half") + "</div>";
+  }
+  function renderStats(force) {
+    if (!game || !statsOpen()) return;
+    const hist = game.stats ? game.stats.samples : [], d = game.clock.now();
+    const sig = [ST.tab, ST.sort, ST.dir, ST.cmp, ST.share, ST.mil, ST.eco, hist.length, d.year, d.month, Math.floor(d.day / 8), $("st-body").clientWidth].join("|");
+    if (!force && sig === ST.sig) return;
+    ST.sig = sig;
+    const rows = game.statsNow(), cast = stCast(rows), body = $("st-body"), scroll = body.scrollTop;
+    ST.charts.clear(); $("st-hover").hidden = true;
+    body.innerHTML = ST.tab === "rankings" ? stRankings(rows) : ST.tab === "military" ? stMilitary(rows, cast) : ST.tab === "economy" ? stEconomy(rows, cast) : ST.tab === "world" ? stWorld(rows) : stOverview(rows, cast);
+    for (const el of body.querySelectorAll("[data-chart]")) {
+      const k = el.dataset.chart;
+      drawChart(el, k === "cmp" ? compareChart(ST.cmp, cast) : k === "share" ? shareChart(ST.share) : k === "mil" ? compareChart(ST.mil, cast) : k === "eco" ? compareChart(ST.eco, cast) : worldChart(k.slice(2)));
+    }
+    paintFlags(body);
+    body.scrollTop = scroll;
+    for (const b of document.querySelectorAll("#st-tabs [data-st-tab]")) b.setAttribute("aria-selected", String(b.dataset.stTab === ST.tab));
+    const alive = rows.filter(Boolean), me = rows[game.player.id], rk = me ? 1 + alive.filter(r => MET.fac[1](r) > MET.fac[1](me)).length : 0;
+    $("st-sum").innerHTML = icn("i-chart") + " <b>#" + rk + "</b> of " + alive.length + " by industry";
+    $("st-foot").textContent = "Readings on the 1st of every month: " + hist.length + (hist.length === 1 ? " so far" : " months") + (hist.length ? ", since " + dText(hist[0].d) : "") + ". Hover a chart for the figures; click a column to sort.";
+  }
+  function setStatsTab(open) {
+    if (open) { closeOtherScreens("stats"); closePanel(); }
+    $("c-stats").hidden = !open;
+    $("c-stats-tab").setAttribute("aria-pressed", String(open));
+    if (open) { renderStats(true); app.sfx.page?.(); } else $("st-hover").hidden = true;
+  }
+  $("c-stats-tab").addEventListener("click", () => setStatsTab(!statsOpen()));
+  $("st-close").addEventListener("click", () => { setStatsTab(false); $("c-stats-tab").focus(); });
+  $("c-stats").addEventListener("click", e => {
+    const t = e.target.closest("[data-st-tab], [data-st-sort], [data-st-pick]"); if (!t) return;
+    if (t.dataset.stTab) { ST.tab = t.dataset.stTab; $("st-body").scrollTop = 0; app.sfx.click?.(); }
+    else if (t.dataset.stSort) { const k = t.dataset.stSort; ST.dir = ST.sort === k ? -ST.dir : k === "name" ? 1 : -1; ST.sort = k; }
+    else { const [g, k] = t.dataset.stPick.split(":"); ST[g] = k; }
+    renderStats(true);
+  });
+  $("st-tabs").addEventListener("keydown", e => { // arrow keys move between the tabs
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const tabs = [...document.querySelectorAll("#st-tabs [data-st-tab]")], i = tabs.findIndex(b => b.dataset.stTab === ST.tab), n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    ST.tab = n.dataset.stTab; renderStats(true); n.focus(); e.preventDefault(); e.stopPropagation();
+  });
+  $("st-body").addEventListener("mousemove", e => { const el = e.target.closest(".st-chart"); if (el) chartHover(el, e); else $("st-hover").hidden = true; });
+  $("st-body").addEventListener("mouseleave", () => chartLeave(null));
+  $("st-body").addEventListener("mouseout", e => { const el = e.target.closest(".st-chart"); if (el && !el.contains(e.relatedTarget)) chartLeave(el); });
+  window.addEventListener("resize", () => { if (statsOpen()) renderStats(); });
 
   // ---------- politics: laws as a printed decree, the law in force under a wax seal ----------
   const lawsOpen = () => !$("c-laws").hidden;
@@ -3051,6 +3359,7 @@
       else if (navyOpen()) setNavyTab(false);
       else if (prodOpen()) setProdTab(false);
       else if (stockOpen()) setStockTab(false);
+      else if (statsOpen()) setStatsTab(false);
       else if (lawsOpen()) setLawsTab(false);
       else if (focusing()) setFocusTab(false);
       else if (researching()) setResearchTab(false);
@@ -3073,6 +3382,7 @@
     else if ((e.key === "n" || e.key === "N") && game.navy) setNavyTab(!navyOpen());
     else if ((e.key === "w" || e.key === "W") && game.air) setAirTab(!airOpen());
     else if (e.key === "k" || e.key === "K") setStockTab(!stockOpen());
+    else if (e.key === "s" || e.key === "S") setStatsTab(!statsOpen());
     else if (e.key === "m" || e.key === "M") setMapMode(nextMode());
     else if (e.key === "d" || e.key === "D") setDiploTab(!diploOpen());
   });
