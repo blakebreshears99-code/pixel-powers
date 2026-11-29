@@ -5,7 +5,8 @@
 /* global importScripts */
 self.window = self; // the data and rules files attach to window (in a worker, the worker's own global)
 let game = null, Sync = null, tracker = null, me = -1;
-let hooks = [], days = 0, lastDate = null, fullNext = true, syncs = 0;
+let hooks = [], days = 0, lastDate = null, fullNext = true, aiNext = true, syncs = 0;
+let calls = 0; // the page's orders run so far: each patch says how many it includes
 let acked = true, lastSent = 0, timer = 0, last = 0, autosave = "month", busyMs = 0, simDays = 0;
 const SYNC_MS = 150; // at most about seven patches a second: the page redraws its screens at most every 150 ms anyway
 let slow = 1; // testing only (?simslow=6): each game day takes that many times as long, as on a slower computer
@@ -19,8 +20,8 @@ self.onmessage = e => {
     switch (m.type) {
       case "init": init(m); break;
       case "speed": if (game) { game.setSpeed(m.speed); kick(); } break;
-      case "pause": if (game) { game.setPaused(m.paused); last = 0; if (m.paused) { fullNext = true; send(true); } else kick(); } break;
-      case "ack": acked = true; if (game && game.paused) send(false); break;
+      case "pause": if (game) { game.setPaused(m.paused); last = 0; if (m.paused) { fullNext = aiNext = true; send(true); } else kick(); } // paused: the page gets everything break;
+      case "ack": acked = true; if (game && game.paused && (fullNext || hooks.length)) send(true); break;
       case "call": call(m); break;
       case "save": post({ type: "saved", id: m.id, text: game.serialize(), date: game.clock.now() }); break;
       case "settings": if (m.autosave) autosave = m.autosave; break;
@@ -90,14 +91,15 @@ function send(force) {
   if (!force && !days && !hooks.length) return;
   if (!force && now - lastSent < SYNC_MS) return;
   const full = fullNext || ++syncs % 6 === 0;
-  const snap = game.syncState({ full, aiProduction: full && syncs % 48 === 0 });
+  const snap = game.syncState({ full, aiProduction: full && (aiNext || syncs % 48 === 0) });
   const { patch, transfer } = tracker.diff(snap);
-  post({ type: "patch", patch, hooks, days, date: lastDate, stats: { busyMs, simDays } }, transfer);
-  hooks = []; days = 0; fullNext = false; acked = false; lastSent = now;
+  post({ type: "patch", patch, hooks, days, date: lastDate, calls, stats: { busyMs, simDays } }, transfer);
+  hooks = []; days = 0; fullNext = false; if (full) aiNext = false; acked = false; lastSent = now;
 }
 
 // ---- the player's orders ----
 function call(m) {
+  calls++;
   const parts = m.path.split("."), name = parts.pop();
   let obj = game;
   for (const p of parts) obj = obj && obj[p];

@@ -51,10 +51,12 @@
   function wrap(game, worker) {
     const Sync = root.PPSync;
     const listeners = new Map(), undo = [], waiting = new Map();
+    const hookCount = {};
     let seq = 0, failed = false, autosaveFn = null, stats = { busyMs: 0, simDays: 0 }, patches = 0, applyMs = 0;
     const on = (name, fn) => { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); };
     const replace = (obj, key, fn) => { const had = Object.prototype.hasOwnProperty.call(obj, key); undo.push([obj, key, obj[key], had]); obj[key] = fn; };
-    const send = (path, args) => { if (!failed) worker.postMessage({ type: "call", path, args: Sync.packArgs(args, game) }); };
+    let sent = 0; // orders sent: a patch made before the worker ran them waits, so the screens never see an order undone
+    const send = (path, args, packed) => { if (failed) return; sent++; worker.postMessage({ type: "call", path, args: packed || Sync.packArgs(args, game) }); };
 
     // the screens' hooks: kept here, fed by the worker
     const origHooks = [];
@@ -74,7 +76,7 @@
       for (const name of names) {
         const orig = o[name]; if (typeof orig !== "function") continue;
         const path = sub ? sub + "." + name : name;
-        replace(o, name, function (...args) { const packed = Sync.packArgs(args, game); const r = orig.apply(this, args); if (!failed) worker.postMessage({ type: "call", path, args: packed }); return r; });
+        replace(o, name, function (...args) { const packed = Sync.packArgs(args, game); const r = orig.apply(this, args); send(path, args, packed); return r; });
       }
     }
     // the player's construction queue (game.construction is a getter: the same queue object all game long)
@@ -91,9 +93,19 @@
     replace(game, "step", () => 0);
 
     // the patches
+    const held = [];
     worker.onmessage = e => {
       const m = e.data;
       if (m.type === "patch") {
+        worker.postMessage({ type: "ack" });
+        held.push(m);
+        if ((m.calls || 0) < sent) return; // made before our last order ran: wait for the one after it
+        for (const p of held.splice(0)) take(p);
+      } else if (m.type === "saved") { const w = waiting.get(m.id); waiting.delete(m.id); if (w) w(m.text); }
+      else if (m.type === "error") { console.error("sim worker:", m.where, m.message, m.stack); if (m.where === "step" || m.where === "init") fallBack(); }
+    };
+    function take(m) {
+      {
         const t0 = performance.now();
         try {
           const d = Sync.decode(m.patch);
@@ -101,7 +113,7 @@
         } catch (err) { console.error("sim worker patch:", err); }
         applyMs += performance.now() - t0; patches++;
         if (m.stats) stats = m.stats;
-        worker.postMessage({ type: "ack" });
+        for (const [name] of m.hooks) hookCount[name] = (hookCount[name] || 0) + 1;
         for (const [name, args] of m.hooks) {
           if (name === "autosave") { try { autosaveFn && autosaveFn(args[0]); } catch (err) { console.error(err); } continue; }
           const fns = listeners.get(name); if (!fns) continue;
@@ -109,9 +121,8 @@
           for (const fn of fns) { try { fn(...real); } catch (err) { console.error("hook " + name + ":", err); } }
         }
         if (m.days) for (const fn of listeners.get("day") || []) { try { fn(m.date || game.clock.now()); } catch (err) { console.error(err); } }
-      } else if (m.type === "saved") { const w = waiting.get(m.id); waiting.delete(m.id); if (w) w(m.text); }
-      else if (m.type === "error") { console.error("sim worker:", m.where, m.message, m.stack); if (m.where === "step" || m.where === "init") fallBack(); }
-    };
+      }
+    }
     worker.onerror = e => { console.error("sim worker failed:", e.message); fallBack(); };
 
     // the worker gone: the mirror becomes the game, run here from where it stands
@@ -140,7 +151,7 @@
       settings(s) { if (!failed) worker.postMessage({ type: "settings", ...s }); },
       // a few fields of the player's divisions, set by the screens directly ([[id, { field: value }]...])
       setDivisions(list) { for (const [id, f] of list) { const d = game.army.byId(id); if (d) Object.assign(d, f); } send("divSet", [list]); },
-      stats: () => ({ ...stats, patches, applyMs }),
+      stats: () => ({ ...stats, patches, applyMs, hooks: { ...hookCount } }),
       stop() { failed = true; try { worker.terminate(); } catch (e) { /* gone */ } },
       get failed() { return failed; },
     };
