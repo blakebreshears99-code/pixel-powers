@@ -1915,7 +1915,7 @@
   }
   function divisionStatus(d) {
     const A = game.army;
-    if (d.train) return "Training - " + d.train + " days left";
+    if (d.train) { const t = A.trainingOf(d); return t && t.waiting ? "Training - waiting for equipment (" + Math.round(t.cap * 100) + "% equipped)" : "Training - " + d.train + " days left"; }
     if (d.auto && !game.atWar(d.owner)) return "Under the high command - waiting for war";
     if (d.retreat) return "Falling back";
     const b = A.battleOf(d);
@@ -2087,15 +2087,24 @@
         }
       }
       // the depots: who is training, when they are ready, what they still lack
-      const q = $("ar-queue"), qsig = training.map(d => d.id + ":" + d.train + ":" + Math.round(A.fillOf(d) * 20) + ":" + Math.round(d.men / 500)).join();
+      const q = $("ar-queue"), qsig = training.map(d => d.id + ":" + d.train + ":" + Math.round(A.fillOf(d) * 100) + ":" + (A.trainingOf(d).waiting ? 1 : 0) + ":" + Math.round(d.men / 500)).join();
       if (q.dataset.sig !== qsig) {
         q.dataset.sig = qsig; q.textContent = "";
         for (const d of training.sort((a, b) => a.train - b.train)) {
           const T = A.TEMPLATES[d.tpl], li = document.createElement("li"); li.className = "ar-trn ar2-trn";
-          const done = 1 - d.train / 60, fill = A.fillOf(d), men = Math.min(1, d.men / T.men);
-          li.innerHTML = '<span class="ar2-badge sm r-' + roleOfTpl(d.tpl) + '"><svg aria-hidden="true"><use href="#' + ROLE_ICON[roleOfTpl(d.tpl)] + '"/></svg></span><div class="ar-rname"><b></b><small></small></div><div class="ar-bars"><i class="rt-bar" data-tip="Training - ' + Math.round(done * 100) + '% done"><b style="width:' + Math.round(done * 100) + '%"></b></i><i class="rt-bar eq" data-tip="Equipment - ' + Math.round(fill * 100) + '% gathered"><b style="width:' + Math.round(fill * 100) + '%"></b></i></div><span class="ar-days"></span><button type="button" class="cq-x" aria-label="Cancel" data-tip="Cancel - The men and equipment go back">&times;</button>';
-          li.querySelector("b").textContent = d.name; li.querySelector("small").textContent = "to " + stName(d.deployTo || A.stateOf(d.prov)) + " · ready " + dateIn(d.train) + " · men " + Math.round(men * 100) + "%";
-          li.querySelector(".ar-days").textContent = d.train + "d";
+          const t = A.trainingOf(d), done = t.done, fill = t.cap, men = Math.min(1, d.men / T.men), pc = x => Math.round(x * 100) + "%";
+          const short = Object.entries(t.short).sort((a, b) => b[1] - a[1]), shortTxt = ([f, n]) => n0(Math.ceil(n)) + " " + (FAM_NAME[f] || f).toLowerCase();
+          const trnTip = "Training - " + pc(done) + " done" + (fill < 0.999 ? "; it can train only as far as it is equipped (" + pc(fill) + ")" : "");
+          const eqTip = "Equipment - " + pc(fill) + " gathered" + (short.length ? ". Still short: " + short.map(shortTxt).join(", ") + ". It fills from the stockpile as the works deliver" : "");
+          li.innerHTML = '<span class="ar2-badge sm r-' + roleOfTpl(d.tpl) + '"><svg aria-hidden="true"><use href="#' + ROLE_ICON[roleOfTpl(d.tpl)] + '"/></svg></span><div class="ar-rname"><b></b><small></small><em class="ar-wait" hidden></em></div><div class="ar-bars"><i class="rt-bar trn"><u style="width:' + pc(fill) + '"></u><b style="width:' + pc(done) + '"></b></i><i class="rt-bar eq"><b style="width:' + pc(fill) + '"></b></i></div><span class="ar-days"></span><button type="button" class="cq-x" aria-label="Cancel" data-tip="Cancel - The men and equipment go back">&times;</button>';
+          li.querySelector(".rt-bar.trn").dataset.tip = trnTip; li.querySelector(".rt-bar.eq").dataset.tip = eqTip;
+          li.querySelector("b").textContent = d.name; li.querySelector("small").textContent = "to " + stName(d.deployTo || A.stateOf(d.prov)) + (t.waiting ? "" : " · ready " + dateIn(d.train)) + " · equipped " + pc(fill) + " · men " + pc(men);
+          if (t.waiting) {
+            const w = li.querySelector(".ar-wait"); w.hidden = false; li.classList.add("waiting");
+            w.textContent = "Waiting for equipment: " + (short.length ? shortTxt(short[0]) + " short" + (short.length > 1 ? " (+" + (short.length - 1) + " more)" : "") : "filling up");
+            w.dataset.tip = "Waiting for equipment - Trained as far as its equipment allows (" + pc(fill) + "). Short: " + (short.map(shortTxt).join(", ") || "nothing") + ". Training goes on as the stockpile fills it; build more in Production";
+          }
+          li.querySelector(".ar-days").textContent = t.waiting ? "wait" : d.train + "d";
           li.querySelector(".cq-x").addEventListener("click", () => { if (game.army.disband(d)) { app.sfx.click?.(); delete q.dataset.sig; renderArmy(); } });
           q.appendChild(li);
         }

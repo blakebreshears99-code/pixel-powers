@@ -285,6 +285,17 @@
       }
       return out;
     }
+    // a division in training (HOI4): it trains only as far as its equipment goes - 60% equipped, at most 60% trained -
+    // and waits there for the stockpile; it deploys fully trained and fully equipped
+    const FULL = 0.999;
+    function trainingOf(d) {
+      if (!d.train) return null;
+      const total = Math.max(d.trainTotal || TRAIN_DAYS, d.train), fill = fillOf(d), done = (total - d.train) / total;
+      const waiting = (total - d.train + 1) / total > fill + 1e-6;
+      const short = {};
+      if (fill < FULL) for (const [f, e] of Object.entries(equipmentOf(d))) if (e.need - e.have >= 0.5) short[f] = e.need - e.have;
+      return { total, left: d.train, done, cap: fill, waiting, short };
+    }
     function fillOf(d) {
       if (d._fillVer === d._ver && d._fill !== undefined) return d._fill;
       const T = TPL[d.tpl]; let need = 0, have = 0;
@@ -323,6 +334,7 @@
       const count = 1 + divisions.filter(d => d.owner === owner && d.tpl === tpl).length + (n._divSeq || 0);
       const d = { id: nextId++, owner, tpl, prov, name: ordinal(count) + " " + T.short, men: opts.men ?? T.men, org: opts.org ?? T.maxOrg, eq: {},
         path: [], prog: 0, attack: 0, train: opts.train || 0, retreat: false, _ver: 0 };
+      if (d.train) d.trainTotal = d.train;
       divisions.push(d); idIndex.set(d.id, d); moved();
       return d;
     }
@@ -1433,10 +1445,12 @@
       // movement and attacks
       for (const d of divisions) {
         if (d.train) {
-          const maxOrg = TPL[d.tpl].maxOrg;
+          const maxOrg = TPL[d.tpl].maxOrg, total = Math.max(d.trainTotal || TRAIN_DAYS, d.train);
+          // no further than its equipment: the next day's training waits until the stockpile has filled it that far
+          if ((total - d.train + 1) / total > fillOf(d) + 1e-6) continue;
           d.train--; d.org = Math.min(maxOrg, d.org + maxOrg / TRAIN_DAYS);
           // trained: it deploys where it was meant to, or (that state lost meanwhile) at the capital
-          if (!d.train) { const st = d.deployTo || stOf(d.prov), p = mainOf(st); const ok = sctrl[st] === d.owner && friendly(d.owner, p); relocate(d, ok ? p : (capProv(d.owner) || d.prov)); d.deployTo = 0; fire("division", d, "deployed"); }
+          if (!d.train) { const st = d.deployTo || stOf(d.prov), p = mainOf(st); const ok = sctrl[st] === d.owner && friendly(d.owner, p); relocate(d, ok ? p : (capProv(d.owner) || d.prov)); d.deployTo = 0; delete d.trainTotal; fire("division", d, "deployed"); }
           continue;
         }
         if (d.retreat) { d.retreat--; d.dug = 0; continue; }
@@ -2720,16 +2734,24 @@
       const cap = capitalNow(nId); if (!cap) return;
       const { limit, choose } = draftPlan(nId, major, mil, war);
       const avgFill = field.length ? field.reduce((a, d) => a + fillOf(d), 0) / field.length : 1;
+      // the recruits already in the depots have first claim on the stockpile: a new draft only on what is left over,
+      // so the men are not locked up in divisions the works cannot equip
+      const owed = {};
+      for (const d of divsOf(nId)) if (d.train) for (const [f, e] of Object.entries(equipmentOf(d))) owed[f] = (owed[f] || 0) + Math.max(0, e.need - e.have);
       for (let i = 0; i < limit; i++) {
         const free = manpowerFree(nId) - buffer;
         const ready = key => free >= TPL[key].men && Object.entries(TPL[key].need).every(([f, need]) =>
-          stock(f) >= need * (f === "infantry_equipment" && war ? (avgFill >= 0.75 ? 0.3 : 0.75) : 1));
+          stock(f) - (owed[f] || 0) >= need * (f === "infantry_equipment" && war ? (avgFill >= 0.75 ? 0.3 : 0.75) : 1));
         const tpl = choose(ready);
         if (!tpl) break;
         const result = recruit(nId, tpl, cap);
         if (!result.ok) break;
         const d = result.division;
-        for (const [f, need] of Object.entries(TPL[tpl].need)) d.eq[f] = Object.fromEntries(takeFromStock(nId, f, need));
+        for (const [f, need] of Object.entries(TPL[tpl].need)) {
+          d.eq[f] = Object.fromEntries(takeFromStock(nId, f, need));
+          const got = Object.values(d.eq[f]).reduce((a, n) => a + n, 0);
+          if (got < need) owed[f] = (owed[f] || 0) + need - got;
+        }
         touch(d);
       }
     }
@@ -2747,7 +2769,7 @@
         // exact values, the dice and the battles under way, so a loaded game plays on exactly as it would have
         next: nextId, rng: rng.state(), ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost],
         divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, d.men, d.org, d.train, d.retreat || 0, d.path, d.prog, d.name,
-          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0, d.plan || 0, d.cut || 0, d.army || 0, d.manual ? 1 : 0]),
+          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0, d.plan || 0, d.cut || 0, d.army || 0, d.manual ? 1 : 0, d.train ? d.trainTotal || TRAIN_DAYS : 0]),
         battles: [...battles].map(([i, b]) => [i, b]), expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
@@ -2777,13 +2799,14 @@
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
       weariness.clear(); for (const [id, d] of s.weariness || []) weariness.set(id, d);
       peaceDay.clear(); for (const [id, d] of s.peace || []) peaceDay.set(id, d);
-      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug, plan, cut, armyId, manual] of s.divs || []) {
+      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug, plan, cut, armyId, manual, trainTotal] of s.divs || []) {
         if (!TPL[tpl]) continue;
         const prov = same ? at : mainOf(at);
         if (!(prov >= 1 && prov <= P)) continue; // a position this map doesn't have
         const d = { id, owner, tpl, prov, men, org, train, retreat, path: same ? path || [] : [], prog: same ? prog || 0 : 0, attack: same ? attack || 0 : 0, name, auto: !!auto,
           eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 };
         if (deployTo) d.deployTo = deployTo;
+        if (train) d.trainTotal = Math.max(trainTotal || TRAIN_DAYS, train);
         if (rest) d.rest = true;
         if (cut) d.cut = cut; // (days cut off: the breakout waits for five)
         if (dug && same) d.dug = dug; // (dug in on this map's provinces only)
@@ -2815,7 +2838,7 @@
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf, designTemplate, dropTemplate, setCommander, commanderOf, commandsOf, zoneOfProv, GEN_SKILL,
       ARMY_MAX, BOLDNESS, armies: forces, armiesOf, armyById, armyOf, divsOfArmy, armyCentre: a => centreOf(divsOfArmy(a).filter(d => !d.train)), formArmy, addToArmy, leaveArmy, disbandArmy, setArmyGeneral, setArmyOrder, setArmyAggression, armyStatus, runArmies,
-      deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, supplyOf, manpowerFree, menIn,
+      deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, trainingOf, supplyOf, manpowerFree, menIn,
       aiWar, aiRecruit, cutOff, setLandingTrace(fn) { landingTrace = fn; }, disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); }, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, exhaustionOf, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,
