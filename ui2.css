@@ -701,3 +701,6 @@
 .ar2-dzwhy { color: #e07a6a; font-size: 12px; font-weight: 700; margin-right: auto; }
 .ar2-designer .ar2-go { padding-top: 6px; }
 .cb-legend i { background: linear-gradient(90deg, rgb(190,230,60), rgb(60,200,130), rgb(40,140,170), rgb(60,70,150), rgb(45,25,90)) !important; }
+.ar2-dzsum .fit { display: block; margin-top: 4px; font-size: 11px; color: #8fc27a; font-weight: 700; } .ar2-dzsum .fit.waste { color: #e0a84a; }
+.ar2-dzhelp { margin: 0; font-size: 11px; line-height: 1.45; color: #a39e86; border-top: 1px solid #4d4c3c; padding-top: 8px; }
+.ar2-dzhelp b { color: #ece6cf; font: inherit; font-weight: 700; }

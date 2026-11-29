@@ -1839,9 +1839,18 @@
     for (const [k, c] of Object.entries(dz)) { if (!c) continue; width += B[k].width * c; men += B[k].men * c; speed = Math.min(speed, B[k].speed); for (const [f, n] of Object.entries(B[k].eq)) need[f] = (need[f] || 0) + n * c; }
     const line = Object.entries(dz).some(([k, c]) => c && B[k].org);
     const why = !line ? "Add infantry, cavalry or tanks" : width > 40 ? "Too wide - 40 at most" : "";
-    $("ar-dz-sum").innerHTML = '<div class="w' + (width > 40 ? " over" : "") + '"><span>Combat width</span><b>' + width + ' / 40</b><i><b style="width:' + Math.min(100, width / 40 * 100) + '%"></b></i></div>'
+    // how this width fills a battle's 80 frontage (+30 for each extra direction the attack comes from)
+    const fit = width ? Math.floor(80 / width) : 0, used = fit * width, waste = 80 - used;
+    const fitText = !width ? "" : width > 40 ? "Too wide to design" : fit + " fit in one battle, using " + used + " of 80" + (waste >= 8 ? " - " + waste + " wasted" : " - a good fit");
+    $("ar-dz-sum").innerHTML = '<div class="w' + (width > 40 ? " over" : "") + '"><span>Combat width</span><b>' + width + ' / 40</b><i><b style="width:' + Math.min(100, width / 40 * 100) + '%"></b></i><small class="fit' + (waste >= 8 ? " waste" : "") + '">' + fitText + '</small></div>'
+      + '<p class="ar2-dzhelp"><b>Combat width</b> is how much of a battle a division fills. Each side of a battle has room for <b>80</b> (more when you attack from several directions); the strongest divisions go in first and the rest wait. Wider divisions hit harder each, but fewer fit - widths that divide 80 evenly (20, 40) waste nothing. Hover for more.</p>'
       + '<div><span>Men</span><b>' + (men / 1000).toFixed(1) + 'K</b></div><div><span>Speed</span><b>' + (speed === 99 ? "-" : speed + " km/h") + '</b></div>'
       + '<div class="need"><span>Equipment</span>' + Object.entries(need).map(([f, n]) => '<em>' + n.toLocaleString("en-GB") + " " + esc(famLow(f)) + "</em>").join("") + "</div>";
+    $("ar-dz-sum").querySelector(".w").dataset.tip = "Combat width - How much of a battle's frontage the division takes. Each side of a battle has 80 (+30 for each extra direction you attack from); the strongest divisions go in and the rest wait in reserve."
+      + "\n+  Wider: more men and guns fighting per division, fewer divisions to supply and command"
+      + "\n-  Wider: fewer fit in one battle, and a width that does not divide 80 wastes frontage"
+      + "\n+  Narrower: fill gaps, cheaper, more of them to hold a long front"
+      + "\n-  Narrower: each hits less hard, so a battle needs more of them";
     $("ar-dz-why").textContent = why; $("ar-dz-save").disabled = !!why;
   }
   $("ar-design").addEventListener("click", openDesigner);
