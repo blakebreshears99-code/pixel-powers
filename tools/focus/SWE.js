@@ -101,6 +101,7 @@ module.exports = {
     },
     {
       id: "swe_iron_crisis", name: "The Iron Ore Crisis", days: 70, x: 6, y: 4, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "swe_ev_transit_agreement" }],
       icon: "f-swords",
       requires: ["swe_baltic"],
       year: 1941,
@@ -109,6 +110,7 @@ module.exports = {
     },
     {
       id: "swe_neutrality", name: "Maintain Strict Neutrality", days: 70, x: 2, y: 5, branch: "political", path: "political",
+      actions: [{ type: "event", target: "self", event: "swe_ev_midsummer_crisis" }],
       icon: "f-dove",
       requires: ["swe_iron_crisis"],
       excludes: ["swe_join_allies"],

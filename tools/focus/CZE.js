@@ -183,6 +183,7 @@ module.exports = {
     },
     {
       id: "cze_emergency_staff_power", name: "Give the Staff Emergency Power", days: 35, x: 14, y: 1, branch: "political", path: "benes_republic",
+      actions: [{ type: "event", target: "self", event: "cze_ev_may_crisis" }],
       icon: "f-soldier", requires: ["cze_benes_mandate"], excludes: ["cze_renew_coalition"],
       modifiers: {}, reward: { spirit: { id: "cze_emergency_staff_power_spirit", name: "Give the Staff Emergency Power", text: "The army plans its reserves with unusual authority, and officials move quickly toward the next call-up.", modifiers: { milOutput: 0.045, manpowerRate: 0.003 } } },
       text: "The army gains authority to plan the next reserve call-up.",

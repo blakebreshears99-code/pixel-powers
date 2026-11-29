@@ -217,6 +217,7 @@ module.exports = {
     },
     {
       id: "rom_palace_party", name: "Build a Royal Unity Party", days: 35, x: 16, y: 1, branch: "political", path: "royal_crisis",
+      actions: [{ type: "event", target: "self", event: "rom_ev_renaissance_front" }],
       icon: "f-crown", requires: ["rom_carol_cabinet"], excludes: ["rom_technocratic_cabinet"],
       modifiers: {}, reward: { spirit: { id: "rom_palace_party_spirit", name: "Build a Royal Unity Party", text: "A palace party brings the civil service under the royal cabinet, tying administration to the crown.", modifiers: { ppPerDay: 0.055, stability: -0.02 } } },
       text: "A palace party brings the civil service under the royal cabinet’s supervision.",
