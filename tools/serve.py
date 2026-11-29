@@ -28,8 +28,8 @@ _fails = {}  # client -> [count, first failure time]
 _fails_lock = threading.Lock()
 
 
-def password_file():
-    path = os.path.join(ROOT, "local", "play-password.txt")
+def password_file(name="play-password.txt"):
+    path = os.path.join(ROOT, "local", name)
     if not os.path.isfile(path):
         abc = "abcdefghjkmnpqrstuvwxyz23456789"  # no look-alikes (l/1, o/0, i)
         pw = "-".join("".join(secrets.choice(abc) for _ in range(4)) for _ in range(4))
@@ -38,6 +38,27 @@ def password_file():
             f.write(pw + chr(10))
     with open(path, encoding="utf-8") as f:
         return f.read().strip()
+
+
+# yours (play-password.txt) and your friends' (friends-password.txt, made on first run): delete or edit the
+# friends' file to change their password - it is re-read when it changes, no restart needed
+_pw_cache = {}
+
+
+def passwords():
+    out = []
+    for name in ("play-password.txt", "friends-password.txt"):
+        path = os.path.join(ROOT, "local", name)
+        try:
+            m = os.stat(path).st_mtime
+        except OSError:
+            continue
+        if _pw_cache.get(name, (None,))[0] != m:
+            with open(path, encoding="utf-8") as f:
+                _pw_cache[name] = (m, f.read().strip())
+        if _pw_cache[name][1]:
+            out.append(_pw_cache[name][1])
+    return out
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -62,7 +83,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if auth.startswith("Basic "):
             try:
                 pw = base64.b64decode(auth[6:]).decode("utf-8").split(":", 1)[1]
-                ok = hmac.compare_digest(pw.encode(), PUBLIC["password"].encode())
+                ok = any(hmac.compare_digest(pw.encode(), p.encode()) for p in passwords())
             except Exception:
                 ok = False
         if not ok:
@@ -226,7 +247,8 @@ if __name__ == "__main__":
     if "public" in sys.argv[2:]:
         # behind Tailscale Funnel (it connects from this PC), so listen on this PC only - never the open network
         PUBLIC["on"], PUBLIC["password"] = True, password_file()
-        print(f"Pixel Powers (password protected) on http://127.0.0.1:{port}/ - the password is in local/play-password.txt")
+        password_file("friends-password.txt")
+        print(f"Pixel Powers (password protected) on http://127.0.0.1:{port}/ - passwords: local/play-password.txt (yours), local/friends-password.txt (friends)")
         http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
     print(f"Pixel Powers: http://localhost:{port}/  (close this window to stop)")
     if lan:
