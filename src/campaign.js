@@ -22,23 +22,40 @@
     return statesReady;
   }
 
-  // campaign messages arrive as telegrams: capitals, no full stop, STOP at the end
-  // telegrams: they gather in a dispatch in the middle of the screen until OK is clicked (newest first)
-  const notes = [];
-  const telegram = msg => {
-    app.sfx.telegraph?.();
-    const text = String(msg).replace(/[.!]+$/, "").replace(/ - /g, " STOP ").toUpperCase() + " STOP";
-    const box = $("c-note");
-    if (!box) { app.toast(text); return; }
-    const d = game ? game.clock.now() : null;
-    notes.unshift({ text, when: d ? d.day + " " + ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][d.month - 1] + " " + d.year : "" });
-    if (notes.length > 40) notes.length = 40;
-    const ul = $("nt-list"); ul.textContent = "";
-    for (const n of notes) { const li = document.createElement("li"); li.innerHTML = "<small></small><span></span>"; li.querySelector("small").textContent = n.when; li.querySelector("span").textContent = n.text; ul.appendChild(li); }
-    $("nt-count").textContent = notes.length > 1 ? notes.length + " dispatches" : "Dispatch";
-    if (box.hidden && $("c-peace").hidden) { box.hidden = false; $("nt-ok").focus({ preventScroll: true }); } // (they wait while the peace conference sits)
+  // campaign messages, HOI4-style: most slide in at the corner and fade (nothing to click away); only the few that
+  // change everything - war on us, a surrender, an invasion, the peace - open the dispatch in the middle and wait for OK.
+  // Every message is kept in the log (the Log button, last 40, newest first).
+  const notes = [], alerts = [];
+  const whenNow = () => { const d = game ? game.clock.now() : null; return d ? d.day + " " + MON[d.month - 1] + " " + d.year : ""; };
+  const telegram = (msg, opts = {}) => {
+    const text = String(msg).replace(/[.!]+$/, "");
+    notes.unshift({ text, when: whenNow(), alert: !!opts.alert }); if (notes.length > 40) notes.length = 40;
+    if (opts.alert) { app.sfx.telegraph?.(); alerts.unshift({ text, when: whenNow() }); showDispatch(); return; }
+    if (!opts.quiet) app.sfx.click?.();
+    toast(text, opts);
   };
-  function closeNotes() { notes.length = 0; $("c-note").hidden = true; }
+  // the corner: newest on top, five at most, gone after a few seconds (held while the mouse is on it), click to dismiss
+  function toast(text, opts) {
+    const box = $("c-toasts"); if (!box) { app.toast(text); return; }
+    const li = document.createElement("li");
+    li.className = "c-toast" + (opts.bad ? " bad" : opts.good ? " good" : "");
+    li.innerHTML = "<small></small><span></span>"; li.querySelector("small").textContent = whenNow(); li.querySelector("span").textContent = text;
+    li.title = "Click to dismiss";
+    let timer = 0;
+    const go = () => { li.classList.add("out"); setTimeout(() => li.remove(), 300); };
+    const arm = () => { clearTimeout(timer); timer = setTimeout(go, opts.long ? 9000 : 5000); };
+    li.addEventListener("mouseenter", () => clearTimeout(timer)); li.addEventListener("mouseleave", arm); li.addEventListener("click", go);
+    box.prepend(li); arm();
+    while (box.children.length > 5) box.lastElementChild.remove();
+  }
+  function showDispatch(list = alerts, title) {
+    const box = $("c-note"); if (!box) return;
+    const ul = $("nt-list"); ul.textContent = "";
+    for (const n of list) { const li = document.createElement("li"); li.innerHTML = "<small></small><span></span>"; li.querySelector("small").textContent = n.when; li.querySelector("span").textContent = n.text.toUpperCase() + " STOP"; ul.appendChild(li); }
+    $("nt-count").textContent = title || (list.length > 1 ? list.length + " dispatches" : "Dispatch");
+    if (box.hidden && $("c-peace").hidden) { box.hidden = false; $("nt-ok").focus({ preventScroll: true }); } // (they wait while the peace conference sits)
+  }
+  function closeNotes() { alerts.length = 0; $("c-note").hidden = true; }
 
   // ---------- formatting ----------
   const big = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(Math.round(n));
@@ -109,11 +126,11 @@
     game.onFocus((n, f) => {
       focusNews(n, f);
       if (n !== game.player) return;
-      telegram("Focus complete - " + f.name);
+      telegram("Focus complete - " + f.name, { good: true });
       renderBar(); paintBuildMap(); if (selectedState) renderPanel();
     });
     renderFocus();
-    game.onResearched(t => { telegram("Research complete - " + t.name); renderBar(); });
+    game.onResearched(t => { telegram("Research complete - " + t.name, { good: true }); renderBar(); });
     game.onBuilt((d, s) => { telegram((NAMES[d.type] || "Building") + " complete in " + s.name); if (selectedState === s.index) renderPanel(); paintBuildMap(); paintMarks(); });
     game.clock.onMonth(() => { const a = window.PPSettings && window.PPSettings.autosave; if (a === "off" || (a === "year" && game.clock.now().month !== 1)) return; saveNow(true); });
     game.onDiplomacy(onDiplomacy);
@@ -135,11 +152,11 @@
       A.on("occupy", (i, to, prev) => {
         if (!byProv) occupied.set(i, [to, occupied.has(i) ? occupied.get(i)[1] : prev]);
         const me = game.player.id, s = game.states[i - 1];
-        if (to === me && s.owner !== me) telegram("Our troops take " + s.name);
-        else if (prev === me && to !== me && to >= 0 && game.army.enemies(me, to)) telegram(s.name + " falls to " + game.nations[to].name);
+        if (to === me && s.owner !== me) telegram("Our troops take " + s.name, { good: true });
+        else if (prev === me && to !== me && to >= 0 && game.army.enemies(me, to)) telegram(s.name + " falls to " + game.nations[to].name, { bad: true });
       });
       game.army.on("division", (d, how) => { if (how === "deployed" && d.owner === game.player.id) { telegram(d.name + " deployed in " + pName(d.prov)); paintUnits(); } });
-      game.army.on("battle", ev => { if (ev.type === "destroyed" && ev.division.owner === game.player.id) telegram(ev.division.name + " encircled and destroyed in " + stName(ev.state)); });
+      game.army.on("battle", ev => { if (ev.type === "destroyed" && ev.division.owner === game.player.id) telegram(ev.division.name + " encircled and destroyed in " + stName(ev.state), { bad: true, long: true }); });
       flushOccupation(); paintUnits();
     }
     // sea battles and lost fleets that concern us
@@ -151,13 +168,13 @@
         const ours = lost(me), theirs = b.sides.find(side => !side.includes(me)).reduce((a, o) => a + lost(o), 0);
         telegram("Battle of the " + b.name + ": we lost " + ours + " ships, the enemy " + theirs);
       });
-      game.navy.on("sunk", f => { if (f.owner === me) telegram("The " + f.name + " is lost"); });
+      game.navy.on("sunk", f => { if (f.owner === me) telegram("The " + f.name + " is lost", { bad: true }); });
       if (game.air) game.air.on("bombed", e => {
         const ours = e.hits.filter(([s]) => s.owner === me);
         if (ours.length) telegram(game.nations[e.owner].name + "'s bombers wreck " + ours.length + " of our works in " + ours[0][0].name);
         else if (e.owner === me) telegram("Our bombers wreck " + e.hits.length + " enemy works over " + game.air.zoneName(e.zone));
       });
-      game.army.on("battle", ev => { if (ev.type === "landing" && game.army.enemies(me, ev.owner)) telegram(game.nations[ev.owner].name + " is landing troops at " + pName(ev.prov)); });
+      game.army.on("battle", ev => { if (ev.type === "landing" && game.army.enemies(me, ev.owner)) telegram(game.nations[ev.owner].name + " is landing troops at " + pName(ev.prov), { alert: true }); });
     }
     game.onOwners((list, to, prev) => { map.setStateOwners(list.map((s, i) => [s.index, to, prev[i], ws0Owner.get(s.index), prev[i] >= 0 && !game.nations[prev[i]].states.length])); paintBuildMap(); });
     const p = game.player;
@@ -937,8 +954,9 @@
       recentNews.unshift(e.text.toUpperCase()); recentNews.length = Math.min(recentNews.length, 8);
       app.setHeadlines(recentNews, "World wire");
     }
-    if (mine && e.type !== "event") telegram(e.type === "news" && e.detail ? e.text + " - " + e.detail : e.text);
-    else if (e.type === "war" && game.atWarWith(me, e.actor)) telegram(e.text);
+    const grave = ["war", "capitulate", "peace", "annex"].includes(e.type); // war on us, a surrender, the peace: the dispatch
+    if (mine && e.type !== "event") telegram(e.type === "news" && e.detail ? e.text + " - " + e.detail : e.text, { alert: grave, long: true });
+    else if (e.type === "war" && game.atWarWith(me, e.actor)) telegram(e.text, { alert: true });
     renderBar();
   }
 
@@ -2566,6 +2584,7 @@
     $("c-leave").hidden = true; setInert(false); app.back();
   });
   $("c-save").addEventListener("click", () => saveNow(false));
+  $("c-log").addEventListener("click", () => { if (!$("c-note").hidden) { $("c-note").hidden = true; return; } showDispatch(notes, notes.length ? "Last " + notes.length + " messages" : "No messages yet"); });
   document.addEventListener("keydown", e => {
     if (app.current !== "campaign" || !game) return;
     if (e.target.closest && e.target.closest("input, textarea")) return;

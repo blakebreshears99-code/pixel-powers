@@ -161,6 +161,7 @@
         </div>
       </div>
         <div class="csys">
+          <button type="button" class="cmenu csave clog" id="c-log" data-tip="Message log - The last 40 messages, newest first"><svg class="ic" aria-hidden="true"><use href="#i-date"/></svg><span>Log</span></button>
           <button type="button" class="cmenu csave" id="c-save" title="File the campaign (save)" aria-label="File the campaign (save)"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span>Save</span></button>
           <button type="button" class="cmenu" id="c-menu" title="Leave the campaign" aria-label="Leave the campaign (menu)"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
         </div>
@@ -349,6 +350,7 @@
         <button type="button" data-mode="resistance" aria-pressed="false" aria-label="Resistance" title="Resistance in occupied land"><svg aria-hidden="true"><use href="#f-fist"/></svg></button>
       </div>
     </nav>
+    <ol class="c-toasts" id="c-toasts" aria-live="polite" aria-label="Messages"></ol>
     <div class="c-note" id="c-note" role="alertdialog" aria-labelledby="nt-count" hidden>
       <p class="nt-head"><b id="nt-count">Dispatch</b></p>
       <ol class="nt-list" id="nt-list"></ol>
