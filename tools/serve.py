@@ -167,4 +167,5 @@ if __name__ == "__main__":
         except OSError:
             ip = "<this PC's address>"
         print(f"On your other devices (same Wi-Fi): http://{ip}:{port}/")
+        print(f"Over Tailscale (any network, Tailscale on both devices): http://{socket.gethostname().lower()}:{port}/")
     http.server.ThreadingHTTPServer(("0.0.0.0" if lan else "127.0.0.1", port), Handler).serve_forever()
