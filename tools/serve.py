@@ -20,6 +20,12 @@ import http.server, sys, os, re, gzip, email.utils, urllib.request, urllib.error
 import functools, html, json
 import accounts  # tools/accounts.py
 
+# Windows lets a second server bind a port that is already in use (SO_REUSEADDR), so an old copy could keep
+# answering beside a new one: refuse instead, so a stale server is noticed at once
+if os.name == "nt":
+    http.server.HTTPServer.allow_reuse_address = False
+    http.server.ThreadingHTTPServer.allow_reuse_address = False
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 LLM = os.environ.get("PP_LLM", "http://127.0.0.1:8090").rstrip("/")
 TEXT = (".js", ".css", ".html", ".json", ".svg", ".txt", ".md")
