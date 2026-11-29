@@ -605,8 +605,13 @@
     function makeOverlay(colours, grid = stateGrid, shift = stateShift) {
       const stateGrid = grid, stateShift = shift;
       const gw = W >> stateShift, gh = H >> stateShift;
+      // [r, g, b, a] fills a cell; [r, g, b, a, r2, g2, b2, a2] fills it with diagonal stripes of the two colours
       const lut = new Uint32Array(65536);
-      for (const [i, [r, g, b, a]] of colours) lut[i] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+      let lut2 = null;
+      for (const [i, c] of colours) {
+        lut[i] = ((c[3] << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
+        if (c.length >= 8) { if (!lut2) lut2 = new Uint32Array(65536); lut2[i] = ((c[7] << 24) | (c[6] << 16) | (c[5] << 8) | c[4]) >>> 0; }
+      }
       let x0 = gw, x1 = -1, y0 = gh, y1 = -1;
       for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++)
         if (lut[stateGrid[y * gw + x]]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
@@ -617,7 +622,9 @@
       const g = c.getContext("2d"), img = g.createImageData(cw, ch), px = new Uint32Array(img.data.buffer);
       for (let y = 0; y < ch; y++) {
         const row = (y + y0) * gw + x0;
-        for (let x = 0; x < cw; x++) px[y * cw + x] = lut[stateGrid[row + x]];
+        if (!lut2) { for (let x = 0; x < cw; x++) px[y * cw + x] = lut[stateGrid[row + x]]; continue; }
+        const band = (stateShift >= 2 ? 1 : 2); // stripes about 4 map pixels wide
+        for (let x = 0; x < cw; x++) { const v = stateGrid[row + x], s = lut2[v]; px[y * cw + x] = s && (((x + y0 + y + x0) >> band) & 1) ? s : lut[v]; }
       }
       g.putImageData(img, 0, 0);
       return { canvas: c, x: x0 << stateShift, y: y0 << stateShift, k: 1 << stateShift };
