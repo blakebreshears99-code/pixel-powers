@@ -244,6 +244,7 @@ module.exports = {
     },
     {
       id: "ger_air_inspectorate", name: "Air Inspectorate", days: 35, x: 13, y: 0, branch: "air",
+      actions: [{ type: "event", target: "self", event: "ger_ev_ural_bomber" }],
       icon: "f-plane", requires: [], requiresAny: [], excludes: [],
       modifiers: { researchSpeed: 0.02 },
       text: "The inspectorate brings scattered flying clubs and service schools under one syllabus.",
@@ -412,6 +413,7 @@ module.exports = {
     },
     {
       id: "ger_direct_orders", name: "Central Armaments Office", days: 35, x: 16, y: 14, branch: "political", path: "fascist",
+      actions: [{ type: "event", target: "self", event: "ger_ev_speer" }],
       icon: "f-factory", requires: ["ger_party_state"], year: 1942,
       modifiers: {}, reward: { mil: 1 },
       text: "Berlin assigns competing ministries a single production schedule.",

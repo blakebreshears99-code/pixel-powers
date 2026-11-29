@@ -24,6 +24,7 @@ module.exports = {
     },
     {
       id: "jap_zaibatsu", name: "Order Heavy Industrial Output", days: 70, x: 1, y: 3, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "jap_ev_nissan_manchuria" }],
       icon: "f-factory", requires: ["jap_steel"], requiresAny: [], excludes: [], year: 1937,
       modifiers: {}, reward: { civ: 2, tech: ["concentrated_1"] },
       text: "The big combines coordinate expansion across their steel, shipbuilding and banking businesses.",
@@ -255,6 +256,7 @@ module.exports = {
     },
     {
       id: "jap_long_range_fighters", name: "Long-Range Fighters", days: 35, x: 13, y: 2, branch: "air",
+      actions: [{ type: "event", target: "self", event: "jap_ev_zero_range" }],
       icon: "f-plane", requires: ["jap_carrier_fighter_trials"], requiresAny: [], excludes: [], year: 1939,
       modifiers: {}, reward: { tech: ["ftr_2"] },
       text: "New fighter batches give escort groups more time over distant targets before fuel runs low.",

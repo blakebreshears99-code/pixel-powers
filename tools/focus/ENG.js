@@ -164,6 +164,7 @@ module.exports = {
     },
     {
       id: "eng_territorials", name: "Equip Territorial Workshops", days: 35, x: 6, y: 1, branch: "military",
+      actions: [{ type: "event", target: "self", event: "eng_ev_double_territorials" }],
       icon: "f-soldier", requires: ["eng_war_office"], requiresAny: [], excludes: [],
       modifiers: {}, reward: { mil: 1 },
       text: "Reserve units establish repair shops they can draw on during mobilization.",
@@ -390,6 +391,7 @@ module.exports = {
     },
     {
       id: "eng_civil_defence", name: "Civil Defence Colleges", days: 35, x: 16, y: 15, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "eng_ev_tube_shelters" }],
       icon: "f-book", requires: ["eng_evacuation_register"], year: 1940,
       modifiers: { stability: 0.035 },
       text: "Civil defense instructors teach volunteers how to keep local services running in raids.",

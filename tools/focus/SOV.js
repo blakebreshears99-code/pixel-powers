@@ -329,6 +329,7 @@ module.exports = {
     },
     {
       id: "sov_labor_booklets", name: "Issue Mandatory Labour Books", days: 35, x: 15, y: 3, branch: "political", path: "communist",
+      actions: [{ type: "event", target: "self", event: "sov_ev_labour_books" }],
       icon: "f-book", requiresAny: ["sov_agitation", "sov_production_specialists"], excludes: ["sov_contract_incentives"], year: 1938,
       modifiers: { milOutput: 0.04, stability: -0.03 },
       text: "Factory managers receive authority to enforce work assignments.",
@@ -357,7 +358,7 @@ module.exports = {
       id: "sov_spanish_aid", name: "Guarantee the Spanish Republic", days: 35, x: 17, y: 3, branch: "diplomacy", path: "communist",
       icon: "f-shield", requires: ["sov_comintern_defense"],
       modifiers: {},
-      actions: [{ type: "guarantee", target: "SPR" }],
+      actions: [{ type: "event", target: "self", event: "sov_ev_spanish_aid" }, { type: "guarantee", target: "SPR" }],
       text: "The Soviet government promises to help defend the Spanish Republic.",
     },
     {

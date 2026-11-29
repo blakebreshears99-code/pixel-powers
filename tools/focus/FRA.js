@@ -318,12 +318,14 @@ module.exports = {
     },
     {
       id: "fra_paid_leave", name: "Mandate Paid Leave", days: 35, x: 15, y: 2, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "fra_ev_paid_holidays" }],
       icon: "f-house", requiresAny: ["fra_coalition", "fra_factory_arbitration"], excludes: ["fra_shorter_workweek"],
       modifiers: { stability: 0.03 },
       text: "The Assembly guarantees workers a minimum period of paid leave.",
     },
     {
       id: "fra_shorter_workweek", name: "Shorten the Working Week", days: 35, x: 16, y: 2, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "fra_ev_forty_hours" }],
       icon: "f-gears", requiresAny: ["fra_coalition", "fra_factory_arbitration"], excludes: ["fra_paid_leave"],
       modifiers: { civOutput: 0.04 },
       text: "Parliament limits ordinary working hours and requires a premium for overtime.",
