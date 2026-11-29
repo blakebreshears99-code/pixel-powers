@@ -140,8 +140,6 @@
         <button type="button" class="dept ctab" id="c-prod-tab" aria-pressed="false" aria-controls="c-prod" title="Production (E)"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Production</span></button>
         <button type="button" class="dept ctab" id="c-stock-tab" aria-pressed="false" aria-controls="c-stock" title="Stockpile (K)"><svg class="ic" aria-hidden="true"><use href="#i-crate"/></svg><span>Stockpile</span></button>
         <button type="button" class="dept ctab" id="c-army-tab" aria-pressed="false" aria-controls="c-army" title="Army (A)"><svg class="ic" aria-hidden="true"><use href="#f-rifle"/></svg><span>Army</span></button>
-        <button type="button" class="dept ctab" id="c-navy-tab" aria-pressed="false" aria-controls="c-navy" title="Navy (N)" hidden><span class="ic nv-anchor" aria-hidden="true">&#9875;</span><span>Navy</span></button>
-        <button type="button" class="dept ctab" id="c-air-tab" aria-pressed="false" aria-controls="c-air" title="Air force (W)" hidden><span class="ic nv-anchor" aria-hidden="true">&#9992;</span><span>Air</span></button>
         </nav>
       </div>
       <div class="cright">
@@ -344,14 +342,23 @@
       <p class="lw-foot">Your points are your share of the victory: the land your armies hold and the soldiers they put out of the fight. With other victors they arrive over five turns. Each turn every victor asks at once; click a state (here or on the map) to ask for it. Two asking for one state: contested - nobody gets it, the points come back, and it costs 20% more next time. A demand left standing costs the others more each turn. Whatever nobody takes stays with the beaten government.</p>
     </aside>
     <nav class="c-modes" id="c-modes" aria-label="Map modes">
+      <div class="cm-legend" id="cm-legend" hidden></div>
       <p class="cm-name" id="cm-name">Political</p>
       <div class="cm-row">
-        <button type="button" data-mode="political" aria-pressed="true" aria-label="Political" title="Political (M cycles the map modes)"><svg aria-hidden="true"><use href="#i-flag"/></svg></button>
-        <button type="button" data-mode="weather" aria-pressed="false" aria-label="Weather" title="Weather: today's mud, snow and storms"><svg aria-hidden="true"><use href="#i-cloud"/></svg></button>
-        <button type="button" data-mode="supply" aria-pressed="false" aria-label="Supply" title="Supply: railways, hubs and how well each area is supplied"><svg aria-hidden="true"><use href="#f-rail"/></svg></button>
-        <button type="button" data-mode="resistance" aria-pressed="false" aria-label="Resistance" title="Resistance in occupied land"><svg aria-hidden="true"><use href="#f-fist"/></svg></button>
+        <button type="button" class="cm-political" data-mode="political" aria-pressed="true" aria-label="Political" title="Political - who owns each country (M cycles the map modes)"><svg aria-hidden="true"><use href="#i-flag"/></svg></button>
+        <button type="button" class="cm-army" data-mode="army" aria-pressed="false" aria-label="Army" title="Army - who holds the land: yours, allies, enemies, neutral; battles striped. The Army screen is on the top bar (A)"><svg aria-hidden="true"><use href="#f-soldier"/></svg></button>
+        <button type="button" class="cm-air" id="cm-air" data-mode="air" aria-pressed="false" aria-label="Air" aria-controls="c-air" title="Air - who holds the sky over each air zone. Opens the Air force screen (W); click again to close it" hidden><svg aria-hidden="true"><use href="#f-plane"/></svg></button>
+        <button type="button" class="cm-navy" id="cm-navy" data-mode="navy" aria-pressed="false" aria-label="Navy" aria-controls="c-navy" title="Navy - who commands each sea, and where raiders sink convoys. Opens the Navy screen (N); click again to close it" hidden><svg aria-hidden="true"><use href="#f-anchor"/></svg></button>
+        <button type="button" class="cm-weather" data-mode="weather" aria-pressed="false" aria-label="Weather" title="Weather - today's mud, snow and storms"><svg aria-hidden="true"><use href="#i-cloud"/></svg></button>
+      </div>
+      <div class="cm-row">
+        <button type="button" class="cm-supply" data-mode="supply" aria-pressed="false" aria-label="Supply" title="Supply - railways, hubs and how well each area is supplied"><svg aria-hidden="true"><use href="#f-rail"/></svg></button>
+        <button type="button" class="cm-resistance" data-mode="resistance" aria-pressed="false" aria-label="Resistance" title="Resistance - unrest in occupied land"><svg aria-hidden="true"><use href="#f-fist"/></svg></button>
+        <button type="button" class="cm-population" data-mode="population" aria-pressed="false" aria-label="Population" title="Population - people (manpower) in each state"><svg aria-hidden="true"><use href="#i-pop"/></svg></button>
+        <button type="button" class="cm-industry" data-mode="industry" aria-pressed="false" aria-label="Industry" title="Industry - factories in each state: civil, military and dockyards"><svg aria-hidden="true"><use href="#f-factory"/></svg></button>
       </div>
     </nav>
+    <div class="cm-hover" id="cm-hover" aria-hidden="true" hidden></div>
     <ol class="c-toasts" id="c-toasts" aria-live="polite" aria-label="Messages"></ol>
     <div class="c-note" id="c-note" role="alertdialog" aria-labelledby="nt-count" hidden>
       <p class="nt-head"><b id="nt-count">Dispatch</b></p>

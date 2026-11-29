@@ -336,7 +336,8 @@
   function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir(); renderStock();
     // weekly and monthly refreshes (the screens skip days at speed, so by elapsed time, not by the date)
     const now = game.clock.now(), dn = now.year * 372 + now.month * 31 + now.day, mo = now.year * 12 + now.month;
-    if (mapMode !== "political" && dn - lastModePaint >= 7) { lastModePaint = dn; paintMode(); }
+    // map modes repaint weekly; the army mode every other day while land changes hands
+    if (mapMode !== "political" && dn - lastModePaint >= (mapMode === "army" && armyDirty ? 2 : 7)) { lastModePaint = dn; paintMode(); }
     if (selected.size) renderUnitsPanel();
     if (mo !== lastDiploMonth || diploOpen()) { lastDiploMonth = mo; renderDiplo(); }
   }
@@ -1246,7 +1247,7 @@
     map.setPins([]); map.setMarks([]);
   }
   function paintBuildMap() {
-    if (!game || !building()) { if (mapMode !== "supply" && mapMode !== "resistance" && !diploOpen()) map.setStateOverlay(null); return; } // those map modes keep their colours
+    if (!game || !building()) { if (!OVERLAY_MODES.has(mapMode) && !diploOpen()) map.setStateOverlay(null); return; } // those map modes keep their colours
     const colours = new Map();
     const A = game.army;
     if (fortBuild() && A?.graph?.provinces && map.hasProvinces()) {
@@ -1270,7 +1271,7 @@
     $("c-build-tab").setAttribute("aria-pressed", String(open));
     if (open) closePanel();
     paintBuildMap();
-    if (!open && (mapMode === "supply" || mapMode === "resistance")) paintMode(); // back to that map mode's colours
+    if (!open && OVERLAY_MODES.has(mapMode)) paintMode(); // back to that map mode's colours
     renderQueue();
   }
   $("c-build-tab").addEventListener("click", () => setBuildTab(!building()));
@@ -1495,7 +1496,7 @@
     for (const d of A.divisions) {
       if (d.train) continue; // in the depots: shown on the Army screen, not the map
       if (counterSet === "off" && d.owner !== me) continue; // Options > Unit counters: your own always show
-      if ((zoomNow < 2 || counterSet === "involved") && !involved(d.owner)) continue;
+      if ((zoomNow < 2 || counterSet === "involved" || mapMode === "army") && !involved(d.owner)) continue; // the army mode: only the sides that matter
       const k = detail ? "p" + d.prov : "s" + A.stateOf(d.prov);
       if (!byState.has(k)) byState.set(k, new Map());
       const m = byState.get(k); if (!m.has(d.owner)) m.set(d.owner, []); m.get(d.owner).push(d);
@@ -1542,7 +1543,7 @@
       const at = r => { const c = N.regions[r - 1] && N.regions[r - 1].centre; return c ? map.lonLatOf(c[0], c[1]) : null; };
       const bySea = new Map();
       for (const f of N.fleets) {
-        if (!navyOpen() && !mySide(f.owner) && !A.enemies(me, f.owner)) continue; // neutral navies only on the Navy screen
+        if (!navyOpen() && mapMode !== "navy" && !mySide(f.owner) && !A.enemies(me, f.owner)) continue; // neutral navies only on the Navy screen and map mode
         const k = f.region; if (!bySea.has(k)) bySea.set(k, new Map()); const m = bySea.get(k); if (!m.has(f.owner)) m.set(f.owner, []); m.get(f.owner).push(f);
       }
       for (const f of N.fleets) if (f.owner === me && f.path.length) { const pts = [f.region, ...f.path].map(at).filter(Boolean); if (pts.length > 1) units.push({ lon: pts[0][0], lat: pts[0][1], groups: [], path: pts, sel: selFleets.has(f.id) }); }
@@ -1555,7 +1556,7 @@
       }
     }
     const AIR = game.air;
-    if (AIR && airOpen()) { // aircraft clutter the map: shown while the Air screen is open
+    if (AIR && (airOpen() || mapMode === "air")) { // aircraft clutter the map: shown in the air map mode (and its screen)
       const byZone = new Map();
       for (const w of AIR.wings) { if (w.mission === "rest" && w.owner !== me) continue; const k = w.zone; if (!byZone.has(k)) byZone.set(k, new Map()); const m = byZone.get(k); if (!m.has(w.owner)) m.set(w.owner, []); m.get(w.owner).push(w); }
       for (const [z, owners] of byZone) {
@@ -1574,6 +1575,7 @@
   // land changing hands in a war: repaint the state in its occupier's colours (batched once a day)
   const occupied = new Map(), occupiedProv = new Map();
   function flushOccupation() {
+    if (occupiedProv.size || occupied.size) armyDirty = true;
     if (occupiedProv.size) { map.setProvinceOwners([...occupiedProv].map(([p, [to, prev]]) => [p, to, prev])); occupiedProv.clear(); paintBuildMap(); }
     if (!occupied.size) return;
     map.setStateOwners([...occupied].map(([i, [to, prev]]) => [i, to, prev, ws0Owner.get(i), false]));
@@ -2058,7 +2060,7 @@
   }
   function renderNavy() {
     const N = game && game.navy;
-    $("c-navy-tab").hidden = !N;
+    $("cm-navy").hidden = !N;
     if (!N || !navyOpen()) return;
     const me = game.player.id, mine = N.fleetsOf(me);
     const loss = N.tradeLoss(me);
@@ -2093,7 +2095,8 @@
   function setNavyTab(open) {
     if (open) { closeOtherScreens("navy"); closePanel(); }
     $("c-navy").hidden = !open;
-    $("c-navy-tab").setAttribute("aria-pressed", String(open));
+    $("cm-navy").classList.toggle("open", open);
+    if (open && mapMode !== "navy") setMapMode("navy"); // the Navy screen opens in its map mode
     paintUnits(); // neutral navies too, while this screen is open
     if (open) { delete $("nv-list").dataset.sig; renderNavy(); app.sfx.page?.(); }
   }
@@ -2112,10 +2115,10 @@
     if (ok) { app.sfx.stamp?.(); telegram((ok === 1 ? "The fleet sails" : ok + " fleets sail") + " for the " + seaName(r) + (days ? " - about " + days + " days" : "")); }
     else if (why) telegram(why);
     selFleets.clear(); delete $("nv-list").dataset.sig; renderNavy(); paintUnits();
+    if (ok && mapMode === "navy") paintMode();
   }
-  $("c-navy-tab").addEventListener("click", () => setNavyTab(!navyOpen()));
   $("nt-ok").addEventListener("click", closeNotes);
-  $("nv-close").addEventListener("click", () => { setNavyTab(false); $("c-navy-tab").focus(); });
+  $("nv-close").addEventListener("click", () => { setNavyTab(false); $("cm-navy").focus(); });
 
   // ---------- the peace conference (HOI4's): turns of demands from every victor at once ----------
   const peaceDraft = new Map(); // state -> demand type, this turn's (not yet submitted)
@@ -2252,15 +2255,68 @@
     renderBar(); paintUnits(); paintMode();
   }
 
-  // ---------- map modes: political (the usual), weather (today's sky by zone), supply (your provinces), resistance ----------
-  const MODES = ["political", "weather", "supply", "resistance"];
-  let mapMode = "political";
+  // ---------- map modes: political (the usual), army (who holds the land), air (who holds the sky), navy (the seas),
+  // weather, supply, resistance, population and industry. Each has a legend above the switcher and a hover readout.
+  const MODES = ["political", "army", "air", "navy", "weather", "supply", "resistance", "population", "industry"];
+  // the modes that colour the map themselves (they keep their colours while other screens open and shut)
+  const OVERLAY_MODES = new Set(["army", "air", "navy", "supply", "resistance", "population", "industry"]);
+  let mapMode = "political", armyDirty = false;
+  const modeBtn = m => document.querySelector('#c-modes [data-mode="' + m + '"]');
+  const modeOn = m => { const b = modeBtn(m); return !!b && !b.hidden; };
   function setMapMode(m) {
+    if (!modeOn(m)) m = "political";
+    const was = mapMode;
     mapMode = m;
     document.querySelectorAll("#c-modes [data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
-    $("cm-name").textContent = document.querySelector('#c-modes [data-mode="' + m + '"]').getAttribute("aria-label");
-    paintMode();
+    $("cm-name").textContent = modeBtn(m).getAttribute("aria-label");
+    // the Air force and Navy screens belong to their map modes: leaving the mode puts the screen away
+    if (was === "air" && m !== "air" && airOpen()) setAirTab(false);
+    if (was === "navy" && m !== "navy" && navyOpen()) setNavyTab(false);
+    renderLegend(); hoverKey = ""; $("cm-hover").hidden = true;
+    if (game) { const now = game.clock.now(); lastModePaint = now.year * 372 + now.month * 31 + now.day; }
+    paintMode(); paintUnits();
   }
+  function nextMode() { let i = MODES.indexOf(mapMode); for (let k = 0; k < MODES.length; k++) { i = (i + 1) % MODES.length; if (modeOn(MODES[i])) return MODES[i]; } return "political"; }
+
+  // the colours, one set per mode ([r, g, b, a]; eight numbers = stripes of two colours)
+  const SIDE = { own: [70, 140, 235, 175], ally: [60, 195, 190, 165], enemy: [222, 58, 44, 180], neutral: [112, 116, 120, 210] }; // neutral greys out the country colours, so no nation reads as a side
+  const FIGHT = [255, 196, 60, 230]; // a battle: amber stripes over whoever holds the province
+  const SKY = { ours: [70, 150, 240, 165], theirs: [222, 60, 44, 170], mixed: [240, 180, 40, 175], empty: [104, 112, 122, 200] }; // grey where nobody flies (no country colours to confuse with the sides)
+  const SEA = { ours: [60, 140, 240, 170], theirs: [222, 56, 44, 175], mixed: [240, 180, 40, 180], empty: [70, 95, 120, 70], raid: [196, 80, 230, 220] };
+  const POP_STEPS = [250e3, 1e6, 2.5e6, 5e6, 10e6];
+  const POP_COL = [[236, 228, 252, 190], [205, 186, 244, 200], [170, 138, 230, 205], [136, 94, 212, 210], [104, 58, 186, 215], [74, 30, 148, 220]];
+  const IND_STEPS = [1, 3, 6, 11, 21];
+  const IND_COL = [[96, 100, 106, 205], [255, 236, 160, 195], [250, 206, 100, 205], [242, 160, 48, 210], [222, 108, 28, 215], [178, 58, 18, 220]];
+  const stepOf = (v, steps) => { let k = 0; while (k < steps.length && v >= steps[k]) k++; return k; };
+  const rgba = c => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + Math.max(0.55, c[3] / 255).toFixed(2) + ")";
+  const sw = (c, label, c2) => ({ c, c2, label });
+  const LEGENDS = {
+    army: { h: "Who holds the land", rows: [sw(SIDE.own, "Ours"), sw(SIDE.ally, "Allies"), sw(SIDE.enemy, "Enemy"), sw(SIDE.neutral, "Neutral"), sw(SIDE.enemy, "Battle (striped)", FIGHT)] },
+    air: { h: "Who holds the sky", rows: [sw(SKY.ours, "Our side rules the air"), sw(SKY.mixed, "Contested", SKY.ours), sw(SKY.theirs, "Enemy rules the air"), sw(SKY.empty, "Nobody flies")], foot: "Counters: the wings in each zone. Click your wings to send them." },
+    navy: { h: "Who commands the seas", rows: [sw(SEA.ours, "Our fleets"), sw(SEA.mixed, "Contested"), sw(SEA.theirs, "Enemy fleets"), sw(SEA.empty, "No warships"), sw(SEA.empty, "Raiders sink convoys", SEA.raid)] },
+    weather: { h: "Today's weather", rows: [{ glyph: "#6b4a2a", label: "Brown square: mud (slow marches)" }, { glyph: "#e8f2ff", label: "Snow and blizzards" }, { glyph: "#3a5a90", label: "Storms" }] },
+    supply: { h: "Supply", rows: [sw([50, 220, 60, 200], "Well supplied"), sw([135, 140, 60, 200], "Stretched"), sw([220, 60, 60, 200], "Out of supply")], foot: "Dashed lines: railways" },
+    resistance: { h: "Resistance", rows: [sw([200, 40, 30, 90], "Some unrest"), sw([200, 40, 30, 220], "Open revolt")] },
+    population: { h: "People per state", rows: ["Under 250K", "250K - 1M", "1M - 2.5M", "2.5M - 5M", "5M - 10M", "Over 10M"].map((l, i) => sw(POP_COL[i], l)) },
+    industry: { h: "Factories per state", rows: ["None", "1 - 2", "3 - 5", "6 - 10", "11 - 20", "21 and more"].map((l, i) => sw(IND_COL[i], l)), foot: "Civil + military + dockyards" },
+  };
+  function renderLegend() {
+    const L = LEGENDS[mapMode], box = $("cm-legend");
+    box.hidden = !L; box.textContent = ""; box.className = "cm-legend cm-l-" + mapMode;
+    if (!L) return;
+    const h = document.createElement("b"); h.className = "cm-lh"; h.textContent = L.h; box.appendChild(h);
+    for (const r of L.rows) {
+      const row = document.createElement("span"); row.className = "cm-lrow";
+      const s = document.createElement("i"); s.className = "cm-sw";
+      if (r.glyph) { s.classList.add("glyph"); s.style.background = r.glyph; }
+      else if (r.c2) s.style.background = "repeating-linear-gradient(135deg," + rgba(r.c) + " 0 3px," + rgba(r.c2) + " 3px 6px)";
+      else s.style.background = rgba(r.c);
+      const t = document.createElement("span"); t.textContent = r.label;
+      row.append(s, t); box.appendChild(row);
+    }
+    if (L.foot) { const f = document.createElement("span"); f.className = "cm-foot"; f.textContent = L.foot; box.appendChild(f); }
+  }
+
   // diplomacy view: every country tinted by how it feels about you (green friendly, grey neutral, red hostile),
   // your alliance blue, your enemies dark red, yourself gold; the country you have open stands out
   function paintDiploMap() {
@@ -2289,6 +2345,8 @@
     if (mapMode === "weather" && W && G && G.zones) {
       map.setWeather(G.zones.map((z, i) => { const w = W.today(i + 1), ll = map.lonLatOf(z.centre[0], z.centre[1]); return { lon: ll[0], lat: ll[1], sky: w.sky, mud: w.mud }; }));
     } else map.setWeather([]);
+    if (building()) { map.setRails([]); return; } // the construction screen has its own colours
+    armyDirty = false;
     if (mapMode === "supply" && G && G.provinces) {
       const me = game.player.id, colours = new Map(), rails = [];
       for (let p = 1; p <= A.provinces; p++) {
@@ -2301,15 +2359,163 @@
         if (Math.abs(a[0] - b[0]) < 30) rails.push([a[0], a[1], b[0], b[1]]);
       }
       map.setProvinceOverlay(colours); map.setRails(rails);
-    } else if (mapMode === "resistance" && game.occupation) {
+      return;
+    }
+    map.setRails([]);
+    if (mapMode === "resistance" && game.occupation) {
       // red where people resist whoever holds them
       const colours = new Map();
       for (const [i, v] of game.occupation.resistance) if (v > 1) colours.set(i, [200, 40, 30, Math.round(40 + v * 1.8)]);
-      map.setRails([]); map.setStateOverlay(colours);
-    } else if (!building()) { map.setRails([]); map.setStateOverlay(null); }
-    else map.setRails([]);
+      map.setStateOverlay(colours);
+    } else if (mapMode === "army" && A) paintArmyMode();
+    else if (mapMode === "air" && game.air && G && G.zoneOf && map.hasProvinces()) paintAirMode();
+    else if (mapMode === "navy" && game.navy && G && G.regionOf && map.hasProvinces()) paintNavyMode();
+    else if (mapMode === "population" || mapMode === "industry") {
+      const colours = new Map(), pop = mapMode === "population";
+      game.states.forEach((s, i) => { if (s.owner < 0) return; colours.set(i + 1, pop ? POP_COL[stepOf(s.manpower || 0, POP_STEPS)] : IND_COL[stepOf(factoriesIn(s), IND_STEPS)]); });
+      map.setStateOverlay(colours);
+    } else map.setStateOverlay(null);
   }
-  document.querySelectorAll("#c-modes [data-mode]").forEach(b => b.addEventListener("click", () => { app.sfx.click?.(); setMapMode(b.dataset.mode); }));
+  const factoriesIn = s => game.hasIndustry ? (s.civ || 0) + (s.mil || 0) + (s.dock || 0) : 0;
+  // which side a nation is on, seen from the player
+  function sideOf(o) {
+    const me = game.player.id;
+    return o === me ? "own" : game.allies(me).has(o) ? "ally" : o >= 0 && game.army.enemies(me, o) ? "enemy" : "neutral";
+  }
+  // army: every province in the colour of the side that holds it; battles striped amber
+  function paintArmyMode() {
+    const A = game.army, G = A.graph, colours = new Map(), memo = new Map();
+    const tint = o => { let c = memo.get(o); if (!c) { c = SIDE[sideOf(o)]; memo.set(o, c); } return c; };
+    if (G && G.provinces && map.hasProvinces()) {
+      for (let p = 1; p <= A.provinces; p++) { const o = A.provCtrl(p); if (o >= 0) colours.set(p, tint(o)); }
+      for (const p of A.battles.keys()) colours.set(p, (colours.get(p) || SIDE.neutral).slice(0, 4).concat(FIGHT));
+      map.setProvinceOverlay(colours);
+    } else {
+      game.states.forEach((s, i) => { const o = A.ctrlOf(i + 1); if (o >= 0) colours.set(i + 1, tint(o)); });
+      for (const p of A.battles.keys()) { const s = A.stateOf(p); colours.set(s, (colours.get(s) || SIDE.neutral).slice(0, 4).concat(FIGHT)); }
+      map.setStateOverlay(colours);
+    }
+  }
+  // who flies over air zone z (land z > 0, sea z < 0): our side's and the enemy's wings, and the share of the sky
+  function skyOf(z) {
+    const AIR = game.air, me = game.player.id;
+    let ours = 0, theirs = 0, mine = 0, planes = 0;
+    for (const w of AIR.wings) {
+      if (w.zone !== z) continue;
+      if (w.owner === me) { mine++; planes += AIR.planes(w); }
+      if (w.mission === "rest") continue;
+      const s = sideOf(w.owner); if (s === "own" || s === "ally") ours++; else if (s === "enemy") theirs++;
+    }
+    return { ours, theirs, mine, planes, share: AIR.superiority(z, me) };
+  }
+  const skyColour = k => !k.ours && !k.theirs ? SKY.empty : k.share >= 0.6 ? SKY.ours : k.share <= 0.4 ? SKY.theirs : SKY.mixed.concat(SKY.ours);
+  function paintAirMode() {
+    const G = game.army.graph, colours = new Map(), zc = new Map();
+    const col = z => { let c = zc.get(z); if (!c) { c = skyColour(skyOf(z)); zc.set(z, c); } return c; };
+    for (let p = 1; p <= game.army.provinces; p++) { const z = G.zoneOf[p]; if (z) colours.set(p, col(z)); }
+    (G.regions || []).forEach((g, k) => { const c = col(-(k + 1)); for (const p of g.provs) colours.set(p, c); });
+    map.setProvinceOverlay(colours);
+  }
+  // navy: each sea by who commands it; raiders' hunting grounds striped violet
+  function seaOf(r) {
+    const N = game.navy, me = game.player.id, { mine, theirs } = N.presence(r, me);
+    const fleets = N.fleets.filter(f => f.owner === me && f.region === r);
+    return { mine, theirs, raid: N.raidLoss(r, me), fleets: fleets.length, inPort: fleets.filter(f => f.mission === "port").length, ships: Math.round(fleets.reduce((a, f) => a + N.shipStats(f).ships, 0)), battle: !!(N.battles && N.battles.get(r)) };
+  }
+  function seaColour(s) {
+    const c = !s.mine && !s.theirs ? SEA.empty : s.mine / (s.mine + s.theirs) >= 0.6 ? SEA.ours : s.theirs / (s.mine + s.theirs) >= 0.6 ? SEA.theirs : SEA.mixed;
+    return s.raid >= 0.05 ? c.concat(SEA.raid) : c;
+  }
+  function paintNavyMode() {
+    const G = game.army.graph, colours = new Map();
+    (G.regions || []).forEach((g, k) => { const c = seaColour(seaOf(k + 1)); for (const p of g.provs) colours.set(p, c); });
+    map.setProvinceOverlay(colours);
+  }
+  document.querySelectorAll("#c-modes [data-mode]").forEach(b => b.addEventListener("click", () => {
+    app.sfx.click?.();
+    const m = b.dataset.mode;
+    // Air and Navy: the mode opens its screen; a second click puts the screen away (the colours stay)
+    if (m === "air") { if (mapMode === "air") setAirTab(!airOpen()); else { setMapMode("air"); setAirTab(true); } return; }
+    if (m === "navy") { if (mapMode === "navy") setNavyTab(!navyOpen()); else { setMapMode("navy"); setNavyTab(true); } return; }
+    setMapMode(m);
+  }));
+
+  // what the map mode says about the place under the pointer (a small card beside it)
+  let hoverKey = "";
+  function hoverInfo(x, y) {
+    const A = game.army, G = A && A.graph, me = game.player.id, provs = G && G.provinces && map.hasProvinces();
+    const s = map.stateAt(x, y), st = s ? game.states[s - 1] : null;
+    const nat = o => (o >= 0 && game.nations[o] ? game.nations[o].name : "Nobody");
+    const SIDE_WORD = { own: "ours", ally: "an ally", enemy: "the enemy", neutral: "neutral" };
+    if (mapMode === "population" || mapMode === "industry") {
+      if (!st || st.owner < 0) return null;
+      if (mapMode === "population") return { key: "s" + s, h: stName(s), lines: [big(st.manpower || 0) + " people", "Held by " + nat(A ? A.ctrlOf(s) : st.owner)] };
+      if (!game.hasIndustry) return { key: "s" + s, h: stName(s), lines: ["No factory data on this map"] };
+      return { key: "s" + s + ":" + factoriesIn(st), h: stName(s), lines: [(st.civ || 0) + "  Civil factories", (st.mil || 0) + "  Military factories", (st.dock || 0) + "  Dockyards", "Total " + factoriesIn(st)] };
+    }
+    if (mapMode === "army" && A) {
+      const p = provs ? map.provinceAt(x, y) : s ? A.mainOf(s) : 0; if (!p) return null;
+      const o = A.provCtrl(p), b = A.battles.get(p), here = A.divisions.filter(d => d.prov === p && !d.train);
+      const lines = ["Held by " + nat(o) + " (" + SIDE_WORD[sideOf(o)] + ")"];
+      if (here.length) lines.push(here.length + " division" + (here.length > 1 ? "s" : "") + " here");
+      if (b) { const a = A.byId(b.attackers[0]), att = a ? sideOf(a.owner) : "neutral", sh = b.share ?? 0.5, ours = att === "own" || att === "ally" ? sh : 1 - sh; lines.push("Battle: " + Math.round(ours * 100) + "% going our way"); }
+      return { key: "p" + p + ":" + lines.join(), h: pName(p), lines };
+    }
+    if ((mapMode === "air" || mapMode === "navy") && provs) {
+      const p = map.provinceAt(x, y), sp = map.seaAt(x, y), r = sp && G.regionOf ? G.regionOf[sp] : 0;
+      if (mapMode === "air" && game.air) {
+        const z = p && G.zoneOf ? G.zoneOf[p] : r ? -r : 0; if (!z) return null;
+        const k = skyOf(z), lines = [!k.ours && !k.theirs ? "Nobody flies here" : "Our side holds " + Math.round(k.share * 100) + "% of the sky"];
+        if (k.theirs) lines.push(k.theirs + " enemy wing" + (k.theirs > 1 ? "s" : "") + " over it");
+        if (k.mine) lines.push("Your wings: " + k.mine + " (" + Math.round(k.planes) + " aircraft)");
+        return { key: "z" + z + ":" + lines.join(), h: game.air.zoneName(z), lines };
+      }
+      if (mapMode === "navy" && game.navy && r) {
+        const k = seaOf(r), lines = [!k.mine && !k.theirs ? "No warships at sea here" : "Our side commands " + Math.round(k.mine / (k.mine + k.theirs) * 100) + "% of it"];
+        if (k.raid >= 0.01) lines.push("Raiders sink " + Math.round(k.raid * 100) + "% of our convoys");
+        if (k.fleets) lines.push("Your fleets: " + k.fleets + " (" + k.ships + " ships" + (k.inPort ? ", " + (k.inPort === k.fleets ? "" : k.inPort + " ") + "in port" : "") + ")");
+        if (k.battle) lines.push("A sea battle is being fought");
+        return { key: "r" + r + ":" + lines.join(), h: seaName(r), lines };
+      }
+      return null;
+    }
+    if (mapMode === "supply" && provs) {
+      const p = map.provinceAt(x, y); if (!p || (A.provCtrl(p) !== me && !A.friendly(me, p))) return null;
+      return { key: "p" + p, h: pName(p), lines: ["Supply " + Math.round(A.logistics(me, p) * 100) + "%"] };
+    }
+    if (mapMode === "resistance" && game.occupation && st) {
+      const v = game.occupation.resistance.get(s) || 0; if (v <= 1) return null;
+      return { key: "s" + s, h: stName(s), lines: ["Resistance " + Math.round(v) + "%"] };
+    }
+    if (mapMode === "weather" && game.weather && provs) {
+      const p = map.provinceAt(x, y), z = p && G.zoneOf ? G.zoneOf[p] : 0; if (!z) return null;
+      const w = game.weather.today(z);
+      return { key: "w" + z, h: game.air ? game.air.zoneName(z) : stName(s), lines: [w.sky.charAt(0).toUpperCase() + w.sky.slice(1) + (w.mud ? ", mud" : "") + ", " + Math.round(w.t) + "°C"] };
+    }
+    return null;
+  }
+  function hideHover() { hoverKey = ""; $("cm-hover").hidden = true; }
+  function showHover(e) {
+    const card = $("cm-hover");
+    if (!game || mapMode === "political" || diploOpen() || peaceOpen() || building()) { hideHover(); return; }
+    const info = hoverInfo(e.clientX, e.clientY);
+    if (!info) { hideHover(); return; }
+    if (info.key !== hoverKey) {
+      hoverKey = info.key; card.textContent = "";
+      const h = document.createElement("b"); h.textContent = info.h; card.appendChild(h);
+      for (const l of info.lines) {
+        const row = document.createElement("span"), kv = l.match(/^(\d+)\s{2,}(.+)$/);
+        if (kv) { row.className = "kv"; const k = document.createElement("span"), v = document.createElement("i"); k.textContent = kv[2]; v.textContent = kv[1]; row.append(k, v); }
+        else { row.textContent = l; if (/^Total/.test(l)) row.className = "sum"; }
+        card.appendChild(row);
+      }
+      card.className = "cm-hover cm-l-" + mapMode;
+    }
+    card.hidden = false;
+    const w = card.offsetWidth, h = card.offsetHeight;
+    card.style.left = Math.max(4, Math.min(innerWidth - w - 6, e.clientX + 16)) + "px";
+    card.style.top = Math.max(4, Math.min(innerHeight - h - 6, e.clientY + 16)) + "px";
+  }
 
   // ---------- the air force: wings over land zones and seas ----------
   const airOpen = () => !$("c-air").hidden;
@@ -2317,7 +2523,7 @@
   const AIRM = { superiority: "Superiority", cas: "Support", bomb: "Bomb", naval: "Naval", rest: "Rest" };
   function renderAir() {
     const A = game && game.air;
-    $("c-air-tab").hidden = !A;
+    $("cm-air").hidden = !A;
     if (!A || !airOpen()) return;
     const me = game.player.id, mine = A.wingsOf(me);
     $("aw-sum").textContent = mine.length ? mine.length + " wing" + (mine.length > 1 ? "s" : "") + " · " + Math.round(mine.reduce((a, w) => a + A.planes(w), 0)) + " aircraft" : "No aircraft";
@@ -2347,7 +2553,8 @@
   function setAirTab(open) {
     if (open) { closeOtherScreens("air"); closePanel(); }
     $("c-air").hidden = !open;
-    $("c-air-tab").setAttribute("aria-pressed", String(open));
+    $("cm-air").classList.toggle("open", open);
+    if (open && mapMode !== "air") setMapMode("air"); // the Air force screen opens in its map mode
     paintUnits(); // aircraft are drawn only while this screen is open
     if (open) { delete $("aw-list").dataset.sig; renderAir(); app.sfx.page?.(); }
   }
@@ -2371,9 +2578,9 @@
     }
     if (ok) { app.sfx.stamp?.(); telegram((ok === 1 ? "The wing flies" : ok + " wings fly") + " over " + A.zoneName(z)); } else if (why) telegram(why);
     selWings.clear(); delete $("aw-list").dataset.sig; renderAir(); paintUnits();
+    if (ok && mapMode === "air") paintMode(); // the sky's new colours
   }
-  $("c-air-tab").addEventListener("click", () => setAirTab(!airOpen()));
-  $("aw-close").addEventListener("click", () => { setAirTab(false); $("c-air-tab").focus(); });
+  $("aw-close").addEventListener("click", () => { setAirTab(false); $("cm-air").focus(); });
 
   // ---------- diplomacy: talk to any government; proposals weighed by the rules, answered in character ----------
   const diploOpen = () => !$("c-diplo").hidden;
@@ -2658,7 +2865,7 @@
   canvas.addEventListener("pointermove", e => {
     if (app.current !== "campaign") return;
     if (drag && drag.id === e.pointerId) {
-      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; canvas.classList.add("dragging"); }
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; canvas.classList.add("dragging"); hideHover(); }
       if (drag.moved) {
         const now = performance.now(), dt = Math.max(1, now - (drag.t || now - 16)), dx = e.clientX - drag.last, dy = e.clientY - drag.lastY;
         // a smoothed hand speed, so letting go mid-drag flicks the map on
@@ -2667,6 +2874,7 @@
       }
       return;
     }
+    if (e.pointerType !== "touch") showHover(e); // the map mode's figures for the place under the pointer
     const at = building() && fortBuild() ? targetAt(e.clientX, e.clientY) : map.stateAt(e.clientX, e.clientY);
     canvas.style.cursor = at && (!building() || !game.canBuild(buildType, at)) ? (building() ? "copy" : "pointer") : "grab";
   });
@@ -2692,6 +2900,17 @@
       if (unit && unit.startsWith("f:")) { const [, r, o] = unit.split(":").map(Number); if (o === game.player.id) { selectFleets(r, e.shiftKey); return; } }
       else if (unit && /^[ps]\d/.test(unit) && Number(unit.split(":")[1]) === game.player.id) { selFleets.clear(); selectAt(unit.split(":")[0], e.shiftKey); return; }
       if (selFleets.size && game.navy) { const sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph; if (sp && G.regionOf) { sailTo(G.regionOf[sp]); return; } }
+      // the air and navy map modes: a click on your wings' zone (or your fleets' sea) picks them; on an empty sea, the screen
+      if (mapMode === "air" && game.air && !selected.size) {
+        const p = map.provinceAt(e.clientX, e.clientY), sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph;
+        const z = p && G.zoneOf ? G.zoneOf[p] : sp && G.regionOf ? -G.regionOf[sp] : 0;
+        if (z && game.air.wingsOf(game.player.id).some(w => w.zone === z)) { selectWings(z, e.shiftKey); return; }
+        if (z < 0) { if (!airOpen()) setAirTab(true); return; }
+      }
+      if (mapMode === "navy" && game.navy && !selected.size) {
+        const sp = map.seaAt(e.clientX, e.clientY), G = game.army.graph, r = sp && G.regionOf ? G.regionOf[sp] : 0;
+        if (r) { if (game.navy.fleetsOf(game.player.id).some(f => f.region === r)) selectFleets(r, e.shiftKey); else if (!navyOpen()) setNavyTab(true); return; }
+      }
       if (selected.size && index && !building()) { orderTo(targetAt(e.clientX, e.clientY)); return; }
       if (selected.size && !index) { clearSelection(); return; }
       if (index) { app.sfx.click(); openPanel(index); } else closePanel();
@@ -2707,6 +2926,7 @@
     if (selected.size && index) orderTo(index);
   });
   canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("pointerleave", () => hideHover());
 
   // ---------- controls ----------
   $("c-pause").addEventListener("click", () => setPaused(!game.paused));
@@ -2777,7 +2997,7 @@
     else if ((e.key === "n" || e.key === "N") && game.navy) setNavyTab(!navyOpen());
     else if ((e.key === "w" || e.key === "W") && game.air) setAirTab(!airOpen());
     else if (e.key === "k" || e.key === "K") setStockTab(!stockOpen());
-    else if (e.key === "m" || e.key === "M") setMapMode(MODES[(MODES.indexOf(mapMode) + 1) % MODES.length]);
+    else if (e.key === "m" || e.key === "M") setMapMode(nextMode());
     else if (e.key === "d" || e.key === "D") setDiploTab(!diploOpen());
   });
 
@@ -2798,6 +3018,7 @@
     renderBar();
     renderSpeed();
     paintMarks();
+    $("cm-navy").hidden = !game.navy; $("cm-air").hidden = !game.air; // their map modes (and screens) from day one
   };
   app.focusTarget.campaign = () => $("c-name"); // no focus ring on Play until someone tabs to it
   app.onLeave.campaign = () => {
@@ -2822,6 +3043,7 @@
     selected.clear(); selFleets.clear(); selWings.clear(); unitsSig = "";
     map.setUnits([]); map.setFront([]); map.setWeather([]); map.setRails([]); map.setStateOverlay(null); map.setStateHighlight(0);
     mapMode = "political"; document.querySelectorAll("#c-modes [data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === "political"))); $("cm-name").textContent = "Political";
+    renderLegend(); hideHover();
     map.setStateOwners(null); // 1936 borders and colours again
     canvas.style.cursor = "";
   };

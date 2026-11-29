@@ -772,3 +772,39 @@ body.screen-campaign:not(.no-ticker) .claws, body.screen-campaign:not(.no-ticker
   .ar3-army { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "face main" "tools tools" "orders orders" "aggr aggr"; }
   .ar3-tools { justify-content: flex-start; }
 }
+
+/* =================== map modes: nine buttons in two rows, a legend above, a hover card =================== */
+.c-modes { gap: 4px; }
+.c-modes .cm-row { display: grid; grid-template-columns: repeat(5, 34px); gap: 3px; padding: 3px; background: #10161c; border: 2px solid #0b0b0b; box-shadow: inset 0 0 0 1px #2c3a46, 2px 2px 0 rgba(0,0,0,0.4); }
+.c-modes .cm-row + .cm-row { margin-top: -4px; border-top: 0; }
+.c-modes .cm-name { background: #10161c; color: #e8c878; border: 2px solid #0b0b0b; box-shadow: inset 0 0 0 1px #2c3a46; font: 9px/1.6 "Press Start 2P", monospace; padding: 3px 8px; }
+.c-modes button { --mc: #c9a45a; position: relative; width: 34px; height: 34px; background: #1c252e; color: var(--mc); border: 2px solid #34424f; }
+.c-modes button svg { width: 22px; height: 22px; }
+.c-modes button[hidden] { display: none; }
+.c-modes button:hover { background: #26323d; border-color: var(--mc); }
+.c-modes button[aria-pressed="true"] { background: var(--mc); color: #0d1216; border-color: #f2f4f6; box-shadow: inset 0 0 0 1px #0b0b0b; }
+.c-modes button:focus-visible { outline: 2px dashed var(--mc); outline-offset: 2px; }
+/* the screen this mode opens is open: a small lamp in the corner */
+.c-modes button.open::after { content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; background: #8fd47a; box-shadow: 0 0 0 1px #0b0b0b; }
+.cm-political { --mc: #e0b85a !important; } .cm-army { --mc: #e0624e !important; } .cm-air { --mc: #6fc3f0 !important; }
+.cm-navy { --mc: #5b8fe8 !important; } .cm-weather { --mc: #c6d4e2 !important; } .cm-supply { --mc: #6fcf5a !important; }
+.cm-resistance { --mc: #f08a3c !important; } .cm-population { --mc: #b490f0 !important; } .cm-industry { --mc: #f2c94c !important; }
+/* the legend: what the colours mean, HOI4-style, over the switcher */
+.cm-legend { --mc: #c9a45a; display: grid; gap: 4px; min-width: 176px; max-width: 220px; padding: 7px 9px 8px; background: rgba(16,22,28,0.94); color: #d8e0e5;
+  border: 2px solid #0b0b0b; box-shadow: inset 0 0 0 1px #2c3a46, inset 3px 0 0 var(--mc), 2px 2px 0 rgba(0,0,0,0.4); font: 600 11px/1.3 var(--mono, ui-monospace, monospace); }
+.cm-legend[hidden] { display: none; }
+.cm-legend .cm-lh, .cm-hover b { font: 9px/1.5 "Press Start 2P", monospace; color: var(--mc); font-weight: normal; }
+.cm-lrow { display: flex; align-items: center; gap: 7px; }
+.cm-sw { flex: none; width: 16px; height: 12px; border: 1px solid #0b0b0b; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); }
+.cm-sw.glyph { width: 12px; box-shadow: inset 0 0 0 3px #11181f; }
+.cm-foot { color: #9fb0bc; font-size: 10px; border-top: 1px dashed #2c3a46; padding-top: 3px; }
+.cm-l-army { --mc: #e0624e; } .cm-l-air { --mc: #6fc3f0; } .cm-l-navy { --mc: #5b8fe8; } .cm-l-weather { --mc: #c6d4e2; } .cm-l-supply { --mc: #6fcf5a; }
+.cm-l-resistance { --mc: #f08a3c; } .cm-l-population { --mc: #b490f0; } .cm-l-industry { --mc: #f2c94c; }
+/* the hover card: the mode's figures for the place under the pointer */
+.cm-hover { --mc: #c9a45a; position: fixed; z-index: 60; pointer-events: none; display: flex; flex-direction: column; gap: 3px; min-width: 150px; max-width: 280px;
+  padding: 7px 10px; background: #11181f; color: #d8e0e5; border: 2px solid #0b0b0b; box-shadow: inset 0 0 0 1px var(--mc), 3px 3px 0 rgba(0,0,0,0.45);
+  font: 600 12px/1.4 var(--mono, ui-monospace, monospace); }
+.cm-hover[hidden] { display: none; }
+.cm-hover .kv { display: flex; justify-content: space-between; gap: 14px; }
+.cm-hover .kv i { font-style: normal; font-weight: 700; color: #fff; }
+.cm-hover .sum { color: #fff; border-top: 1px solid var(--mc); padding-top: 2px; }
