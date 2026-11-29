@@ -199,6 +199,7 @@ module.exports = {
     },
     {
       id: "usa_fast_battleships", name: "Fast Battleship Orders", days: 35, x: 9, y: 1, branch: "navy",
+      actions: [{ type: "event", target: "self", event: "usa_ev_escalator_clause" }],
       icon: "f-ship", requires: ["usa_naval_board"], requiresAny: [], excludes: [], year: 1937,
       modifiers: {}, reward: { tech: ["bb_1"] },
       text: "The navy builds battleships that can serve in a fleet centered on faster ships.",

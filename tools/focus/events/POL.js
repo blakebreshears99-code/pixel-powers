@@ -82,4 +82,5 @@ module.exports = [
     ],
   },
   {"id": "pol_ev_central_district", "title": "Industrial district", "receiver": "POL", "picture": "f-factory", "text": "1937. Deputy Prime Minister Eugeniusz Kwiatkowski proposes a Central Industrial District between the Vistula and the San, far from the German and Soviet borders, built with state loans. The army wants the money for weapons now; Warsaw can build the district or arm at once.", "options": [{"text": "Build the Central Industrial District", "ai": 70, "modifiers": {"civOutput": 0.04}}, {"text": "Spend the money on arms now", "ai": 30, "modifiers": {"milOutput": 0.035}}]},
+  {"id": "pol_ev_pyry_meeting", "title": "The Pyry Meeting", "receiver": "POL", "picture": "f-eye", "text": "July 1939. In a forest near Warsaw at Pyry, the Polish Cipher Bureau can show French and British codebreakers how Marian Rejewski and his colleagues broke the German Enigma cipher, and hand over copies of the machine, or keep the secret.", "options": [{"text": "Share the Enigma work at Pyry", "ai": 70, "modifiers": {"ppPerDay": 0.03}}, {"text": "Keep the secret", "ai": 30, "modifiers": {"researchSpeed": 0.035}}]},
 ];

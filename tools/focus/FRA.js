@@ -258,6 +258,7 @@ module.exports = {
     },
     {
       id: "fra_modern_airframes", name: "Modern Fighter Orders", days: 35, x: 13, y: 2, branch: "air",
+      actions: [{ type: "event", target: "self", event: "fra_ev_american_fighters" }],
       icon: "f-plane", requires: ["fra_fighter_replacement"], requiresAny: [], excludes: [], year: 1939,
       modifiers: {}, reward: { tech: ["ftr_2"] },
       text: "Airframe orders favor designs that can be delivered before the next recruiting class arrives.",

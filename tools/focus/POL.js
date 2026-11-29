@@ -818,6 +818,7 @@ module.exports = {
     },
     {
       "id": "pol_enigma_breakthrough",
+      "actions": [{"type": "event", "target": "self", "event": "pol_ev_pyry_meeting"}],
       "name": "The Rejewski Decryption",
       "days": 70,
       "x": 8,

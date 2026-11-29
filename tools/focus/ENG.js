@@ -272,6 +272,7 @@ module.exports = {
     },
     {
       id: "eng_radar2", name: "Extend Chain Home Radar", days: 35, x: 12, y: 2, branch: "air",
+      actions: [{ type: "event", target: "self", event: "eng_ev_tizard_mission" }],
       icon: "f-radar", requires: ["eng_radar"], requiresAny: [], excludes: [], year: 1940,
       modifiers: {}, reward: { tech: ["radar"] },
       text: "Operations rooms learn to turn reports from the coastal chain into a usable air picture.",
