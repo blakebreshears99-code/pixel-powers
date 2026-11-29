@@ -2839,7 +2839,7 @@
       beginPlanPhase() { planningSupply = new Map(); },
       endTick() { warMemo = warNations = industrialPressure = tickDate = planningSupply = null; },
       logistics,
-      toSave, load, dropCaches, kills: (by, of) => dealt.get(by * 4096 + of) || 0,
+      toSave, load, dropCaches, kills: (by, of) => dealt.get(by * 4096 + of) || 0, lostOf: nId => lost[nId] || 0,
       setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = entireState[s] = o; supplyCache.clear(); ctrlVer++; },
     };
   }

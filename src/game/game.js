@@ -23,6 +23,7 @@
   const Graph = node ? require("./graph.js") : root.PPGraph;
   const OOB = node ? { "1936": require("./oob1936.js") } : root.PP_OOB;
   const Diplomacy = node ? require("./diplomacy.js") : root.PPDiplomacy;
+  const Stats = node ? require("./stats.js") : root.PPStats;
 
   // building slots per state type (civ + mil factories share them), as in HOI4's state categories
   // dockyards in 1936, for maps that don't say (our own): roughly HOI4's
@@ -1676,7 +1677,7 @@
     }
 
     const dayHooks = [];
-    let ai = null;
+    let ai = null, statsLog = null; // statsLog: the Statistics screen's monthly history and tallies (never changes the game)
     clock.onDay(date => {
       runHistory(date);
       if (history.length && army) runSpanishSettlement(dateKey(date));
@@ -1700,6 +1701,7 @@
       if (diplo && date.day === 1) { diplo.monthly(); if (!aiPlayer) letterToPlayer(); }
       runArmies(date);
       recordFlows();
+      if (statsLog && date.day === 1) { statsLog.seeWars(wars, date); statsLog.record(date, Stats.snapshot(game), game.player.id); }
       for (const fn of dayHooks) fn(date);
     });
 
@@ -1743,7 +1745,7 @@
       onDiplomacy(fn) { diploHooks.push(fn); }, onEvent(fn) { eventHooks.push(fn); }, onOwners(fn) { ownerHooks.push(fn); },
       events, pathOf: id => paths[id], historicalAI, historicalFocus, focusTimely, seed,
       cancelFocus: () => econ[game.player.id].focus.cancel(),
-      stockReport, advisers: Advisers, hiredAdvisers, canHire, hireAdviser, dismissAdviser, queueFocus, unqueueFocus, get focusQueue() { return focusQueue.slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
+      stockReport, get stats() { return statsLog; }, statsNow: () => Stats ? Stats.snapshot(game) : [], advisers: Advisers, hiredAdvisers, canHire, hireAdviser, dismissAdviser, queueFocus, unqueueFocus, get focusQueue() { return focusQueue.slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
       onFocus(fn) { focusHooks.push(fn); },
       // the player's (game.construction / game.research / game.effects) and anyone's (...Of(id))
       get construction() { return econ[game.player.id].construction; },
@@ -1779,6 +1781,7 @@
           exiles: nations.map(n => n.exile || 0),
           diplomacy: diplo ? diplo.toSave() : 0,
           stockLog: { weeks: stockWeeks, made: madeEver, n: flowCount, days: flowDays },
+          stats: statsLog ? statsLog.toSave() : 0,
           diplo: {
             factions: factions.map(f => ({ ...f, members: [...f.members] })),
             wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start, joined: w.joined ?? null })),
@@ -1914,6 +1917,13 @@
     if (navy && !save) navy.deploy1936();
     if (air && !save) air.deploy1936();
     if (ai && save && save.ai) save.ai.forEach((a, i) => { if (a && a.g) ai.setRngState(i, a.g); });
+    if (Stats) { // the Statistics screen: a month-by-month history, and what the rules don't count themselves
+      statsLog = Stats.createHistory(save && save.stats);
+      if (army) army.on("division", (d, how) => { if (how === "destroyed") statsLog.divisionLost(d.owner); });
+      if (navy) navy.on("battle", e => statsLog.shipsSunk(e.sunk));
+      ownerHooks.push((moved, toId, prev) => statsLog.statesMoved(moved, toId, prev));
+      if (!statsLog.samples.length) { statsLog.seeWars(wars, clock.now()); statsLog.record(clock.now(), Stats.snapshot(game), game.player.id); }
+    }
     return game;
   }
 
