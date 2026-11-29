@@ -74,10 +74,10 @@
     planes: ["on", "off"], ticker: ["on", "off"], sound: ["on", "off"], mapstyle: ["classic", "atlas"],
     difficulty: ["civilian", "recruit", "regular", "veteran", "elite", "custom"], histai: ["on", "off"],
     counters: ["all", "involved", "off"], flags: ["hd", "pixel"], tips: ["fast", "normal", "slow", "off"], volume: ["low", "medium", "high"],
-    autosave: ["month", "year", "off"],
+    autosave: ["month", "year", "off"], mapdraw: ["gpu", "classic"],
   };
   const DEFAULTS = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on", mapstyle: "classic", difficulty: "regular", histai: "on",
-    counters: "all", flags: "hd", tips: "normal", volume: "medium", autosave: "month" };
+    counters: "all", flags: "hd", tips: "normal", volume: "medium", autosave: "month", mapdraw: "gpu" };
   const settings = { ...DEFAULTS };
   window.PPSettings = settings; // read live by the campaign, the tooltips and the flags
   const sfx = window.PixelSound || { setEnabled() {}, click() {}, tick() {}, horn() {} };
@@ -90,6 +90,7 @@
   } catch (e) { /* ignore */ }
   if (!settings.custom && window.PPGame) settings.custom = window.PPGame.cleanCustom(null);
   { const q = new URLSearchParams(location.search).get("mapstyle"); if (ALLOWED.mapstyle.includes(q)) settings.mapstyle = q; } // screenshots / sharing a look
+  { const q = new URLSearchParams(location.search).get("mapdraw"); if (ALLOWED.mapdraw.includes(q)) settings.mapdraw = q; } // compare the painters
   const saveSettings = () => { try { localStorage.setItem("pp.settings", JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 
   // ---------- map (optional: every screen still works without it) ----------
@@ -142,6 +143,7 @@
     body.classList.toggle("no-ticker", settings.ticker === "off");
     body.dataset.mapstyle = settings.mapstyle; // "atlas": the map as a faded printed atlas
     map?.setBaseFilter(settings.mapstyle === "atlas" ? "sepia(0.5) saturate(0.6) contrast(0.88) brightness(1.12)" : "none");
+    if (!changed || changed === "mapdraw") map?.setRenderer?.(settings.mapdraw);
     sfx.setEnabled(settings.sound === "on");
     sfx.setVolume?.({ low: 0.45, medium: 1, high: 1.8 }[settings.volume] || 1);
     if (changed === "flags" || changed === "counters") window.dispatchEvent(new Event("pp-settings"));

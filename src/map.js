@@ -215,8 +215,9 @@
 
   // Returns a controller: pause, settings, picking, highlight and panning (see bottom of start()).
   function start(screen, onChange) {
-    // validate the visible context before doing the expensive map build
-    const ctx = screen.getContext("2d", { alpha: false });
+    // validate the visible context before doing the expensive map build. Transparent: with the GPU painter
+    // (src/mapgl.js) the base of the map is drawn on a WebGL canvas underneath and this one carries the marks.
+    const ctx = screen.getContext("2d", { alpha: true });
     if (!ctx) throw new Error("2D canvas not available");
     const owner = decodeOwner();
     // the painted map comes as tiles (assets/map/<col>_<row>.png, made by tools/build_worldmap.py);
@@ -280,6 +281,75 @@
     // who holds each land province now (the campaign's armies): every pixel of land in a repainted area takes its
     // province's holder, so no speck of an old owner is left where the 1936 art and the province grid disagree
     let provOwnerFn = null;
+    // ---- the GPU painter (src/mapgl.js): tiles, recoloured land, map-mode colours and highlights in one shader pass.
+    // Without WebGL (or after a lost context, or Options > Map drawing: Classic) the 2D path below draws them.
+    let G = null, glOn = false;
+    let overlaySrc = null;   // the map mode's colours { kind: "state" | "prov", colours } (either painter can draw them)
+    let stateHlIndex = 0;    // the selected / hovered state
+    let stateBox = null;     // each state's box on the state grid (a change never scans the world)
+    const changedRects = []; // land repainted since 1936 [x, y, w, h]: the 2D painter rebuilds its patches from these
+    function noteChanged(x, y, w, h) {
+      changedRects.push([x, y, w, h]);
+      if (changedRects.length > 256) { // many small changes: merge them into fewer, larger ones
+        changedRects.sort((a, b) => a[0] - b[0]);
+        const merged = [];
+        for (let i = 0; i < changedRects.length; i += 8) {
+          const g = changedRects.slice(i, i + 8);
+          const x0 = Math.min(...g.map(r => r[0])), y0 = Math.min(...g.map(r => r[1]));
+          merged.push([x0, y0, Math.max(...g.map(r => r[0] + r[2])) - x0, Math.max(...g.map(r => r[1] + r[3])) - y0]);
+        }
+        changedRects.length = 0; changedRects.push(...merged);
+      }
+    }
+    const glNations = () => campaignNations.map(n => n[1]);
+    function ensureOwnerTex() {
+      if (!glOn || G.ownersStarted()) return;
+      if (!owner0) owner0 = decodeOwner();
+      G.setOwners(owner, owner0, grainAt);
+    }
+    function startGL() {
+      if (!window.PixelMapGL) return false;
+      let g = null;
+      try { g = window.PixelMapGL.create(W, H); } catch (e) { console.warn("WebGL map painter unavailable:", e); }
+      if (!g) return false;
+      if (!g.setFilter(baseFilter)) { g.dispose(); return false; }
+      G = g;
+      Object.assign(G.canvas.style, { position: "fixed", inset: "0", width: "100%", height: "100%", pointerEvents: "none", imageRendering: "pixelated" });
+      G.canvas.id = "world-gl"; G.canvas.setAttribute("aria-hidden", "true");
+      screen.parentNode.insertBefore(G.canvas, screen);
+      G.resize(screen.width, screen.height);
+      G.setNations(glNations(), colourOverride);
+      if (stateGrid) G.setGrid("state", stateGrid, W >> stateShift, H >> stateShift, 1 << stateShift);
+      if (provGrid) G.setGrid("prov", provGrid, W >> provShift, H >> provShift, 1 << provShift);
+      G.onLost = () => useGL(false, true);
+      G.onRestored = () => useGL(true);
+      G.onOwnersReady = () => requestDraw();
+      return true;
+    }
+    // switch painters; the 2D one rebuilds its canvases (patches, map mode, highlights) from the shared state
+    function useGL(on, keep) {
+      if (on && !glOn) {
+        if (!G && !startGL()) return false;
+        if (G.lost) return false;
+        glOn = true; G.canvas.hidden = false;
+        ownerPatches = new Map(); patchGen++; stateOverlay = null; stateHighlight = null; highlightCanvas = null;
+        G.setNations(glNations(), colourOverride);
+        G.setOverlay(overlaySrc ? overlaySrc.kind : null, overlaySrc ? overlaySrc.colours : null);
+        G.setHighlight(highlightId, stateHlIndex);
+        if (ownerDirty || highlightId >= 0 || colourOverride.size) ensureOwnerTex();
+        else if (window.requestIdleCallback) requestIdleCallback(() => { if (!destroyed && glOn) ensureOwnerTex(); }, { timeout: 4000 });
+      } else if (!on && glOn) {
+        glOn = false;
+        if (G && !keep) { G.dispose(); G = null; } else if (G) G.canvas.hidden = true;
+        if (overlaySrc) stateOverlay = overlaySrc.kind === "state" ? makeOverlay(overlaySrc.colours) : makeOverlay(overlaySrc.colours, provGrid, provShift);
+        if (stateHlIndex > 0 && stateGrid) stateHighlight = buildHighlight(stateGrid, stateHlIndex, stateShift, 70);
+        if (highlightId >= 0) { highlightCache.clear(); highlightCanvas = buildHighlight(owner, highlightId); highlightCache.set(highlightId, highlightCanvas); }
+        if (owner0) for (const [x, y, w, h] of changedRects) repaintRegion(x, y, w, h, -1);
+        for (const id of colourOverride.keys()) repaintNation(id);
+      }
+      force = true; if (ready) draw();
+      return true;
+    }
     function claimRegion(px0, py0, pw, ph) {
       if (!provOwnerFn || !provGrid) return;
       if (!owner0) owner0 = decodeOwner();
@@ -413,6 +483,7 @@
       zoomAnim = null;
       viewW = screen.width / scale; viewH = screen.height / scale;
       ctx.imageSmoothingEnabled = false;
+      if (G) G.resize(screen.width, screen.height);
       if (centre !== null) offset = (((centre - viewW / 2) % W) + W) % W;
       force = true;
       if (ready && redraw) draw();
@@ -455,30 +526,49 @@
       if (plane.on) force = true; // the aircraft moves every frame while it is visible
       if (!force && ox === lastOx && oys === lastOys && screen.width === lastW) return;
       force = false; lastOx = ox; lastOys = oys; lastW = screen.width;
-
-      if (oys < 0 || oys + screen.height > H * scale) {
-        ctx.fillStyle = "#183452"; ctx.fillRect(0, 0, screen.width, screen.height);
+      if (glOn) drawBaseGL(ox, oys, SW); else drawBase2D(ox, oys, SW);
+      selectedNameShown = false;
+      if (frontCanvas) {
+        const o = frontCanvas, k = o.k * scale, hx = o.x * scale, hy = o.y * scale - oys, hw = o.canvas.width * k, hh = o.canvas.height * k;
+        for (let x = -ox - SW; x < screen.width; x += SW)
+          if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(o.canvas, x + hx, hy, hw, hh);
       }
-      if (!PJ && (oys < 0 || oys + screen.height > H * scale)) {
-        // continue the 15-degree grid into the open ocean beyond the map edge
-        const G = 15 * PX_PER_DEG * scale, base = (WM.latTop % 15) * PX_PER_DEG * scale - oys;
-        ctx.fillStyle = "rgba(255,255,255,0.035)";
-        for (let y = base - Math.ceil(base / G) * G; y < screen.height; y += G)
-          if (y < -oys || y > H * scale - oys) ctx.fillRect(0, Math.round(y), screen.width, scale);
-        for (let x = ((-ox % G) + G) % G; x < screen.width; x += G) {
-          if (oys < 0) ctx.fillRect(Math.round(x), 0, scale, -oys);
-          const bottom = H * scale - oys;
-          if (bottom < screen.height) ctx.fillRect(Math.round(x), bottom, scale, screen.height - bottom);
-        }
+      if (names.length && !ambient) drawNames(ox, oys, SW);
+      if (highlightCanvas && !glOn) {
+        const hc = highlightCanvas, hx = hc.x * scale, hy = hc.y * scale - oys, hw = hc.canvas.width * scale, hh = hc.canvas.height * scale;
+        for (let x = -ox - SW; x < screen.width; x += SW)
+          if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(hc.canvas, x + hx, hy, hw, hh);
       }
-      ctx.fillStyle = "#183452"; // open ocean under tiles still loading
-      if (oys >= 0 && oys + screen.height <= H * scale) ctx.fillRect(0, 0, screen.width, screen.height);
-      ctx.filter = baseFilter; // e.g. the Atlas look: only the base geography, never the marks drawn on it
-      if (zoom === 0 && scale < 1) { // the title screen's whole world: one overview image, no tiles
-        const ov = overviewImage();
-        if (ov) for (let x = -ox - SW; x < screen.width; x += SW)
-          if (x + SW > 0) ctx.drawImage(ov, x, -oys, SW, H * scale);
-      } else {
+      if (stateHighlight && !glOn) {
+        const hc = stateHighlight, hx = hc.x * scale, hy = hc.y * scale - oys, hw = hc.canvas.width * scale, hh = hc.canvas.height * scale;
+        for (let x = -ox - SW; x < screen.width; x += SW)
+          if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(hc.canvas, x + hx, hy, hw, hh);
+      }
+      if (mapMarks.length) drawMarks(ox, oys, SW);
+      if (mapPins.length) drawPins(ox, oys, SW);
+      unitHits = [];
+      if (mapRails.length) drawRails(ox, oys, SW);
+      if (mapWeather.length) drawWeather(ox, oys, SW);
+      if (mapPlans.length) drawPlans(ox, oys, SW, "lines");
+      if (mapUnits.length) drawUnits(ox, oys, SW);
+      if (mapPlans.length) drawPlans(ox, oys, SW, "labels");
+      if ((highlightCanvas || (glOn && highlightId >= 0)) && highlightLabel && !selectedNameShown) drawLabel(ox, oys, SW); // plate only when no painted name is in view
+      if (plane.on) drawPlane(ox, oys, SW);
+    }
+    // the 15-degree grid continued into the open ocean beyond the map's top and bottom edges (the bundled map)
+    function drawEdgeGrid(ox, oys) {
+      const G = 15 * PX_PER_DEG * scale, base = (WM.latTop % 15) * PX_PER_DEG * scale - oys;
+      ctx.fillStyle = "rgba(255,255,255,0.035)";
+      for (let y = base - Math.ceil(base / G) * G; y < screen.height; y += G)
+        if (y < -oys || y > H * scale - oys) ctx.fillRect(0, Math.round(y), screen.width, scale);
+      for (let x = ((-ox % G) + G) % G; x < screen.width; x += G) {
+        if (oys < 0) ctx.fillRect(Math.round(x), 0, scale, -oys);
+        const bottom = H * scale - oys;
+        if (bottom < screen.height) ctx.fillRect(Math.round(x), bottom, scale, screen.height - bottom);
+      }
+    }
+    // the map tiles in or next to the view (requested as they come into view), fn(img or null, c, r, x, y, visible)
+    function eachTile(ox, oys, SW, fn) {
       const tw = T.w * scale, th = T.h * scale, margin = tw; // also request one tile beyond each edge
       for (let x = -ox - SW; x < screen.width + margin; x += SW)
         for (let c = 0; c < T.cols; c++) {
@@ -487,19 +577,39 @@
           for (let r = 0; r < T.rows; r++) {
             const ty = r * th - oys;
             if (ty + th < -margin || ty > screen.height + margin) continue;
-            const img = tile(c, r);
-            const visible = tx + tw > 0 && tx < screen.width && ty + th > 0 && ty < screen.height;
-            if (img && visible) ctx.drawImage(img, tx, ty, img.naturalWidth * scale, img.naturalHeight * scale);
+            fn(tile(c, r), c, r, tx, ty, tx + tw > 0 && tx < screen.width && ty + th > 0 && ty < screen.height);
           }
         }
+    }
+    function drawBaseGL(ox, oys, SW) {
+      ctx.clearRect(0, 0, screen.width, screen.height);
+      if (!PJ && (oys < 0 || oys + screen.height > H * scale)) drawEdgeGrid(ox, oys);
+      const overview = zoom === 0 && scale < 1;
+      if (overview) { const ov = overviewImage(); if (ov) G.setOverview(ov); }
+      else eachTile(ox, oys, SW, (img, c, r) => { if (img) G.setTile(r * T.cols + c, img, c * T.w, r * T.h); });
+      G.draw(ox, oys, scale, { overview, feather: oys <= 0 });
+    }
+    function drawBase2D(ox, oys, SW) {
+      if (oys < 0 || oys + screen.height > H * scale) {
+        ctx.fillStyle = "#183452"; ctx.fillRect(0, 0, screen.width, screen.height);
       }
+      if (!PJ && (oys < 0 || oys + screen.height > H * scale)) drawEdgeGrid(ox, oys); // continue the 15-degree grid into the open ocean
+      ctx.fillStyle = "#183452"; // open ocean under tiles still loading
+      if (oys >= 0 && oys + screen.height <= H * scale) ctx.fillRect(0, 0, screen.width, screen.height);
+      ctx.filter = baseFilter; // e.g. the Atlas look: only the base geography, never the marks drawn on it
+      if (zoom === 0 && scale < 1) { // the title screen's whole world: one overview image, no tiles
+        const ov = overviewImage();
+        if (ov) for (let x = -ox - SW; x < screen.width; x += SW)
+          if (x + SW > 0) ctx.drawImage(ov, x, -oys, SW, H * scale);
+      } else eachTile(ox, oys, SW, (img, c, r, tx, ty, visible) => {
+        if (img && visible) ctx.drawImage(img, tx, ty, img.naturalWidth * scale, img.naturalHeight * scale);
+      });
       ctx.filter = "none";
       if (oys <= 0) { // feather the map's top (Arctic) edge whenever it is on screen
         const g = ctx.createLinearGradient(0, -oys, 0, -oys + 10 * scale);
         g.addColorStop(0, "rgba(24,52,82,1)"); g.addColorStop(1, "rgba(24,52,82,0)");
         ctx.fillStyle = g; ctx.fillRect(0, -oys, screen.width, 10 * scale);
       }
-      selectedNameShown = false;
       for (const o of ownerPatches.values()) { // annexed land, recoloured from the real tiles
         const hx = o.x * scale, hy = o.y * scale - oys, hw = o.canvas.width * scale, hh = o.canvas.height * scale;
         if (hy > screen.height || hy + hh < 0) continue;
@@ -513,32 +623,6 @@
         for (let x = -ox - SW; x < screen.width; x += SW)
           if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(o.canvas, x + hx, hy, hw, hh);
       }
-      if (frontCanvas) {
-        const o = frontCanvas, k = o.k * scale, hx = o.x * scale, hy = o.y * scale - oys, hw = o.canvas.width * k, hh = o.canvas.height * k;
-        for (let x = -ox - SW; x < screen.width; x += SW)
-          if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(o.canvas, x + hx, hy, hw, hh);
-      }
-      if (names.length && !ambient) drawNames(ox, oys, SW);
-      if (highlightCanvas) {
-        const hc = highlightCanvas, hx = hc.x * scale, hy = hc.y * scale - oys, hw = hc.canvas.width * scale, hh = hc.canvas.height * scale;
-        for (let x = -ox - SW; x < screen.width; x += SW)
-          if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(hc.canvas, x + hx, hy, hw, hh);
-      }
-      if (stateHighlight) {
-        const hc = stateHighlight, hx = hc.x * scale, hy = hc.y * scale - oys, hw = hc.canvas.width * scale, hh = hc.canvas.height * scale;
-        for (let x = -ox - SW; x < screen.width; x += SW)
-          if (x + hx + hw > 0 && x + hx < screen.width) ctx.drawImage(hc.canvas, x + hx, hy, hw, hh);
-      }
-      if (mapMarks.length) drawMarks(ox, oys, SW);
-      if (mapPins.length) drawPins(ox, oys, SW);
-      unitHits = [];
-      if (mapRails.length) drawRails(ox, oys, SW);
-      if (mapWeather.length) drawWeather(ox, oys, SW);
-      if (mapPlans.length) drawPlans(ox, oys, SW, "lines");
-      if (mapUnits.length) drawUnits(ox, oys, SW);
-      if (mapPlans.length) drawPlans(ox, oys, SW, "labels");
-      if (highlightCanvas && highlightLabel && !selectedNameShown) drawLabel(ox, oys, SW); // plate only when no painted name is in view
-      if (plane.on) drawPlane(ox, oys, SW);
     }
 
     // nation name plate on the map: pixel font, dark plate, brass rim.
@@ -1057,6 +1141,7 @@
       }
     }
 
+    if (!(window.PPSettings && window.PPSettings.mapdraw === "classic")) useGL(true);
     ready = true;
     draw();
     setPaused(paused);
@@ -1123,6 +1208,7 @@
         const g = new Uint16Array(gw * gh);
         for (let i = 0, k = 0; i < runs.length && k < g.length; i += 2) { g.fill(runs[i], k, k + runs[i + 1]); k += runs[i + 1]; }
         stateGrid = g; stateShift = shift;
+        if (G) G.setGrid("state", g, gw, gh, 1 << shift);
         return true;
       },
       // 1-based state index under a screen point, or 0
@@ -1153,7 +1239,10 @@
         return stateCentres.get(index) || null;
       },
       // push-pins [{ lon, lat, colour }] and grease-pencil circles [{ lon, lat, r (map px) }], campaign only
-      setBaseFilter(f) { baseFilter = f || "none"; force = true; draw(); },
+      setBaseFilter(f) { baseFilter = f || "none"; if (G && !G.setFilter(baseFilter)) useGL(false); force = true; draw(); },
+      // "gpu" (WebGL when the browser has it) or "classic" (the 2D canvas); returns the painter in use
+      setRenderer(kind) { useGL(kind !== "classic"); return glOn ? "webgl" : "2d"; },
+      renderer() { return glOn ? (G.isGL2 ? "webgl2" : "webgl") : "2d"; },
       setPins(pins) { mapPins = pins || []; force = true; draw(); },
       setMarks(marks) { mapMarks = marks || []; force = true; draw(); },
       setUnits(units) { mapUnits = units || []; force = true; draw(); },
@@ -1179,12 +1268,14 @@
       // same 2x2 grain, darkened for coast (0.55), country border (0.68), state line (0.72) and province
       // line (0.84). Borders follow the new owners; an old country border inside one owner becomes a
       // state line; province lines are read from the original tiles.
-      setCampaignNations(list) { campaignNations = list.map(n => [n.name, n.color]); tonedCache.clear(); areas = null; },
+      setCampaignNations(list) { campaignNations = list.map(n => [n.name, n.color]); tonedCache.clear(); areas = null; if (G) G.setNations(glNations(), colourOverride); },
       setStateOwners(changes) {
         if (!stateGrid) return;
         if (!changes) { // a new campaign: the 1936 borders again
           if (!ownerPatches.size && !ownerDirty) return;
           ownerPatches = new Map(); ownerDirty = false; patchGen++; owner.set(decodeOwner()); colourOverride.clear(); nameOverride.clear(); tonedCache.clear();
+          changedRects.length = 0;
+          if (glOn) { G.setNations(glNations(), colourOverride); if (G.ownersStarted()) G.setOwners(owner, owner0 || (owner0 = decodeOwner()), grainAt); }
           centreCache.clear(); areas = null; names = buildNames(owner, nameOverride, campaignNations); force = true; draw(); return;
         }
         if (!changes.length) return;
@@ -1199,6 +1290,7 @@
         const g = new Uint16Array(gw * gh);
         for (let i = 0, k = 0; i < runs.length && k < g.length; i += 2) { g.fill(runs[i], k, k + runs[i + 1]); k += runs[i + 1]; }
         provGrid = g; provShift = shift; provLand = pr.land || 65535;
+        if (G) G.setGrid("prov", g, gw, gh, 1 << shift);
         // each province's box on the grid, so repainting one never scans the world
         const n = pr.land + (pr.sea || 0) + 1;
         provBox = { x0: new Uint16Array(n).fill(65535), y0: new Uint16Array(n).fill(65535), x1: new Uint16Array(n), y1: new Uint16Array(n) };
@@ -1253,7 +1345,8 @@
             }
           }
           claimRegion(px0, py0, pw, ph);
-          repaintRegion(px0, py0, pw, ph, -1);
+          noteChanged(px0, py0, pw, ph);
+          if (glOn) { ensureOwnerTex(); G.updateOwners(px0, py0, pw, ph); } else repaintRegion(px0, py0, pw, ph, -1);
         }
         centreCache.clear(); areas = null;
         // country names re-flow over the new borders a little later, once for many changes (it scans the world)
@@ -1261,9 +1354,24 @@
           const run = () => { namesTimer = 0; if (destroyed) return; names = buildNames(owner, nameOverride, campaignNations); requestDraw(); };
           if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 3000 }); else run();
         }, 4000);
-        force = true; draw();
+        requestDraw(); // one redraw next frame for however many changes come in this one
       },
     };
+    const currentStateGrid = () => stateGrid;
+    let namesIdle = 0;
+    function namesSoon() {
+      if (namesIdle) return;
+      const run = () => { namesIdle = 0; if (destroyed) return; names = buildNames(owner, nameOverride, campaignNations); requestDraw(); };
+      namesIdle = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 400 }) : setTimeout(run, 0);
+    }
+    // repaint all of a nation's land (2D painter): its colour changed
+    function repaintNation(id) {
+      if (!owner0) owner0 = decodeOwner();
+      let x0 = W, x1 = -1, y0 = H, y1 = -1;
+      for (let y = 0; y < H; y++) { const row = y * W; for (let x = 0; x < W; x++) if (owner[row + x] === id) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } }
+      if (x1 < 0) return;
+      repaintRegion(x0, y0, x1 - x0 + 1, y1 - y0 + 1, id);
+    }
     // the shared repaint: the cells of `grid` named in `changes` take their new owner, and the tiles around are repainted
     function repaintOwners(grid, shift, changes) {
       {
@@ -1275,7 +1383,19 @@
         const gone = new Map(); // a nation that lost everything hands over every last pixel (slivers on the state grid's edges)
         for (const [i, n, p, , all] of changes) { info.set(i, { n, p: p ?? -1 }); if (all && p >= 0) gone.set(p, n); }
         let x0 = gw, x1 = -1, y0 = gh, y1 = -1;
-        for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++)
+        if (grid === currentStateGrid()) { // each state's box on the grid, measured once
+          if (!stateBox) {
+            stateBox = { x0: new Uint16Array(65536).fill(65535), y0: new Uint16Array(65536).fill(65535), x1: new Uint16Array(65536), y1: new Uint16Array(65536) };
+            for (let y = 0, i = 0; y < gh; y++) for (let x = 0; x < gw; x++, i++) {
+              const v = stateGrid[i]; if (!v) continue;
+              if (x < stateBox.x0[v]) stateBox.x0[v] = x; if (x > stateBox.x1[v]) stateBox.x1[v] = x;
+              if (y < stateBox.y0[v]) stateBox.y0[v] = y; if (y > stateBox.y1[v]) stateBox.y1[v] = y;
+            }
+          }
+          for (const i of info.keys()) if (i > 0 && i < 65536 && stateBox.x1[i] >= stateBox.x0[i]) {
+            x0 = Math.min(x0, stateBox.x0[i]); x1 = Math.max(x1, stateBox.x1[i]); y0 = Math.min(y0, stateBox.y0[i]); y1 = Math.max(y1, stateBox.y1[i]);
+          }
+        } else for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++)
           if (info.has(stateGrid[y * gw + x])) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
         if (x1 < 0) return;
         // the region: the changed states plus a 2-pixel ring (the neighbours' border pixels change too)
@@ -1297,9 +1417,10 @@
         }
         claimRegion(px0, py0, pw, ph);
         centreCache.clear(); areas = null;
-        names = buildNames(owner, nameOverride, campaignNations);
-        repaintRegion(px0, py0, pw, ph, -1);
-        force = true; draw();
+        namesSoon(); // the country names re-flow over the new borders when the browser has a moment (it scans the world)
+        noteChanged(px0, py0, pw, ph);
+        if (glOn) { ensureOwnerTex(); G.updateOwners(px0, py0, pw, ph); } else repaintRegion(px0, py0, pw, ph, -1);
+        requestDraw();
       }
     }
     Object.assign(api, {
@@ -1316,29 +1437,39 @@
         tonedCache.delete("now" + id);
         if (!owner0) owner0 = decodeOwner();
         ownerDirty = true;
-        let x0 = W, x1 = -1, y0 = H, y1 = -1;
-        for (let y = 0; y < H; y++) { const row = y * W; for (let x = 0; x < W; x++) if (owner[row + x] === id) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } }
-        if (x1 < 0) return;
-        repaintRegion(x0, y0, x1 - x0 + 1, y1 - y0 + 1, id);
+        if (glOn) { ensureOwnerTex(); G.setNations(glNations(), colourOverride); requestDraw(); } // one texel, no pixel loop
+        else repaintNation(id);
       },
       // province colours (supply map mode): Map(province -> [r, g, b, a]) or null; drawn like the state overlay
       setProvinceOverlay(colours) {
-        stateOverlay = colours && provGrid ? makeOverlay(colours, provGrid, provShift) : null;
+        overlaySrc = colours && provGrid ? { kind: "prov", colours } : null;
+        if (glOn) { G.setOverlay("prov", overlaySrc && colours); stateOverlay = null; } // a lookup texture, no pixel loop
+        else stateOverlay = overlaySrc ? makeOverlay(colours, provGrid, provShift) : null;
         force = true; draw();
       },
       // weather glyphs [{ lon, lat, sky, mud }] (weather map mode) and railway lines [[lon, lat, lon, lat]] (supply mode)
       setWeather(list) { mapWeather = list || []; force = true; draw(); },
       setRails(list) { mapRails = list || []; force = true; draw(); },
       setStateOverlay(colours) {
-        stateOverlay = colours && stateGrid ? makeOverlay(colours) : null;
+        overlaySrc = colours && stateGrid ? { kind: "state", colours } : null;
+        if (glOn) { G.setOverlay("state", overlaySrc && colours); stateOverlay = null; }
+        else stateOverlay = overlaySrc ? makeOverlay(colours) : null;
         force = true; draw();
       },
       setStateHighlight(index) {
-        stateHighlight = index > 0 && stateGrid ? buildHighlight(stateGrid, index, stateShift, 70) : null;
+        stateHlIndex = index > 0 && stateGrid ? index : 0;
+        if (glOn) G.setHighlight(highlightId, stateHlIndex); // drawn by the shader: no scan of the grid
+        else stateHighlight = stateHlIndex ? buildHighlight(stateGrid, index, stateShift, 70) : null;
         force = true; draw();
       },
       setHighlight(id, label) {
         highlightLabel = id >= 0 && label ? { text: String(label.text).toUpperCase(), lon: label.lon, lat: label.lat } : null;
+        if (glOn) {
+          highlightId = id; highlightCanvas = null;
+          if (id >= 0) ensureOwnerTex();
+          G.setHighlight(id, stateHlIndex);
+          force = true; draw(); return;
+        }
         if (id >= 0 && !highlightCache.has(id)) {
           highlightCache.set(id, buildHighlight(owner, id));
           // keep at most 2 overlays (cropped to each nation); drop the oldest
@@ -1389,6 +1520,7 @@
         resizeQueued = panDrawQueued = 0;
         window.removeEventListener("resize", onResize);
         motionQuery.removeEventListener?.("change", onMotion);
+        if (G) { G.dispose(); G = null; glOn = false; }
       },
     });
     return api;
