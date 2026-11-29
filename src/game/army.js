@@ -139,6 +139,15 @@
     const ownerOfProv = p => { const s = states[stOf(p) - 1]; return s ? s.owner : -1; };
     const ctrl = new Int32Array(P + 1).fill(-1);      // who holds each province (occupation); its owner when at peace
     for (let p = 1; p <= P; p++) ctrl[p] = ownerOfProv(p);
+    // every province by its controller, in province order; rebuilt when any province has changed hands (ctrlStamp)
+    let ctrlStamp = 0, heldStamp = -1, heldBy = new Map();
+    function provincesHeldBy(c) {
+      if (heldStamp !== ctrlStamp) {
+        heldBy = new Map(); heldStamp = ctrlStamp;
+        for (let p = 1; p <= P; p++) { const x = ctrl[p]; let a = heldBy.get(x); if (!a) heldBy.set(x, a = []); a.push(p); }
+      }
+      return heldBy.get(c) || [];
+    }
     const sctrl = new Int32Array(states.length + 1).fill(-1); // who holds each state: whoever holds most of its provinces
     for (const s of states) sctrl[s.index] = s.owner;
     const mixedControl = -2;
@@ -187,7 +196,8 @@
     const modelsOf = new Map(); // family -> [equipment models], newest (then dearest) first
     for (const e of equipList) { const f = family(e.id); if (!modelsOf.has(f)) modelsOf.set(f, []); modelsOf.get(f).push(e); }
     for (const list of modelsOf.values()) list.sort((a, b) => b.year - a.year || (b.stats.cost || 0) - (a.stats.cost || 0));
-    const rank = id => { const e = equipById.get(id); return e ? e.year * 100 + (e.stats.cost || 0) : 0; };
+    const rankMemo = new Map(); // (the equipment list is fixed for the game)
+    const rank = id => { let r = rankMemo.get(id); if (r === undefined) { const e = equipById.get(id); r = e ? e.year * 100 + (e.stats.cost || 0) : 0; rankMemo.set(id, r); } return r; };
 
     // battalion stats from the models it holds: averages over the NEED (missing equipment counts as zero)
     // (stats() reads the result at once: one scratch object serves every call)
@@ -497,16 +507,16 @@
 
     // ---- reinforcement and upgrades (daily, per nation) ----
     function reinforce(nId, days = 1) {
-      const mine = divsOf(nId).slice();
-      if (!mine.length) return;
+      const all = divsOf(nId);
+      if (!all.length) return;
       let free = manpowerFree(nId);
       const stock = nations[nId].stockpile, bestInStock = new Map();
       for (const [f, models] of modelsOf) {
-        const model = models.find(e => (stock[e.id] || 0) >= 0.5);
-        if (model) bestInStock.set(f, rank(model.id));
+        for (const e of models) if ((stock[e.id] || 0) >= 0.5) { bestInStock.set(f, rank(e.id)); break; }
       }
-      const key = new Map(mine.map(d => [d, (d.train ? 1 : 0) + fillOf(d) * 0.5]));
-      mine.sort((a, b) => key.get(a) - key.get(b)); // the front before the depots
+      // the front before the depots (sorting positions by key compares exactly as sorting the divisions would)
+      const key = all.map(d => (d.train ? 1 : 0) + fillOf(d) * 0.5);
+      const order = all.map((_, i) => i).sort((a, b) => key[a] - key[b]), mine = order.map(i => all[i]);
       for (const d of mine) {
         if (cutOff(d)) continue; // nothing gets through to a pocket
         const T = TPL[d.tpl];
@@ -516,7 +526,7 @@
           const held = d.eq[f] || (d.eq[f] = {});
           const availableRank = bestInStock.get(f) ?? -1;
           let have = 0, oldest = null, oldestRank = availableRank;
-          for (const id of Object.keys(held)) {
+          for (const id in held) {
             const amount = held[id];
             have += amount;
             if (amount < 0.5 || availableRank < 0) continue;
@@ -718,9 +728,13 @@
       let top = 0; for (const x of F) if (x >= top) top = x + 1;
       const inF = new Uint8Array(top); for (const x of F) if (x >= 0) inF[x] = 1;
       const on = p => { const c = ctrl[p]; return c >= 0 && c < top && inF[c] === 1; };
+      // the side's provinces in province order (as a walk over the whole map would meet them)
+      let held = [];
+      for (const x of F) held = held.concat(provincesHeldBy(x));
+      if (F.size > 1) held.sort((a, b) => a - b);
       let k = 0;
-      for (let p = 1; p <= P; p++) {
-        if (lbl[p] >= 0 || !on(p)) continue;
+      for (const p of held) {
+        if (lbl[p] >= 0) continue;
         const id = k++, q = [p], list = []; lbl[p] = id;
         while (q.length) {
           const i = q.pop();
@@ -729,7 +743,7 @@
         }
         ports.set(id, list.sort((a, b) => (G.vp[b] || 0) - (G.vp[a] || 0))); // (up to 24, the biggest first)
       }
-      for (let p = 1; p <= P; p++) if (lbl[p] >= 0) (members[lbl[p]] ??= []).push(p);
+      for (const p of held) (members[lbl[p]] ??= []).push(p);
       c = { day: dn, ver: ctrlVer, lbl, ports, members };
       sideCache.set(key, c);
       if (sideCache.size > 64) sideCache.delete(sideCache.keys().next().value); // old alliances
@@ -1272,7 +1286,7 @@
         }
         receiver = [...border].sort(([a, an], [b, bn]) => bn - an || a - b)[0]?.[0] ?? by;
       }
-      ctrl[p] = receiver;
+      ctrl[p] = receiver; ctrlStamp++;
       if (ctrl[p] === prev) return;
       // An amphibious force needs a current route to its new port on the first day ashore.
       if (expeditions.get(by)?.landed && G.coast[p] && !G.adj[p].some(q => friendly(by, q))) {
@@ -1286,7 +1300,7 @@
     // a whole state (peace deals, scripted events)
     function occupy(s, by) { for (const p of provsOf(s)) occupyProv(p, by); }
     // set a province's controller outright (peace, capitulation, transfers); recount its state after
-    function setCtrl(p, c) { const prev = ctrl[p]; if (prev === c) return; ctrl[p] = c; fire("province", p, c, prev); }
+    function setCtrl(p, c) { const prev = ctrl[p]; if (prev === c) return; ctrl[p] = c; ctrlStamp++; fire("province", p, c, prev); }
     function coreShareLost(nId, region = null) {
       let total = 0, lostV = 0;
       // victory points decide it (the capital most of all); every province counts for a little
@@ -2839,6 +2853,7 @@
       const same = !legacy || !here;
       if (same) (s.ctrl || []).forEach((c, k) => { ctrl[k + 1] = c; });
       else (s.ctrl || []).forEach((c, k) => { for (const p of provsOf(k + 1)) ctrl[p] = c; });
+      ctrlStamp++;
       for (const st of states) recount(st.index);
       supplyCache.clear(); ctrlVer++;
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
