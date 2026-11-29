@@ -74,10 +74,10 @@
     planes: ["on", "off"], ticker: ["on", "off"], sound: ["on", "off"], mapstyle: ["classic", "atlas"],
     difficulty: ["civilian", "recruit", "regular", "veteran", "elite", "custom"], histai: ["on", "off"],
     counters: ["all", "involved", "off"], flags: ["hd", "pixel"], tips: ["fast", "normal", "slow", "off"], volume: ["low", "medium", "high"],
-    autosave: ["month", "year", "off"], mapdraw: ["gpu", "classic"],
+    autosave: ["month", "year", "off"], mapdraw: ["gpu", "classic"], sim: ["worker", "page"],
   };
   const DEFAULTS = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on", mapstyle: "classic", difficulty: "regular", histai: "on",
-    counters: "all", flags: "hd", tips: "normal", volume: "medium", autosave: "month", mapdraw: "gpu" };
+    counters: "all", flags: "hd", tips: "normal", volume: "medium", autosave: "month", mapdraw: "gpu", sim: "worker" };
   const settings = { ...DEFAULTS };
   window.PPSettings = settings; // read live by the campaign, the tooltips and the flags
   const sfx = window.PixelSound || { setEnabled() {}, click() {}, tick() {}, horn() {} };
@@ -91,6 +91,7 @@
   if (!settings.custom && window.PPGame) settings.custom = window.PPGame.cleanCustom(null);
   { const q = new URLSearchParams(location.search).get("mapstyle"); if (ALLOWED.mapstyle.includes(q)) settings.mapstyle = q; } // screenshots / sharing a look
   { const q = new URLSearchParams(location.search).get("mapdraw"); if (ALLOWED.mapdraw.includes(q)) settings.mapdraw = q; } // compare the painters
+  { const q = new URLSearchParams(location.search).get("sim"); if (q === "main" || q === "page") settings.sim = "page"; else if (q === "worker") settings.sim = "worker"; } // where the clock runs (src/simclient.js)
   const saveSettings = () => { try { localStorage.setItem("pp.settings", JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 
   // ---------- map (optional: every screen still works without it) ----------

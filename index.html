@@ -612,6 +612,12 @@
             <button type="button" role="radio" data-value="off">Off</button>
           </div>
         </div>
+        <div class="opt"><span id="opt-sim-l">Simulation<small>Where the world is worked out; from the next campaign you start or load</small></span>
+          <div class="seg" role="radiogroup" aria-labelledby="opt-sim-l" data-setting="sim">
+            <button type="button" role="radio" data-value="worker" title="A background thread: the map stays smooth at high speed">Background</button>
+            <button type="button" role="radio" data-value="page" title="On the page itself, as in earlier versions">On the page</button>
+          </div>
+        </div>
         <p class="opt-foot"><button type="button" class="opt-reset" id="opt-reset">Reset to defaults</button></p>
       </div>
       <div class="actions">
@@ -664,8 +670,8 @@
   <script src="src/challenge.js?v=p38" defer></script>
   <script src="src/sound.js?v=p38" defer></script>
   <script src="src/mapgl.js?v=p43" defer></script>
-  <script src="src/map.js?v=p43" defer></script>
-  <script src="src/game/clock.js?v=p38" defer></script>
+  <script src="src/map.js?v=p45" defer></script>
+  <script src="src/game/clock.js?v=p45" defer></script>
   <script src="src/game/construction.js?v=p38" defer></script>
   <script src="src/game/save.js?v=p38" defer></script>
   <script src="src/game/research.js?v=p38" defer></script>
@@ -674,26 +680,28 @@
   <script src="src/game/techs.js?v=p38" defer></script>
   <script src="src/game/production.js?v=p38" defer></script>
   <script src="src/game/graph.js?v=p38" defer></script>
-  <script src="src/game/army.js?v=p42" defer></script>
+  <script src="src/game/army.js?v=p45" defer></script>
   <script src="src/game/navy.js?v=p38" defer></script>
   <script src="src/game/weather.js?v=p42" defer></script>
-  <script src="src/game/air.js?v=p38" defer></script>
+  <script src="src/game/air.js?v=p45" defer></script>
   <script src="src/game/occupation.js?v=p38" defer></script>
   <script src="src/game/peace.js?v=p38" defer></script>
   <script src="src/game/oob1936.js?v=p38" defer></script>
   <script src="src/game/treaty.js?v=p38" defer></script>
-  <script src="src/game/diplomacy.js?v=p38" defer></script>
+  <script src="src/game/diplomacy.js?v=p45" defer></script>
   <script src="src/game/focus.js?v=p38" defer></script>
   <script src="src/game/focusData.js?v=p38" defer></script>
   <script src="src/game/stats.js?v=p39" defer></script>
   <script src="src/game/ai.js?v=p38" defer></script>
   <script src="src/game/advisers.js?v=p38" defer></script>
-  <script src="src/game/game.js?v=p40" defer></script>
+  <script src="src/game/sync.js?v=p45" defer></script>
+  <script src="src/game/game.js?v=p45" defer></script>
   <script src="src/tooltip.js?v=p38" defer></script>
   <script src="src/game/start1936.js?v=p38" defer></script>
-  <script src="src/menu.js?v=p43" defer></script>
+  <script src="src/menu.js?v=p45" defer></script>
   <script src="src/diplomat.js?v=p38" defer></script>
   <script src="src/wire.js?v=p38" defer></script>
-  <script src="src/campaign.js?v=p40" defer></script>
+  <script src="src/simclient.js?v=p45" defer></script>
+  <script src="src/campaign.js?v=p45" defer></script>
 </body>
 </html>

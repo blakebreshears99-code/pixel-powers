@@ -179,7 +179,8 @@
     for (const s of states) for (const p of provsOf(s.index)) stateWeight[s.index] += victoryWeight(p);
     const battles = new Map();         // province -> { attackers: [ids], defenders: [ids], days, lastAtt, lastDef }
     const hooks = { battle: [], occupy: [], province: [], capitulate: [], division: [], army: [] };
-    const fire = (k, ...a) => { for (const fn of hooks[k]) fn(...a); };
+    let quiet = false; // a mirror being brought up to date (applySync): its rules hooks stay silent
+    const fire = (k, ...a) => { if (quiet) return; for (const fn of hooks[k]) fn(...a); };
     const ctrlOf = s => sctrl[s];      // a STATE's controller (economy, diplomacy, the map's colours)
     const provCtrl = p => ctrl[p];     // a PROVINCE's controller
     // Overseas possessions do not keep a country in the fight after its homeland falls.
@@ -1922,7 +1923,7 @@
       const beachhead = overseas >= 0 ? operation.target : 0;
       const reserve = alliedReserves.get(nId);
       const supported = new Set();
-      const alliedFronts = !only && ctx.allyFronts?.[nId];
+      const alliedFronts = only ? null : ctx.allyFronts?.[nId]; // (null, not false: the player's high command has none)
       if (labels) for (const d of mine) if (labels[d.prov] >= 0 && labels[d.prov] !== labels[cap] &&
           G.adj[d.prov].some(p => enemies(nId, ctrl[p]))) supported.add(labels[d.prov]);
       if (beachhead) supported.add(overseas);
@@ -2862,12 +2863,76 @@
       posDirty = true; // the province buckets rebuilt in division order, as a loaded game builds them
       for (const d of divisions) { d._statsDay = -1; d._fillVer = -1; } // a division's stats and fill, worked out again
     }
+    const divRow = (d, eq = true) => [d.id, d.owner, d.tpl, d.prov, d.men, d.org, d.train, d.retreat || 0, d.path, d.prog, d.name,
+      eq ? Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]) : 0, d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0, d.plan || 0, d.cut || 0, d.army || 0, d.manual ? 1 : 0, d.train ? d.trainTotal || TRAIN_DAYS : 0];
+    // a saved division row back into a division (load, and the mirror's applySync)
+    function divFromRow([id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug, plan, cut, armyId, manual, trainTotal], same = true) {
+      const d = { id, owner, tpl, prov: same ? at : mainOf(at), men, org, train, retreat, path: same ? path || [] : [], prog: same ? prog || 0 : 0, attack: same ? attack || 0 : 0, name, auto: !!auto,
+        eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 };
+      if (deployTo) d.deployTo = deployTo;
+      if (train) d.trainTotal = Math.max(trainTotal || TRAIN_DAYS, train);
+      if (rest) d.rest = true;
+      if (cut) d.cut = cut; // (days cut off: the breakout waits for five)
+      if (dug && same) d.dug = dug; // (dug in on this map's provinces only)
+      if (plan && same) d.plan = plan;
+      if (armyId) { d.army = armyId; if (manual) d.manual = true; }
+      return d;
+    }
+    // everything but the divisions and the control map (the mirror takes those row by row)
+    function miscSave() {
+      return { next: nextId, rng: rng.state(), lost: [...lost], battles: [...battles], expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
+        alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
+        fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
+        weariness: [...weariness], peace: [...peaceDay], cmd: [...command].map(([n, m]) => [n, [...m]]), seq: customSeq,
+        armies: forces.map(({ line, ...a }) => ({ ...a, best: Number.isFinite(a.best) ? a.best : null, warned: Number.isFinite(a.warned) ? a.warned : null })), armySeq,
+        tpls: Object.entries(TEMPLATES).filter(([, t]) => t.custom !== undefined).map(([k, t]) => [k, t.custom, t.name, t.battalions]) };
+    }
+    // ---- the sync layer (src/game/sync.js): the worker's army as rows; a mirror brought up to date in place ----
+    // syncRows never changes the game (no caches dropped), so a game that is watched plays exactly as one that isn't
+    function syncRows() { return { ctrl, divs: divisions, row: divRow, misc: miscSave() }; }
+    // u: { ctrl: [p, c, p, c...], divs: [rows] (new or changed), gone: [ids], order: [ids] | undefined, misc, owners: [state indexes] }
+    function applySync(u) {
+      quiet = true;
+      try {
+        if (u.misc) {
+          const m = u.misc;
+          for (const [k, nId, name, b] of m.tpls || []) if (!TPL[k] || JSON.stringify(TEMPLATES[k]?.battalions) !== JSON.stringify(b)) { TEMPLATES[k] = { name, short: String(name).replace(/ Division$/, ""), battalions: b, custom: nId }; TPL[k] = templateInfo(k); batsOf.delete(k); }
+          for (const k of Object.keys(TEMPLATES)) if (TEMPLATES[k].custom !== undefined && !(m.tpls || []).some(t => t[0] === k)) { delete TEMPLATES[k]; delete TPL[k]; batsOf.delete(k); }
+          customSeq = m.seq || 0; nextId = m.next || nextId; if (m.rng) rng.state(m.rng);
+          command.clear(); for (const [n, list] of m.cmd || []) command.set(n, new Map(list));
+          (m.lost || []).forEach((v, k) => { lost[k] = v; });
+          battles.clear(); for (const [i, b] of m.battles || []) battles.set(i, b);
+          expeditions.clear(); for (const [n, op] of m.expeditions || []) expeditions.set(n, { ...op });
+          failedLandings.clear(); for (const [n, e] of m.failedLandings || []) failedLandings.set(n, e);
+          alliedReserves.clear(); for (const [n, port] of m.alliedReserves || []) alliedReserves.set(n, port);
+          frontContact.clear(); for (const [n, contact] of m.fronts || []) frontContact.set(n, new Map(contact));
+          battlePlans.clear(); for (const [n, plan] of m.plans || []) battlePlans.set(n, plan);
+          dealt.clear(); for (const [k, v] of m.dealt || []) dealt.set(k, v);
+          weariness.clear(); for (const [id, d] of m.weariness || []) weariness.set(id, d);
+          peaceDay.clear(); for (const [id, d] of m.peace || []) peaceDay.set(id, d);
+          forces.length = 0; armySeq = m.armySeq || 1;
+          for (const a of m.armies || []) forces.push({ ...a, best: a.best ?? Infinity, warned: a.warned ?? -Infinity });
+        }
+        const touched = new Set(u.owners || []);
+        if (u.ctrl) for (let k = 0; k < u.ctrl.length; k += 2) { setHeld(u.ctrl[k], u.ctrl[k + 1]); touched.add(stOf(u.ctrl[k])); }
+        for (const s of touched) if (s >= 1 && s <= states.length) { sctrl[s] = -3; recount(s); }
+        for (const id of u.gone || []) { const d = idIndex.get(id); if (!d) continue; divisions.splice(divisions.indexOf(d), 1); idIndex.delete(id); }
+        for (const row of u.divs || []) {
+          const fresh = divFromRow(row), d = idIndex.get(fresh.id);
+          if (!d) { divisions.push(fresh); idIndex.set(fresh.id, fresh); continue; }
+          for (const k of Object.keys(d)) if (!(k in fresh)) delete d[k];
+          Object.assign(d, fresh); d._statsDay = -1; d._fillVer = -1;
+        }
+        if (u.order) { const at = new Map(u.order.map((id, k) => [id, k])); divisions.sort((a, b) => (at.get(a.id) ?? 1e9) - (at.get(b.id) ?? 1e9)); }
+        moved(); battleIdx = null; friendMemo.clear(); doctrineMemo.length = 0;
+        supplyCache.clear(); sideCache.clear(); logiCache.clear(); pfCache = null; ctrlVer++;
+      } finally { quiet = false; }
+    }
     function toSave() {
       return {
         // exact values, the dice and the battles under way, so a loaded game plays on exactly as it would have
         next: nextId, rng: rng.state(), ctrl: [...ctrl.slice(1)], prov: G && G.provinces ? P : 0, lost: [...lost],
-        divs: divisions.map(d => [d.id, d.owner, d.tpl, d.prov, d.men, d.org, d.train, d.retreat || 0, d.path, d.prog, d.name,
-          Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]), d.auto ? 1 : 0, d.attack || 0, d.deployTo || 0, d.rest ? 1 : 0, d.dug || 0, d.plan || 0, d.cut || 0, d.army || 0, d.manual ? 1 : 0, d.train ? d.trainTotal || TRAIN_DAYS : 0]),
+        divs: divisions.map(d => divRow(d)),
         battles: [...battles].map(([i, b]) => [i, b]), expeditions: [...expeditions].map(([id, op]) => [id, { ...op }]),
         alliedReserves: [...alliedReserves], failedLandings: [...failedLandings], dealt: [...dealt],
         fronts: [...frontContact].map(([id, contact]) => [id, [...contact]]), plans: [...battlePlans],
@@ -2898,20 +2963,11 @@
       (s.lost || []).forEach((v, k) => { lost[k] = v; });
       weariness.clear(); for (const [id, d] of s.weariness || []) weariness.set(id, d);
       peaceDay.clear(); for (const [id, d] of s.peace || []) peaceDay.set(id, d);
-      for (const [id, owner, tpl, at, men, org, train, retreat, path, prog, name, eq, auto, attack, deployTo, rest, dug, plan, cut, armyId, manual, trainTotal] of s.divs || []) {
-        if (!TPL[tpl]) continue;
-        const prov = same ? at : mainOf(at);
-        if (!(prov >= 1 && prov <= P)) continue; // a position this map doesn't have
-        const d = { id, owner, tpl, prov, men, org, train, retreat, path: same ? path || [] : [], prog: same ? prog || 0 : 0, attack: same ? attack || 0 : 0, name, auto: !!auto,
-          eq: Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])), _ver: 0 };
-        if (deployTo) d.deployTo = deployTo;
-        if (train) d.trainTotal = Math.max(trainTotal || TRAIN_DAYS, train);
-        if (rest) d.rest = true;
-        if (cut) d.cut = cut; // (days cut off: the breakout waits for five)
-        if (dug && same) d.dug = dug; // (dug in on this map's provinces only)
-        if (plan && same) d.plan = plan;
-        if (armyId) { d.army = armyId; if (manual) d.manual = true; }
-        divisions.push(d); idIndex.set(id, d);
+      for (const row of s.divs || []) {
+        if (!TPL[row[2]]) continue;
+        const d = divFromRow(row, same);
+        if (!(d.prov >= 1 && d.prov <= P)) continue; // a position this map doesn't have
+        divisions.push(d); idIndex.set(d.id, d);
       }
       // older saves carry no dice (0) and no battles: those start afresh, as they always did
       if (s.rng) rng.state(s.rng);
@@ -2961,7 +3017,9 @@
       beginPlanPhase() { planningSupply = new Map(); },
       endTick() { warMemo = warNations = industrialPressure = tickDate = planningSupply = null; },
       logistics,
-      toSave, load, dropCaches, kills: (by, of) => dealt.get(by * 4096 + of) || 0, lostOf: nId => lost[nId] || 0,
+      toSave, load, dropCaches, syncRows, applySync, equipmentRows: id => { const d = idIndex.get(id); return d ? Object.entries(d.eq).map(([f, h]) => [f, Object.entries(h)]) : []; },
+      setEquipmentRows(id, eq) { const d = idIndex.get(id); if (!d) return; d.eq = Object.fromEntries((eq || []).map(([f, h]) => [f, Object.fromEntries(h)])); d._statsDay = -1; d._fillVer = -1; },
+      kills: (by, of) => dealt.get(by * 4096 + of) || 0, lostOf: nId => lost[nId] || 0,
       setOwner(s, o) { for (const p of provsOf(s)) setCtrl(p, o); sctrl[s] = entireState[s] = o; supplyCache.clear(); ctrlVer++; },
     };
   }

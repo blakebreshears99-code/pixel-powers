@@ -58,13 +58,15 @@
         bases.set(n.id, mine); ownBases.set(n.id, own);
       }
     }
+    let basesStale = false; // a mirror (load(s, true)) works its bases out when first asked
     function inRange(nId, type, z, ownOnly) {
+      if (basesStale) { basesStale = false; refreshBases(); }
       const list = (ownOnly ? ownBases : bases).get(nId) || [];
       const r = RANGE[type] || 900;
       for (const b of list) if (b === z || dist(b, z) <= r) return true;
       return false;
     }
-    const homeZone = nId => { const p = ctx.capitalProv ? ctx.capitalProv(nId) : 0; return (p && zoneOfProv(p)) || (bases.get(nId) || [])[0] || 0; };
+    const homeZone = nId => { const p = ctx.capitalProv ? ctx.capitalProv(nId) : 0; if (basesStale) { basesStale = false; refreshBases(); } return (p && zoneOfProv(p)) || (bases.get(nId) || [])[0] || 0; };
 
     // ---- wings ----
     const planes = w => Object.values(w.planes).reduce((a, n) => a + n, 0);
@@ -271,13 +273,13 @@
 
     // ---- save ----
     function toSave() { return { next: nextId, rng: rng.state(), wings: wings.map(w => [w.id, w.owner, w.type, w.name, w.planes, w.zone, w.mission, w.org, w._carry || 0]) }; }
-    function load(s) {
+    function load(s, lazy = false) {
       wings.length = 0;
       if (!s) return;
       nextId = s.next || 1;
       for (const [id, owner, type, name, pl, zone, mission, org, carry] of s.wings || []) if (centreOf(zone)) wings.push({ id, owner, type, name, planes: pl, zone, mission, org, ...(carry ? { _carry: carry } : {}) });
       if (s.rng) rng.state(s.rng);
-      refreshBases();
+      if (lazy) basesStale = true; else refreshBases();
     }
     // a nation gone: its planes are lost
     function surrender(nId) { for (let i = wings.length - 1; i >= 0; i--) if (wings[i].owner === nId) wings.splice(i, 1); }

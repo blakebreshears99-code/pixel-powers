@@ -58,7 +58,10 @@
       }
     }
 
-    return { advanceHours, onDay, onMonth, now, label };
+    // a mirror of a game run elsewhere (src/simclient.js): jump to its date, with no day or month hooks
+    function set(t) { y = t.year; m = t.month; d = t.day; h = t.hour ?? 0; }
+
+    return { advanceHours, onDay, onMonth, now, label, set };
   }
 
   const api = { createClock, isLeapYear, daysInMonth };
