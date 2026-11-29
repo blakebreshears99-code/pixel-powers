@@ -344,7 +344,7 @@ module.exports = {
     {
       id: "ita_imperial_government", name: "Proclaim an Imperial Cabinet", days: 70, x: 16, y: 5, branch: "political", path: "fascist",
       icon: "f-flag", requiresAny: ["ita_home_front_rationing", "ita_priority_imports"],
-      modifiers: {}, reward: { spirit: { id: "ita_imperial_commitments", name: "Imperial Commitments", modifiers: { manpowerRate: 0.005, stability: -0.05 } }, rename: { name: "Italian Empire", short: "Italian Empire" } },
+      modifiers: {}, reward: { spirit: { id: "ita_imperial_commitments", name: "Imperial Commitments", text: "A permanent imperial ministry steers overseas affairs with the state's attention turned outward.", modifiers: { manpowerRate: 0.005, stability: -0.05 } }, rename: { name: "Italian Empire", short: "Italian Empire" } },
       text: "The Grand Council gives a permanent imperial ministry control of overseas affairs.",
     },
     {
@@ -416,9 +416,9 @@ module.exports = {
       text: "The king calls for ministers to answer to a new chamber.",
     },
     {
-      id: "ita_royal_caretaker", name: "Appoint a Royal Caretaker", days: 35, x: 20, y: 1, branch: "political", path: "constitutional_monarchy",
+      id: "ita_royal_caretaker", name: "Appoint a Royal Caretaker", text: "An interim ministry restores civilian government while the palace holds authority.", days: 35, x: 20, y: 1, branch: "political", path: "constitutional_monarchy",
       icon: "f-crown", requires: ["ita_crown_intervenes"],
-      modifiers: {}, reward: { ideology: "nonaligned", spirit: { id: "ita_royal_caretaker", name: "Royal Caretaker", modifiers: { ppPerDay: 0.07, stability: -0.03 } } },
+      modifiers: {}, reward: { ideology: "nonaligned", spirit: { id: "ita_royal_caretaker", name: "Royal Caretaker", text: "An interim ministry restores civilian government while the palace holds authority.", modifiers: { ppPerDay: 0.07, stability: -0.03 } } },
       text: "The palace installs an interim ministry to restore civilian government.",
     },
     {
@@ -464,9 +464,9 @@ module.exports = {
       text: "The caretaker government holds elections under a common franchise.",
     },
     {
-      id: "ita_parliamentary_crown", name: "Seat a Parliamentary Cabinet", days: 70, x: 20, y: 6, branch: "political", path: "constitutional_monarchy",
+      id: "ita_parliamentary_crown", name: "Seat a Parliamentary Cabinet", text: "The king recognises a ministry formed from the elected chamber.", days: 70, x: 20, y: 6, branch: "political", path: "constitutional_monarchy",
       icon: "f-crown", requires: ["ita_electoral_compromise"],
-      modifiers: {}, reward: { spirit: { id: "ita_parliamentary_crown", name: "Parliamentary Crown", modifiers: { stability: 0.075, civOutput: 0.04 } }, rename: { name: "Chartered Kingdom of Italy", short: "Crown Italy" } },
+      modifiers: {}, reward: { spirit: { id: "ita_parliamentary_crown", name: "Parliamentary Crown", text: "The king recognises a ministry formed from the elected chamber.", modifiers: { stability: 0.075, civOutput: 0.04 } }, rename: { name: "Chartered Kingdom of Italy", short: "Crown Italy" } },
       text: "The king recognises a ministry formed from the elected chamber.",
     },
     {
@@ -526,7 +526,7 @@ module.exports = {
     {
       id: "ita_provisional_republic", name: "Proclaim a Workers Republic", days: 35, x: 24, y: 1, branch: "political", path: "popular_republic",
       icon: "f-star", requires: ["ita_underground_committee"],
-      modifiers: {}, reward: { ideology: "communist", spirit: { id: "ita_factory_committees", name: "Factory Committees", modifiers: { civOutput: 0.065, stability: -0.03 } } },
+      modifiers: {}, reward: { ideology: "communist", spirit: { id: "ita_factory_committees", name: "Factory Committees", text: "Workers organize behind a republican call, and industry moves under their pressure.", modifiers: { civOutput: 0.065, stability: -0.03 } } },
       actions: [{ type: "event", target: "self", event: "ita_ev_founding_debate" }],
       text: "The underground committee declares a republic and calls for a founding congress.",
     },
@@ -575,7 +575,7 @@ module.exports = {
     {
       id: "ita_founding_congress", name: "Ratify the Republic Charter", days: 70, x: 24, y: 6, branch: "political", path: "popular_republic",
       icon: "f-star", requiresAny: ["ita_cooperative_workshops", "ita_allotment_credit"],
-      modifiers: {}, reward: { spirit: { id: "ita_republican_congress", name: "Republican Congress", modifiers: { stability: 0.065, researchSpeed: 0.03 } }, rename: { name: "Italian Labour Republic", short: "Labour Italy" } },
+      modifiers: {}, reward: { spirit: { id: "ita_republican_congress", name: "Republican Congress", text: "A civilian charter settles the provisional republic around elected institutions.", modifiers: { stability: 0.065, researchSpeed: 0.03 } }, rename: { name: "Italian Labour Republic", short: "Labour Italy" } },
       text: "A founding congress hands the provisional republic a civilian charter.",
     },
     {

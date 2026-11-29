@@ -179,13 +179,13 @@ module.exports = {
     {
       id: "hun_military_procurement", name: "Empower the General Staff", days: 35, x: 12, y: 1, branch: "political", path: "horthy_regency",
       icon: "f-soldier", requires: ["hun_regents_cabinet"], excludes: ["hun_civil_regency_ministers"],
-      modifiers: {}, reward: { spirit: { id: "hun_military_procurement_spirit", name: "Empower the General Staff", modifiers: { milOutput: 0.05, stability: -0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "hun_military_procurement_spirit", name: "Empower the General Staff", text: "The army directs contracts and arms production, with civilian voices pushed aside.", modifiers: { milOutput: 0.05, stability: -0.02 } } },
       text: "The regent puts rearmament contracts under army supervision.",
     },
     {
       id: "hun_civil_regency_ministers", name: "Retain Civilian Ministers", days: 35, x: 14, y: 1, branch: "political", path: "horthy_regency",
       icon: "f-house", requires: ["hun_regents_cabinet"], excludes: ["hun_military_procurement"],
-      modifiers: {}, reward: { spirit: { id: "hun_civil_regency_ministers_spirit", name: "Retain Civilian Ministers", modifiers: { civOutput: 0.035, stability: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "hun_civil_regency_ministers_spirit", name: "Retain Civilian Ministers", text: "Civilian ministers keep industry and trade moving under the regent's watch.", modifiers: { civOutput: 0.035, stability: 0.025 } } },
       text: "The regent keeps civilian ministers in charge of industry and trade.",
     },
     {
@@ -232,13 +232,13 @@ module.exports = {
     {
       id: "hun_constitutional_coronation", name: "Crown a Limited Monarch", days: 35, x: 17, y: 1, branch: "political", path: "danube_crown",
       icon: "f-crown", requires: ["hun_crown_delegation"], excludes: ["hun_royal_prerogative"],
-      modifiers: {}, reward: { spirit: { id: "hun_constitutional_coronation_spirit", name: "Crown a Limited Monarch", modifiers: { stability: 0.045, ppPerDay: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "hun_constitutional_coronation_spirit", name: "Crown a Limited Monarch", text: "A limited monarch governs with a ministry answerable to the Diet.", modifiers: { stability: 0.045, ppPerDay: 0.025 } } },
       text: "The Crown must swear to govern with a ministry responsible to the Diet.",
     },
     {
       id: "hun_royal_prerogative", name: "Restore Royal Prerogative", days: 35, x: 19, y: 1, branch: "political", path: "danube_crown",
       icon: "f-crown", requires: ["hun_crown_delegation"], excludes: ["hun_constitutional_coronation"],
-      modifiers: {}, reward: { spirit: { id: "hun_royal_prerogative_spirit", name: "Restore Royal Prerogative", modifiers: { ppPerDay: 0.055, milOutput: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "hun_royal_prerogative_spirit", name: "Restore Royal Prerogative", text: "The restored Crown directs defence appointments while arms work expands.", modifiers: { ppPerDay: 0.055, milOutput: 0.02 } } },
       text: "The restored Crown gains direct authority over defence appointments.",
     },
     {
@@ -285,13 +285,13 @@ module.exports = {
     {
       id: "hun_farm_ownership_bill", name: "Expand Small Farm Ownership", days: 35, x: 22, y: 1, branch: "political", path: "smallholder_compact",
       icon: "f-house", requires: ["hun_smallholder_delegates"], excludes: ["hun_secret_ballot_act"],
-      modifiers: {}, reward: { spirit: { id: "hun_farm_ownership_bill_spirit", name: "Expand Small Farm Ownership", modifiers: { stability: 0.045, civOutput: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "hun_farm_ownership_bill_spirit", name: "Expand Small Farm Ownership", text: "Credit flows to tenant farmers, and smallholders move toward ownership.", modifiers: { stability: 0.045, civOutput: 0.025 } } },
       text: "The ministry grants credit for tenant farmers to buy their plots.",
     },
     {
       id: "hun_secret_ballot_act", name: "Introduce the Secret Ballot", days: 35, x: 24, y: 1, branch: "political", path: "smallholder_compact",
       icon: "f-ballot", requires: ["hun_smallholder_delegates"], excludes: ["hun_farm_ownership_bill"],
-      modifiers: {}, reward: { spirit: { id: "hun_secret_ballot_act_spirit", name: "Introduce the Secret Ballot", modifiers: { ppPerDay: 0.045, stability: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "hun_secret_ballot_act_spirit", name: "Introduce the Secret Ballot", text: "Voters choose freely and the ballot stays private, with equal rules in rural constituencies.", modifiers: { ppPerDay: 0.045, stability: 0.025 } } },
       text: "Voters gain a secret ballot and equal rules in rural constituencies.",
     },
     {
@@ -333,7 +333,7 @@ module.exports = {
       id: "hun_csepel_council", name: "The Csepel Council", days: 35, x: 25, y: 0, branch: "political", path: "csepel_council",
       icon: "f-star", excludes: ["hun_regents_cabinet", "hun_crown_delegation", "hun_smallholder_delegates"],
       modifiers: {},
-      reward: { ideology: "communist", spirit: { id: "hun_csepel_council_spirit", name: "Csepel Council", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Hungarian Republic of Workers' Councils", short: "Red Hungary" } },
+      reward: { ideology: "communist", spirit: { id: "hun_csepel_council_spirit", name: "Csepel Council", text: "Metalworkers and agrarian organizers bargain into a revolutionary cabinet under strike pressure.", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Hungarian Republic of Workers' Councils", short: "Red Hungary" } },
       actions: [{ type: "event", target: "self", event: "hun_ev_csepel_council" }],
       text: "A strike wave and a split in the regency bring metalworkers and agrarian organizers into a revolutionary cabinet.",
     },

@@ -349,7 +349,7 @@ module.exports = {
     {
       id: "usa_arsenal", name: "Mobilize the Arsenal", days: 70, x: 16, y: 4, branch: "political", path: "democratic",
       icon: "f-factory", requiresAny: ["usa_labor_standards", "usa_collective_bargaining"], year: 1940,
-      modifiers: {}, reward: { mil: 2, spirit: { id: "usa_defense_orders", name: "Defense Orders", modifiers: { milOutput: 0.06, ppPerDay: 0.04 } } },
+      modifiers: {}, reward: { mil: 2, spirit: { id: "usa_defense_orders", name: "Defense Orders", text: "Congress funds national defence orders, and industry is mobilized under state direction.", modifiers: { milOutput: 0.06, ppPerDay: 0.04 } } },
       text: "Congress funds a national programme of defence orders.",
     },
     {
@@ -436,7 +436,7 @@ module.exports = {
     {
       id: "usa_nonintervention_cabinet", name: "Seat a Nonintervention Cabinet", days: 35, x: 20, y: 1, branch: "political", path: "hemisphere_first",
       icon: "f-dove", requires: ["usa_neutral2"],
-      modifiers: {}, reward: { ideology: "democratic", spirit: { id: "usa_nonintervention", name: "Nonintervention", modifiers: { stability: 0.055, ppPerDay: -0.025 } } },
+      modifiers: {}, reward: { ideology: "democratic", spirit: { id: "usa_nonintervention", name: "Nonintervention", text: "The cabinet keeps the country out of permanent overseas military commitments, with Congress aligned.", modifiers: { stability: 0.055, ppPerDay: -0.025 } } },
       text: "The cabinet asks Congress to reject permanent military commitments overseas.",
     },
     {
@@ -542,9 +542,9 @@ module.exports = {
       text: "Union and farm delegates agree to campaign on one national ticket.",
     },
     {
-      id: "usa_labor_administration", name: "Seat a Labor Government", days: 35, x: 24, y: 1, branch: "political", path: "socialist",
+      id: "usa_labor_administration", name: "Seat a Labor Government", text: "A labor ticket governs, with workers and state administration moving together after a national majority.", days: 35, x: 24, y: 1, branch: "political", path: "socialist",
       icon: "f-star", requires: ["usa_labor_federation"],
-      modifiers: {}, reward: { ideology: "communist", spirit: { id: "usa_labor_administration", name: "Labor Administration", modifiers: { civOutput: 0.075, stability: -0.035 } } },
+      modifiers: {}, reward: { ideology: "communist", spirit: { id: "usa_labor_administration", name: "Labor Administration", text: "A labor ticket governs, with workers and state administration moving together after a national majority.", modifiers: { civOutput: 0.075, stability: -0.035 } } },
       text: "The labor ticket forms a government after winning a national majority.",
     },
     {
@@ -664,7 +664,7 @@ module.exports = {
     {
       id: "usa_emergency_executive_act", name: "Pass Emergency Act", days: 70, x: 26, y: 2, branch: "political", path: "emergency_act",
       icon: "f-flag", requiresAny: ["usa_buy_radio_time", "usa_enlist_courthouse_clubs"],
-      modifiers: { stability: -0.045 }, reward: { ideology: "fascist", spirit: { id: "usa_national_emergency", name: "Emergency Executive", modifiers: { ppPerDay: 0.045, stability: -0.035 } }, rename: { name: "American National Directorate", short: "National America" } },
+      modifiers: { stability: -0.045 }, reward: { ideology: "fascist", spirit: { id: "usa_national_emergency", name: "Emergency Executive", text: "Executive decrees rule through national leagues, while independent parties are suppressed and ordinary politics narrow.", modifiers: { ppPerDay: 0.045, stability: -0.035 } }, rename: { name: "American National Directorate", short: "National America" } },
       text: "Congress cedes decree powers to an executive that suppresses independent parties and rules through its national leagues.",
     },
     {
@@ -726,7 +726,7 @@ module.exports = {
     {
       id: "usa_instate_the_recovery_board", name: "Appoint the Board", days: 70, x: 29, y: 2, branch: "political", path: "recovery_board",
       icon: "f-house", requiresAny: ["usa_seat_regional_bankers", "usa_seat_public_utility_engineers"],
-      modifiers: { stability: -0.025 }, reward: { ideology: "nonaligned", spirit: { id: "usa_recovery_board", name: "National Recovery Board", modifiers: { civBuild: 0.045, civOutput: 0.025 } }, rename: { name: "American Federal Reconstruction Union", short: "Federal America" } },
+      modifiers: { stability: -0.025 }, reward: { ideology: "nonaligned", spirit: { id: "usa_recovery_board", name: "National Recovery Board", text: "A caretaker charter vests executive policy in managers and administrators, guiding recovery through the board.", modifiers: { civBuild: 0.045, civOutput: 0.025 } }, rename: { name: "American Federal Reconstruction Union", short: "Federal America" } },
       text: "A caretaker charter vests executive policy in an appointed board of managers and administrators.",
     },
     {

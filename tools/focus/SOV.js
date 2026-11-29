@@ -341,7 +341,7 @@ module.exports = {
     {
       id: "sov_purges", name: "Stage the Moscow Trials", days: 70, x: 16, y: 4, branch: "political", path: "communist",
       icon: "f-eye", requiresAny: ["sov_labor_booklets", "sov_contract_incentives"], year: 1938,
-      modifiers: {}, reward: { spirit: { id: "sov_command_fear", name: "Command Fear", modifiers: { stability: -0.08, researchSpeed: -0.03 } } },
+      modifiers: {}, reward: { spirit: { id: "sov_command_fear", name: "Command Fear", text: "Party leaders turn trials into warnings, and dissenters across the state stay afraid and silent.", modifiers: { stability: -0.08, researchSpeed: -0.03 } } },
       text: "Party leaders turn the trials into a warning to dissenters throughout the state.",
     },
     {
@@ -434,7 +434,7 @@ module.exports = {
     {
       id: "sov_congress_challenge", name: "Unseat the Secretariat", days: 35, x: 20, y: 1, branch: "political", path: "left_opposition",
       icon: "f-ballot", requires: ["sov_unseal_the_letters"],
-      modifiers: {}, reward: { ideology: "communist", spirit: { id: "sov_delegate_mandates", name: "Delegate Mandates", modifiers: { ppPerDay: 0.06, stability: -0.03 } }, rename: { name: "Union of Workers' Councils", short: "Council Union" } },
+      modifiers: {}, reward: { ideology: "communist", spirit: { id: "sov_delegate_mandates", name: "Delegate Mandates", text: "Delegates hold mandates and govern in place of the secretariat, with decisions made in emergency congress.", modifiers: { ppPerDay: 0.06, stability: -0.03 } }, rename: { name: "Union of Workers' Councils", short: "Council Union" } },
       text: "Delegates replace the secretariat in an emergency congress.",
     },
     {
@@ -549,7 +549,7 @@ module.exports = {
     {
       id: "sov_caretaker_presidium", name: "Elect a Caretaker Presidium", days: 35, x: 24, y: 1, branch: "political", path: "federal_republic",
       icon: "f-ballot", requires: ["sov_union_conference"],
-      modifiers: {}, reward: { ideology: "democratic", spirit: { id: "sov_federal_presidium", name: "Federal Presidium", modifiers: { stability: 0.04, ppPerDay: -0.04 } } },
+      modifiers: {}, reward: { ideology: "democratic", spirit: { id: "sov_federal_presidium", name: "Federal Presidium", text: "Delegates elect a caretaker presidium, preparing civilian elections while central authority stays calm.", modifiers: { stability: 0.04, ppPerDay: -0.04 } } },
       text: "The delegates elect a caretaker executive to prepare civilian elections.",
     },
     {
@@ -589,9 +589,9 @@ module.exports = {
       text: "Villages elect boards to register leases and settle local land disputes.",
     },
     {
-      id: "sov_union_elections", name: "Hold Federal Elections", days: 70, x: 24, y: 5, branch: "political", path: "federal_republic",
+      id: "sov_union_elections", name: "Hold Federal Elections", text: "The republics vote under a new union constitution, with elections shaping daily civic life.", days: 70, x: 24, y: 5, branch: "political", path: "federal_republic",
       icon: "f-ballot", requiresAny: ["sov_legal_cooperatives", "sov_rural_land_boards"],
-      modifiers: {}, reward: { spirit: { id: "sov_union_elections", name: "Union Elections", modifiers: { stability: 0.08, civOutput: 0.05 } }, rename: { name: "Federation of Sovereign Republics", short: "Federal Union" } },
+      modifiers: {}, reward: { spirit: { id: "sov_union_elections", name: "Union Elections", text: "The republics vote under a new union constitution, with elections shaping daily civic life.", modifiers: { stability: 0.08, civOutput: 0.05 } }, rename: { name: "Federation of Sovereign Republics", short: "Federal Union" } },
       text: "The republics go to the polls under a new union constitution.",
     },
     {
@@ -669,7 +669,7 @@ module.exports = {
     {
       id: "sov_proclaim_the_directorate", name: "Army Directorate", days: 70, x: 26, y: 2, branch: "political", path: "army_rule",
       icon: "f-flag", requiresAny: ["sov_rally_the_districts", "sov_rally_the_veterans"],
-      modifiers: { stability: -0.035 }, reward: { ideology: "fascist", spirit: { id: "sov_officers_directorate", name: "Army Directorate", modifiers: { milOutput: 0.04, stability: -0.025 } }, rename: { name: "Eurasian Military Directorate", short: "Eurasian Directorate" } },
+      modifiers: { stability: -0.035 }, reward: { ideology: "fascist", spirit: { id: "sov_officers_directorate", name: "Army Directorate", text: "Generals direct the army and appoint ministers alone, while the secretariat loses its grip.", modifiers: { milOutput: 0.04, stability: -0.025 } }, rename: { name: "Eurasian Military Directorate", short: "Eurasian Directorate" } },
       actions: [{ type: "event", target: "self", event: "sov_ev_directorate_oath" }],
       text: "The generals depose the Secretariat and give their nationalist directorate sole authority to appoint ministers.",
     },
@@ -731,7 +731,7 @@ module.exports = {
     {
       id: "sov_seat_recovery_commission", name: "Seat the Commission", days: 70, x: 29, y: 2, branch: "political", path: "nep_revival",
       icon: "f-gears", requiresAny: ["sov_license_produce_markets", "sov_ease_freight_quotas"],
-      modifiers: { stability: 0.035 }, reward: { ideology: "nonaligned", spirit: { id: "sov_recovery_commission", name: "Economic Recovery Commission", modifiers: { civOutput: 0.045, researchSpeed: 0.025 } }, rename: { name: "Eurasian Reconstruction Union", short: "Recovery Union" } },
+      modifiers: { stability: 0.035 }, reward: { ideology: "nonaligned", spirit: { id: "sov_recovery_commission", name: "Economic Recovery Commission", text: "Engineers and administrators take cabinet authority from the Secretariat, turning recovery into civilian work.", modifiers: { civOutput: 0.045, researchSpeed: 0.025 } }, rename: { name: "Eurasian Reconstruction Union", short: "Recovery Union" } },
       text: "The republics transfer cabinet authority from the Secretariat to a commission of engineers and administrators.",
     },
     {

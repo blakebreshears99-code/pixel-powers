@@ -623,7 +623,7 @@ module.exports = {
         "infra": 1,
         "spirit": {
           "id": "pol_mlawa_spirit",
-          "name": "Mława Bastion",
+          "name": "Mława Bastion", "text": "Defenders watch the ridge, with concrete pillboxes holding the direct road shut against East Prussia.",
           "modifiers": {
             "milOutput": 0.035,
             "stability": 0.02
@@ -667,7 +667,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_wegierska_spirit",
-          "name": "Beskid Gate",
+          "name": "Beskid Gate", "text": "Watchers in the forts guard the mountain pass, holding the way into southern Poland.",
           "modifiers": {
             "milOutput": 0.03
           }
@@ -747,7 +747,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_10th_cav_spirit",
-          "name": "Black Brigade",
+          "name": "Black Brigade", "text": "Cavalry troops move like a hard-hitting spearhead, pressing forward with speed and edge.",
           "modifiers": {
             "milOutput": 0.04,
             "trainingTime": -0.05
@@ -903,7 +903,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_peking_spirit",
-          "name": "Operation Peking",
+          "name": "Operation Peking", "text": "The fleet stays alert and ready to sail for Britain before the shooting starts.",
           "modifiers": {
             "stability": 0.025,
             "ppPerDay": 0.02
@@ -949,7 +949,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_piorun_spirit",
-          "name": "ORP Piorun Gallantry",
+          "name": "ORP Piorun Gallantry", "text": "The destroyer fights with fearless tenacity, standing against powerful ships.",
           "modifiers": {
             "stability": 0.03,
             "ppPerDay": 0.025
@@ -1025,7 +1025,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_orzel_spirit",
-          "name": "Escape of the Orzeł",
+          "name": "Escape of the Orzeł", "text": "The escaped vessel slips onto Allied patrols without charts, keeping ahead by nerve and habit.",
           "modifiers": {
             "stability": 0.035
           }
@@ -1103,7 +1103,7 @@ module.exports = {
         "infra": 1,
         "spirit": {
           "id": "pol_hel_spirit",
-          "name": "Hel Redoubt",
+          "name": "Hel Redoubt", "text": "The fortress stays fixed, holding its emplacements and dunes until the final surrender.",
           "modifiers": {
             "milOutput": 0.035,
             "stability": 0.03
@@ -1197,7 +1197,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_303_spirit",
-          "name": "303 Squadron Aces",
+          "name": "303 Squadron Aces", "text": "Polish fighter pilots fly with sharp edge, taking more enemy aircraft than other Allied squadrons.",
           "modifiers": {
             "milOutput": 0.045,
             "stability": 0.03
@@ -1411,7 +1411,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_national_unity_camp_spirit",
-          "name": "Organize the Unity Camp",
+          "name": "Organize the Unity Camp", "text": "Army leaders build a political organization for themselves, turning military discipline into a party-like force.",
           "modifiers": {
             "ppPerDay": 0.05,
             "stability": -0.02
@@ -1438,7 +1438,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_castle_and_staff_spirit",
-          "name": "Empower the Presidency",
+          "name": "Empower the Presidency", "text": "Civilian experts take charge of army procurement under the president, keeping buying steady and accountable.",
           "modifiers": {
             "stability": 0.045,
             "civOutput": 0.02
@@ -1553,7 +1553,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_westerplatte_spirit",
-          "name": "Westerplatte Outpost",
+          "name": "Westerplatte Outpost", "text": "An outpost holds the Danzig peninsula, with reinforcement and watch kept close to the depot.",
           "modifiers": {
             "milOutput": 0.035,
             "stability": 0.025
@@ -1798,7 +1798,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_labor_bargain_spirit",
-          "name": "Guarantee Union Rights",
+          "name": "Guarantee Union Rights", "text": "Unions bargain in the open while arbitration keeps settlements binding.",
           "modifiers": {
             "stability": 0.035,
             "milOutput": 0.025
@@ -1825,7 +1825,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_agrarian_seats_spirit",
-          "name": "Expand Rural Representation",
+          "name": "Expand Rural Representation", "text": "Farming districts gain a larger voice in elections, pushing rural interests into national decisions.",
           "modifiers": {
             "ppPerDay": 0.04,
             "civOutput": 0.025
@@ -2100,7 +2100,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_regional_charter_spirit",
-          "name": "Equal Votes for Members",
+          "name": "Equal Votes for Members", "text": "Each prospective government weighs the same single vote on military commitments, keeping choices even.",
           "modifiers": {
             "stability": 0.045,
             "ppPerDay": 0.025
@@ -2127,7 +2127,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_regional_command_spirit",
-          "name": "Create a Joint General Staff",
+          "name": "Create a Joint General Staff", "text": "A permanent joint staff keeps plans ready, turning volunteer contingents into a coordinated force.",
           "modifiers": {
             "milOutput": 0.04,
             "researchSpeed": 0.025
@@ -2346,7 +2346,7 @@ module.exports = {
         },
         "spirit": {
           "id": "pol_monarchy_spirit",
-          "name": "The Crown Restored",
+          "name": "The Crown Restored", "text": "Across the federation, memory of the crown binds people under a constitutional king.",
           "modifiers": {
             "stability": 0.045,
             "ppPerDay": 0.04
@@ -2421,7 +2421,7 @@ module.exports = {
         "ideology": "fascist",
         "spirit": {
           "id": "pol_national_camp_spirit",
-          "name": "National Directorate",
+          "name": "National Directorate", "text": "In Warsaw, hardliners and radical nationalists share a directorate, pushing a harsh nationalist line.",
           "modifiers": {
             "milOutput": 0.04,
             "stability": -0.015
@@ -2649,7 +2649,7 @@ module.exports = {
         "ideology": "communist",
         "spirit": {
           "id": "pol_strike_congress_spirit",
-          "name": "Warsaw Strike Congress",
+          "name": "Warsaw Strike Congress", "text": "Rail and mining workers meet in a joint council, taking over when the ruling coalition breaks.",
           "modifiers": {
             "civOutput": 0.035,
             "ppPerDay": 0.02
@@ -2910,7 +2910,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_ak_spirit",
-          "name": "Armia Krajowa",
+          "name": "Armia Krajowa", "text": "Dispersed resistance units join as one Home Army, moving under a supreme commander beyond the country.",
           "modifiers": {
             "manpowerRate": 0.003,
             "milOutput": 0.035
@@ -2952,7 +2952,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_burza_spirit",
-          "name": "Operation Tempest",
+          "name": "Operation Tempest", "text": "The country feels ready for a coordinated uprising, aiming to free territory before foreign troops arrive.",
           "modifiers": {
             "milOutput": 0.04,
             "stability": 0.03
@@ -2976,7 +2976,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_warsaw_spirit",
-          "name": "Warsaw Uprising",
+          "name": "Warsaw Uprising", "text": "The capital stands up against overwhelming armor and artillery, holding its streets under strain.",
           "modifiers": {
             "stability": 0.04,
             "milOutput": 0.03
@@ -3045,7 +3045,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_anders_spirit",
-          "name": "Anders Army Formation",
+          "name": "Anders Army Formation", "text": "Hundreds of thousands of soldiers and civilians leave the eastern camps and form an army together.",
           "modifiers": {}
         }
       },
@@ -3092,7 +3092,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_cassino_spirit",
-          "name": "Monte Cassino Laurels",
+          "name": "Monte Cassino Laurels", "text": "Polish soldiers hold the ruined mountain monastery, opening the way for the Allied advance.",
           "modifiers": {
             "stability": 0.045,
             "milOutput": 0.04
@@ -3181,7 +3181,7 @@ module.exports = {
       "reward": {
         "spirit": {
           "id": "pol_falaise_spirit",
-          "name": "Falaise Gap Seal",
+          "name": "Falaise Gap Seal", "text": "Polish tankers shut the gap, trapping thousands of retreating enemy troops.",
           "modifiers": {
             "milOutput": 0.04
           }

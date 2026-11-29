@@ -176,13 +176,13 @@ module.exports = {
     {
       id: "cze_renew_coalition", name: "Renew the Coalition", days: 35, x: 12, y: 1, branch: "political", path: "benes_republic",
       icon: "f-ballot", requires: ["cze_benes_mandate"], excludes: ["cze_emergency_staff_power"],
-      modifiers: {}, reward: { spirit: { id: "cze_renew_coalition_spirit", name: "Renew the Coalition", modifiers: { stability: 0.05, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "cze_renew_coalition_spirit", name: "Renew the Coalition", text: "Cabinet parties keep watch over one another, and ministers argue through the emergency rather than surrender to it.", modifiers: { stability: 0.05, ppPerDay: 0.02 } } },
       text: "Cabinet parties reaffirm legislative oversight during the border emergency.",
     },
     {
       id: "cze_emergency_staff_power", name: "Give the Staff Emergency Power", days: 35, x: 14, y: 1, branch: "political", path: "benes_republic",
       icon: "f-soldier", requires: ["cze_benes_mandate"], excludes: ["cze_renew_coalition"],
-      modifiers: {}, reward: { spirit: { id: "cze_emergency_staff_power_spirit", name: "Give the Staff Emergency Power", modifiers: { milOutput: 0.045, manpowerRate: 0.003 } } },
+      modifiers: {}, reward: { spirit: { id: "cze_emergency_staff_power_spirit", name: "Give the Staff Emergency Power", text: "The army plans its reserves with unusual authority, and officials move quickly toward the next call-up.", modifiers: { milOutput: 0.045, manpowerRate: 0.003 } } },
       text: "The army gains authority to plan the next reserve call-up.",
     },
     {
@@ -229,13 +229,13 @@ module.exports = {
     {
       id: "cze_frontier_reserve_councils", name: "Empower Border Staffs", days: 35, x: 17, y: 1, branch: "political", path: "frontier_defiance",
       icon: "f-fort", requires: ["cze_mobilize_republic"], excludes: ["cze_unify_defence_ministry"],
-      modifiers: {}, reward: { spirit: { id: "cze_frontier_reserve_councils_spirit", name: "Empower Border Staffs", modifiers: { milOutput: 0.05, manpowerRate: 0.002 } } },
+      modifiers: {}, reward: { spirit: { id: "cze_frontier_reserve_councils_spirit", name: "Empower Border Staffs", text: "Border commanders run their own reserve rotations, and supply priorities shift with the front line.", modifiers: { milOutput: 0.05, manpowerRate: 0.002 } } },
       text: "Border commanders direct their own reserve rotations and supply priorities.",
     },
     {
       id: "cze_unify_defence_ministry", name: "Unify the Defence Ministry", days: 35, x: 19, y: 1, branch: "political", path: "frontier_defiance",
       icon: "f-house", requires: ["cze_mobilize_republic"], excludes: ["cze_frontier_reserve_councils"],
-      modifiers: {}, reward: { spirit: { id: "cze_unify_defence_ministry_spirit", name: "Unify the Defence Ministry", modifiers: { civOutput: 0.035, stability: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "cze_unify_defence_ministry_spirit", name: "Unify the Defence Ministry", text: "A single ministry moves transport and requisitions, keeping factories supplied through wartime shortages.", modifiers: { civOutput: 0.035, stability: 0.025 } } },
       text: "The ministry centralizes transport and requisitions to keep the factories supplied.",
     },
     {
@@ -282,13 +282,13 @@ module.exports = {
     {
       id: "cze_federal_legislature", name: "Create a Federal Parliament", days: 35, x: 22, y: 1, branch: "political", path: "federal_republic",
       icon: "f-ballot", requires: ["cze_hodza_conference"], excludes: ["cze_federal_executive"],
-      modifiers: {}, reward: { spirit: { id: "cze_federal_legislature_spirit", name: "Create a Federal Parliament", modifiers: { ppPerDay: 0.045, stability: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "cze_federal_legislature_spirit", name: "Create a Federal Parliament", text: "Delegates vote by delegation on common concerns, and local interests meet in a shared chamber.", modifiers: { ppPerDay: 0.045, stability: 0.025 } } },
       text: "The new parliament votes by delegation on matters of common concern.",
     },
     {
       id: "cze_federal_executive", name: "Create a Federal Executive", days: 35, x: 24, y: 1, branch: "political", path: "federal_republic",
       icon: "f-house", requires: ["cze_hodza_conference"], excludes: ["cze_federal_legislature"],
-      modifiers: {}, reward: { spirit: { id: "cze_federal_executive_spirit", name: "Create a Federal Executive", modifiers: { civOutput: 0.045, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "cze_federal_executive_spirit", name: "Create a Federal Executive", text: "A common executive keeps national procurement moving while local ministries keep their own powers.", modifiers: { civOutput: 0.045, ppPerDay: 0.02 } } },
       text: "A common executive maintains national procurement while local ministries gain powers.",
     },
     {
@@ -330,7 +330,7 @@ module.exports = {
       id: "cze_national_directorate", name: "The Prague Directorate", days: 35, x: 25, y: 0, branch: "political", path: "national_directorate",
       icon: "f-fist", excludes: ["cze_benes_mandate", "cze_mobilize_republic", "cze_hodza_conference", "cze_works_congress", "cze_frontier_caretakers"],
       modifiers: {},
-      reward: { ideology: "fascist", spirit: { id: "cze_national_directorate_spirit", name: "Prague Directorate", modifiers: { milOutput: 0.04, stability: -0.015 } } },
+      reward: { ideology: "fascist", spirit: { id: "cze_national_directorate_spirit", name: "Prague Directorate", text: "A nationalist directorate seizes Prague under emergency powers, and cabinet politics gives way to central command.", modifiers: { milOutput: 0.04, stability: -0.015 } } },
       actions: [{ type: "event", target: "self", event: "cze_ev_national_directorate" }],
       text: "A breakdown in cabinet talks leaves a nationalist directorate in control of Prague under emergency powers.",
     },
@@ -378,7 +378,7 @@ module.exports = {
       id: "cze_works_congress", name: "The Bohemian Works Congress", days: 35, x: 27, y: 0, branch: "political", path: "works_congress",
       icon: "f-star", excludes: ["cze_benes_mandate", "cze_mobilize_republic", "cze_hodza_conference", "cze_national_directorate", "cze_frontier_caretakers"],
       modifiers: {},
-      reward: { ideology: "communist", spirit: { id: "cze_works_congress_spirit", name: "Works Congress", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Czechoslovak Workers' Republic", short: "Red Czechoslovakia" } },
+      reward: { ideology: "communist", spirit: { id: "cze_works_congress_spirit", name: "Works Congress", text: "Shop committees and miners' unions hold power, and workers' voices shape industry after a general strike.", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Czechoslovak Workers' Republic", short: "Red Czechoslovakia" } },
       actions: [{ type: "event", target: "self", event: "cze_ev_works_congress" }],
       text: "Shop committees and miners' unions bring a workers' coalition to power after a general strike.",
     },

@@ -214,7 +214,7 @@ module.exports = {
     {
       id: "gre_direct_state_procurement", name: "Expand State Procurement", days: 35, x: 16, y: 1, branch: "political", path: "royal_government",
       icon: "f-gears", requires: ["gre_metaxas_ministry"], excludes: ["gre_protect_regional_supply"],
-      modifiers: {}, reward: { spirit: { id: "gre_direct_state_procurement_spirit", name: "Expand State Procurement", modifiers: { milOutput: 0.045, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "gre_direct_state_procurement_spirit", name: "Expand State Procurement", text: "National purchasing offices control army orders, and procurement moves toward central command.", modifiers: { milOutput: 0.045, ppPerDay: 0.02 } } },
       text: "The government gives national purchasing offices control of army orders.",
     },
     {
@@ -267,13 +267,13 @@ module.exports = {
     {
       id: "gre_restore_parliament", name: "Restore Parliament", days: 35, x: 21, y: 1, branch: "political", path: "venizelist_compromise",
       icon: "f-ballot", requires: ["gre_coalition_vote"], excludes: ["gre_civil_military_council"],
-      modifiers: {}, reward: { spirit: { id: "gre_restore_parliament_spirit", name: "Restore Parliament", modifiers: { stability: 0.05, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "gre_restore_parliament_spirit", name: "Restore Parliament", text: "Parliament regains authority over decrees and the next finance bill, and debate returns to law.", modifiers: { stability: 0.05, ppPerDay: 0.02 } } },
       text: "Parliament regains authority over decrees and the next finance bill.",
     },
     {
       id: "gre_civil_military_council", name: "Create a Civil Defence Council", days: 35, x: 23, y: 1, branch: "political", path: "venizelist_compromise",
       icon: "f-house", requires: ["gre_coalition_vote"], excludes: ["gre_restore_parliament"],
-      modifiers: {}, reward: { spirit: { id: "gre_civil_military_council_spirit", name: "Create a Civil Defence Council", modifiers: { milOutput: 0.035, civOutput: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "gre_civil_military_council_spirit", name: "Create a Civil Defence Council", text: "Civilian ministers and army officers share defence contracts, and contracts move with both hands.", modifiers: { milOutput: 0.035, civOutput: 0.025 } } },
       text: "Civilian ministers and army officers share management of defence contracts.",
     },
     {
@@ -315,7 +315,7 @@ module.exports = {
       id: "gre_national_directorate", name: "The Athens Directorate", days: 35, x: 24, y: 0, branch: "political", path: "national_directorate",
       icon: "f-fist", excludes: ["gre_metaxas_ministry", "gre_coalition_vote", "gre_workers_amnesty"],
       modifiers: {},
-      reward: { ideology: "fascist", spirit: { id: "gre_national_directorate_spirit", name: "Athens Directorate", modifiers: { milOutput: 0.04, stability: -0.015 } }, rename: { name: "Hellenic National Directorate", short: "Hellenic State" } },
+      reward: { ideology: "fascist", spirit: { id: "gre_national_directorate_spirit", name: "Athens Directorate", text: "Militant nationalists and sympathetic officers sideline the palace, and ministries fall under Athens control.", modifiers: { milOutput: 0.04, stability: -0.015 } }, rename: { name: "Hellenic National Directorate", short: "Hellenic State" } },
       actions: [{ type: "event", target: "self", event: "gre_ev_national_directorate" }],
       text: "An alliance of militant nationalists and sympathetic officers sidelines the palace and takes control of the ministries.",
     },
@@ -363,7 +363,7 @@ module.exports = {
       id: "gre_workers_amnesty", name: "The Thessaloniki Congress", days: 35, x: 26, y: 0, branch: "political", path: "workers_amnesty",
       icon: "f-star", excludes: ["gre_metaxas_ministry", "gre_coalition_vote", "gre_national_directorate"],
       modifiers: {},
-      reward: { ideology: "communist", spirit: { id: "gre_workers_amnesty_spirit", name: "Workers' Amnesty", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Hellenic Republic of Workers' Councils", short: "Red Greece" } },
+      reward: { ideology: "communist", spirit: { id: "gre_workers_amnesty_spirit", name: "Workers' Amnesty", text: "Tobacco unions and rural organizers enter a workers' government, and amnesty turns strike settlement into power.", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Hellenic Republic of Workers' Councils", short: "Red Greece" } },
       actions: [{ type: "event", target: "self", event: "gre_ev_workers_amnesty" }],
       text: "A strike settlement and a political amnesty bring tobacco unions and rural organizers into a workers' government.",
     },

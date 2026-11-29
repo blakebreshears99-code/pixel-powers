@@ -216,13 +216,13 @@ module.exports = {
     {
       id: "tur_civilian_straits_commission", name: "Put Civilians at the Straits", days: 35, x: 16, y: 1, branch: "political", path: "armed_neutrality",
       icon: "f-anchor", requires: ["tur_kemalist_cabinet"], excludes: ["tur_military_straits_command"],
-      modifiers: {}, reward: { spirit: { id: "tur_civilian_straits_commission_spirit", name: "Put Civilians at the Straits", modifiers: { civOutput: 0.045, stability: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "tur_civilian_straits_commission_spirit", name: "Put Civilians at the Straits", text: "Port officials inspect commerce and report to the cabinet, keeping the straits civilian and steady.", modifiers: { civOutput: 0.045, stability: 0.02 } } },
       text: "Port officials manage commercial inspections and report to the cabinet.",
     },
     {
       id: "tur_military_straits_command", name: "Give the Navy Strait Command", days: 35, x: 18, y: 1, branch: "political", path: "armed_neutrality",
       icon: "f-ship", requires: ["tur_kemalist_cabinet"], excludes: ["tur_civilian_straits_commission"],
-      modifiers: {}, reward: { spirit: { id: "tur_military_straits_command_spirit", name: "Give the Navy Strait Command", modifiers: { milOutput: 0.045, ppPerDay: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "tur_military_straits_command_spirit", name: "Give the Navy Strait Command", text: "A naval command unifies coastal batteries and patrols, putting military direction in the straits.", modifiers: { milOutput: 0.045, ppPerDay: 0.025 } } },
       text: "A naval command puts the coastal batteries and patrols under common direction.",
     },
     {
@@ -270,13 +270,13 @@ module.exports = {
     {
       id: "tur_local_election_rules", name: "Open Local Elections", days: 35, x: 21, y: 1, branch: "political", path: "early_pluralism",
       icon: "f-ballot", requires: ["tur_assembly_reformers"], excludes: ["tur_parliamentary_budget_board"],
-      modifiers: {}, reward: { spirit: { id: "tur_local_election_rules_spirit", name: "Open Local Elections", modifiers: { stability: 0.045, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "tur_local_election_rules_spirit", name: "Open Local Elections", text: "Independent lists contest municipal elections, and voters choose under revised rules.", modifiers: { stability: 0.045, ppPerDay: 0.02 } } },
       text: "Independent lists can contest municipal elections under revised rules.",
     },
     {
       id: "tur_parliamentary_budget_board", name: "Open State Accounts", days: 35, x: 23, y: 1, branch: "political", path: "early_pluralism",
       icon: "f-book", requires: ["tur_assembly_reformers"], excludes: ["tur_local_election_rules"],
-      modifiers: {}, reward: { spirit: { id: "tur_parliamentary_budget_board_spirit", name: "Open State Accounts", modifiers: { civOutput: 0.035, researchSpeed: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "tur_parliamentary_budget_board_spirit", name: "Open State Accounts", text: "Assembly committees weigh state industry and military estimates, bringing public accounts into view.", modifiers: { civOutput: 0.035, researchSpeed: 0.025 } } },
       text: "Assembly committees gain authority over state industry and military estimates.",
     },
     {
@@ -323,13 +323,13 @@ module.exports = {
     {
       id: "tur_western_frontier_board", name: "Fund Western Border Works", days: 35, x: 24, y: 1, branch: "political", path: "balkan_compact",
       icon: "f-fort", requires: ["tur_regional_caucus"], excludes: ["tur_eastern_road_credit"],
-      modifiers: {}, reward: { spirit: { id: "tur_western_frontier_board_spirit", name: "Fund Western Border Works", modifiers: { milOutput: 0.04, stability: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "tur_western_frontier_board_spirit", name: "Fund Western Border Works", text: "The caucus funds Thrace communications and reserve depots, tying the western frontier to military readiness.", modifiers: { milOutput: 0.04, stability: 0.025 } } },
       text: "The caucus funds communications and reserve depots in Thrace.",
     },
     {
       id: "tur_eastern_road_credit", name: "Fund Eastern Trade Roads", days: 35, x: 26, y: 1, branch: "political", path: "balkan_compact",
       icon: "f-rail", requires: ["tur_regional_caucus"], excludes: ["tur_western_frontier_board"],
-      modifiers: {}, reward: { spirit: { id: "tur_eastern_road_credit_spirit", name: "Fund Eastern Trade Roads", modifiers: { civOutput: 0.045, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "tur_eastern_road_credit_spirit", name: "Fund Eastern Trade Roads", text: "The caucus extends credit to eastern trade routes and frontier markets, linking commerce to politics.", modifiers: { civOutput: 0.045, ppPerDay: 0.02 } } },
       text: "The caucus extends credit to trade routes and frontier markets in the east.",
     },
     {
@@ -371,7 +371,7 @@ module.exports = {
       id: "tur_state_directorate", name: "The Ankara Directorate", days: 35, x: 27, y: 0, branch: "political", path: "state_directorate",
       icon: "f-fist", excludes: ["tur_kemalist_cabinet", "tur_assembly_reformers", "tur_regional_caucus", "tur_rail_coal_congress"],
       modifiers: {},
-      reward: { ideology: "fascist", spirit: { id: "tur_state_directorate_spirit", name: "Ankara Directorate", modifiers: { milOutput: 0.04, stability: -0.015 } }, rename: { name: "Turkish Directorate of National Service", short: "Ankara Directorate" } },
+      reward: { ideology: "fascist", spirit: { id: "tur_state_directorate_spirit", name: "Ankara Directorate", text: "A nationalist faction forms an emergency directorate with allied officers, concentrating power under Ankara.", modifiers: { milOutput: 0.04, stability: -0.015 } }, rename: { name: "Turkish Directorate of National Service", short: "Ankara Directorate" } },
       actions: [{ type: "event", target: "self", event: "tur_ev_state_directorate" }],
       text: "A nationalist faction exploits a succession dispute to form an emergency directorate with allied officers.",
     },
@@ -419,7 +419,7 @@ module.exports = {
       id: "tur_rail_coal_congress", name: "The Rail and Coal Congress", days: 35, x: 29, y: 0, branch: "political", path: "rail_coal_congress",
       icon: "f-star", excludes: ["tur_kemalist_cabinet", "tur_assembly_reformers", "tur_regional_caucus", "tur_state_directorate"],
       modifiers: {},
-      reward: { ideology: "communist", spirit: { id: "tur_rail_coal_congress_spirit", name: "Rail and Coal Congress", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Anatolian Workers' Republic", short: "Red Anatolia" } },
+      reward: { ideology: "communist", spirit: { id: "tur_rail_coal_congress_spirit", name: "Rail and Coal Congress", text: "Railway and mine unions form a joint workers' government, with labour and soldiers pressing for common rule.", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Anatolian Workers' Republic", short: "Red Anatolia" } },
       actions: [{ type: "event", target: "self", event: "tur_ev_rail_coal_congress" }],
       text: "Railway and mine unions form a joint workers' government after soldiers refuse to break the strikes.",
     },

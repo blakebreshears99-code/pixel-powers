@@ -216,13 +216,13 @@ module.exports = {
       id: "spr_unify_nationalist_command", name: "Unify the Nationalist Army", days: 35, x: 16, y: 1, branch: "political", path: "burgos",
       actions: [{ type: "event", target: "self", event: "spr_ev_generalisimo" }],
       icon: "f-soldier", requires: ["spr_burgos_junta"], excludes: ["spr_empower_provincial_juntas"],
-      modifiers: {}, reward: { spirit: { id: "spr_unify_nationalist_command_spirit", name: "Unify the Nationalist Army", modifiers: { milOutput: 0.045, stability: -0.015 } } },
+      modifiers: {}, reward: { spirit: { id: "spr_unify_nationalist_command_spirit", name: "Unify the Nationalist Army", text: "Competing commands become one general staff, with the nationalist army acting as a single force.", modifiers: { milOutput: 0.045, stability: -0.015 } } },
       text: "The junta combines the competing army commands under one general staff.",
     },
     {
       id: "spr_empower_provincial_juntas", name: "Empower Local Juntas", days: 35, x: 18, y: 1, branch: "political", path: "burgos",
       icon: "f-house", requires: ["spr_burgos_junta"], excludes: ["spr_unify_nationalist_command"],
-      modifiers: {}, reward: { spirit: { id: "spr_empower_provincial_juntas_spirit", name: "Empower Local Juntas", modifiers: { stability: 0.045, civOutput: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "spr_empower_provincial_juntas_spirit", name: "Empower Local Juntas", text: "Civil governors and conservative associations run provincial relief, keeping order close to the local level.", modifiers: { stability: 0.045, civOutput: 0.02 } } },
       text: "Civil governors and conservative associations keep control of provincial relief.",
     },
     {
@@ -271,14 +271,14 @@ module.exports = {
       id: "spr_restore_regional_statutes", name: "Restore Regional Autonomy", days: 35, x: 21, y: 1, branch: "political", path: "republican_coalition",
       actions: [{ type: "event", target: "self", event: "spr_ev_basque_statute" }],
       icon: "f-ballot", requires: ["spr_cortes_mandate"], excludes: ["spr_republican_field_command"],
-      modifiers: {}, reward: { spirit: { id: "spr_restore_regional_statutes_spirit", name: "Restore Regional Autonomy", modifiers: { stability: 0.055, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "spr_restore_regional_statutes_spirit", name: "Restore Regional Autonomy", text: "Regional powers return, letting provinces govern their own affairs and hold the wartime coalition together.", modifiers: { stability: 0.055, ppPerDay: 0.02 } } },
       text: "The Republic restores regional powers to keep its wartime coalition together.",
     },
     {
       id: "spr_republican_field_command", name: "Centralize Army Command", days: 35, x: 23, y: 1, branch: "political", path: "republican_coalition",
       actions: [{ type: "event", target: "self", event: "spr_ev_popular_army" }],
       icon: "f-soldier", requires: ["spr_cortes_mandate"], excludes: ["spr_restore_regional_statutes"],
-      modifiers: {}, reward: { spirit: { id: "spr_republican_field_command_spirit", name: "Centralize Army Command", modifiers: { milOutput: 0.04, manpowerRate: 0.003 } } },
+      modifiers: {}, reward: { spirit: { id: "spr_republican_field_command_spirit", name: "Centralize Army Command", text: "The Cortes hands regional field formations to the general staff, concentrating command for the army.", modifiers: { milOutput: 0.04, manpowerRate: 0.003 } } },
       text: "The Cortes gives the general staff control of regional field formations.",
     },
     {
@@ -325,13 +325,13 @@ module.exports = {
     {
       id: "spr_municipal_collectives", name: "Recognize Local Collectives", days: 35, x: 26, y: 1, branch: "political", path: "workers_federation",
       icon: "f-fist", requires: ["spr_union_congress"], excludes: ["spr_national_workers_planning"],
-      modifiers: {}, reward: { spirit: { id: "spr_municipal_collectives_spirit", name: "Recognize Local Collectives", modifiers: { stability: 0.045, civOutput: 0.03 } } },
+      modifiers: {}, reward: { spirit: { id: "spr_municipal_collectives_spirit", name: "Recognize Local Collectives", text: "Workplace assemblies hire and manage municipal supply, sharing daily work through local collectives.", modifiers: { stability: 0.045, civOutput: 0.03 } } },
       text: "Workplace assemblies take responsibility for hiring and municipal supply.",
     },
     {
       id: "spr_national_workers_planning", name: "Create a Workers Plan Board", days: 35, x: 28, y: 1, branch: "political", path: "workers_federation",
       icon: "f-gears", requires: ["spr_union_congress"], excludes: ["spr_municipal_collectives"],
-      modifiers: {}, reward: { spirit: { id: "spr_national_workers_planning_spirit", name: "Create a Workers Plan Board", modifiers: { milOutput: 0.045, ppPerDay: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "spr_national_workers_planning_spirit", name: "Create a Workers Plan Board", text: "Congress pools strategic factories under a workers plan board, linking labour and industry toward common goals.", modifiers: { milOutput: 0.045, ppPerDay: 0.025 } } },
       text: "The congress pools strategic factories under a national planning board.",
     },
     {
@@ -374,7 +374,7 @@ module.exports = {
       id: "spr_crown_mediation", name: "The Crown Mediation Council", days: 35, x: 29, y: 0, branch: "political", path: "crown_mediation",
       icon: "f-shield", excludes: ["spr_burgos_junta", "spr_cortes_mandate", "spr_union_congress"],
       modifiers: {},
-      reward: { ideology: "nonaligned", spirit: { id: "spr_crown_mediation_spirit", name: "Crown Mediation Council", modifiers: { stability: 0.04, ppPerDay: 0.015 } }, rename: { name: "Spanish Regency", short: "Regency Spain" } },
+      reward: { ideology: "nonaligned", spirit: { id: "spr_crown_mediation_spirit", name: "Crown Mediation Council", text: "Senior officers and provincial delegates share a caretaker council, keeping militias restrained and local order steady.", modifiers: { stability: 0.04, ppPerDay: 0.015 } }, rename: { name: "Spanish Regency", short: "Regency Spain" } },
       actions: [{ type: "event", target: "self", event: "spr_ev_crown_mediation" }],
       text: "Senior officers and provincial delegates accept a caretaker council after winning a ceasefire between rival political militias.",
     },

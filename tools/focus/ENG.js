@@ -397,7 +397,7 @@ module.exports = {
       id: "eng_wartime_cabinet", name: "A Wartime Coalition", days: 35, x: 16, y: 16, branch: "political", path: "democratic",
       actions: [{ type: "event", target: "self", event: "eng_ev_may_1940" }],
       icon: "f-ballot", requires: ["eng_commons_authority"], year: 1940,
-      modifiers: {}, reward: { spirit: { id: "eng_wartime_coalition", name: "Wartime Coalition", modifiers: { ppPerDay: 0.07, stability: 0.04 } } },
+      modifiers: {}, reward: { spirit: { id: "eng_wartime_coalition", name: "Wartime Coalition", text: "Party leaders share a small cabinet, and the conduct of war is argued with national unity kept close.", modifiers: { ppPerDay: 0.07, stability: 0.04 } } },
       text: "Party leaders form a small cabinet and share responsibility for the conduct of the war.",
     },
     {
@@ -438,7 +438,7 @@ module.exports = {
     {
       id: "eng_royal_ministry", name: "Form the Royal Ministry", days: 35, x: 20, y: 1, branch: "political", path: "monarchist",
       icon: "f-crown", requires: ["eng_stand_by_edward"],
-      modifiers: {}, reward: { ideology: "nonaligned", spirit: { id: "eng_royal_government", name: "Royal Government", modifiers: { ppPerDay: 0.07, stability: -0.035 } } },
+      modifiers: {}, reward: { ideology: "nonaligned", spirit: { id: "eng_royal_government", name: "Royal Government", text: "The king's authority leads, and a new ministry serves loyalty rather than open party discipline.", modifiers: { ppPerDay: 0.07, stability: -0.035 } } },
       text: "The king appoints a new ministry committed to retaining his authority.",
     },
     {
@@ -480,7 +480,7 @@ module.exports = {
     {
       id: "eng_crown_charter", name: "Sign the Imperial Charter", days: 70, x: 20, y: 5, branch: "political", path: "monarchist",
       icon: "f-crown", requiresAny: ["eng_royal_service", "eng_county_defence_volunteers"],
-      modifiers: {}, reward: { spirit: { id: "eng_imperial_charter", name: "Imperial Charter", modifiers: { civOutput: 0.06, stability: 0.04 } }, rename: { name: "British Crown Commonwealth", short: "Crown Britain" } },
+      modifiers: {}, reward: { spirit: { id: "eng_imperial_charter", name: "Imperial Charter", text: "Dominions and the crown meet through written terms, and civic trust rests on a shared charter.", modifiers: { civOutput: 0.06, stability: 0.04 } }, rename: { name: "British Crown Commonwealth", short: "Crown Britain" } },
       text: "The king signs terms setting out a new relationship with the dominions.",
     },
     {
@@ -546,7 +546,7 @@ module.exports = {
     {
       id: "eng_labour_committee", name: "Seat a Workers Cabinet", days: 35, x: 24, y: 1, branch: "political", path: "communist",
       icon: "f-star", requires: ["eng_union_congress"],
-      modifiers: {}, reward: { ideology: "communist", spirit: { id: "eng_union_cabinet", name: "Union Cabinet", modifiers: { civOutput: 0.065, stability: -0.03 } }, rename: { name: "British Commonwealth of Labour", short: "Red Britain" } },
+      modifiers: {}, reward: { ideology: "communist", spirit: { id: "eng_union_cabinet", name: "Union Cabinet", text: "Union delegates answer for the cabinet, and civilian work moves under collective labour control.", modifiers: { civOutput: 0.065, stability: -0.03 } }, rename: { name: "British Commonwealth of Labour", short: "Red Britain" } },
       text: "The congress appoints a cabinet answerable to union delegates.",
     },
     {
@@ -592,9 +592,9 @@ module.exports = {
       text: "The cabinet lets a central office set rents and commission housing.",
     },
     {
-      id: "eng_common_services", name: "Pass the Common Services Act", days: 70, x: 24, y: 6, branch: "political", path: "communist",
+      id: "eng_common_services", name: "Pass the Common Services Act", text: "A single programme funds basic services, and everyday life is organized around national provision.", days: 70, x: 24, y: 6, branch: "political", path: "communist",
       icon: "f-star", requiresAny: ["eng_tenant_boards", "eng_direct_housing"],
-      modifiers: {}, reward: { spirit: { id: "eng_common_services", name: "Common Services", modifiers: { stability: 0.07, researchSpeed: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "eng_common_services", name: "Common Services", text: "A single programme funds basic services, and everyday life is organized around national provision.", modifiers: { stability: 0.07, researchSpeed: 0.025 } } },
       text: "The new government funds basic services through a single national programme.",
     },
     {
@@ -689,9 +689,9 @@ module.exports = {
       text: "Regional governors receive authority to issue binding emergency orders.",
     },
     {
-      id: "eng_emergency_statute", name: "Pass the Emergency Statute", days: 35, x: 28, y: 4, branch: "political", path: "fascist",
+      id: "eng_emergency_statute", name: "Pass the Emergency Statute", text: "Emergency orders stand beyond ordinary review, and officials govern quickly under the statute's reach.", days: 35, x: 28, y: 4, branch: "political", path: "fascist",
       icon: "f-fist", requiresAny: ["eng_metropolitan_police", "eng_regional_governors"],
-      modifiers: {}, reward: { spirit: { id: "eng_emergency_statute", name: "Emergency Statute", modifiers: { milOutput: 0.06, stability: -0.035 } } },
+      modifiers: {}, reward: { spirit: { id: "eng_emergency_statute", name: "Emergency Statute", text: "Emergency orders stand beyond ordinary review, and officials govern quickly under the statute's reach.", modifiers: { milOutput: 0.06, stability: -0.035 } } },
       text: "The cabinet uses an emergency statute to put its orders beyond ordinary review.",
     },
     {

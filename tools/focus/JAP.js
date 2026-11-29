@@ -350,7 +350,7 @@ module.exports = {
       id: "jap_national_mobilization", name: "Pass the Mobilisation Law", days: 35, x: 16, y: 5, branch: "political", path: "fascist",
       actions: [{ type: "event", target: "self", event: "jap_ev_mobilisation_law" }],
       icon: "f-fist", requiresAny: ["jap_summit", "jap_naval_construction_credits"], year: 1938,
-      modifiers: {}, reward: { spirit: { id: "jap_controlled_economy", name: "Controlled Economy", modifiers: { milOutput: 0.08, stability: -0.045 } } },
+      modifiers: {}, reward: { spirit: { id: "jap_controlled_economy", name: "Controlled Economy", text: "Cabinet holds permanent control over industrial labour and arms production.", modifiers: { milOutput: 0.08, stability: -0.045 } } },
       text: "Cabinet takes permanent control over the allocation of industrial labour.",
     },
     {
@@ -421,9 +421,9 @@ module.exports = {
       text: "Elected parties demand that cabinet appointments return to parliamentary control.",
     },
     {
-      id: "jap_diet_cabinet", name: "Answer to the Diet", days: 35, x: 20, y: 1, branch: "political", path: "parliamentary",
+      id: "jap_diet_cabinet", name: "Answer to the Diet", text: "Cabinet ministers answer to the Diet, and public debate remains part of rule.", days: 35, x: 20, y: 1, branch: "political", path: "parliamentary",
       icon: "f-ballot", requires: ["jap_diplomacy"],
-      modifiers: {}, reward: { ideology: "democratic", spirit: { id: "jap_diet_cabinet", name: "Diet Cabinet", modifiers: { stability: 0.055, ppPerDay: -0.025 } } },
+      modifiers: {}, reward: { ideology: "democratic", spirit: { id: "jap_diet_cabinet", name: "Diet Cabinet", text: "Cabinet ministers answer to the Diet, and public debate remains part of rule.", modifiers: { stability: 0.055, ppPerDay: -0.025 } } },
       actions: [{ type: "event", target: "self", event: "jap_ev_civilian_cabinet" }],
       text: "The government agrees that cabinet ministers must retain the support of the Diet.",
     },
@@ -472,7 +472,7 @@ module.exports = {
     {
       id: "jap_elected_government", name: "Seat an Elected Government", days: 70, x: 20, y: 6, branch: "political", path: "parliamentary",
       icon: "f-ballot", requiresAny: ["jap_municipal_credit", "jap_rebuild_prefectural_roads"],
-      modifiers: {}, reward: { spirit: { id: "jap_civilian_mandate", name: "Civilian Mandate", modifiers: { stability: 0.065, civOutput: 0.055 } }, rename: { name: "Constitutional Realm of Japan", short: "Constitutional Japan" } },
+      modifiers: {}, reward: { spirit: { id: "jap_civilian_mandate", name: "Civilian Mandate", text: "An elected cabinet takes office after a public vote, and civilian life follows.", modifiers: { stability: 0.065, civOutput: 0.055 } }, rename: { name: "Constitutional Realm of Japan", short: "Constitutional Japan" } },
       text: "The new cabinet takes office after a public vote.",
     },
     {
@@ -530,9 +530,9 @@ module.exports = {
       text: "Northern commanders gather to press for a frontier-first government.",
     },
     {
-      id: "jap_army_directory", name: "Install the Army Directory", days: 35, x: 24, y: 1, branch: "political", path: "northern_bloc",
+      id: "jap_army_directory", name: "Install the Army Directory", text: "The army directs frontier planning without civilian oversight and keeps close watch.", days: 35, x: 24, y: 1, branch: "political", path: "northern_bloc",
       icon: "f-fist", requires: ["jap_continental_staff"],
-      modifiers: {}, reward: { ideology: "fascist", spirit: { id: "jap_army_directory", name: "Army Directory", modifiers: { manpowerRate: 0.006, stability: -0.04 } }, rename: { name: "Japanese Continental Directorate", short: "Continental Japan" } },
+      modifiers: {}, reward: { ideology: "fascist", spirit: { id: "jap_army_directory", name: "Army Directory", text: "The army directs frontier planning without civilian oversight and keeps close watch.", modifiers: { manpowerRate: 0.006, stability: -0.04 } }, rename: { name: "Japanese Continental Directorate", short: "Continental Japan" } },
       text: "The army removes civilian oversight of its frontier planning.",
     },
     {
@@ -580,7 +580,7 @@ module.exports = {
     {
       id: "jap_continental_service_act", name: "Pass the Frontier Service Act", days: 70, x: 24, y: 6, branch: "political", path: "northern_bloc",
       icon: "f-soldier", requiresAny: ["jap_military_rail_accounts", "jap_frontier_motor_pool"],
-      modifiers: {}, reward: { spirit: { id: "jap_frontier_commitments", name: "Frontier Commitments", modifiers: { milOutput: 0.07, manpowerRate: 0.004 } } },
+      modifiers: {}, reward: { spirit: { id: "jap_frontier_commitments", name: "Frontier Commitments", text: "Longer service terms shape the continental units and training stays close to the border.", modifiers: { milOutput: 0.07, manpowerRate: 0.004 } } },
       text: "The directory sets longer service terms for the continental units.",
     },
     {
@@ -652,7 +652,7 @@ module.exports = {
     {
       id: "jap_charter_workers_congress", name: "Workers' Congress", days: 70, x: 26, y: 2, branch: "political", path: "labor_revolt",
       icon: "f-star", requiresAny: ["jap_link_factory_committees", "jap_link_tenant_unions"],
-      modifiers: { stability: -0.025 }, reward: { ideology: "communist", spirit: { id: "jap_workers_congress", name: "Workers' Congress", modifiers: { civOutput: 0.045, stability: -0.02 } }, rename: { name: "Federation of Japanese Workers' Councils", short: "Workers' Japan" } },
+      modifiers: { stability: -0.025 }, reward: { ideology: "communist", spirit: { id: "jap_workers_congress", name: "Workers' Congress", text: "Workers councils form a communist government as garrisons resist orders.", modifiers: { civOutput: 0.045, stability: -0.02 } }, rename: { name: "Federation of Japanese Workers' Councils", short: "Workers' Japan" } },
       actions: [{ type: "event", target: "self", event: "jap_ev_dockyard_congress" }],
       text: "With crucial garrisons refusing orders to break the strike, workers councils form a communist government.",
     },
@@ -714,7 +714,7 @@ module.exports = {
     {
       id: "jap_appoint_the_crown_cabinet", name: "Crown Cabinet", days: 70, x: 29, y: 2, branch: "political", path: "showa_council",
       icon: "f-crown", requiresAny: ["jap_back_court_elders", "jap_back_civil_administrators"],
-      modifiers: { ppPerDay: 0.035 }, reward: { ideology: "nonaligned", spirit: { id: "jap_showa_neutrality", name: "Privy Council Cabinet", modifiers: { stability: 0.045, civOutput: 0.025 } }, rename: { name: "Imperial State of Japan", short: "Crown Japan" } },
+      modifiers: { ppPerDay: 0.035 }, reward: { ideology: "nonaligned", spirit: { id: "jap_showa_neutrality", name: "Privy Council Cabinet", text: "A nonparty cabinet sits under Privy Council oversight, with services barred from veto.", modifiers: { stability: 0.045, civOutput: 0.025 } }, rename: { name: "Imperial State of Japan", short: "Crown Japan" } },
       text: "The emperor appoints a nonparty cabinet under Privy Council oversight and closes the services' route to a veto.",
     },
     {

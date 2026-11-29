@@ -218,13 +218,13 @@ module.exports = {
     {
       id: "rom_palace_party", name: "Build a Royal Unity Party", days: 35, x: 16, y: 1, branch: "political", path: "royal_crisis",
       icon: "f-crown", requires: ["rom_carol_cabinet"], excludes: ["rom_technocratic_cabinet"],
-      modifiers: {}, reward: { spirit: { id: "rom_palace_party_spirit", name: "Build a Royal Unity Party", modifiers: { ppPerDay: 0.055, stability: -0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "rom_palace_party_spirit", name: "Build a Royal Unity Party", text: "A palace party brings the civil service under the royal cabinet, tying administration to the crown.", modifiers: { ppPerDay: 0.055, stability: -0.02 } } },
       text: "A palace party brings the civil service under the royal cabinet’s supervision.",
     },
     {
       id: "rom_technocratic_cabinet", name: "Appoint Civilian Technocrats", days: 35, x: 18, y: 1, branch: "political", path: "royal_crisis",
       icon: "f-house", requires: ["rom_carol_cabinet"], excludes: ["rom_palace_party"],
-      modifiers: {}, reward: { spirit: { id: "rom_technocratic_cabinet_spirit", name: "Appoint Civilian Technocrats", modifiers: { civOutput: 0.04, stability: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "rom_technocratic_cabinet_spirit", name: "Appoint Civilian Technocrats", text: "Experienced administrators run industrial budgets and civil relief, keeping production and care moving.", modifiers: { civOutput: 0.04, stability: 0.025 } } },
       text: "Experienced administrators take over industrial budgets and civil relief.",
     },
     {
@@ -273,13 +273,13 @@ module.exports = {
     {
       id: "rom_civil_rights_statute", name: "Restore Civil Liberties", days: 35, x: 21, y: 1, branch: "political", path: "parliamentary_entente",
       icon: "f-ballot", requires: ["rom_maniu_coalition"], excludes: ["rom_peasant_credit_act"],
-      modifiers: {}, reward: { spirit: { id: "rom_civil_rights_statute_spirit", name: "Restore Civil Liberties", modifiers: { stability: 0.055, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "rom_civil_rights_statute_spirit", name: "Restore Civil Liberties", text: "Independent newspapers return, and political opposition organizes openly under the cabinet.", modifiers: { stability: 0.055, ppPerDay: 0.02 } } },
       text: "The cabinet restores independent newspapers and organized political opposition.",
     },
     {
       id: "rom_peasant_credit_act", name: "Fund Rural Credit", days: 35, x: 23, y: 1, branch: "political", path: "parliamentary_entente",
       icon: "f-coin", requires: ["rom_maniu_coalition"], excludes: ["rom_civil_rights_statute"],
-      modifiers: {}, reward: { spirit: { id: "rom_peasant_credit_act_spirit", name: "Fund Rural Credit", modifiers: { civOutput: 0.045, stability: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "rom_peasant_credit_act_spirit", name: "Fund Rural Credit", text: "Agricultural cooperatives draw wider public credit, helping villages fund work.", modifiers: { civOutput: 0.045, stability: 0.02 } } },
       text: "Agricultural cooperatives receive wider access to public credit.",
     },
     {
@@ -326,13 +326,13 @@ module.exports = {
     {
       id: "rom_oil_export_office", name: "Diversify Oil Exports", days: 35, x: 26, y: 1, branch: "political", path: "armed_neutrality",
       icon: "f-oil", requires: ["rom_neutralist_ministers"], excludes: ["rom_reserve_railway_authority"],
-      modifiers: {}, reward: { spirit: { id: "rom_oil_export_office_spirit", name: "Diversify Oil Exports", modifiers: { civOutput: 0.05, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "rom_oil_export_office_spirit", name: "Diversify Oil Exports", text: "Oil contracts spread across several customers, widening the ministry's reach.", modifiers: { civOutput: 0.05, ppPerDay: 0.02 } } },
       text: "The ministry spreads oil contracts across several customers.",
     },
     {
       id: "rom_reserve_railway_authority", name: "Put Railways on Defence Duty", days: 35, x: 28, y: 1, branch: "political", path: "armed_neutrality",
       icon: "f-rail", requires: ["rom_neutralist_ministers"], excludes: ["rom_oil_export_office"],
-      modifiers: {}, reward: { spirit: { id: "rom_reserve_railway_authority_spirit", name: "Put Railways on Defence Duty", modifiers: { milOutput: 0.04, manpowerRate: 0.003 } } },
+      modifiers: {}, reward: { spirit: { id: "rom_reserve_railway_authority_spirit", name: "Put Railways on Defence Duty", text: "Railway managers keep rolling stock reserved, ready for rapid frontier reinforcement.", modifiers: { milOutput: 0.04, manpowerRate: 0.003 } } },
       text: "Railway managers reserve rolling stock for rapid frontier reinforcement.",
     },
     {
@@ -374,7 +374,7 @@ module.exports = {
       id: "rom_oilfield_congress", name: "The Oilfield Congress", days: 35, x: 29, y: 0, branch: "political", path: "oilfield_congress",
       icon: "f-star", excludes: ["rom_carol_cabinet", "rom_maniu_coalition", "rom_neutralist_ministers"],
       modifiers: {},
-      reward: { ideology: "communist", spirit: { id: "rom_oilfield_congress_spirit", name: "Oilfield Congress", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Romanian Workers' Republic", short: "Red Romania" } },
+      reward: { ideology: "communist", spirit: { id: "rom_oilfield_congress_spirit", name: "Oilfield Congress", text: "Refinery strikes gather railway workers and tenant leagues into a provisional congress in Bucharest.", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Romanian Workers' Republic", short: "Red Romania" } },
       actions: [{ type: "event", target: "self", event: "rom_ev_oilfield_congress" }],
       text: "Refinery strikes draw in railway workers and tenant leagues that form a provisional congress in Bucharest.",
     },

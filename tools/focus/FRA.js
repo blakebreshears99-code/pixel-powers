@@ -383,9 +383,9 @@ module.exports = {
       text: "Paris seeks a place in Britain’s pact and declares war on Germany.",
     },
     {
-      id: "fra_free_authority", name: "Rally the Free Authorities", days: 70, x: 16, y: 14, branch: "political", path: "democratic",
+      id: "fra_free_authority", name: "Rally the Free Authorities", text: "Officials govern from overseas with emergency authority, and public life bends toward that mandate.", days: 70, x: 16, y: 14, branch: "political", path: "democratic",
       icon: "f-flag", requires: ["fra_franco_british_staff"], year: 1940,
-      modifiers: {}, reward: { spirit: { id: "fra_free_authority", name: "Free Authority", modifiers: { ppPerDay: 0.06, stability: 0.04 } } },
+      modifiers: {}, reward: { spirit: { id: "fra_free_authority", name: "Free Authority", text: "Officials govern from overseas with emergency authority, and public life bends toward that mandate.", modifiers: { ppPerDay: 0.06, stability: 0.04 } } },
       actions: [{ type: "event", target: "self", event: "fra_ev_free_cabinet" }],
       text: "The cabinet prepares emergency authority for officials who must govern from overseas.",
     },
@@ -422,9 +422,9 @@ module.exports = {
       text: "Royalist delegates ask the Assembly to hear their proposal for a regency.",
     },
     {
-      id: "fra_regency_cabinet", name: "Appoint a Regency Cabinet", days: 35, x: 20, y: 1, branch: "political", path: "monarchist",
+      id: "fra_regency_cabinet", name: "Appoint a Regency Cabinet", text: "A regent appoints a provisional government, and authority moves through a written mandate.", days: 35, x: 20, y: 1, branch: "political", path: "monarchist",
       icon: "f-crown", requires: ["fra_royalist_convention"],
-      modifiers: {}, reward: { ideology: "nonaligned", spirit: { id: "fra_regency_cabinet", name: "Regency Cabinet", modifiers: { ppPerDay: 0.07, stability: -0.03 } } },
+      modifiers: {}, reward: { ideology: "nonaligned", spirit: { id: "fra_regency_cabinet", name: "Regency Cabinet", text: "A regent appoints a provisional government, and authority moves through a written mandate.", modifiers: { ppPerDay: 0.07, stability: -0.03 } } },
       text: "A regent appoints a provisional government under a written mandate.",
     },
     {
@@ -578,9 +578,9 @@ module.exports = {
       text: "The new government keeps existing regiments and appoints delegates to represent their ranks.",
     },
     {
-      id: "fra_communal_statute", name: "Found the French Communes", days: 70, x: 24, y: 6, branch: "political", path: "communist",
+      id: "fra_communal_statute", name: "Found the French Communes", text: "Communes take power through a ratified charter, and local life is reorganized around pooled resources.", days: 70, x: 24, y: 6, branch: "political", path: "communist",
       icon: "f-star", requiresAny: ["fra_worker_reserve", "fra_integrated_republican_army"],
-      modifiers: {}, reward: { spirit: { id: "fra_communal_statute", name: "Communal Statute", modifiers: { stability: 0.075, researchSpeed: 0.025 } }, rename: { name: "Federation of French Communes", short: "French Communes" } },
+      modifiers: {}, reward: { spirit: { id: "fra_communal_statute", name: "Communal Statute", text: "Communes take power through a ratified charter, and local life is reorganized around pooled resources.", modifiers: { stability: 0.075, researchSpeed: 0.025 } }, rename: { name: "Federation of French Communes", short: "French Communes" } },
       text: "Delegates ratify a charter transferring power to the new communes.",
     },
     {
@@ -665,7 +665,7 @@ module.exports = {
     {
       id: "fra_national_union_decree", name: "Decree National Union", days: 70, x: 28, y: 2, branch: "political", path: "national_union",
       icon: "f-flag", requiresAny: ["fra_league_stewards", "fra_league_deputies"],
-      modifiers: { stability: -0.03 }, reward: { ideology: "fascist", spirit: { id: "fra_national_directorate", name: "Directorate of National Union", modifiers: { milOutput: 0.04, stability: -0.025 } }, rename: { name: "French State of National Union", short: "National France" } },
+      modifiers: { stability: -0.03 }, reward: { ideology: "fascist", spirit: { id: "fra_national_directorate", name: "Directorate of National Union", text: "Elections end and the chamber's powers pass to a league-backed directorate, with arms rising.", modifiers: { milOutput: 0.04, stability: -0.025 } }, rename: { name: "French State of National Union", short: "National France" } },
       text: "A league-backed cabinet ends competitive elections and transfers the chamber's powers to its directorate.",
     },
     {

@@ -215,13 +215,13 @@ module.exports = {
       id: "yug_croatian_autonomy_bill", name: "Grant Croatian Autonomy", days: 35, x: 16, y: 1, branch: "political", path: "wartime_succession",
       actions: [{ type: "event", target: "self", event: "yug_ev_sporazum" }],
       icon: "f-ballot", requires: ["yug_regency_council"], excludes: ["yug_unitary_regency"],
-      modifiers: {}, reward: { spirit: { id: "yug_croatian_autonomy_bill_spirit", name: "Grant Croatian Autonomy", modifiers: { stability: 0.045, civOutput: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "yug_croatian_autonomy_bill_spirit", name: "Grant Croatian Autonomy", text: "Croatia gains a separate regional administration while the cabinet keeps the federation together.", modifiers: { stability: 0.045, civOutput: 0.02 } } },
       text: "The cabinet offers Croatia control over a separate regional administration.",
     },
     {
       id: "yug_unitary_regency", name: "Preserve Central Authority", days: 35, x: 18, y: 1, branch: "political", path: "wartime_succession",
       icon: "f-crown", requires: ["yug_regency_council"], excludes: ["yug_croatian_autonomy_bill"],
-      modifiers: {}, reward: { spirit: { id: "yug_unitary_regency_spirit", name: "Preserve Central Authority", modifiers: { ppPerDay: 0.045, milOutput: 0.025 } } },
+      modifiers: {}, reward: { spirit: { id: "yug_unitary_regency_spirit", name: "Preserve Central Authority", text: "The central cabinet keeps army and administration close, holding the regency together.", modifiers: { ppPerDay: 0.045, milOutput: 0.025 } } },
       text: "The regency keeps the army and administration under the central cabinet.",
     },
     {
@@ -269,13 +269,13 @@ module.exports = {
     {
       id: "yug_federal_chamber", name: "Create a Federal Chamber", days: 35, x: 21, y: 1, branch: "political", path: "parliamentary_federation",
       icon: "f-ballot", requires: ["yug_federal_conference"], excludes: ["yug_provincial_treasuries"],
-      modifiers: {}, reward: { spirit: { id: "yug_federal_chamber_spirit", name: "Create a Federal Chamber", modifiers: { stability: 0.045, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "yug_federal_chamber_spirit", name: "Create a Federal Chamber", text: "Provinces gain equal votes on federation matters, making provincial voice part of national life.", modifiers: { stability: 0.045, ppPerDay: 0.02 } } },
       text: "The provinces gain equal votes on matters affecting the federation.",
     },
     {
       id: "yug_provincial_treasuries", name: "Decentralize the Budget", days: 35, x: 23, y: 1, branch: "political", path: "parliamentary_federation",
       icon: "f-coin", requires: ["yug_federal_conference"], excludes: ["yug_federal_chamber"],
-      modifiers: {}, reward: { spirit: { id: "yug_provincial_treasuries_spirit", name: "Decentralize the Budget", modifiers: { civOutput: 0.05, stability: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "yug_provincial_treasuries_spirit", name: "Decentralize the Budget", text: "Provincial assemblies hold independent revenue for civil works, letting regions spend as their own.", modifiers: { civOutput: 0.05, stability: 0.02 } } },
       text: "Provincial assemblies receive independent revenue for civil works.",
     },
     {
@@ -322,13 +322,13 @@ module.exports = {
     {
       id: "yug_royal_export_compacts", name: "Diversify Export Markets", days: 35, x: 24, y: 1, branch: "political", path: "royal_neutrality",
       icon: "f-coin", requires: ["yug_palace_neutralists"], excludes: ["yug_fortify_neutral_frontiers"],
-      modifiers: {}, reward: { spirit: { id: "yug_royal_export_compacts_spirit", name: "Diversify Export Markets", modifiers: { civOutput: 0.045, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "yug_royal_export_compacts_spirit", name: "Diversify Export Markets", text: "State lenders help exporters reach markets beyond the German clearing system, spreading trade.", modifiers: { civOutput: 0.045, ppPerDay: 0.02 } } },
       text: "State lenders help exporters find markets beyond the German clearing system.",
     },
     {
       id: "yug_fortify_neutral_frontiers", name: "Fortify the Frontiers", days: 35, x: 26, y: 1, branch: "political", path: "royal_neutrality",
       icon: "f-fort", requires: ["yug_palace_neutralists"], excludes: ["yug_royal_export_compacts"],
-      modifiers: {}, reward: { spirit: { id: "yug_fortify_neutral_frontiers_spirit", name: "Fortify the Frontiers", modifiers: { milOutput: 0.045, manpowerRate: 0.003 } } },
+      modifiers: {}, reward: { spirit: { id: "yug_fortify_neutral_frontiers_spirit", name: "Fortify the Frontiers", text: "Reserves and depots move near frontier approaches, pressing the state toward readiness.", modifiers: { milOutput: 0.045, manpowerRate: 0.003 } } },
       text: "Reserves and depots move closer to likely frontier approaches.",
     },
     {
@@ -370,7 +370,7 @@ module.exports = {
       id: "yug_state_renewal", name: "The State Renewal Cabinet", days: 35, x: 27, y: 0, branch: "political", path: "state_renewal",
       icon: "f-fist", excludes: ["yug_regency_council", "yug_federal_conference", "yug_palace_neutralists", "yug_workers_partisans"],
       modifiers: {},
-      reward: { ideology: "fascist", spirit: { id: "yug_state_renewal_spirit", name: "State Renewal Directorate", modifiers: { milOutput: 0.04, stability: -0.015 } } },
+      reward: { ideology: "fascist", spirit: { id: "yug_state_renewal_spirit", name: "State Renewal Directorate", text: "Zbor organizers and army hardliners claim emergency power, concentrating rule through renewal.", modifiers: { milOutput: 0.04, stability: -0.015 } } },
       actions: [{ type: "event", target: "self", event: "yug_ev_state_renewal" }],
       text: "Zbor organizers and army hardliners take advantage of a regency deadlock to claim emergency power.",
     },
@@ -418,7 +418,7 @@ module.exports = {
       id: "yug_workers_partisans", name: "The Federal Workers' Council", days: 35, x: 29, y: 0, branch: "political", path: "workers_partisans",
       icon: "f-star", excludes: ["yug_regency_council", "yug_federal_conference", "yug_palace_neutralists", "yug_state_renewal"],
       modifiers: {},
-      reward: { ideology: "communist", spirit: { id: "yug_workers_partisans_spirit", name: "Federal Workers' Council", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Yugoslav Federation of Workers' Councils", short: "Workers' Yugoslavia" } },
+      reward: { ideology: "communist", spirit: { id: "yug_workers_partisans_spirit", name: "Federal Workers' Council", text: "Underground organizers rally unions and mutinous garrisons behind a federal workers' government.", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Yugoslav Federation of Workers' Councils", short: "Workers' Yugoslavia" } },
       actions: [{ type: "event", target: "self", event: "yug_ev_workers_partisans" }],
       text: "Underground party organizers rally unions and mutinous garrisons behind a new federal workers' government.",
     },

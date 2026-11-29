@@ -214,13 +214,13 @@ module.exports = {
     {
       id: "fin_reserve_budget_act", name: "Fund Border Reserves", days: 35, x: 16, y: 1, branch: "political", path: "wartime_republic",
       icon: "f-soldier", requires: ["fin_red_earth_cabinet"], excludes: ["fin_civil_evacuation_act"],
-      modifiers: {}, reward: { spirit: { id: "fin_reserve_budget_act_spirit", name: "Fund Border Reserves", modifiers: { milOutput: 0.045, manpowerRate: 0.003 } } },
+      modifiers: {}, reward: { spirit: { id: "fin_reserve_budget_act_spirit", name: "Fund Border Reserves", text: "Parliament funds ready reserves and district equipment, and the border is kept prepared for the next call.", modifiers: { milOutput: 0.045, manpowerRate: 0.003 } } },
       text: "Parliament votes for a larger ready reserve and extra district equipment.",
     },
     {
       id: "fin_civil_evacuation_act", name: "Fund Civil Evacuation", days: 35, x: 18, y: 1, branch: "political", path: "wartime_republic",
       icon: "f-rail", requires: ["fin_red_earth_cabinet"], excludes: ["fin_reserve_budget_act"],
-      modifiers: {}, reward: { spirit: { id: "fin_civil_evacuation_act_spirit", name: "Fund Civil Evacuation", modifiers: { stability: 0.05, civOutput: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "fin_civil_evacuation_act_spirit", name: "Fund Civil Evacuation", text: "Reception centres and reserve rolling stock move civilians, and care and mobility rise together.", modifiers: { stability: 0.05, civOutput: 0.02 } } },
       text: "Parliament funds reception centres and reserve rolling stock for civilians.",
     },
     {
@@ -268,13 +268,13 @@ module.exports = {
     {
       id: "fin_nordic_mobilization_plan", name: "Coordinate Nordic Reserves", days: 35, x: 21, y: 1, branch: "political", path: "nordic_pact",
       icon: "f-soldier", requires: ["fin_nordic_committee"], excludes: ["fin_nordic_customs_plan"],
-      modifiers: {}, reward: { spirit: { id: "fin_nordic_mobilization_plan_spirit", name: "Coordinate Nordic Reserves", modifiers: { milOutput: 0.04, manpowerRate: 0.003 } } },
+      modifiers: {}, reward: { spirit: { id: "fin_nordic_mobilization_plan_spirit", name: "Coordinate Nordic Reserves", text: "Staff officers train Nordic reserve units together, and readiness moves across borders.", modifiers: { milOutput: 0.04, manpowerRate: 0.003 } } },
       text: "Finnish staff officers organize reciprocal training for Nordic reserve units.",
     },
     {
       id: "fin_nordic_customs_plan", name: "Coordinate Nordic Customs", days: 35, x: 23, y: 1, branch: "political", path: "nordic_pact",
       icon: "f-coin", requires: ["fin_nordic_committee"], excludes: ["fin_nordic_mobilization_plan"],
-      modifiers: {}, reward: { spirit: { id: "fin_nordic_customs_plan_spirit", name: "Coordinate Nordic Customs", modifiers: { civOutput: 0.045, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "fin_nordic_customs_plan_spirit", name: "Coordinate Nordic Customs", text: "Nordic machinery and timber shipments travel with less paperwork, and trade moves more freely.", modifiers: { civOutput: 0.045, ppPerDay: 0.02 } } },
       text: "The committee lowers paperwork costs for Nordic machinery and timber shipments.",
     },
     {
@@ -412,7 +412,7 @@ module.exports = {
       id: "fin_reserve_mandate", name: "The Reserve Mandate", days: 35, x: 28, y: 0, branch: "political", path: "reserve_mandate",
       icon: "f-shield", excludes: ["fin_red_earth_cabinet", "fin_nordic_committee", "fin_lapua_successors", "fin_red_reconciliation"],
       modifiers: {},
-      reward: { ideology: "nonaligned", spirit: { id: "fin_reserve_mandate_spirit", name: "Reserve Mandate", modifiers: { stability: 0.04, ppPerDay: 0.015 } } },
+      reward: { ideology: "nonaligned", spirit: { id: "fin_reserve_mandate_spirit", name: "Reserve Mandate", text: "A caretaker government keeps Finland out of the blocs, and defence decisions are held steady.", modifiers: { stability: 0.04, ppPerDay: 0.015 } } },
       actions: [{ type: "event", target: "self", event: "fin_ev_reserve_mandate" }],
       text: "A defence budget deadlock leaves an independent caretaker government with a mandate to keep Finland out of the blocs.",
     },

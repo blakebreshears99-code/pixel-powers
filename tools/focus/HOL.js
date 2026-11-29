@@ -214,13 +214,13 @@ module.exports = {
     {
       id: "hol_waterline_priority", name: "Prioritize the Waterline", days: 35, x: 16, y: 1, branch: "political", path: "neutral_to_exile",
       icon: "f-fort", requires: ["hol_colijn_ministry"], excludes: ["hol_protect_overseas_accounts"],
-      modifiers: {}, reward: { spirit: { id: "hol_waterline_priority_spirit", name: "Prioritize the Waterline", modifiers: { milOutput: 0.045, stability: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "hol_waterline_priority_spirit", name: "Prioritize the Waterline", text: "Civil engineers and military stores serve the waterline command, and defence moves with civil works.", modifiers: { milOutput: 0.045, stability: 0.02 } } },
       text: "The cabinet puts civil engineers and military stores at the disposal of the waterline command.",
     },
     {
       id: "hol_protect_overseas_accounts", name: "Protect Overseas Accounts", days: 35, x: 18, y: 1, branch: "political", path: "neutral_to_exile",
       icon: "f-coin", requires: ["hol_colijn_ministry"], excludes: ["hol_waterline_priority"],
-      modifiers: {}, reward: { spirit: { id: "hol_protect_overseas_accounts_spirit", name: "Protect Overseas Accounts", modifiers: { civOutput: 0.045, ppPerDay: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "hol_protect_overseas_accounts_spirit", name: "Protect Overseas Accounts", text: "Public payments continue if Dutch banks close, and overseas accounts stay protected.", modifiers: { civOutput: 0.045, ppPerDay: 0.02 } } },
       text: "The treasury arranges for public payments to continue if Dutch banks close.",
     },
     {
@@ -267,13 +267,13 @@ module.exports = {
     {
       id: "hol_joint_basin_recovery", name: "Coordinate River Industry", days: 35, x: 21, y: 1, branch: "political", path: "low_countries_compact",
       icon: "f-rail", requires: ["hol_border_cooperation"], excludes: ["hol_maritime_defence_board"],
-      modifiers: {}, reward: { spirit: { id: "hol_joint_basin_recovery_spirit", name: "Coordinate River Industry", modifiers: { civOutput: 0.045, stability: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "hol_joint_basin_recovery_spirit", name: "Coordinate River Industry", text: "Power stations and inland freight keep common schedules, and river industry moves together.", modifiers: { civOutput: 0.045, stability: 0.02 } } },
       text: "The coalition sets common schedules for power stations and inland freight.",
     },
     {
       id: "hol_maritime_defence_board", name: "Create a Maritime Board", days: 35, x: 23, y: 1, branch: "political", path: "low_countries_compact",
       icon: "f-ship", requires: ["hol_border_cooperation"], excludes: ["hol_joint_basin_recovery"],
-      modifiers: {}, reward: { spirit: { id: "hol_maritime_defence_board_spirit", name: "Create a Maritime Board", modifiers: { milOutput: 0.045, researchSpeed: 0.02 } } },
+      modifiers: {}, reward: { spirit: { id: "hol_maritime_defence_board_spirit", name: "Create a Maritime Board", text: "Escort contracts and overseas harbour works sit under a common board, and maritime defence moves as one.", modifiers: { milOutput: 0.045, researchSpeed: 0.02 } } },
       text: "The government puts escort contracts and overseas harbour works under a common board.",
     },
     {
@@ -315,7 +315,7 @@ module.exports = {
       id: "hol_corporate_directorate", name: "The Hague Directorate", days: 35, x: 24, y: 0, branch: "political", path: "corporate_directorate",
       icon: "f-fist", excludes: ["hol_colijn_ministry", "hol_border_cooperation", "hol_dockworkers_congress", "hol_crown_commission"],
       modifiers: {},
-      reward: { ideology: "fascist", spirit: { id: "hol_corporate_directorate_spirit", name: "The Hague Directorate", modifiers: { milOutput: 0.04, stability: -0.015 } }, rename: { name: "Netherlands Corporate State", short: "Dutch Directorate" } },
+      reward: { ideology: "fascist", spirit: { id: "hol_corporate_directorate_spirit", name: "The Hague Directorate", text: "Factory bosses and party offices run production as one command, with little room for workers to argue.", modifiers: { milOutput: 0.04, stability: -0.015 } }, rename: { name: "Netherlands Corporate State", short: "Dutch Directorate" } },
       actions: [{ type: "event", target: "self", event: "hol_ev_corporate_directorate" }],
       text: "A parliamentary breakdown brings the National Socialist Movement into office on emergency terms backed by industrial patrons.",
     },
@@ -363,7 +363,7 @@ module.exports = {
       id: "hol_dockworkers_congress", name: "The Dockworkers' Congress", days: 35, x: 26, y: 0, branch: "political", path: "dockworkers_congress",
       icon: "f-star", excludes: ["hol_colijn_ministry", "hol_border_cooperation", "hol_corporate_directorate", "hol_crown_commission"],
       modifiers: {},
-      reward: { ideology: "communist", spirit: { id: "hol_dockworkers_congress_spirit", name: "Dockworkers' Congress", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Netherlands Labour Commonwealth", short: "Labour Netherlands" } },
+      reward: { ideology: "communist", spirit: { id: "hol_dockworkers_congress_spirit", name: "Dockworkers' Congress", text: "Dock crews and municipal workers organize together, pressing for union power and higher civilian control.", modifiers: { civOutput: 0.035, ppPerDay: 0.02 } }, rename: { name: "Netherlands Labour Commonwealth", short: "Labour Netherlands" } },
       actions: [{ type: "event", target: "self", event: "hol_ev_dockworkers_congress" }],
       text: "A general strike on the docks draws enough support from municipal workers to bring a labour congress to power.",
     },
@@ -411,7 +411,7 @@ module.exports = {
       id: "hol_crown_commission", name: "The Crown Commission", days: 35, x: 28, y: 0, branch: "political", path: "crown_commission",
       icon: "f-shield", excludes: ["hol_colijn_ministry", "hol_border_cooperation", "hol_corporate_directorate", "hol_dockworkers_congress"],
       modifiers: {},
-      reward: { ideology: "nonaligned", spirit: { id: "hol_crown_commission_spirit", name: "Crown Commission", modifiers: { stability: 0.04, ppPerDay: 0.015 } } },
+      reward: { ideology: "nonaligned", spirit: { id: "hol_crown_commission_spirit", name: "Crown Commission", text: "Royal commissioners and careful parliamentarians hold the state together while parties remain divided.", modifiers: { stability: 0.04, ppPerDay: 0.015 } } },
       actions: [{ type: "event", target: "self", event: "hol_ev_crown_commission" }],
       text: "A caretaker royal commission takes office after party leaders fail to agree on neutrality and frontier spending.",
     },

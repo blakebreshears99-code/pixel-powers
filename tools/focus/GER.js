@@ -352,7 +352,7 @@ module.exports = {
     {
       id: "ger_party_state", name: "Centralise Rearmament", days: 35, x: 16, y: 5, branch: "political", path: "fascist",
       icon: "f-fist", requiresAny: ["ger_volks", "ger_synthetic_fuel_sites"],
-      modifiers: {}, reward: { spirit: { id: "ger_directed_rearmament", name: "Directed Rearmament", modifiers: { milOutput: 0.08, stability: -0.04 } } },
+      modifiers: {}, reward: { spirit: { id: "ger_directed_rearmament", name: "Directed Rearmament", text: "Party offices set every factory's quota, and managers who miss them are replaced without appeal.", modifiers: { milOutput: 0.08, stability: -0.04 } } },
       text: "New armaments orders answer to a single party office.",
     },
     {
@@ -432,7 +432,7 @@ module.exports = {
     {
       id: "ger_provisional_directory", name: "Install an Army Directory", days: 35, x: 20, y: 1, branch: "political", path: "monarchist",
       icon: "f-soldier", requires: ["ger_officers_conspiracy"],
-      modifiers: {}, reward: { ideology: "nonaligned", spirit: { id: "ger_officers_directory", name: "Officers Directory", modifiers: { ppPerDay: 0.07, stability: -0.02 } } },
+      modifiers: {}, reward: { ideology: "nonaligned", spirit: { id: "ger_officers_directory", name: "Officers Directory", text: "Officers seize the ministries, promising a civilian settlement while authority tightens.", modifiers: { ppPerDay: 0.07, stability: -0.02 } } },
       text: "The officers seize the ministries and promise a civilian settlement.",
     },
     {
@@ -540,7 +540,7 @@ module.exports = {
     {
       id: "ger_workers_congress", name: "Seat a Workers Government", days: 35, x: 24, y: 1, branch: "political", path: "communist",
       icon: "f-star", requires: ["ger_ruhr_councils"],
-      modifiers: {}, reward: { ideology: "communist", spirit: { id: "ger_works_councils", name: "Works Councils", modifiers: { civOutput: 0.07, stability: -0.03 } }, rename: { name: "Federation of German Workers' Councils", short: "Council Germany" } },
+      modifiers: {}, reward: { ideology: "communist", spirit: { id: "ger_works_councils", name: "Works Councils", text: "Councils seat a workers government in Berlin, and production answers to collective labour.", modifiers: { civOutput: 0.07, stability: -0.03 } }, rename: { name: "Federation of German Workers' Councils", short: "Council Germany" } },
       text: "The councils seat a workers government in Berlin.",
     },
     {
@@ -660,7 +660,7 @@ module.exports = {
     {
       id: "ger_restore_weimar", name: "Restore Weimar", days: 70, x: 28, y: 2, branch: "political", path: "weimar",
       icon: "f-flag", requiresAny: ["ger_reopen_party_offices", "ger_seat_the_landtage"],
-      modifiers: { stability: 0.035 }, reward: { ideology: "democratic", spirit: { id: "ger_weimar_restoration", name: "Weimar Coalition", modifiers: { ppPerDay: 0.035, stability: 0.025 } }, rename: { name: "German Federal Republic", short: "Weimar Republic" } },
+      modifiers: { stability: 0.035 }, reward: { ideology: "democratic", spirit: { id: "ger_weimar_restoration", name: "Weimar Coalition", text: "A Reichstag majority revives parliament, and the cabinet governs again under a confidence vote.", modifiers: { ppPerDay: 0.035, stability: 0.025 } }, rename: { name: "German Federal Republic", short: "Weimar Republic" } },
       actions: [{ type: "event", target: "self", event: "ger_ev_weimar_confidence" }],
       text: "A new Reichstag majority revives parliamentary government and puts the cabinet to a confidence vote.",
     },
