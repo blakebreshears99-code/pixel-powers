@@ -59,8 +59,12 @@
   // gets its name bent along the piece's long axis, sized to fit its length and thickness.
   // Each name is rendered once into a small sprite (pixel font, hard alpha) in map pixels.
   // labels: optional Map(nation id -> text) - a new government's name; falls back to the short name when it won't fit
+  // A piece whose land, label and font are unchanged since the last build keeps its sprite (a re-flow after a few
+  // provinces change hands redraws only the names there).
+  let nameMemo = new Map();
   function buildNames(owner, labels, nations = WM.nations) {
     const S = 4, w = Math.floor(W / S), h = Math.floor(H / S);
+    const memo = new Map(), font = !document.fonts || document.fonts.check('8px "Press Start 2P"') ? 1 : 0;
     const g = new Int16Array(w * h);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) g[y * w + x] = owner[(y * S + 2) * W + x * S + 2];
@@ -91,13 +95,19 @@
       // a long government name may use smaller letters; if it still won't fit, the short name
       const short = nations[id]?.[0];
       if (!short) continue;
+      let hash = 2166136261;
+      for (let k = 0; k < n; k++) hash = Math.imul(hash ^ list[k], 16777619);
+      const key = id + ":" + n + ":" + (hash >>> 0) + ":" + font + ":" + short + ":" + (own || "");
+      if (nameMemo.has(key)) { const was = nameMemo.get(key); memo.set(key, was); if (was) out.push(was); continue; }
       // too long: "Socialist Republic of Germany" -> "Socialist Germany" (its leading adjective + the short name)
       const first = own && own.split(" ")[0];
       const compact = first && /(ist|ian|ic|al|ese|ish|ary|ive)$/i.test(first) && !own.toLowerCase().startsWith(short.toLowerCase()) ? first + " " + short : null;
       const spec = (own && layoutName(list, n, w, own.toUpperCase(), 6)) || (compact && layoutName(list, n, w, compact.toUpperCase(), 6))
         || layoutName(list, n, w, short.toUpperCase());
       if (spec) { spec.id = id; out.push(spec); }
+      memo.set(key, spec || null);
     }
+    nameMemo = memo;
     return out;
 
     function layoutName(list, n, w, text, minSize = 8) {
@@ -187,7 +197,7 @@
       x0 = Math.floor(x0 - m); y0 = Math.floor(y0 - m); x1 = Math.ceil(x1 + m); y1 = Math.ceil(y1 + m);
       const c = document.createElement("canvas");
       c.width = x1 - x0; c.height = y1 - y0;
-      const g2 = c.getContext("2d");
+      const g2 = c.getContext("2d", { willReadFrequently: true }); // read back below: a CPU canvas, no GPU round trip
       g2.font = size + 'px "Press Start 2P", monospace';
       g2.textAlign = "center"; g2.textBaseline = "middle"; g2.fillStyle = "#000";
       for (const [ch, x, y, a] of glyphs) {
