@@ -104,6 +104,7 @@ module.exports = {
     },
     {
       id: "eng_food_distribution", name: "Food Distribution Boards", days: 35, x: 2, y: 5, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "eng_ev_rationing" }],
       icon: "f-factory", requires: ["eng_scientific_advisers"], requiresAny: [], excludes: [], year: 1940,
       modifiers: { stability: 0.03 },
       text: "Local offices set up a ration network for neighborhoods that depend on regular deliveries.",

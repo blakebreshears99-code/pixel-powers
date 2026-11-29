@@ -160,6 +160,7 @@ module.exports = {
     },
     {
       id: "ger_assault_sections", name: "Assault Rifle Orders", days: 70, x: 4, y: 4, branch: "military",
+      actions: [{ type: "event", target: "self", event: "ger_ev_assault_rifle" }],
       icon: "f-rifle", requires: ["ger_hard_target_trials"], requiresAny: [], excludes: [], year: 1942,
       modifiers: {}, reward: { tech: ["inf_eq_3"] },
       text: "Army procurement authorizes a new infantry weapon for close fighting.",

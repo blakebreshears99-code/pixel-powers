@@ -37,6 +37,7 @@ module.exports = {
     },
     {
       id: "hol_polder_reclamation", name: "Drain the Northeast Polder", days: 70, x: 0, y: 2, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "hol_ev_northeast_polder" }],
       icon: "f-factory", requires: ["hol_lock_maintenance"], year: 1937,
       modifiers: {}, reward: { civ: 1 },
       text: "Land reclamation brings new roads and agricultural ground into the Zuiderzee works.",

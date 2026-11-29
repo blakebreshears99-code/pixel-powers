@@ -38,6 +38,7 @@ module.exports = {
     },
     {
       id: "fra_production_directorate", name: "Production Directorate", days: 35, x: 1, y: 5, branch: "economy",
+      actions: [{ type: "event", target: "self", event: "fra_ev_dautry_workers" }],
       icon: "f-factory", requires: ["fra_state_airframe_firms"], requiresAny: [], excludes: [], year: 1940,
       modifiers: {}, reward: { tech: ["dispersed_2"] },
       text: "A wartime office arranges for suppliers to take over work from interrupted plants.",
@@ -401,6 +402,7 @@ module.exports = {
     },
     {
       id: "fra_restore_republic", name: "Restore the Republic", days: 35, x: 16, y: 16, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "fra_ev_paris_rising" }],
       icon: "f-ballot", requires: ["fra_national_resistance"], year: 1944,
       modifiers: { ppPerDay: 0.05, stability: 0.035 },
       text: "A provisional government restores republican administration as French towns are liberated.",

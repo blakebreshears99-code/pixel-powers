@@ -415,12 +415,14 @@ module.exports = {
     },
     {
       id: "usa_wartime_labor_board", name: "A Wartime Labor Board", days: 35, x: 16, y: 15, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "usa_ev_little_steel" }],
       icon: "f-gears", requires: ["usa_pacific_declaration"], year: 1942,
       modifiers: { stability: 0.03 },
       text: "Labor and management accept a standing means of resolving disputes over wartime pay and contracts.",
     },
     {
       id: "usa_civilian_economy", name: "Plan Civilian Retooling", days: 35, x: 16, y: 16, branch: "political", path: "democratic",
+      actions: [{ type: "event", target: "self", event: "usa_ev_gi_bill" }],
       icon: "f-factory", requires: ["usa_arsenal"], year: 1944,
       modifiers: {}, reward: { civ: 1 },
       text: "Congress begins debating how returning troops will find homes, work and training.",

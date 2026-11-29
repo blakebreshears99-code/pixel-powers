@@ -65,4 +65,5 @@ module.exports = [
       { text: "Create a central defence fund", ai: 40, modifiers: { milOutput: 0.03 } },
     ],
   },
+  {"id": "hol_ev_northeast_polder", "title": "The Dikes of the Polder", "receiver": "HOL", "picture": "f-map", "text": "1937. Engineers begin the dikes that will enclose the North-East Polder in the IJsselmeer, new farmland won from the water. The army would rather have the money for the defence lines. The cabinet must choose between the dikes and the defence.", "options": [{"text": "Build the dikes", "ai": 70, "modifiers": {"civOutput": 0.035}}, {"text": "Spend on defence", "ai": 30, "modifiers": {"milOutput": 0.03}}]},
 ];
