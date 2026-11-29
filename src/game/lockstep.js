@@ -36,8 +36,10 @@
     for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822519); }
     return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
   }
-  // the state every copy must agree on: the save, without what only this copy chose (the speed)
-  function canonical(save) { return JSON.stringify({ ...save, speed: 0 }); }
+  // the state every copy must agree on: the save, without what only this copy chose (the speed), the hour within
+  // the day (nothing happens between a day's turns; copies stop at different hours when paused) and the Stockpile
+  // screen's flow tallies (they only count, and start afresh in a loaded copy)
+  function canonical(save) { return JSON.stringify({ ...save, speed: 0, date: { ...save.date, hour: 0 }, stockLog: 0 }); }
   function stateHash(game) { return hashText(canonical(game.toSave())); }
 
   // run one stamped order on the game, as its nation
