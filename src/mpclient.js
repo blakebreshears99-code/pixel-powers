@@ -165,10 +165,15 @@
         btn.addEventListener("click", () => join(g.id));
         li.append(b, sm, btn); ul.appendChild(li);
       }
+      if (!canPlay()) setMsg(NO_WORKER);
       if (!ul.children.length) { const li = document.createElement("li"); li.className = "slot empty"; li.innerHTML = "<b>No games yet</b><small>Host one, or ask your friend to</small>"; ul.appendChild(li); }
     } catch (e) { setMsg(e.message); }
   }
+  // multiplayer runs the game in a Web Worker (the background simulation), whatever the Options say
+  const NO_WORKER = "Multiplayer needs the background simulation (a Web Worker), which this browser can't run here. Open the game's link (http://...) in an up-to-date Chrome, Edge or Firefox.";
+  const canPlay = () => !!(root.PPSimClient && root.PPSimClient.available());
   function myName() {
+    if (!canPlay()) { setMsg(NO_WORKER); return null; }
     if (S.user) return S.user;
     const n = $("mp-name").value.trim();
     if (!n) { setMsg("Type your name first"); $("mp-name").focus(); return null; }

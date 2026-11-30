@@ -81,7 +81,8 @@
   // game in lockstep. text: a checkpoint to start from (rejoin, resync); else the game starts from its parameters.
   async function beginMP({ params: all, humans, primary, me, text = null, hooks }) {
     const { start: _startId, ...params } = all; // (the relay names the start date; only 1936 exists)
-    if (!window.PPSimClient || !window.PPSimClient.wanted()) { app.toast("Multiplayer needs the background simulation (Options > Campaign > Simulation: Background)"); return null; }
+    // (multiplayer always runs the game in the background simulation, whatever Options > Simulation says)
+    if (!window.PPSimClient || !window.PPSimClient.available()) { app.toast(MP_NO_WORKER); return null; }
     let ws;
     try { ws = await loadStates(); } catch (e) { console.error(e); app.toast("State data failed to load - reload and try again."); return null; }
     map.loadStates(ws); map.loadProvinces(ws.provinces); map.setOwnerSource(v => (game && game.army ? game.army.provCtrl(v) ?? -1 : -1));
@@ -89,7 +90,7 @@
     const g0 = text ? window.PPGame.loadGame(text, { map: WM, states: ws.states, world: ws, starts: window.PP_STARTS || {}, estimate: app.estimate }).game
       : window.PPGame.createGame({ map: WM, states: ws.states, world: ws, start, estimate: app.estimate, ...params, player: primary, humans });
     g0.player = g0.nations[me]; // (the worker's game keeps the host's nation as its player, the same on every copy)
-    const g = await simulated(g0, text ? { text, mp: hooks } : { params: { ...params, player: primary, humans }, mp: hooks });
+    const g = await simulated(g0, text ? { text, mp: hooks } : { params: { ...params, player: primary, humans }, mp: hooks }, true);
     if (!g.remote || !g.remote.mp) { app.toast("The simulation could not start in the background: multiplayer is not possible here"); return null; }
     mp = hooks;
     setup(g);
@@ -100,6 +101,7 @@
     run();
     return g;
   }
+  const MP_NO_WORKER = "Multiplayer needs the background simulation (a Web Worker), which this browser can't run here. Open the game's link (http://...) in an up-to-date Chrome, Edge or Firefox.";
   // only the host keeps time: the others see the speed but can't change it
   function mpControls() {
     const others = !!mp && !mp.host;
@@ -114,8 +116,8 @@
   // ---------- the simulation worker (src/simclient.js, docs/sim-worker.md) ----------
   // The game built here becomes a mirror of the same game run in a Web Worker, so the clock's work leaves the page;
   // ?sim=main (or no Worker support) keeps it all here, as before.
-  function simulated(g, init) {
-    if (!window.PPSimClient || !window.PPSimClient.wanted()) return Promise.resolve(g);
+  function simulated(g, init, force = false) {
+    if (!window.PPSimClient || !(force ? window.PPSimClient.available() : window.PPSimClient.wanted())) return Promise.resolve(g);
     const abs = u => new URL(u, location.href).href;
     const hoi4 = WM.source === "hoi4";
     const rules = [...document.querySelectorAll("script[src]")].map(x => x.getAttribute("src")).filter(u => /^src\/game\//.test(u));

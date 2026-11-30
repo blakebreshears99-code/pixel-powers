@@ -21,8 +21,10 @@
     onOwners: "owners", onLaw: "law", onFocusStart: "focusStart" };
 
   // the Options setting (Simulation: Background / On the page; ?sim=worker or ?sim=main in the address overrides it)
+  // a worker can run the game here at all (multiplayer needs one, whatever the Options say)
+  function available() { return location.protocol !== "file:" && typeof Worker === "function"; } // (file:// pages can't load the game's files in one)
   function wanted() {
-    if (location.protocol === "file:") return false; // a worker can't load the game's files from file:// pages
+    if (!available()) return false;
     try { if (new URLSearchParams(location.search).has("days")) return false; } catch (e) { /* no address */ } // (the dev shortcut runs days on the page's game)
     return !(root.PPSettings && root.PPSettings.sim === "page") && typeof Worker === "function";
   }
@@ -181,5 +183,5 @@
     return game;
   }
 
-  root.PPSimClient = { wanted, start };
+  root.PPSimClient = { available, wanted, start };
 })(typeof window !== "undefined" ? window : globalThis);
