@@ -178,5 +178,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "The unarmed-republic path is a nice idea."
+ },
+ "ELS": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Coffee-state variations; fine, not memorable."
  }
 }
