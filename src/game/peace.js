@@ -22,6 +22,7 @@
 (function (root) {
   const SCALE = 1.35, INSTALMENTS = 5, MAX_TURNS = 10;
   const CONTEST = 1.2, CONTEST_CAP = 15;
+  const LEFTOVER_DROP = 0.2, LEFTOVER_FLOOR = 0.3;
   const STANDING = [1, 1.15, 1.5, 2.17, 3.47, 5.55, 8.88]; // by turns a demand has stood unchallenged
   const TYPES = ["take", "puppet", "liberate", "liberate_puppet", "government"];
   const GOV = 0; // the "state" of a demand on the beaten nation as a whole (its government)
@@ -50,7 +51,10 @@
       const base = cost(victor, i, type, ideology);
       if (base === null || base === undefined) return null;
       const h = holders.get(i), held = h && h.victor !== victor ? STANDING[Math.min(STANDING.length - 1, turn - h.since + 1)] : 1;
-      return Math.max(1, Math.round(base * Math.pow(CONTEST, Math.min(CONTEST_CAP, contests.get(i) || 0)) * held));
+      // land nobody has claimed yet gets cheaper every round (20% a round, down to 30%), so a beaten nation's leftovers are
+      // carved up in the later rounds instead of staying with it for want of points
+      const unclaimed = i !== GOV && !h ? Math.max(LEFTOVER_FLOOR, Math.pow(1 - LEFTOVER_DROP, turn - 1)) : 1;
+      return Math.max(1, Math.round(base * Math.pow(CONTEST, Math.min(CONTEST_CAP, contests.get(i) || 0)) * held * unclaimed));
     }
     function issue() {
       if (turn > INSTALMENTS) return;

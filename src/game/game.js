@@ -1617,7 +1617,7 @@
         const why = [], base = peaceCost(c, who, i, type, ideology, why), price = P.priceFor(who, i, type, ideology);
         if (price === null || base === null) return null;
         const h = P.holders.get(i), n = P.contests.get(i) || 0;
-        if (Math.abs(price / Math.max(1e-9, base) - 1) > 0.005) why.push([[n ? "Contested " + n + "x before" : "", h && h.victor !== who ? "another's standing demand" : ""].filter(Boolean).join(", ") || "Rounded", price / base]);
+        if (Math.abs(price / Math.max(1e-9, base) - 1) > 0.005) why.push([[n ? "Contested " + n + "x before" : "", h && h.victor !== who ? "another's standing demand" : "", !h && P.turn > 1 ? "Nobody has claimed it: cheaper each round" : ""].filter(Boolean).join(", ") || "Rounded", price / base]);
         return { type, price, why, ...(ideology ? { ideology } : {}) };
       };
       if (i === Peace.GOV) return { government: IDEOLOGIES.map(id => quote("government", id)).filter(Boolean) };

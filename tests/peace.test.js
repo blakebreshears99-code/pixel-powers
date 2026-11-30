@@ -51,12 +51,13 @@ const human = id => id !== 1; // victor 1 is the player in these tests
   assert.strictEqual(c.holders.get(3).victor, 1, 'won uncontested');
   assert.ok(c.priceFor(2, 3, 'take') > 50, 'a standing demand costs a rival more');
   assert.strictEqual(c.priceFor(1, 3, 'take'), 50, 'but not its holder');
-  const w1 = c.victors[0].wallet;
+  const w1 = c.victors[0].wallet, paid = c.holders.get(3).paid; // (bought in a late round: unclaimed land had got cheaper)
+  assert.ok(paid < 50, 'unclaimed land is cheaper in a later round');
   c.submit(1, []); assert.ok(c.submit(2, [{ state: 3, type: 'take' }]).ok); c.resolve(() => false);
   assert.ok(!c.holders.has(3), 'contested: nobody has it');
   assert.strictEqual(c.contests.get(3), 1);
-  assert.strictEqual(c.victors[0].wallet, w1 + 50, 'the holder gets its points back (in full, the first time)');
-  assert.strictEqual(c.priceFor(1, 3, 'take'), Math.round(50 * 1.2), 'and the price rises');
+  assert.strictEqual(c.victors[0].wallet, w1 + paid, 'the holder gets its points back (in full, the first time)');
+  assert.strictEqual(c.priceFor(1, 3, 'take'), Math.max(1, Math.round(50 * 1.2 * Math.max(0.3, Math.pow(0.8, c.turn - 1)))), 'and the price rises (still unclaimed: the round discount applies)');
   assert.ok(c.log.some(e => e.state === 3 && e.outcome === 'contested'));
 }
 
@@ -125,3 +126,14 @@ console.log('peace tests passed');
   const d = createConference({ ...base(), victors: [{ id: 1, points: 300, human: true }, { id: 2, points: 100 }], want: () => 0, save: JSON.parse(JSON.stringify(c.toSave())) });
   assert.deepStrictEqual(d.victors.map(v => [v.wallet, v.issued, !!v.human]), c.victors.map(v => [v.wallet, v.issued, !!v.human]));
 }
+
+// ---- unclaimed land gets cheaper every round (20% a round, down to 30%), so leftovers get carved up ----
+{
+  const c = createConference({ ...base(), victors: [{ id: 1, points: 100, human: true }], want: () => 0 });
+  const p1 = c.priceFor(1, 2, 'take');
+  c.submit(1, []); c.resolve(() => true);
+  assert.strictEqual(c.priceFor(1, 2, 'take'), Math.round(p1 * 0.8), 'round 2: 20% cheaper');
+  for (let k = 0; k < 8; k++) { c.submit(1, []); c.resolve(() => true); }
+  if (!c.finished) assert.strictEqual(c.priceFor(1, 2, 'take'), Math.round(p1 * 0.3), 'never below 30%');
+}
+console.log('peace: unclaimed land discount ok');
