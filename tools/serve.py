@@ -170,6 +170,30 @@ def disabled_page():
 
 
 UNLOCK_SECONDS = 600
+_last_wake = [0.0]
+
+
+def wake_claude(report_id):
+    """Ping the T3 Code webhook (local/report-webhook.txt, never committed) so Claude reads the urgent report now."""
+    try:
+        with open(os.path.join(LOCAL, "report-webhook.txt"), encoding="utf-8") as f:
+            url = f.read().strip()
+    except OSError:
+        return False
+    if not url.startswith("https://") or time.time() - _last_wake[0] < 300:
+        return False
+    _last_wake[0] = time.time()
+
+    def go():
+        try:
+            req = urllib.request.Request(url, data=json.dumps({"kind": "urgent-report", "report": report_id}).encode(),
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            urllib.request.urlopen(req, timeout=20).read()
+            print(f"{time.strftime('%H:%M')} Claude woken for {report_id}", flush=True)
+        except Exception as e:
+            print(f"{time.strftime('%H:%M')} could not wake Claude: {e}", flush=True)
+    threading.Thread(target=go, daemon=True).start()
+    return True
 _log_lock = threading.Lock()
 _unlocks = {}  # session token hash -> time the owner's admin unlock ends
 
@@ -441,7 +465,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             with open(os.path.join(LOCAL, "reports", "index.txt"), "a", encoding="utf-8") as f:
                 f.write(line + "\n")
         print(f"{time.strftime('%H:%M')} REPORT from {who}: {meta['text'][:100]}", flush=True)
-        self.send_json(200, {"ok": True, "id": stamp + "-" + who})
+        woke = False
+        # "Urgent": wake Claude (a T3 Code webhook in local/report-webhook.txt). Only the owner - at home, or the owner
+        # account on the public link - and at most once every 5 minutes (urgent reports in between are read in the same pass)
+        on_this_pc = self.client_address[0] in ("127.0.0.1", "::1") and not self.headers.get("X-Forwarded-For")
+        if data.get("urgent") and ((not PUBLIC["on"] and on_this_pc) or (PUBLIC["on"] and user and PUBLIC["store"].role(user) == "owner")):
+            woke = wake_claude(stamp + "-" + who)
+        self.send_json(200, {"ok": True, "id": stamp + "-" + who, "woke": woke})
 
     # how loading went on a player's device (index.html posts it): one line in local/client-log.txt, size-limited
     def client_log(self, user):

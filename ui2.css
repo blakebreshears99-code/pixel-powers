@@ -1253,3 +1253,4 @@ body.peace-on .mp-strip { left: 284px; bottom: 136px; } body.peace-on .mp-chat {
 .c-report .rp-row .small { margin: 0 auto 0 0; }
 .c-report button { padding: 7px 14px; font: 10px "Press Start 2P", monospace; background: #2b2c25; color: #ece6cf; border: 1px solid #66634d; cursor: pointer; }
 .c-report #rp-send { background: #d9b45a; color: #121310; border-color: #d9b45a; }
+.c-report .rp-urgent { color: #ffb4a8; }

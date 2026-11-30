@@ -3921,7 +3921,9 @@
   function openReport() {
     if (!game) return;
     reportWasPaused = game.paused; setPaused(true);
-    $("rp-status").textContent = ""; $("c-report-box").hidden = false; $("rp-text").focus();
+    $("rp-status").textContent = ""; $("rp-urgent").checked = false; $("c-report-box").hidden = false; $("rp-text").focus();
+    // "Urgent" is for the owner: at home (no accounts) or the owner account on the public link
+    fetch("api/me", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(me => { $("rp-urgent-row").hidden = !(me && (me.username === null || me.owner)); }).catch(() => {});
   }
   function closeReport() { $("c-report-box").hidden = true; if (!reportWasPaused) setPaused(false); }
   async function sendReport() {
@@ -3935,10 +3937,12 @@
       const body = { text, nation: g.player.name, tag: g.player.tag, gameDate: d.year + "-" + String(d.month).padStart(2, "0") + "-" + String(d.day).padStart(2, "0"),
         mode: g.historicalAI === false ? "alternate" : "historical", multiplayer: !!mp, speed: g.speed, screens: openScreen,
         messages: notes.slice(0, 20).map(n => n.when + " " + n.text), wire: (typeof recentNews !== "undefined" ? recentNews.slice(0, 8) : []),
-        errors: pageErrors.slice(), ua: navigator.userAgent, view: innerWidth + "x" + innerHeight, version: (document.querySelector('script[src*="campaign.js"]') || {}).src, save };
+        errors: pageErrors.slice(), urgent: $("rp-urgent").checked, ua: navigator.userAgent, view: innerWidth + "x" + innerHeight, version: (document.querySelector('script[src*="campaign.js"]') || {}).src, save };
       const r = await fetch("api/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error("the PC answered " + r.status);
-      $("rp-text").value = ""; closeReport(); telegram("Report sent - thank you", { good: true });
+      const res = await r.json().catch(() => ({}));
+      $("rp-text").value = ""; closeReport();
+      telegram(res.woke ? "Report sent - Claude is on it now" : body.urgent ? "Report sent - Claude was woken a few minutes ago and will read this too" : "Report sent - thank you", { good: true });
     } catch (e) { $("rp-status").textContent = "Could not send: " + e.message; }
     finally { $("rp-send").disabled = false; }
   }

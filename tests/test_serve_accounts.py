@@ -1,6 +1,6 @@
 """Accounts on the public link (tools/serve.py "public"): sign-up, approval, one session per account, the admin page.
 Run: python -m unittest  (from the project folder). Uses ports 8790-8791 and a temporary folder for local/."""
-import http.client, itertools, os, re, shutil, sys, tempfile, unittest, urllib.parse
+import http.client, itertools, json, os, re, shutil, sys, tempfile, unittest, urllib.parse
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import serve, accounts  # noqa: E402
@@ -239,6 +239,29 @@ class Accounts(unittest.TestCase):
         # the owner can't lock itself out from away
         req(GAME, "POST", "/admin/do", {"csrf": csrf, "op": "disable", "user": "boss"}, cookie=boss)
         self.assertEqual(req(GAME, "GET", "/api/me", cookie=boss)[0], 200)
+
+    def test_only_the_owner_can_wake_claude(self):
+        calls = []
+        real = serve.wake_claude
+        serve.wake_claude = lambda rid: calls.append(rid) or True
+        try:
+            st, _, _ = req(ADMIN, "POST", "/owner", {"csrf": self.csrf(), "username": "Chief", "password": "chief pass 1", "confirm": "chief pass 1"})
+            chief = token_of(self.login("chief", "chief pass 1")[1])
+            friend = self.approved("pete_r")
+            def report(tok, urgent=True):
+                c = http.client.HTTPConnection("127.0.0.1", GAME, timeout=10)
+                c.request("POST", "/api/report", body=json.dumps({"text": "broken", "urgent": urgent}).encode(),
+                          headers={"Host": "pixel.example.ts.net", "X-Forwarded-For": "198.51.100.9", "X-Forwarded-Proto": "https",
+                                   "Cookie": "pp_session=" + tok, "Content-Type": "application/json"})
+                r = c.getresponse(); body = r.read(); c.close(); return r.status, json.loads(body or b"{}")
+            self.assertEqual(report(friend)[1].get("woke"), False)
+            self.assertEqual(calls, [], "a friend's urgent report does not wake Claude")
+            self.assertEqual(report(chief, urgent=False)[1].get("woke"), False)
+            st, res = report(chief)
+            self.assertEqual((st, res.get("woke")), (200, True))
+            self.assertEqual(len(calls), 1, "the owner's urgent report does")
+        finally:
+            serve.wake_claude = real
 
     def test_admin_page_is_not_on_the_public_port_and_guards_itself(self):
         tok = self.approved("liam")
