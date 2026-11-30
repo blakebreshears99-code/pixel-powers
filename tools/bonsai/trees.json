@@ -100,5 +100,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "The model-province idea runs nicely through all four paths."
+ },
+ "ETH": {
+  "focuses": 57,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Highland monarchy, parliament and land paths are distinct."
  }
 }
