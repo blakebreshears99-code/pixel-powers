@@ -118,5 +118,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "River and teak flavour; the middle-way path is a pleasant alternative."
+ },
+ "AFG": {
+  "focuses": 57,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Coherent but 'passes' and the same city names recur."
  }
 }
