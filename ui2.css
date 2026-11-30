@@ -1115,3 +1115,19 @@ body.peace-on .c-modes, body.peace-on .cm-legend { display: none !important; }
 @media (max-height: 720px) { .pcx-help { display: none; } .pcx { --pcx-top: 104px; } }
 @media (max-width: 900px) { .pcx-side { width: 200px; } .pcx-bids { left: 216px; } .pcx-top { left: 216px; } }
 body.peace-on .mp-strip { left: 284px; bottom: 136px; } body.peace-on .mp-chat { left: 284px; bottom: 166px; }
+/* the quick demands: pick one, then click (or paint) states on the map */
+.pcx-keys { float: right; font: 10px "Courier New", Courier, monospace; color: var(--wr-dim); text-transform: none; }
+.pcx-modes, .pcx-ideo { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.pcx-modes button, .pcx-ideo button { min-height: 26px; padding: 2px 6px; cursor: pointer; text-align: left; font: 700 11px "Courier New", Courier, monospace; color: var(--wr-ink); background: var(--wr-panel); border: 1px solid var(--wr-edge2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcx-modes button[data-act="inspect"] { grid-column: 1 / 3; text-align: center; }
+.pcx-modes button:hover, .pcx-ideo button:hover { border-color: var(--wr-gold); }
+.pcx-modes button[aria-pressed="true"], .pcx-ideo button[aria-pressed="true"] { color: #1e1f1a; background: var(--wr-gold); border-color: #f0d68a; }
+.pcx-modes button:focus-visible, .pcx-ideo button:focus-visible { outline: 2px dashed var(--wr-gold); outline-offset: 1px; }
+.pcx-ideo { margin-top: 3px; grid-template-columns: repeat(3, 1fr); }
+.pcx-ideo button { text-align: center; text-transform: capitalize; font-size: 10px; }
+.pcx-toast { position: fixed; z-index: 4; max-width: 260px; padding: 5px 8px; background: #2a1512; border: 1px solid var(--wr-bad); color: #f3ecd2; font: 700 11px "Courier New", Courier, monospace; pointer-events: none; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5); }
+.pcx-toast[hidden] { display: none; }
+.pcx-toast.shake { animation: pcx-shake 0.32s linear; }
+@keyframes pcx-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .pcx-toast.shake { animation: none; } }
+@media (max-height: 720px) { .pcx-side h4 { margin: 5px 0 3px; } .pcx-modes button { min-height: 22px; } }

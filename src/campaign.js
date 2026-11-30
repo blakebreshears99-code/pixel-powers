@@ -2536,6 +2536,9 @@
   const atTable = () => { const c = game.conference, v = c && c.peace.victor(game.player.id); return !!v && !v.done; };
   let peaceWatch = 0, peaceSig = "", peaceLast = null, peacePrev = false, peaceStart = null, peaceSel = 0;
   const TYPE_WORD = { take: "Take", puppet: "Puppet", liberate: "Liberate", liberate_puppet: "Liberate as subject", government: "New government" };
+  // the quick demands (HOI4's): with one picked, a left click on a lit state asks it at once (again: withdraws)
+  const QUICK = ["take", "puppet", "liberate", "liberate_puppet", "annex", "government"];
+  let peaceMode = "inspect", peaceIdeo = null, peaceToastT = 0;
   const IDEO_WORD = { democratic: "democratic", fascist: "fascist", communist: "communist", nonaligned: "non-aligned" };
   const peName = (c, i) => i === GOV ? "Government of " + game.nations[c.loser].name : stName(i);
   const humanBids = c => c.peace.victors.filter(v => game.isHuman(v.id)).map(v => c.peace.pendingOf(v.id).map(d => d.state + d.type + (d.ideology || "")).join(",")).join("|");
@@ -2555,7 +2558,7 @@
     }
     const c = game.conference, L = game.nations[c.loser];
     peaceLast = c; peaceStart = { loser: c.loser, ideology: L.ideology, overlord: L.overlord ?? -1 };
-    peaceDraft.clear(); peacePrev = false; peaceSel = 0; peaceSay("");
+    peaceDraft.clear(); peacePrev = false; peaceSel = 0; peaceSay(""); peaceIdeo = null;
     for (const d of c.peace.pendingOf(game.player.id)) peaceDraft.set(d.state, d.ideology ? { type: d.type, ideology: d.ideology } : { type: d.type });
     $("c-note").hidden = true; // the conference has the table: the dispatches wait (shown again after)
     $("c-peace").hidden = false; document.body.classList.add("peace-on"); if (!game.paused) setPaused(true);
@@ -2604,7 +2607,7 @@
     peaceDraft.clear(); for (const d of P.pendingOf(me)) peaceDraft.set(d.state, d.ideology ? { type: d.type, ideology: d.ideology } : { type: d.type });
     $("pc-h").textContent = "The peace with " + L.name;
     $("pc-sum").textContent = "Round " + P.turn + "/" + P.maxTurns + (mine && mine.human || P.victors.length < 2 ? " · all points available" : " · points " + Math.min(P.turn, P.instalments) + "/" + P.instalments);
-    $("pc-preview").setAttribute("aria-pressed", String(peacePrev));
+    $("pc-preview").setAttribute("aria-pressed", String(peacePrev)); renderPeaceModes();
     // the participants, by their share of the victory: points in hand, states won, what they are doing
     const held = new Map(); for (const [, h] of P.holders) held.set(h.victor, (held.get(h.victor) || 0) + 1);
     const ready = c.ready || [];
@@ -2699,9 +2702,16 @@
     if (b && b.contested) lines.push("Contested this round");
     for (const d of (b && b.bids) || []) lines.push(Math.round(d.price) + "  " + (d.victor === me ? "Your bid" : game.nations[d.victor].name) + ": " + TYPE_WORD[d.type].toLowerCase());
     const n = P.contests.get(i); if (n) lines.push("Contested " + n + "x before: dearer");
-    const p = P.priceFor(me, i, "take"); if (p !== null && atTable()) lines.push(Math.round(p) + "  Your price to take");
-    if (atTable()) lines.push("Click for demands");
-    return { key: "pc" + i + ":" + peaceSig + ":" + peaceDraft.size, h: s.name, lines };
+    if (atTable() && peaceMode !== "inspect") {
+      const q = peaceQuote(i);
+      lines.push(q.price !== null ? Math.round(q.price) + "  " + q.label + (q.on ? " - click to withdraw" : "") : q.label);
+      if (q.why) lines.push(q.why);
+      lines.push("Right-click: every demand");
+    } else {
+      const p = P.priceFor(me, i, "take"); if (p !== null && atTable()) lines.push(Math.round(p) + "  Your price to take");
+      if (atTable()) lines.push("Click for demands");
+    }
+    return { key: "pc" + i + ":" + peaceSig + ":" + peaceDraft.size + ":" + peaceMode + ":" + peaceIdeo + ":" + peaceSpend(), h: s.name, lines };
   }
   // the demands menu by a state (or the beaten nation's government): each priced, hover for the breakdown
   let peaceMenuAt = { i: 0, x: 0, y: 0 };
@@ -2760,11 +2770,82 @@
     const r = el.getBoundingClientRect(), w = t.offsetWidth;
     t.style.left = (r.right + 8 + w < innerWidth ? r.right + 8 : r.left - w - 8) + "px"; t.style.top = Math.max(4, Math.min(innerHeight - t.offsetHeight - 4, r.top)) + "px";
   }
-  function peaceClick(i, x, y) {
+  const onTable = (c, i) => !!i && game.states[i - 1].owner === c.loser && c.states.includes(i);
+  function peaceClick(i, x, y, inspect = false) {
     const c = game.conference; if (!c) return;
-    if (!i || game.states[i - 1].owner !== c.loser || !c.states.includes(i)) { closePeaceMenu(); return; }
+    if (!inspect && peaceMode !== "inspect" && atTable()) { closePeaceMenu(); if (onTable(c, i)) peaceQuick(i, x, y); else if (i) peaceToast("Not on the table", x, y); return; }
+    if (!onTable(c, i)) { closePeaceMenu(); return; }
     openPeaceMenu(i, x, y);
   }
+  const peaceIdeos = L => ["democratic", "fascist", "communist", "nonaligned"].filter(id => id !== L.ideology);
+  // the quick demand on a state: { label, price (null: not open), on (our bid already: a click withdraws), why, apply }
+  function peaceQuote(i) {
+    const c = game.conference, P = c.peace, me = game.player.id, L = game.nations[c.loser], mode = peaceMode;
+    const paid = k => peaceDraft.has(k) ? P.priceFor(me, k, peaceDraft.get(k).type, peaceDraft.get(k).ideology) ?? 0 : 0; // (a bid replaced is refunded)
+    const room = (P.victor(me) ? P.victor(me).wallet : 0) - peaceSpend();
+    const out = (label, price, on, refund, why, apply) => {
+      if (price !== null && !on && price > room + refund + 0.5) return { label, price, on, why: "Not enough points: " + Math.round(room + refund) + " left", apply: null };
+      return { label, price, on, why, apply: price === null ? null : apply };
+    };
+    if (mode === "annex") {
+      const all = L.states.map(s => s.index).filter(k => { const h = P.holders.get(k); return !(h && h.victor === me && h.type === "take") && P.priceFor(me, k, "take") !== null; });
+      const on = all.length > 0 && all.every(k => peaceDraft.get(k)?.type === "take");
+      const sum = all.reduce((a, k) => a + P.priceFor(me, k, "take"), 0), refund = all.reduce((a, k) => a + paid(k), 0);
+      return out("Annex all of " + L.name + " (" + all.length + " states)", all.length ? sum : null, on, refund, all.length ? "" : "Nothing left to annex",
+        () => { for (const k of all) { if (on) peaceDraft.delete(k); else peaceDraft.set(k, { type: "take" }); } });
+    }
+    if (mode === "government") {
+      const ideo = peaceIdeo || peaceIdeos(L)[0], cur = peaceDraft.get(GOV), on = !!cur && cur.ideology === ideo;
+      const price = P.priceFor(me, GOV, "government", ideo);
+      return out("A " + IDEO_WORD[ideo] + " government", price, on, paid(GOV), price === null ? "Nothing left to govern" : "",
+        () => { if (on) peaceDraft.delete(GOV); else peaceDraft.set(GOV, { type: "government", ideology: ideo }); });
+    }
+    const cur = peaceDraft.get(i), on = !!cur && cur.type === mode, h = P.holders.get(i), mineNow = !!h && h.victor === me && h.type === mode;
+    const price = mineNow ? null : P.priceFor(me, i, mode);
+    const to = mode.startsWith("liberate") ? (game.peaceOptions(i) || {}).to ?? -1 : -1;
+    const label = { take: "Take", puppet: "Puppet " + L.name, liberate: to >= 0 ? "Liberate " + game.nations[to].name : "Liberate", liberate_puppet: to >= 0 ? game.nations[to].name + " as our subject" : "Liberate as subject" }[mode];
+    const why = mineNow ? "Already yours" : price !== null ? "" : mode === "take" ? "You cannot take this state" : mode === "puppet" ? "A subject is made of " + L.name + "'s own land" : to >= 0 ? "Not open to you" : "No other people lives here to set free";
+    return out(label, price, on, paid(i), why, () => { if (on) peaceDraft.delete(i); else peaceDraft.set(i, { type: mode }); });
+  }
+  // a quick click: the demand goes in (or is withdrawn) at once; when it can't, the reason by the pointer. paint: the
+  // stroke's direction (true: asking, false: withdrawing) - states already that way are passed over
+  function peaceQuick(i, x, y, paint = null) {
+    const c = game.conference; if (!c) return null;
+    if ((c.ready || []).includes(game.player.id)) { peaceToast("Your bids are in for this round", x, y); return null; }
+    const q = peaceQuote(i);
+    if (paint !== null && q.on === paint) return null;
+    if (!q.apply) { peaceToast((q.why || "Not possible") + (q.price !== null && !q.on ? " - needs " + Math.round(q.price) : ""), x, y, i); return null; }
+    const asking = !q.on;
+    q.apply(); peaceSay("");
+    if (!peaceSend()) { peaceToast($("pc-hint").textContent || "Refused", x, y, i); return null; }
+    showHover({ clientX: x, clientY: y });
+    return asking;
+  }
+  function peaceToast(msg, x, y, i = 0) {
+    const t = $("pc-toast"); t.textContent = msg; t.hidden = false;
+    t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, x + 14)) + "px"; t.style.top = Math.max(8, Math.min(innerHeight - t.offsetHeight - 8, y + 18)) + "px";
+    t.classList.remove("shake"); void t.offsetWidth; t.classList.add("shake");
+    app.sfx.error?.();
+    if (i) map.setStateHighlight(i); // (the state flashes)
+    clearTimeout(peaceToastT); peaceToastT = setTimeout(() => { t.hidden = true; if (i) map.setStateHighlight(peaceSel || 0); }, 1500);
+  }
+  function setPeaceMode(mode) {
+    const c = game.conference; if (!c) return;
+    const ideos = peaceIdeos(game.nations[c.loser]);
+    if (mode === "government") peaceIdeo = peaceMode === "government" && ideos.includes(peaceIdeo) ? ideos[(ideos.indexOf(peaceIdeo) + 1) % ideos.length] : ideos.includes(peaceIdeo) ? peaceIdeo : ideos[0];
+    peaceMode = mode; closePeaceMenu(); app.sfx.click?.(); renderPeaceModes(); hideHover();
+  }
+  function renderPeaceModes() {
+    const c = game.conference; if (!c) return;
+    for (const b of $("pc-modes").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.act === peaceMode));
+    const box = $("pc-ideo"); box.hidden = peaceMode !== "government"; box.textContent = "";
+    if (peaceMode === "government") for (const id of peaceIdeos(game.nations[c.loser])) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = IDEO_WORD[id]; b.setAttribute("aria-pressed", String(id === peaceIdeo));
+      b.addEventListener("click", () => { peaceIdeo = id; renderPeaceModes(); }); box.appendChild(b);
+    }
+    $("c-peace").classList.toggle("quick", peaceMode !== "inspect");
+  }
+  $("pc-modes").addEventListener("click", e => { const b = e.target.closest("button[data-act]"); if (b) setPeaceMode(b.dataset.act); });
   $("c-peace").addEventListener("pointerover", e => { if (e.target !== $("c-peace")) hideHover(); }); // (a panel, not the map)
   $("pc-preview").addEventListener("click", () => { peacePrev = !peacePrev; app.sfx.click?.(); renderPeace(); });
   // Done: our bids stand; the round is settled once every human victor is done (one player: at once)
@@ -3496,9 +3577,20 @@
     if (app.current !== "campaign" || !e.isPrimary || e.button !== 0 || drag) return;
     drag = { x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY, moved: false, id: e.pointerId };
     canvas.setPointerCapture(e.pointerId);
+    // the peace table's quick Take (and the other one-state demands): a stroke from a lit state paints its way across
+    if (peaceOpen() && atTable() && QUICK.slice(0, 4).includes(peaceMode)) {
+      const i = map.stateAt(e.clientX, e.clientY), c = game.conference;
+      if (onTable(c, i)) { const r = peaceQuick(i, e.clientX, e.clientY); drag.paint = { on: r === null ? !peaceQuote(i).on : r, seen: new Set([i]) }; }
+    }
   });
   canvas.addEventListener("pointermove", e => {
     if (app.current !== "campaign") return;
+    if (drag && drag.id === e.pointerId && drag.paint) {
+      const i = map.stateAt(e.clientX, e.clientY);
+      if (i && !drag.paint.seen.has(i) && onTable(game.conference, i)) { drag.paint.seen.add(i); peaceQuick(i, e.clientX, e.clientY, drag.paint.on); }
+      drag.moved = drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6;
+      return;
+    }
     if (drag && drag.id === e.pointerId) {
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; canvas.classList.add("dragging"); hideHover(); }
       if (drag.moved) {
@@ -3512,10 +3604,11 @@
     if (e.pointerType !== "touch") showHover(e); // the map mode's figures for the place under the pointer
     const at = building() && fortBuild() ? targetAt(e.clientX, e.clientY) : map.stateAt(e.clientX, e.clientY);
     canvas.style.cursor = at && (!building() || !game.canBuild(buildType, at)) ? (building() ? "copy" : "pointer") : "grab";
+    if (peaceOpen() && peaceMode !== "inspect" && atTable()) canvas.style.cursor = onTable(game.conference, at) ? (peaceQuote(at).apply ? "copy" : "not-allowed") : "grab";
   });
   const endDrag = e => {
     if (!drag || drag.id !== e.pointerId) return;
-    const tap = !drag.moved;
+    const tap = !drag.moved && !drag.paint; // (a paint stroke has asked already)
     if (drag.moved && performance.now() - drag.t < 80 && Math.hypot(drag.vx, drag.vy) > 150) map.glide(drag.vx, drag.vy);
     drag = null;
     canvas.classList.remove("dragging");
@@ -3556,6 +3649,7 @@
   canvas.addEventListener("contextmenu", e => {
     if (app.current !== "campaign" || !game) return;
     e.preventDefault();
+    if (peaceOpen()) { peaceClick(map.stateAt(e.clientX, e.clientY), e.clientX, e.clientY, true); return; } // every demand, whatever is picked
     const index = targetAt(e.clientX, e.clientY);
     if (armyPick) { giveAttack(index); return; }
     if (selected.size && index) orderTo(index);
@@ -3602,7 +3696,7 @@
     if (e.target.closest && e.target.closest("input, textarea")) return;
     if (e.key === "Escape") {
       if (!$("pc-card").hidden) { $("pc-card-ok").click(); return; }
-      if (peaceOpen()) { closePeaceMenu(); return; } // (the table stays: Done or Sign and leave)
+      if (peaceOpen()) { if (!$("pc-menu").hidden) closePeaceMenu(); else if (peaceMode !== "inspect") setPeaceMode("inspect"); return; } // (the table stays: Done or Sign and leave)
       if (!$("c-note").hidden) { closeNotes(); return; }
       if (!$("c-news").hidden) { $("np-go").click(); return; }
       if (!$("c-event").hidden) return; // an event needs an answer
@@ -3629,6 +3723,7 @@
     const ARROW = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
     if (ARROW && !(e.target.closest && e.target.closest("input, textarea, select"))) { e.preventDefault(); if (map.isPaused()) map.panBy(ARROW[0] * 120, ARROW[1] * 120); else map.glide(ARROW[0] * 900, ARROW[1] * 900); return; }
     if (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_") { map.zoomBy(e.key === "+" || e.key === "=" ? 1 : -1); paintMarks(); return; }
+    if (peaceOpen() && e.key.length === 1 && e.key >= "1" && e.key <= "6") { if (atTable()) setPeaceMode(QUICK[Number(e.key) - 1]); return; } // the quick demands (not the game speed: the table has the clock)
     if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); setPaused(!game.paused); }
     else if (e.key >= "1" && e.key <= "5" && e.key.length === 1) { if (mp && !mp.host) return; game.setSpeed(Number(e.key)); setPaused(false); }
     else if (e.key === "b" || e.key === "B") setBuildTab(!building());
