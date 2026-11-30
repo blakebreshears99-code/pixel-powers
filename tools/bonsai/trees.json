@@ -94,5 +94,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Oases and caravan flavour fine; dem and nonaligned paths feel similar."
+ },
+ "SHX": {
+  "focuses": 57,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "The model-province idea runs nicely through all four paths."
  }
 }
