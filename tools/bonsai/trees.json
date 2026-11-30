@@ -256,5 +256,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Phosphates, legion and railway; compact."
+ },
+ "LEB": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Banking and merchant-republic path is good."
  }
 }
