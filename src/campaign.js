@@ -301,6 +301,31 @@
     $("cal-month").textContent = MONTHS[d.month - 1];
     $("cal-day").textContent = day;
     barTips();
+    renderAlerts();
+  }
+  // ---- alerts (HOI4): a row of small icons under the top bar for what lies idle; a click opens the screen ----
+  // recomputed with the top bar (each rendered day and after the player's actions), at most 4 times a second
+  let alertsAt = 0, alertsSig = "";
+  const ALERT_OPEN = {
+    event: () => showEvent(), peace: () => openPeace(), focus: () => setFocusTab(true), research: () => setResearchTab(true),
+    prod: () => setProdTab(true), build: () => setBuildTab(true), laws: () => setLawsTab(true),
+    army: id => { setArmyTab(true); if (id === "train") $("ar-t-rec")?.click(); },
+  };
+  function renderAlerts(force) {
+    const box = $("c-alerts"), now = performance.now();
+    if (!game || !window.PPAlerts) { box.hidden = true; alertsSig = ""; return; } // (Options > Alerts: off hides the row: body.no-alerts)
+    if (!force && now - alertsAt < 250) return;
+    alertsAt = now;
+    const list = window.PPAlerts.compute(game, game.player.id), sig = list.map(a => a.id + a.count + a.tip).join("|");
+    if (sig === alertsSig) return;
+    alertsSig = sig; box.hidden = !list.length; box.textContent = "";
+    for (const a of list) {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button"; b.className = "c-alert al-" + a.id; b.dataset.tip = a.tip; b.setAttribute("aria-label", a.tip.split("\n")[0]);
+      b.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#' + a.icon + '"/></svg>' + (a.count > 1 ? "<b>" + (a.count > 99 ? "99+" : a.count) + "</b>" : "");
+      b.addEventListener("click", () => { app.sfx.click?.(); (ALERT_OPEN[a.open] || (() => {}))(a.id); alertsAt = 0; renderAlerts(true); });
+      li.appendChild(b); box.appendChild(li);
+    }
   }
   // ---- top-bar tooltips: what you gain, what you lose, and why (lines "+x  Source" are coloured by tooltip.js) ----
   const sgn = (v, d = 0) => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(d);
