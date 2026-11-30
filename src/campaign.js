@@ -1637,7 +1637,7 @@
     map.setPins([]); map.setMarks([]);
   }
   function paintBuildMap() {
-    if (!game || !building()) { if (!OVERLAY_MODES.has(mapMode) && !diploOpen()) map.setStateOverlay(null); return; } // those map modes keep their colours
+    if (!game || !building()) { if (!OVERLAY_MODES.has(mapMode) && !diploOpen() && !peaceOpen()) map.setStateOverlay(null); return; } // those map modes (and the peace table) keep their colours
     const colours = new Map();
     const A = game.army;
     if (fortBuild() && A?.graph?.provinces && map.hasProvinces()) {
@@ -2550,7 +2550,7 @@
         const c = game.conference;
         if (!c || !atTable()) { clearInterval(peaceWatch); peaceWatch = 0; if (!$("c-peace").hidden) closePeace(peaceLast || c); return; }
         peaceLast = c;
-        const k = peaceKey(); if (k !== peaceSig) { const turned = k.split(":")[1] !== peaceSig.split(":")[1]; peaceSig = k; if (turned) peaceDraft.clear(); renderPeace(); }
+        const k = peaceKey(); if (k !== peaceSig) { const turned = k.split(":")[1] !== peaceSig.split(":")[1]; peaceSig = k; if (turned) { peaceDraft.clear(); peaceSay(""); } renderPeace(); }
       }, 400);
     }
     const c = game.conference, L = game.nations[c.loser];
@@ -2572,8 +2572,9 @@
     return out.map(o => {
       if (o.outcome === "contested") return "Contested: " + peName(c, o.state) + " - " + o.victors.map(nm).join(" vs ") + "; nobody gets it";
       const h = P.holders.get(o.state), who = nm(o.victors[0]);
-      if (o.state === GOV) return who + " imposes a " + (IDEO_WORD[h?.ideology] || "new") + " government";
-      return who + " " + ({ take: "takes", puppet: "puppets", liberate: "liberates", liberate_puppet: "frees as a subject" }[h?.type] || "takes") + " " + stName(o.state);
+      const you = o.victors[0] === game.player.id, verb = { take: "take", puppet: "puppet", liberate: "liberate", liberate_puppet: "free as a subject" }[h?.type] || "take";
+      if (o.state === GOV) return who + (you ? " impose" : " imposes") + " a " + (IDEO_WORD[h?.ideology] || "new") + " government";
+      return who + " " + (you ? verb : verb.replace(/^(\w+)/, "$1s")) + " " + stName(o.state);
     });
   }
   function peaceSpend() {
@@ -2615,7 +2616,7 @@
       li.className = (v.id === me ? "me " : "") + (status === "Bidding" ? "bidding" : "");
       li.style.setProperty("--nc", colourOf(v.id));
       li.innerHTML = flagI(v.id) + '<span class="pcx-nm"></span><b class="pcx-pct"></b><small class="pcx-pts"></small><em class="pcx-st"></em>';
-      li.querySelector(".pcx-nm").textContent = game.nations[v.id].name + (v.id === me ? " (you)" : "");
+      li.querySelector(".pcx-nm").textContent = game.nations[v.id].name;
       li.querySelector(".pcx-pct").textContent = Math.round(v.share * 100) + "%";
       li.querySelector(".pcx-pts").textContent = Math.round(v.wallet) + " pts" + (held.get(v.id) ? " · " + held.get(v.id) + " won" : "");
       li.querySelector(".pcx-st").textContent = status;

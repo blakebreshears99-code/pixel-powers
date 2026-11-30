@@ -1114,3 +1114,4 @@ body.peace-on .c-modes, body.peace-on .cm-legend { display: none !important; }
 .pcx-card .pcx-btn { justify-self: end; }
 @media (max-height: 720px) { .pcx-help { display: none; } .pcx { --pcx-top: 104px; } }
 @media (max-width: 900px) { .pcx-side { width: 200px; } .pcx-bids { left: 216px; } .pcx-top { left: 216px; } }
+body.peace-on .mp-strip { left: 284px; bottom: 136px; } body.peace-on .mp-chat { left: 284px; bottom: 166px; }

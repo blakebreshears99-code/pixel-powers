@@ -280,19 +280,34 @@ async function main() {
       const hostSees = await host.eval(`!document.getElementById("c-peace").hidden`);
       log("peace conference open for Germany and Italy; the host (Britain) sees it:", hostSees);
       if (hostSees) throw new Error("the host is not a victor but sees the conference");
-      // turn after turn: Germany asks for what it can afford and is ready, waiting for Italy; Italy is ready; until
-      // Germany holds a demand (the points come in instalments)
+      // round after round (HOI4's conference: the map is the table): Germany clicks Luxembourg on the map, bids from
+      // the menu by the state and is Done, waiting for Italy, who sees Germany's bid on its own map; until Germany
+      // holds a demand (the points come in instalments)
       const holds = `(() => { const c = window.PPCampaign.game.conference; return !!c && [...c.peace.holders.values()].some(h => h.victor === window.PPCampaign.game.player.id); })()`;
+      const spot = `(() => { const m = window.PPCampaign.map, c = window.PPCampaign.game.conference; for (let y = 120; y < innerHeight - 120; y += 3) for (let x = 280; x < innerWidth - 10; x += 3) { const i = m.stateAt(x, y); if (i && c.states.includes(i) && document.elementFromPoint(x, y)?.tagName === "CANVAS") return [x, y]; } return null; })()`;
+      const clickAt = async (p, [x, y]) => { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); };
       for (let turnNo = 0; turnNo < 6 && !(await ger.eval(holds)); turnNo++) {
         const turn = await ger.eval(`window.PPCampaign.game.conference.peace.turn`);
-        const asked = await ger.eval(`(() => { let n = 0; for (const li of [...document.querySelectorAll("#pc-list li:not(.off):not(.mine)")]) { li.click(); n++; if (document.getElementById("pc-sign").disabled) { li.click(); n--; } } return n; })()`);
+        // (an event card in the way is answered; Luxembourg is small: centred and zoomed in on)
+        for (let k = 0; k < 20 && await ger.eval(`!document.getElementById("c-event").hidden`); k++) { await ger.eval(`document.querySelector("#c-event button:not([hidden])")?.click(); 1`); await sleep(400); }
+        if (turnNo === 0) { await ger.eval(`(() => { const m = window.PPCampaign.map, ll = m.centreOf(${LUX}); m.panTo(ll[0], ll[1], 0.6, 0.5); for (let k = 0; k < 3; k++) m.zoomBy(1, innerWidth * 0.6, innerHeight * 0.5); return 1; })()`); await sleep(1500); }
+        let at = null;
+        for (let k = 0; k < 8 && !(await ger.eval(`!document.getElementById("pc-menu").hidden`)); k++) {
+          for (let e = 0; e < 20 && await ger.eval(`!document.getElementById("c-event").hidden`); e++) { await ger.eval(`document.querySelector("#c-event button:not([hidden])")?.click(); 1`); await sleep(400); }
+          at = await ger.eval(spot); if (at) { await clickAt(ger, at); await sleep(300); } else await sleep(500);
+        }
+        if (!at) throw new Error("Luxembourg is not on Germany's map: " + JSON.stringify(await ger.eval(`window.PPCampaign.map.centreOf(${LUX})`)));
+        const asked = await ger.eval(`(() => { const b = [...document.querySelectorAll("#pc-menu .pcx-act")].find(b => !b.disabled && !b.classList.contains("on")); if (!b) return "nothing affordable"; const t = b.textContent; b.click(); return t; })()`);
+        if (turnNo === 0) await ger.shot("8a-peace-germany-menu");
+        await sleep(800 + (LATENCY[0] || 0));
+        const seen = await ita.eval(`(() => { const b = window.PPCampaign.game.peaceBoard(); return [...b.values()].flatMap(x => x.bids).filter(d => d.victor !== window.PPCampaign.game.player.id && window.PPCampaign.game.isHuman(d.victor)).length; })()`);
         await ger.eval(`document.getElementById("pc-sign").click(); 1`);
         await ger.until(`document.getElementById("pc-hint").textContent.includes("Waiting for")`, 15000, "Germany waits for Italy");
-        log(`turn ${turn}: Germany asks for ${asked}; its screen: ${await ger.eval(`document.getElementById("pc-hint").textContent + " | " + document.getElementById("pc-sum").textContent + " | " + document.getElementById("pc-total").textContent`)}`);
+        log(`round ${turn}: Germany bids "${asked}"; Italy's map shows ${seen} bid(s) by Germany; Germany's screen: ${await ger.eval(`document.getElementById("pc-hint").textContent + " | " + document.getElementById("pc-sum").textContent + " | " + document.getElementById("pc-total").textContent`)}`);
         if (turnNo === 0) { await sleep(1000); await ger.shot("8-peace-germany-waiting"); await ita.shot("9-peace-italy"); }
-        await ita.until(`window.PPCampaign.game.conference && (window.PPCampaign.game.conference.ready || []).length > 0`, 20000, "Italy sees Germany ready");
+        await ita.until(`window.PPCampaign.game.conference && (window.PPCampaign.game.conference.ready || []).length > 0`, 20000, "Italy sees Germany done");
         await ita.eval(`document.getElementById("pc-sign").click(); 1`);
-        await ger.until(`window.PPCampaign.game.conference && window.PPCampaign.game.conference.peace.turn > ${turn}`, 20000, "the turn settled on Germany's copy");
+        await ger.until(`window.PPCampaign.game.conference && window.PPCampaign.game.conference.peace.turn > ${turn}`, 20000, "the round settled on Germany's copy");
         await sleep(800);
         log(`  settled: Germany's screen: ${await ger.eval(`document.getElementById("pc-sum").textContent + " | " + document.getElementById("pc-last").textContent`)}`);
       }
@@ -302,6 +317,9 @@ async function main() {
       await sleep(1500 + 2 * (LATENCY[0] || 0));
       await ita.eval(`document.getElementById("pc-none").click(); 1`);
       for (const p of pages) await p.until(`!window.PPCampaign.game.conference`, 30000, "the peace signed everywhere");
+      await ita.until(`!document.getElementById("pc-card").hidden`, 10000, "the treaty card on Italy's screen");
+      await ita.shot("11-peace-treaty-italy");
+      log("the treaty (Italy's card):", await ita.eval(`document.getElementById("pc-card").innerText.replace(/\\s+/g, " ")`));
       await pauseAll();
       log("the peace: Luxembourg's state now belongs to", await host.eval(`window.PPCampaign.game.nations[window.PPCampaign.game.states.find(s => s.name === "Luxembourg").owner].name`));
       await sameState("after the peace conference");
