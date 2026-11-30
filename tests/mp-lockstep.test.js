@@ -183,3 +183,38 @@ test("each copy's screens follow its own player: Statistics rows for every human
   assert.notDeepStrictEqual(small.toSave().stockLog.weeks.at(-1), other.toSave().stockLog.weeks.at(-1), "the flows are LUX's, not Germany's");
   assert.strictEqual(small.toSave().stockLog.who, LUX);
 });
+
+test("a forged order for another nation's division, state, focus or diplomacy is ignored identically on every copy", () => {
+  const opts = { seed: 9, aiPlayer: false, player: GER, humans: [GER, FRA] };
+  const a = make(opts), b = make(opts), c = make(opts);
+  const run = (g, nation, path, args) => LS.execOrder(g, { path, nation, args: Sync.packArgs(args, g) });
+  const forged = g => {
+    const gerDiv = g.army.divisions.find(d => d.owner === GER), gerState = g.nations[GER].states[0];
+    const gerFocus = g.focusOf(GER).available()[0];
+    return [
+      ["army.order", [gerDiv, g.army.mainOf ? g.army.mainOf(gerState.index) : 1]],
+      ["army.disband", [gerDiv]],
+      ["army.leaveArmy", [[gerDiv.id]]],
+      ["transferStates", [[gerState], FRA]],
+      ["startFocus", [gerFocus.id, GER]],      // (the nation parameter is never a player's to give)
+      ["build", ["infra", gerState.index, GER]],
+      ["setLaw", ["economy", "war_economy", GER]],
+      ["diplomacy.declare", [GER, FRA]],
+      ["diplomacy.improve", [GER, ITA]],
+      ["army.recruit", [GER, "infantry", gerState.index]],
+      ["army.designTemplate", [GER, "Forged", [["infantry", 9]]]],
+      ["doAction", [{ type: "war", target: FRA, by: GER }, { root: GER }]],
+    ];
+  };
+  const before = LS.stateHash(a);
+  for (const g of [a, b]) for (const [path, args] of forged(g)) run(g, FRA, path, args);
+  assert.strictEqual(LS.stateHash(a), LS.stateHash(b), "the same on every copy");
+  assert.strictEqual(LS.stateHash(a), before, "and nothing changed");
+  assert.strictEqual(LS.stateHash(c), before);
+  // the nation's own orders still run
+  const f = a.focusOf(FRA).available()[0];
+  run(a, FRA, "startFocus", [f.id]);
+  assert.strictEqual(a.focusOf(FRA).current && a.focusOf(FRA).current.id, f.id);
+  const div = a.army.divisions.find(d => d.owner === FRA);
+  assert.notStrictEqual(run(a, FRA, "army.disband", [div]), undefined);
+});

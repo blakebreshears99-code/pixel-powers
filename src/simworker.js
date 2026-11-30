@@ -110,10 +110,10 @@ function send(force) {
 // ---- multiplayer: a stamped order, run as its nation (the lockstep calls this at the order's moment) ----
 function mpOrder(o) {
   if (o.path === "$control") { self.PPLockstep.execOrder(game, o); tracker.reset(); fullNext = true; return; }
-  if (!self.PPLockstep.ORDER_PATHS.includes(o.path)) return;
+  const args = self.PPLockstep.vet(game, o); if (!args) return; // (not this nation's to order: ignored on every copy)
   const was = game.player, wasMe = me;
-  game.player = game.nations[o.nation] || was;
-  try { call({ path: o.path, args: o.args || [] }, o.nation); } catch (err) { /* the same failure on every copy */ } finally { game.player = was; me = wasMe; }
+  game.player = game.nations[o.nation];
+  try { call({ path: o.path, args }, o.nation); } catch (err) { /* the same failure on every copy */ } finally { game.player = was; me = wasMe; }
 }
 
 // ---- the player's orders ----
