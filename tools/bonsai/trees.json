@@ -34,5 +34,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "Good coast/sierra/jungle split; the fascist and generals paths differ nicely."
+ },
+ "COL": {
+  "focuses": 68,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Conciliation path is a pleasant diplomatic alternative; coffee and river flavour throughout."
  }
 }
