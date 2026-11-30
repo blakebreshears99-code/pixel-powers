@@ -112,5 +112,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Solid rubber/tin/straits tree, a bit generic; one wrong-continent item rewritten."
+ },
+ "BRM": {
+  "focuses": 57,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "River and teak flavour; the middle-way path is a pleasant alternative."
  }
 }
