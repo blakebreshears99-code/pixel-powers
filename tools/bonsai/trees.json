@@ -190,5 +190,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Good dem path names; claim text rewritten."
+ },
+ "HAI": {
+  "focuses": 44,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Citadel, coumbite and reforestation give identity."
  }
 }
