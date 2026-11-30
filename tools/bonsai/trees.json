@@ -28,5 +28,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Coherent model-province story; leans too often on 'Pearl River' and 'Nanning' in names."
+ },
+ "PRU": {
+  "focuses": 68,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Good coast/sierra/jungle split; the fascist and generals paths differ nicely."
  }
 }
