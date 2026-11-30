@@ -850,7 +850,10 @@
     const ATLAS_W = 2048, ATLAS_H = 1024, LABEL_PAD = 12; // room on the right for a long number ("12.3k") spilling out
     const atlas = { c: null, g: null, keys: new Map(), battles: new Map(), next: 0, cap: 0, cols: 0, sw: 0, sh: 0, u: 0, font: "", key: "", full: false };
     function atlasReset(u, sw, sh, font, key) {
-      if (!atlas.c) { atlas.c = document.createElement("canvas"); atlas.c.width = ATLAS_W; atlas.c.height = ATLAS_H; atlas.g = atlas.c.getContext("2d"); }
+      if (!atlas.c) {
+        atlas.c = document.createElement("canvas"); atlas.c.width = ATLAS_W; atlas.c.height = ATLAS_H; atlas.g = atlas.c.getContext("2d");
+        atlas.c.addEventListener("contextrestored", () => { atlas.key = ""; requestDraw(); }); // the GPU dropped its pixels: paint them again
+      }
       else atlas.g.clearRect(0, 0, ATLAS_W, ATLAS_H);
       Object.assign(atlas, { next: 0, sw, sh, u, font, key, full: false, cols: Math.floor(ATLAS_W / sw) });
       atlas.cap = atlas.cols * Math.floor(ATLAS_H / sh); atlas.keys.clear(); atlas.battles.clear();
