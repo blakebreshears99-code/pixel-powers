@@ -2939,6 +2939,7 @@
   const BLOC = { allies: [62, 124, 228, 210], axis: [120, 52, 34, 220], comintern: [214, 38, 38, 210], sphere: [232, 186, 46, 215] };
   const FAC_NONE = [118, 122, 128, 200];
   const FAC_MORE = [[38, 178, 158], [150, 88, 214], [96, 186, 64], [240, 128, 36], [228, 96, 178], [84, 200, 232], [168, 168, 56], [196, 120, 92]].map(c => c.concat([210]));
+  const hexColour = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) || 0).concat([215]);
   const lighter = c => c.slice(0, 3).map(x => Math.round(x + (255 - x) * 0.45)).concat([c[3]]);
   // each living faction (with members) and its colour, in founding order
   function factionColours() {
@@ -2951,7 +2952,8 @@
       if (/prosperity|sphere/i.test(n) || L.tag === "JAP") return "sphere";
       return { democratic: "allies", communist: "comintern", fascist: "axis" }[L.ideology] || null;
     };
-    for (const f of live) { const b = blocOf(f); if (b && !used.has(b)) { used.add(b); out.set(f, BLOC[b]); } }
+    for (const f of live) if (f.color) out.set(f, hexColour(f.color)); // a colour its founder chose
+    for (const f of live) { if (out.has(f)) continue; const b = blocOf(f); if (b && !used.has(b)) { used.add(b); out.set(f, BLOC[b]); } }
     for (const f of live) {
       if (out.has(f)) continue;
       let k = f.id % FAC_MORE.length; for (let t = 0; t < FAC_MORE.length && used.has("m" + k); t++) k = (k + 1) % FAC_MORE.length;
@@ -2965,7 +2967,7 @@
     return { f: game.factionOf(o) || (lord >= 0 ? game.factionOf(lord) : null), lord };
   }
   let facSig = "";
-  const facSignature = () => game.factions.map(f => f.id + ":" + f.leader + ":" + f.members.join(".")).join("|") + "/" + game.nations.map(n => n.overlord ?? "").join(",");
+  const facSignature = () => game.factions.map(f => f.id + ":" + f.leader + ":" + f.members.join(".") + ":" + (f.color || "") + ":" + f.name).join("|") + "/" + game.nations.map(n => n.overlord ?? "").join(",");
   function factionLegend() {
     const cols = factionColours(), mine = game.factionOf(game.player.id), rows = [];
     const subjects = f => game.nations.filter(n => n.states.length && !game.factionOf(n.id) && n.overlord != null && n.overlord >= 0 && f.members.includes(n.overlord)).length;
@@ -3398,6 +3400,11 @@
       const b = tile(TILE[type][0], TILE[type][1], tgt, "prop" + (dpProp && dpProp.type === type && (dpProp.extra || {}).target === (extra || {}).target ? " on" : ""), () => {
         if (!a.allowed) { telegram(a.why); return; }
         if (dpBusy) return;
+        // proposing an alliance with no faction of our own founds one: name it and pick its colour first (HOI4's "create faction")
+        if (type === "alliance" && !game.factionOf(me)) {
+          factionDialog({ found: true }, st => { dpProp = { type, extra: { ...extra || {}, faction: st } }; sendDiplo(); });
+          return;
+        }
         dpProp = { type, extra: extra || {} }; sendDiplo(); // one click; a letter in the talk box (optional) goes with it
       }, tip + "\nClick to propose. A letter is optional: write one under Talk first and it goes with the proposal", a.cost ? a.cost + " PP" : "", lean[1]);
       if (!a.allowed) b.classList.add("off");
@@ -3535,18 +3542,78 @@
     diploStatus(); renderDiploMain(); dpListSig = ""; renderDiploList(); renderBar();
     if ($("dp-talk").open) $("dp-text").focus();
   }
+  // the faction dialog: a name (32 characters at most) and a colour from the palette or a custom one
+  // found: a new faction (the style travels with the alliance proposal); otherwise the leader renames its own
+  let facCb = null, facColour = null;
+  const FAC_PAL = () => (window.PPDiplomacy && window.PPDiplomacy.FACTION_COLOURS) || [];
+  const toHex = c => "#" + c.slice(0, 3).map(x => x.toString(16).padStart(2, "0")).join("");
+  function factionDialog({ found }, cb) {
+    const dlg = $("fac-dlg"), me = game.player.id, f = game.factionOf(me), P = window.PPDiplomacy;
+    const used = new Set([...factionColours()].filter(([g]) => g !== f).map(([, c]) => toHex(c)));
+    facCb = cb;
+    $("fac-h").textContent = found ? "Found a faction" : "Your faction";
+    $("fac-note").textContent = found ? "Proposing an alliance founds your own faction. Name it and choose its colour on the Factions map." : "As its leader you can rename the faction and change its colour.";
+    $("fac-ok").textContent = found ? "Found it" : "Save";
+    $("fac-name").value = found ? game.player.name + " Pact" : f ? f.name : "";
+    facColour = found ? (FAC_PAL().find(c => !used.has(c)) || FAC_PAL()[0]) : f && f.color ? f.color : null;
+    const pal = $("fac-pal"); pal.textContent = "";
+    const pick = c => { facColour = c; for (const b of pal.querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.c === (c || ""))); facPreview(); };
+    const sw = (c, tip, cls) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "radio"); b.dataset.c = c || ""; b.className = "fac-c" + (cls ? " " + cls : "");
+      if (c) b.style.background = c; b.dataset.tip = tip; b.setAttribute("aria-label", tip); b.addEventListener("click", () => pick(c)); pal.appendChild(b); return b; };
+    for (const c of FAC_PAL()) sw(c, used.has(c) ? c + " - another faction already shows in this colour" : c, used.has(c) ? "used" : "");
+    if (!found) sw(null, "Automatic - the usual colour for this alliance", "auto");
+    const cu = document.createElement("label"); cu.className = "fac-c fac-cu"; cu.dataset.tip = "Your own colour";
+    cu.innerHTML = '<input type="color" aria-label="Your own colour">'; const ci = cu.querySelector("input");
+    ci.value = facColour || "#888888"; ci.addEventListener("input", () => { const c = P.cleanColour(ci.value); if (c) pick(c); });
+    pal.appendChild(cu);
+    pick(facColour);
+    if (!dlg.open) dlg.showModal();
+    $("fac-name").focus(); $("fac-name").select();
+  }
+  function facPreview() {
+    const n = window.PPDiplomacy.cleanFactionName($("fac-name").value);
+    $("fac-sw").style.background = facColour || "repeating-linear-gradient(45deg,#4a5f72 0 4px,#2c3c4a 4px 8px)";
+    $("fac-pn").textContent = n || "(needs a name)";
+    $("fac-ok").disabled = !n;
+    const cu = $("fac-pal").querySelector(".fac-cu"); if (cu) cu.classList.toggle("on", !!facColour && !FAC_PAL().includes(facColour));
+  }
+  $("fac-name").addEventListener("input", facPreview);
+  $("fac-dlg").addEventListener("keydown", e => { if (e.key !== "Escape") e.stopPropagation(); }); // (typing a name doesn't press the map's keys)
+  $("fac-dlg").addEventListener("close", () => { facCb = null; });
+  $("fac-cancel").addEventListener("click", () => $("fac-dlg").close());
+  $("fac-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const name = window.PPDiplomacy.cleanFactionName($("fac-name").value);
+    if (!name) return;
+    const cb = facCb; $("fac-dlg").close();
+    if (cb) cb({ name, color: facColour });
+  });
+  function renderMyFaction() {
+    const me = game.player.id, f = game.factionOf(me), b = $("dp-myfac"), lead = !!f && f.leader === me;
+    b.hidden = !lead; if (!lead) return;
+    const c = factionColours().get(f) || FAC_NONE, sig = f.name + toHex(c);
+    if (b.dataset.sig === sig) return; b.dataset.sig = sig;
+    b.innerHTML = '<i style="background:' + toHex(c) + '"></i><span></span>';
+    b.querySelector("span").textContent = f.name;
+    b.dataset.tip = f.name + " - you lead it\nClick to rename it or change its colour";
+  }
+  $("dp-myfac").addEventListener("click", () => factionDialog({ found: false }, st => {
+    const r = game.diplomacy.styleFaction(game.player.id, st.name, st.color);
+    if (!r.ok) telegram(r.why);
+    renderMyFaction(); renderDiploMain(); if (mapMode === "factions") { facSig = ""; paintMode(); }
+  }));
   function openDiplo(id) {
     if (!diploOpen()) setDiploTab(true);
     if (id !== dpWith) { dpWith = id; dpProp = null; renderProp(); }
     $("dp-search").value = ""; $("dp-find").classList.remove("typing");
     dpListSig = ""; renderDiploList(); renderDiploMain(); paintDiploMap();
   }
-  function renderDiplo() { if (!game || !diploOpen() || dpBusy) return; renderDiploList(); if (dpWith >= 0) { renderDiploMain(); } }
+  function renderDiplo() { if (!game || !diploOpen() || dpBusy) return; renderDiploList(); renderMyFaction(); if (dpWith >= 0) { renderDiploMain(); } }
   function setDiploTab(open) {
     if (open) { closeOtherScreens("diplo"); closePanel(); }
     $("c-diplo").hidden = !open;
     $("c-diplo-tab").setAttribute("aria-pressed", String(open));
-    if (open) { dpListSig = ""; diploStatus(); window.PPDiplomat && window.PPDiplomat.check().then(diploStatus); renderDiploList(); renderDiploMain(); app.sfx.page?.(); }
+    if (open) { dpListSig = ""; diploStatus(); renderMyFaction(); window.PPDiplomat && window.PPDiplomat.check().then(diploStatus); renderDiploList(); renderDiploMain(); app.sfx.page?.(); }
     paintMode(); paintUnits();
   }
   $("c-diplo-tab").addEventListener("click", () => setDiploTab(!diploOpen()));

@@ -10,6 +10,16 @@
   const FIRM = 25;        // |score| at or above this is a firm answer; below it, persuasion decides
   const NAP_DAYS = 730, PLAN_DAYS = 120, JUSTIFY_DAYS = 30;
   const COST = { improve: 25, justify: 50, guarantee: 15, alliance: 0, join: 0, nap: 10, access: 10, call: 10, plan: 0, demand: 25 };
+  // a faction's name and colour, as its founder chooses them (the Factions map mode paints it in this colour)
+  const FACTION_COLOURS = ["#3e7ce4", "#d62626", "#7a3422", "#e8ba2e", "#26b29e", "#9658d6", "#60ba40", "#f08024", "#e460b2", "#54c8e8", "#a8a838", "#e8e8e0"];
+  const cleanFactionName = s => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>{}\[\]\`"]/g, "").replace(/\s+/g, " ").trim().slice(0, 32).trim();
+  const cleanColour = c => typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c) ? c.toLowerCase() : null;
+  // { name, color } for a new faction from what the player typed (only what is valid)
+  function factionStyle(st) {
+    if (!st || typeof st !== "object") return {};
+    const name = cleanFactionName(st.name), color = cleanColour(st.color);
+    return { ...name ? { name } : {}, ...color ? { color } : {} };
+  }
   const IDEO_PAIR = {
     "fascist|fascist": 25, "communist|communist": 25, "democratic|democratic": 30, "nonaligned|nonaligned": 10,
     "fascist|communist": -40, "fascist|democratic": -20, "communist|democratic": -25,
@@ -262,7 +272,7 @@
       const { type, from, to } = a, F = nations[from], T = nations[to];
       F.politicalPower -= a.cost || 0;
       switch (type) {
-        case "alliance": doAction({ type: "faction_join", target: "FROM" }, { root: to, from }); break;
+        case "alliance": doAction({ type: "faction_join", target: "FROM", ...factionStyle(extra.faction) }, { root: to, from }); break;
         case "join": doAction({ type: "faction_join", target: "FROM" }, { root: from, from: to }); break;
         case "nap": naps.set(pair(from, to), today() + NAP_DAYS); announce({ type: "nap", actor: from, target: to, text: F.name + " and " + T.name + " sign a non-aggression pact" }); break;
         case "access": access.add(key(to, from)); announce({ type: "access", actor: to, target: from, text: T.name + " grants military access to " + F.name }); break;
@@ -780,8 +790,22 @@
       if (s.tension) tension = s.tension;
     }
 
+    // the leader renames / recolours its faction (color null: back to the automatic colour)
+    function styleFaction(who, name, color) {
+      const f = factionOf(who);
+      if (!f) return { ok: false, why: "You are in no faction" };
+      if (f.leader !== who) return { ok: false, why: "Only the faction leader can rename it" };
+      const n = cleanFactionName(name), c = color === null ? null : cleanColour(color);
+      if (!n) return { ok: false, why: "Give the faction a name" };
+      if (color !== null && color !== undefined && !c) return { ok: false, why: "Not a colour" };
+      const old = f.name; f.name = n;
+      if (c) f.color = c; else if (color === null) delete f.color;
+      if (old !== n) announce({ type: "faction", actor: who, faction: n, text: "The " + old + " is now the " + n });
+      return { ok: true };
+    }
+
     return {
-      FIRM, COST, label, opinion, opinionParts, addOpinion, power, neighbours, isMajor, claimsOn, hasNap, enemiesOf,
+      FIRM, COST, label, styleFaction, opinion, opinionParts, addOpinion, power, neighbours, isMajor, claimsOn, hasNap, enemiesOf,
       assess, carryOut, refused, persuade, interests, proposalFor, answer, improve, guarantee, justify, goalOn, canDeclare, declare, planTargets, monthly,
       endNap: (a, b) => naps.delete(pair(a, b)), raiseTension, tensionFor, tension: () => tension, warTarget,
       talk, log, talkMood, access: (a, b) => access.has(key(a, b)), toSave, load,
@@ -791,7 +815,7 @@
     };
   }
 
-  const api = { createDiplomacy, DAY };
+  const api = { createDiplomacy, DAY, FACTION_COLOURS, cleanFactionName, cleanColour, factionStyle };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PPDiplomacy = api;
 })(typeof window !== "undefined" ? window : globalThis);

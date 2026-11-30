@@ -235,8 +235,19 @@ async function main() {
       const back = steps.findIndex(d => d > cost * 0.6), again = back >= 0 && steps.slice(back + 1, back + 6).some(d => d < -cost * 0.6);
       log(`flicker check: order ${JSON.stringify(r)}, political power ${vals[0].toFixed(1)} -> ${vals[1].toFixed(1)} at once, then ${steps.length} changes over ${vals.length} frames: ${steps.slice(0, 14).join(" ")}`);
       if (r && r.ok && again) throw new Error("the political power flickered: the order's cost came back and went again"); }
+    // faction name and colour (orders): a guest founds a named, coloured faction with its alliance; the host renames its own
+    const HUN = await nationOf("HUN");
+    log("guest founds a faction:", await guests[0].eval(`(() => { const g = window.PPCampaign.game, D = g.diplomacy;
+      if (g.factionOf(g.player.id)) return "already in one";
+      D.carryOut({ ...D.assess("alliance", g.player.id, ${HUN}), extra: {} }, { faction: { name: "Test <Pact>", color: "#26B29E" } }); return JSON.stringify(g.factionOf(g.player.id)); })()`));
+    log("host renames its faction:", await host.eval(`(() => { const g = window.PPCampaign.game; return JSON.stringify(g.diplomacy.styleFaction(g.player.id, "Host Alliance", "#e460b2")); })()`));
     await pauseAll();
     const dPause = await sameState("after the first part");
+    for (const [i, p] of pages.entries()) {
+      const fs2 = await p.eval(`JSON.stringify(window.PPCampaign.game.factions.filter(f => f.color).map(f => [f.name, f.color]))`);
+      log("factions with a colour on copy " + i + ":", fs2);
+      if (!fs2.includes('"Test Pact","#26b29e"')) throw new Error("the guest's faction name/colour did not reach copy " + i);
+    }
     if (dPause - d0 < 100) throw new Error("played less than a month: " + d0 + " -> " + dPause);
     // chat
     await guests[0].eval(`(() => { const i = document.getElementById("mp-chat-in"); i.value = "hello from ${names[1]}"; i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); return 1; })()`);

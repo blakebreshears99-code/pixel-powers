@@ -1131,3 +1131,34 @@ body.peace-on .mp-strip { left: 284px; bottom: 136px; } body.peace-on .mp-chat {
 @keyframes pcx-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .pcx-toast.shake { animation: none; } }
 @media (max-height: 720px) { .pcx-side h4 { margin: 5px 0 3px; } .pcx-modes button { min-height: 22px; } }
+
+/* ---- faction: name and colour (founding one, or its leader renaming it) ---- */
+.dp-myfac { display: flex; align-items: center; gap: 6px; max-width: 170px; padding: 3px 7px; background: #111a21; border: 2px solid #0b0b0b; box-shadow: inset 0 0 0 1px #4a5f72;
+  color: #e6ecef; font: 700 10px var(--mono); cursor: pointer; }
+.dp-myfac[hidden] { display: none; }
+.dp-myfac:hover { box-shadow: inset 0 0 0 1px #c9a45a; }
+.dp-myfac i { width: 12px; height: 12px; flex: none; border: 1px solid #0b0b0b; }
+.dp-myfac span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fac-dlg { position: fixed; inset: 0; margin: auto; height: fit-content; padding: 0; width: min(360px, calc(100vw - 32px)); background: linear-gradient(#22303d, #1a242e); color: #d8e0e5; border: 3px solid #0b0b0b;
+  box-shadow: inset 0 0 0 2px #c9a45a, 6px 6px 0 rgba(0,0,0,0.45); font: 600 12px/1.4 var(--mono); }
+.fac-dlg::backdrop { background: rgba(6, 10, 14, 0.55); }
+.fac-dlg form { display: flex; flex-direction: column; gap: 7px; padding: 14px 16px 14px; }
+.fac-dlg h3 { margin: 0; font: 12px "Press Start 2P", monospace; color: #e8c878; }
+.fac-note { margin: 0 0 4px; color: #9fb0bc; font-size: 11px; }
+.fac-l { font: 700 9px var(--mono); color: #c9a45a; letter-spacing: 0.08em; text-transform: uppercase; }
+#fac-name { font: 600 13px var(--mono); padding: 7px 9px; background: #111a21; color: #fff; border: 2px solid #0b0b0b; box-shadow: inset 0 0 0 1px #4a5f72; }
+#fac-name:focus { outline: none; box-shadow: inset 0 0 0 1px #c9a45a; }
+.fac-pal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.fac-c { position: relative; height: 26px; border: 2px solid #0b0b0b; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); }
+.fac-c.used::after { content: ""; position: absolute; right: 2px; top: 2px; width: 5px; height: 5px; background: #0b0b0b; }
+.fac-c[aria-checked="true"], .fac-cu.on { outline: 2px solid #fff; outline-offset: 1px; }
+.fac-c.auto { background: repeating-linear-gradient(45deg, #4a5f72 0 4px, #2c3c4a 4px 8px); }
+.fac-cu { display: block; overflow: hidden; background: conic-gradient(#d62626, #e8ba2e, #60ba40, #54c8e8, #3e7ce4, #9658d6, #d62626); }
+.fac-cu input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.fac-prev { display: flex; align-items: center; gap: 8px; margin-top: 3px; padding: 6px 8px; background: #111a21; border: 1px solid #2c3a46; }
+.fac-prev i { width: 22px; height: 16px; border: 2px solid #0b0b0b; flex: none; }
+.fac-prev b { font: 700 12px var(--mono); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fac-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.fac-dlg .ds-btn { font: 700 11px var(--mono); padding: 6px 12px; color: #e6ecef; background: #3b4d5e; border: 2px solid #0b0b0b; cursor: pointer; }
+.fac-dlg .ds-btn.ds-ok { color: #1e1f1a; background: #d9b45a; }
+.fac-dlg .ds-btn:disabled { opacity: 0.45; cursor: default; }

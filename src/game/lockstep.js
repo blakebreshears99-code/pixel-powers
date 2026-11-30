@@ -21,6 +21,7 @@
     "army.reassignArmy", "army.raise", "navy.order", "navy.setMission", "navy.launch", "air.order", "air.launch",
     "diplomacy.persuade", "diplomacy.improve", "diplomacy.guarantee", "diplomacy.justify", "diplomacy.declare", "diplomacy.signTreaty",
     "diplomacy.carryOut", "diplomacy.answer", "diplomacy.endNap", "diplomacy.raiseTension", "diplomacy.addOpinion", "diplomacy.log", "diplomacy.setLeader",
+    "diplomacy.styleFaction",
   ];
   const SPEEDS = [0, 6, 24, 48, 96, 192]; // game hours per real second, as game.js
   const MAX_LEAD = 10; // days the host may release ahead of itself (the relay allows 10)
@@ -67,7 +68,7 @@
     "diplomacy.declare": (g, n, a) => a[0] === n, "diplomacy.signTreaty": (g, n, a) => a[0] === n,
     "diplomacy.carryOut": (g, n, [a]) => !!a && a.from === n, "diplomacy.answer": (g, n, a) => a[2] === n,
     "diplomacy.endNap": (g, n, a) => a[0] === n || a[1] === n, "diplomacy.addOpinion": (g, n, a) => a[0] === n,
-    "diplomacy.setLeader": (g, n, a) => a[0] === n, "diplomacy.raiseTension": () => false,
+    "diplomacy.setLeader": (g, n, a) => a[0] === n, "diplomacy.styleFaction": (g, n, a) => a[0] === n, "diplomacy.raiseTension": () => false,
   };
   const divOwn = (g, n, d) => !!d && !!g.army && g.army.byId(d.id) === d && d.owner === n;
   const divIds = (g, n, ids) => Array.isArray(ids) && ids.every(id => { const d = isNum(id) && g.army.byId(id); return !!d && d.owner === n; });
