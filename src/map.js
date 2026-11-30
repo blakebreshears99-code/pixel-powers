@@ -286,10 +286,10 @@
     let stateCentres = null; // state index -> [lon, lat], filled on first use
     const zoomHooks = []; // told when the zoom step changes (the campaign re-groups its counters)
     let provGrid = null, provShift = 1, provLand = 65535, provBox = null, namesTimer = 0; // campaign: per-pixel provinces (the armies' map)
+    let provinceStates = null, provinceStateBox = null; // full-resolution provinces also give exact state membership
     // land that changed hands: one repainted patch canvas per map tile (reused, so it never piles up), drawn over the tiles
     let ownerPatches = new Map(), ownerDirty = false, patchGen = 0, owner0 = null, patchDraw = 0;
-    // who holds each land province now (the campaign's armies): every pixel of land in a repainted area takes its
-    // province's holder, so no speck of an old owner is left where the 1936 art and the province grid disagree
+    // who holds each land province now (the campaign's armies)
     let provOwnerFn = null;
     // ---- the GPU painter (src/mapgl.js): tiles, recoloured land, map-mode colours and highlights in one shader pass.
     // Without WebGL (or after a lost context, or Options > Map drawing: Classic) the 2D path below draws them.
@@ -360,10 +360,11 @@
       force = true; if (ready) draw();
       return true;
     }
+    // Compatibility for half-resolution imports, whose province cells can disagree with the original tiles.
     function claimRegion(px0, py0, pw, ph) {
       if (!provOwnerFn || !provGrid) return;
       if (!owner0) owner0 = decodeOwner();
-      const sh = provShift, gw = W >> sh, gh = H >> sh;
+      const sh = provShift, gw = W >> sh;
       const held = new Map(), ownerOf = v => { let o = held.get(v); if (o === undefined) { o = provOwnerFn(v); held.set(v, o); } return o; };
       for (let y = 0; y < ph; y++) {
         const yy = y + py0, gy = yy >> sh;
@@ -377,6 +378,57 @@
           if (o >= 0) owner[k] = o;
         }
       }
+    }
+    function makeBounds(count) {
+      return {
+        x0: new Uint16Array(count).fill(65535), y0: new Uint16Array(count).fill(65535),
+        x1: new Uint16Array(count), y1: new Uint16Array(count),
+      };
+    }
+    function includeBounds(box, id, x0, y0, x1, y1) {
+      if (x0 < box.x0[id]) box.x0[id] = x0;
+      if (y0 < box.y0[id]) box.y0[id] = y0;
+      if (x1 > box.x1[id]) box.x1[id] = x1;
+      if (y1 > box.y1[id]) box.y1[id] = y1;
+    }
+    // Both painters read this projection of the full-resolution province IDs. The owners array is also used
+    // for picking and country names. Bounds come from the same IDs, including disconnected pieces of land.
+    function projectProvinceOwners(changes, byState = false) {
+      if (!owner0) owner0 = decodeOwner();
+      const box = byState ? provinceStateBox : provBox;
+      const rects = [], held = new Map();
+      for (const [id, next] of changes) {
+        const x0 = box.x0[id], y0 = box.y0[id], x1 = box.x1[id], y1 = box.y1[id];
+        if (!(x0 <= x1)) continue;
+        let dirty = false;
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const k = y * W + x, p = provGrid[k];
+          if ((byState ? provinceStates[p - 1] : p) !== id || owner0[k] < 0) continue;
+          let to = next;
+          if (byState && provOwnerFn) {
+            if (!held.has(p)) held.set(p, provOwnerFn(p));
+            const ctrl = held.get(p);
+            if (ctrl >= 0) to = ctrl;
+          }
+          if (owner[k] !== to) { owner[k] = to; dirty = true; }
+        }
+        if (!dirty) continue;
+        const left = Math.max(0, x0 - 1), top = Math.max(0, y0 - 1);
+        const right = Math.min(W, x1 + 2), bottom = Math.min(H, y1 + 2);
+        rects.push([left, top, right - left, bottom - top]);
+        if (x0 === 0 && right < W) rects.push([W - 1, top, 1, bottom - top]);
+        if (x1 === W - 1 && left > 0) rects.push([0, top, 1, bottom - top]);
+      }
+      if (!rects.length) return;
+      ownerDirty = true;
+      if (glOn) ensureOwnerTex();
+      for (const [x, y, w, h] of rects) {
+        noteChanged(x, y, w, h);
+        if (glOn) G.updateOwners(x, y, w, h); else repaintRegion(x, y, w, h, -1);
+      }
+      centreCache.clear(); highlightCache.clear(); areas = null;
+      if (byState) namesSoon(); else provinceNamesSoon();
+      requestDraw();
     }
     // one draw next frame for however many changes come in this one (the running frame loop draws it anyway)
     const requestDraw = () => { if (destroyed) return; force = true; if (!patchDraw && !rafId) patchDraw = requestAnimationFrame(() => { patchDraw = 0; force = true; draw(); }); };
@@ -708,8 +760,16 @@
         if (c.length >= 8) { if (!lut2) lut2 = new Uint32Array(65536); lut2[i] = ((c[7] << 24) | (c[6] << 16) | (c[5] << 8) | c[4]) >>> 0; }
       }
       let x0 = gw, x1 = -1, y0 = gh, y1 = -1;
-      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++)
-        if (lut[stateGrid[y * gw + x]]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+      if (grid === provGrid) {
+        for (const [id] of colours) {
+          if (!lut[id] || !(provBox.x0[id] <= provBox.x1[id])) continue;
+          x0 = Math.min(x0, provBox.x0[id]); y0 = Math.min(y0, provBox.y0[id]);
+          x1 = Math.max(x1, provBox.x1[id]); y1 = Math.max(y1, provBox.y1[id]);
+        }
+      } else {
+        for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++)
+          if (lut[stateGrid[y * gw + x]]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+      }
       if (x1 < 0) return null;
       const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
       const c = document.createElement("canvas");
@@ -1309,6 +1369,7 @@
         if (!stateGrid) return 0;
         const mx = Math.floor(wrap((clientX * dpr + lastOx) / scale)), my = Math.floor((clientY * dpr + lastOys) / scale);
         if (my < 0 || my >= H) return 0;
+        if (provinceStates) return provinceStates[provGrid[my * W + mx] - 1] || 0;
         return stateGrid[(my >> stateShift) * (W >> stateShift) + (mx >> stateShift)] || 0;
       },
       // where a lon/lat currently is on screen, in CSS pixels (nearest copy of the wrapping world)
@@ -1373,13 +1434,15 @@
           centreCache.clear(); highlightCache.clear(); areas = null; names = buildNames(owner, nameOverride, campaignNations); force = true; draw(); return;
         }
         if (!changes.length) return;
-        repaintOwners(stateGrid, stateShift, changes);
+        if (provinceStates) projectProvinceOwners(changes, true);
+        else repaintOwners(stateGrid, stateShift, changes);
       },
       // ---- provinces (the armies' map): a grid like the states', loaded with them ----
       loadProvinces(pr) {
         if (!pr || !pr.rle || provGrid) return !!provGrid;
         const shift = Math.log2(pr.scale || 2) | 0, gw = W >> shift, gh = H >> shift;
-        const bytes = Uint8Array.from(atob(pr.rle), ch => ch.charCodeAt(0));
+        const raw = atob(pr.rle), bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
         const runs = new Uint16Array(bytes.buffer, 0, bytes.length >> 1);
         const g = new Uint16Array(gw * gh);
         for (let i = 0, k = 0; i < runs.length && k < g.length; i += 2) { g.fill(runs[i], k, k + runs[i + 1]); k += runs[i + 1]; }
@@ -1387,11 +1450,20 @@
         if (G) G.setGrid("prov", g, gw, gh, 1 << shift);
         // each province's box on the grid, so repainting one never scans the world
         const n = pr.land + (pr.sea || 0) + 1;
-        provBox = { x0: new Uint16Array(n).fill(65535), y0: new Uint16Array(n).fill(65535), x1: new Uint16Array(n), y1: new Uint16Array(n) };
+        provBox = makeBounds(n);
         for (let y = 0, i = 0; y < gh; y++) for (let x = 0; x < gw; x++, i++) {
-          const v = g[i]; if (!v) continue;
-          if (x < provBox.x0[v]) provBox.x0[v] = x; if (x > provBox.x1[v]) provBox.x1[v] = x;
-          if (y < provBox.y0[v]) provBox.y0[v] = y; if (y > provBox.y1[v]) provBox.y1[v] = y;
+          const v = g[i];
+          if (v) includeBounds(provBox, v, x, y, x, y);
+        }
+        if (shift === 0 && pr.state) {
+          const states = Uint8Array.from(atob(pr.state), ch => ch.charCodeAt(0));
+          provinceStates = new Uint16Array(states.buffer);
+          provinceStateBox = makeBounds(65536);
+          for (let p = 1; p <= provLand; p++) {
+            const s = provinceStates[p - 1];
+            if (s && provBox.x0[p] <= provBox.x1[p])
+              includeBounds(provinceStateBox, s, provBox.x0[p], provBox.y0[p], provBox.x1[p], provBox.y1[p]);
+          }
         }
         return true;
       },
@@ -1421,6 +1493,7 @@
       // a province changed hands: [[province, newOwner, prevOwner], ...] (painted like a state's change)
       setProvinceOwners(changes) {
         if (!provGrid || !changes || !changes.length) return;
+        if (provShift === 0) { projectProvinceOwners(changes); return; }
         ownerDirty = true;
         if (!owner0) owner0 = decodeOwner();
         const gw = W >> provShift, sh = provShift, B = provBox;
@@ -1443,15 +1516,19 @@
           if (glOn) { ensureOwnerTex(); G.updateOwners(px0, py0, pw, ph); } else repaintRegion(px0, py0, pw, ph, -1);
         }
         centreCache.clear(); highlightCache.clear(); areas = null;
-        // country names re-flow over the new borders a little later, once for many changes (it scans the world)
-        if (!namesTimer) namesTimer = setTimeout(() => {
-          const run = () => { namesTimer = 0; if (destroyed) return; names = buildNames(owner, nameOverride, campaignNations); requestDraw(); };
-          if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 3000 }); else run();
-        }, 4000);
+        provinceNamesSoon();
         requestDraw(); // one redraw next frame for however many changes come in this one
       },
     };
     const currentStateGrid = () => stateGrid;
+    // Country names re-flow after many small transfers (building them scans the world).
+    function provinceNamesSoon() {
+      if (namesTimer) return;
+      namesTimer = setTimeout(() => {
+        const run = () => { namesTimer = 0; if (destroyed) return; names = buildNames(owner, nameOverride, campaignNations); requestDraw(); };
+        if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 3000 }); else run();
+      }, 4000);
+    }
     let namesIdle = 0;
     function namesSoon() {
       if (namesIdle) return;
@@ -1545,6 +1622,15 @@
       setWeather(list) { mapWeather = list || []; force = true; draw(); },
       setRails(list) { mapRails = list || []; force = true; draw(); },
       setStateOverlay(colours) {
+        if (colours && provinceStates) {
+          const byProvince = new Map();
+          for (let p = 1; p <= provinceStates.length; p++) {
+            const colour = colours.get(provinceStates[p - 1]);
+            if (colour) byProvince.set(p, colour);
+          }
+          api.setProvinceOverlay(byProvince);
+          return;
+        }
         overlaySrc = colours && stateGrid ? { kind: "state", colours } : null;
         if (glOn) { G.setOverlay("state", overlaySrc && colours); stateOverlay = null; }
         else stateOverlay = overlaySrc ? makeOverlay(colours) : null;
