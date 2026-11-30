@@ -19,6 +19,7 @@ shown on the admin page; "open" opens the admin page in the browser)"""
 import http.server, sys, os, re, gzip, email.utils, urllib.request, urllib.error, urllib.parse, threading, hmac, secrets, time
 import functools, html, json
 import accounts  # tools/accounts.py
+import mprelay  # tools/mprelay.py: multiplayer (lobby, order log, checkpoints) under /mp/
 
 # Windows lets a second server bind a port that is already in use (SO_REUSEADDR), so an old copy could keep
 # answering beside a new one: refuse instead, so a stale server is noticed at once
@@ -36,7 +37,7 @@ _gz_lock = threading.Lock()
 PUBLIC = {"on": False, "store": None, "admin_url": "http://127.0.0.1:8768/"}
 LOCAL = os.path.join(ROOT, "local")
 # what a signed-in visitor may fetch: the page, its styles, the code, the assets, your imported map, the envoys' relay
-ALLOWED = re.compile(r"^/(|index\.html|favicon\.ico|[a-z0-9_-]+\.css|assets/.*|src/.*|local/hoi4/.*|llm/.*)$")
+ALLOWED = re.compile(r"^/(|index\.html|favicon\.ico|[a-z0-9_-]+\.css|assets/.*|src/.*|local/hoi4/.*|llm/.*|mp/.*)$")
 OPEN_FILES = {"/assets/fonts/PressStart2P-Regular.ttf", "/assets/icon.svg"}  # the sign-in pages' font and icon
 COOKIE = "pp_session"
 FAIL_DELAY = 1.5  # seconds a wrong password or invite code waits (slows guessing)
@@ -44,6 +45,16 @@ FAIL_LIMIT, FAIL_WINDOW = 20, 900  # that many wrong guesses from one address ->
 MAX_FORM = 8192
 _fails = {}  # client -> [count, first failure time]
 _fails_lock = threading.Lock()
+_mp = {"relay": None}
+_mp_lock = threading.Lock()
+
+
+def mp_relay():
+    """The multiplayer relay, made on first use (its games are kept in local/mp/)."""
+    with _mp_lock:
+        if _mp["relay"] is None:
+            _mp["relay"] = mprelay.Relay(os.path.join(LOCAL, "mp"))
+        return _mp["relay"]
 
 
 def password_file(name="friends-password.txt"):
@@ -298,6 +309,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     # ---- public mode: a signed-in, approved account and an allowed path, checked before anything else ----
     def gate(self):
+        self._user = None
         if not PUBLIC["on"]:
             return True
         path = self.clean_path()
@@ -311,6 +323,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return True
         store, token = PUBLIC["store"], self.cookie_token()
         user = store.check(token, self.client_ip())
+        self._user = user
         if not user:
             if self.command in ("GET", "HEAD") and (path in ("/", "/index.html") or "text/html" in (self.headers.get("Accept") or "")):
                 self.redirect("/login?why=elsewhere" if store.was_replaced(token) else "/login")
@@ -482,6 +495,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(200, {"username": None})  # no accounts at home: nobody in particular
         if self.path.startswith("/llm/"):
             return self.relay("GET")
+        if self.path.startswith("/mp/"):
+            return mp_relay().handle(self, "GET", self._user)
         path = self.translate_path(self.path)
         if os.path.isdir(path):
             index = os.path.join(path, "index.html")
@@ -566,6 +581,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         if self.path.startswith("/llm/"):
             return self.relay("POST")
+        if self.path.startswith("/mp/"):
+            return mp_relay().handle(self, "POST", self._user)
         self.close_connection = True
         self.send_error(405)
 

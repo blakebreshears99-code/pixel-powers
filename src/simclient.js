@@ -28,9 +28,10 @@
   }
 
   // start({ mirror, params | text, scripts, estimates, autosave }) -> Promise of the game the page should use
-  function start({ mirror, params = null, text = null, scripts, estimates, autosave = "month", timeout = 60000 }) {
+  // mp (multiplayer, src/mpclient.js): { host, me, base, order(path, packedArgs), clock({ paused, speed }), out(msg) }
+  function start({ mirror, params = null, text = null, scripts, estimates, autosave = "month", timeout = 60000, mp = null }) {
     let worker;
-    try { worker = new Worker("src/simworker.js?v=p45"); } catch (e) { console.warn("sim worker unavailable:", e); return Promise.resolve(mirror); }
+    try { worker = new Worker("src/simworker.js?v=p48"); } catch (e) { console.warn("sim worker unavailable:", e); return Promise.resolve(mirror); }
     return new Promise(resolve => {
       let done = false;
       const giveUp = why => { if (done) return; done = true; console.warn("sim worker: " + why + " - the game runs on the page"); try { worker.terminate(); } catch (e) { /* gone */ } resolve(mirror); };
@@ -41,14 +42,14 @@
         if (m.type === "error" && !done) { clearTimeout(timer); giveUp(m.message); return; }
         if (m.type !== "ready" || done) return;
         clearTimeout(timer); done = true;
-        resolve(wrap(mirror, worker));
+        resolve(wrap(mirror, worker, mp));
       };
       let slow = 1; try { slow = Number(new URLSearchParams(location.search).get("simslow")) || 1; } catch (e) { /* no address */ }
-      worker.postMessage({ type: "init", scripts, estimates, params, text, autosave, slow });
+      worker.postMessage({ type: "init", scripts, estimates, params, text, autosave, slow, mp: mp ? { host: mp.host, me: mp.me, base: mp.base } : null });
     });
   }
 
-  function wrap(game, worker) {
+  function wrap(game, worker, mp = null) {
     const Sync = root.PPSync;
     const listeners = new Map(), undo = [], waiting = new Map();
     const hookCount = {};
@@ -57,7 +58,11 @@
     const on = (name, fn) => { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); };
     const replace = (obj, key, fn) => { const had = Object.prototype.hasOwnProperty.call(obj, key); undo.push([obj, key, obj[key], had]); obj[key] = fn; };
     let sent = 0; // orders sent: a patch made before the worker ran them waits, so the screens never see an order undone
-    const send = (path, args, packed) => { if (failed) return; sent++; worker.postMessage({ type: "call", path, args: packed || Sync.packArgs(args, game) }); };
+    const send = (path, args, packed) => {
+      if (failed) return;
+      if (mp) { mp.order(path, packed || Sync.packArgs(args, game)); return; } // multiplayer: to the relay, stamped, and back to every copy
+      sent++; worker.postMessage({ type: "call", path, args: packed || Sync.packArgs(args, game) });
+    };
 
     // the screens' hooks: kept here, fed by the worker
     const origHooks = [];
@@ -89,8 +94,10 @@
 
     // the clock: speed and pause are the worker's; the page's step does nothing
     const origSpeed = game.setSpeed, origPaused = game.setPaused, origStep = game.step;
-    replace(game, "setSpeed", s => { origSpeed(s); if (!failed) worker.postMessage({ type: "speed", speed: game.speed }); });
-    replace(game, "setPaused", p => { origPaused(p); if (!failed) worker.postMessage({ type: "pause", paused: game.paused }); });
+    // (multiplayer: the host's clock goes to the relay and comes back to everyone; the others can't change it)
+    const want = { paused: game.paused, speed: game.speed }; // (multiplayer: what the host asked for, before the relay echoes it)
+    replace(game, "setSpeed", s => { if (mp) { want.speed = Math.max(1, Math.min(5, s | 0)); if (mp.host) mp.clock({ ...want }); return; } origSpeed(s); if (!failed) worker.postMessage({ type: "speed", speed: game.speed }); });
+    replace(game, "setPaused", p => { if (mp) { want.paused = !!p; if (mp.host) mp.clock({ ...want }); return; } origPaused(p); if (!failed) worker.postMessage({ type: "pause", paused: game.paused }); });
     replace(game, "step", () => 0);
 
     // the patches
@@ -102,7 +109,8 @@
         held.push(m);
         if ((m.calls || 0) < sent) return; // made before our last order ran: wait for the one after it
         for (const p of held.splice(0)) take(p);
-      } else if (m.type === "saved") { const w = waiting.get(m.id); waiting.delete(m.id); if (w) w(m.text); }
+      } else if (m.type === "mp-out") { if (mp) mp.out(m.msg); }
+      else if (m.type === "saved") { const w = waiting.get(m.id); waiting.delete(m.id); if (w) w(m.text); }
       else if (m.type === "error") { console.error("sim worker:", m.where, m.message, m.stack); if (m.where === "step" || m.where === "init") fallBack(); }
     };
     function take(m) {
@@ -131,6 +139,7 @@
     // the worker gone: the mirror becomes the game, run here from where it stands
     function fallBack() {
       if (failed) return; failed = true;
+      if (mp) { try { worker.terminate(); } catch (e) { /* gone */ } if (root.PPApp && root.PPApp.toast) root.PPApp.toast("The simulation stopped: leave and rejoin the game"); return; } // (a shared game can't run on the page)
       try { worker.terminate(); } catch (e) { /* gone */ }
       for (let i = undo.length - 1; i >= 0; i--) { const [obj, key, val, had] = undo[i]; if (had) obj[key] = val; else delete obj[key]; }
       for (const [obj, method, orig] of origHooks) {
@@ -155,6 +164,15 @@
       settings(s) { if (!failed) worker.postMessage({ type: "settings", ...s }); },
       // a few fields of the player's divisions, set by the screens directly ([[id, { field: value }]...])
       setDivisions(list) { for (const [id, f] of list) { const d = game.army.byId(id); if (d) Object.assign(d, f); } send("divSet", [list]); },
+      // multiplayer: the relay's events for the lockstep in the worker; the clock is shown here too
+      mp: mp ? {
+        receive(ev) {
+          if (failed) return;
+          worker.postMessage({ type: "mp", ev });
+          if (ev.t === "clock") { origPaused(!!ev.paused); if (ev.speed) origSpeed(ev.speed); want.paused = !!ev.paused; want.speed = game.speed; }
+        },
+        set host(v) { mp.host = v; },
+      } : null,
       stats: () => ({ ...stats, patches, applyMs, hooks: { ...hookCount } }),
       stop() { failed = true; try { worker.terminate(); } catch (e) { /* gone */ } },
       local: () => fallBack(), // from now on the game runs on the page, from where the mirror stands

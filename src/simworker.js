@@ -9,6 +9,8 @@ let hooks = [], days = 0, lastDate = null, fullNext = true, aiNext = true, syncs
 let calls = 0; // the page's orders run so far: each patch says how many it includes
 let acked = true, lastSent = 0, timer = 0, last = 0, autosave = "month", busyMs = 0, simDays = 0;
 const SYNC_MS = 150; // at most about seven patches a second: the page redraws its screens at most every 150 ms anyway
+let ls = null; // multiplayer: the lockstep driver (src/game/lockstep.js), which owns the clock
+const NATION_ARG = { event: 2, researched: 1, built: 2, focusStart: 1 }; // hooks about one nation: only the local player's travel
 let slow = 1; // testing only (?simslow=6): each game day takes that many times as long, as on a slower computer
 
 const post = (msg, transfer) => self.postMessage(msg, transfer || []);
@@ -19,9 +21,10 @@ self.onmessage = e => {
   try {
     switch (m.type) {
       case "init": init(m); break;
-      case "speed": if (game) { game.setSpeed(m.speed); kick(); } break;
-      case "pause": if (game) { game.setPaused(m.paused); last = 0; if (m.paused) { fullNext = aiNext = true; send(true); } else kick(); } // paused: the page gets everything break;
-      case "ack": acked = true; if (game && game.paused && (fullNext || hooks.length)) send(true); break;
+      case "mp": if (ls) { ls.receive(m.ev); kick(); if (m.ev.t === "order" && ls.paused) send(true); } break;
+      case "speed": if (game && !ls) { game.setSpeed(m.speed); kick(); } break;
+      case "pause": if (game && !ls) { game.setPaused(m.paused); last = 0; if (m.paused) { fullNext = aiNext = true; send(true); } else kick(); } // paused: the page gets everything break;
+      case "ack": acked = true; if (game && (game.paused || (ls && ls.paused)) && (fullNext || hooks.length)) send(true); break;
       case "call": call(m); break;
       case "save": post({ type: "saved", id: m.id, text: game.serialize(), date: game.clock.now() }); break;
       case "settings": if (m.autosave) autosave = m.autosave; break;
@@ -40,6 +43,11 @@ function init(m) {
   if (m.text) game = self.PPGame.loadGame(m.text, { map: WM, states: ws.states, world: ws, starts: self.PP_STARTS || {}, estimate }).game;
   else game = self.PPGame.createGame({ map: WM, states: ws.states, world: ws, start: self.PP_STARTS["1936"], estimate, ...m.params });
   me = game.player.id;
+  if (m.mp) { // multiplayer: the game's own player is the host's nation on every copy; this page shows its own
+    me = m.mp.me; autosave = "off";
+    ls = self.PPLockstep.create(game, { host: m.mp.host, base: m.mp.base ?? -Infinity, out: msg => post({ type: "mp-out", msg }), exec: mpOrder });
+    game.setPaused(false); // (the loop runs; the lockstep decides whether the days move)
+  }
   tracker = Sync.createTracker();
   listen();
   post({ type: "ready", date: game.clock.now(), seed: game.seed });
@@ -49,6 +57,7 @@ function init(m) {
 // every hook the page may listen to: recorded with its arguments, sent with the next patch
 function listen() {
   const keep = (name, important) => (...args) => {
+    if (ls && NATION_ARG[name] !== undefined && args[NATION_ARG[name]] !== undefined && args[NATION_ARG[name]] !== me) return;
     hooks.push([name, Sync.packArgs(args, game)]);
     if (important) fullNext = true;
   };
@@ -71,11 +80,11 @@ function listen() {
 function kick() { if (!timer) timer = setTimeout(loop, 0); }
 function loop() {
   timer = 0;
-  if (!game || game.paused) return;
+  if (!game || (!ls && game.paused)) return;
   const now = performance.now(), dt = last ? (now - last) / 1000 : 0;
   last = now;
   const d0 = days, t0 = performance.now();
-  try { game.step(dt); } catch (err) { fail("step", err); return; }
+  try { if (ls) ls.step(dt); else game.step(dt); } catch (err) { fail("step", err); return; }
   if (days > d0) {
     if (slow > 1) { const until = performance.now() + (performance.now() - t0) * (slow - 1); while (performance.now() < until); }
     busyMs += performance.now() - t0; simDays += days - d0;
@@ -91,14 +100,24 @@ function send(force) {
   if (!force && !days && !hooks.length) return;
   if (!force && now - lastSent < SYNC_MS) return;
   const full = fullNext || ++syncs % 6 === 0;
-  const snap = game.syncState({ full, aiProduction: full && (aiNext || syncs % 48 === 0) });
+  const snap = game.syncState({ full, aiProduction: full && (aiNext || syncs % 48 === 0), me });
   const { patch, transfer } = tracker.diff(snap);
   post({ type: "patch", patch, hooks, days, date: lastDate, calls, stats: { busyMs, simDays } }, transfer);
   hooks = []; days = 0; fullNext = false; if (full) aiNext = false; acked = false; lastSent = now;
 }
 
+// ---- multiplayer: a stamped order, run as its nation (the lockstep calls this at the order's moment) ----
+function mpOrder(o) {
+  if (o.path === "$control") { self.PPLockstep.execOrder(game, o); tracker.reset(); fullNext = true; return; }
+  if (!self.PPLockstep.ORDER_PATHS.includes(o.path)) return;
+  const was = game.player, wasMe = me;
+  game.player = game.nations[o.nation] || was;
+  try { call({ path: o.path, args: o.args || [] }, o.nation); } catch (err) { /* the same failure on every copy */ } finally { game.player = was; me = wasMe; }
+}
+
 // ---- the player's orders ----
-function call(m) {
+function call(m, nation) {
+  if (nation !== undefined) me = nation;
   calls++;
   const parts = m.path.split("."), name = parts.pop();
   let obj = game;
@@ -113,6 +132,7 @@ function call(m) {
   tracker.reset(rows || undefined);
   fullNext = true;
   if (m.id) post({ type: "result", id: m.id, ok, result: safe(result) });
+  if (nation !== undefined) return; // (multiplayer: the next patch carries it, made as the local player)
   acked = true; send(true);
 }
 const safe = v => { try { return Sync.packArgs([v], game)[0]; } catch (e) { return null; } };

@@ -120,12 +120,14 @@
    * estimate(id): fallback { civ, mil, manpower } for maps without state industry data
    */
   function createGame({ map, states, start, player, estimate, save, techs = TechData && TechData.TECHS, aiPlayer = false, difficulty = "regular", custom = null,
-    historicalAI = true, seed = Math.floor(Math.random() * 0x7fffffff), focusData = FocusData, world = null, graph = null, pgraph = null }) {
+    historicalAI = true, seed = Math.floor(Math.random() * 0x7fffffff), focusData = FocusData, world = null, graph = null, pgraph = null, humans = null }) {
     if (!DIFFICULTY[difficulty] && difficulty !== "custom") difficulty = "regular";
     if (!graph && world && Graph) graph = Graph.buildGraph(world, map.width);
     if (!pgraph && graph && Graph?.provinceGraph) pgraph = Graph.provinceGraph(world, map.width, graph);
     const level = difficulty === "custom" ? cleanCustom(custom) : DIFFICULTY[difficulty];
     const clock = Clock.createClock(start.date);
+    // the human nations (multiplayer: several; one player: just the player; the computer plays everyone: none)
+    const humanSet = new Set(aiPlayer ? [] : (humans || save?.humans || [player]).map(Number));
     const tagByName = {};
     for (const [t, v] of Object.entries(start.nations || {})) if (v.name) tagByName[v.name] = t;
     const mapTag = ([name, , tag], i) => tag || map.info?.[i]?.tag || tagByName[name] || start.tags?.[name] || name;
@@ -418,7 +420,7 @@
         ahead.sort((a, b) => a.date - b.date);
         for (const f of ahead) for (const r of [...(f.requires || []), ...(f.requiresAny || []).slice(0, 1)]) finish(r);
         const next = ahead[0];
-        if (next && (i !== player || aiPlayer) && stampOf(next.date) - (next.days || 0) <= startStamp) fs.resume(next.id, stampOf(next.date) - startStamp);
+        if (next && !humanSet.has(i) && stampOf(next.date) - (next.days || 0) <= startStamp) fs.resume(next.id, stampOf(next.date) - startStamp);
       });
     }
     econ.forEach((e, i) => { e.focus = Focus.createFocus(treeOf(nations[i])); });
@@ -458,7 +460,7 @@
     let advChanged = () => {};
     function refreshEffects(id) {
       const e = econ[id];
-      const d = level, human = id === player && !aiPlayer;
+      const d = level, human = humanSet.has(id);
       e.effects = Mods.collect([...e.researched].map(t => techById.get(t)).filter(Boolean).map(t => ({ id: t.name, modifiers: t.modifiers || {} }))
         .concat(e.focus ? e.focus.doneList().map(f => e.focus.byId.get(f)).filter(f => f && f.modifiers).map(f => ({ id: f.name, modifiers: f.modifiers })) : [])
         .concat(nations[id].spirits.map(sp => ({ id: sp.name, modifiers: sp.modifiers || {} })))
@@ -480,7 +482,7 @@
       if (!done.length) return;
       for (const id of done) e.researched.add(id);
       refreshEffects(who);
-      if (who === game.player.id) for (const id of done) for (const fn of researchHooks) fn(techById.get(id));
+      if (who === game.player.id || humanSet.has(who)) for (const id of done) for (const fn of researchHooks) fn(techById.get(id), who);
     }
 
     function resources(id) {
@@ -562,7 +564,7 @@
           if (d.type === "stronghold" && army && army.ctrlOf(s.index) !== who) continue;
           s[d.type] = Math.min(d.type === "stronghold" ? 1 : Construction.MAX_LEVEL[d.type] || Infinity, (s[d.type] || 0) + 1);
         }
-        if (who === game.player.id) for (const fn of builtHooks) fn(d, s);
+        if (who === game.player.id || humanSet.has(who)) for (const fn of builtHooks) fn(d, s, who);
       }
     }
 
@@ -596,7 +598,8 @@
     const diploHooks = [];        // fn({ type, actor, target, faction, war, text })
     const tagged = t => byTag.get(t) || null;
     const alive = n => !!n && n.states.length > 0;
-    const computer = id => aiPlayer || id !== player;
+    const computer = id => !humanSet.has(id);
+    const asPlayer = (id, fn) => { const was = game.player; game.player = nations[id]; try { return fn(); } finally { game.player = was; } };
     const dateKey = d => d.year * 10000 + d.month * 100 + d.day;
     const dayStamp = n => Date.UTC(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100) / 86400000;
     const stepKey = step => step.actor + ":" + step.date;
@@ -790,7 +793,7 @@
         case "war": {
           if (!T) return;
           if (diplo && diplo.bound(actor, target)) {
-            if (actor !== game.player.id || aiPlayer) return; // the computer keeps its word
+            if (computer(actor)) return; // the computer keeps its word
             diplo.breach(actor, diplo.promiseNotToAttack(actor, target), "attacked " + T.name);
           }
           const w = declareWar(actor, target, a);
@@ -864,9 +867,9 @@
     // an event arrives: the computer answers at once (weighted), the player gets it on screen
     let eventRoll = save && save.rolls ? save.rolls[0] >>> 0 : seed >>> 0;
     function fireEvent(ev, receiver, from, fixed, unscheduled) {
-      if (receiver === game.player.id && !aiPlayer) {
-        pendingEvents.push({ ev, from });
-        for (const fn of eventHooks) fn(ev, from);
+      if (humanSet.has(receiver)) {
+        pendingEvents.push({ ev, from, to: receiver });
+        for (const fn of eventHooks) fn(ev, from, receiver);
         return;
       }
       if (fixed !== undefined) { chooseOption(ev, receiver, from, fixed, unscheduled); return; }
@@ -1027,13 +1030,15 @@
     function runFocus(who, year) {
       const fs = econ[who].focus;
       if (!fs.current && (clock.now().day === 1 || clock.now().day === 15)) bypassFocuses(who);
-      if (who === game.player.id && !fs.current) startQueued();
+      const queued = who === game.player.id ? startQueued : humanSet.has(who) ? () => asPlayer(who, startQueued) : null;
+      if (queued && !fs.current) queued();
       const f = fs.dailyTick(year, dateKey(clock.now()));
-      if (f) { applyFocus(who, f, !!f.historical); if (who === game.player.id) startQueued(); } // a historical focus carries out history (wars on computer nations too)
+      if (f) { applyFocus(who, f, !!f.historical); if (queued) queued(); } // a historical focus carries out history (wars on computer nations too)
       if (f?.historical) sayNews(stepByFocus.get(nations[who].tag + ":" + f.id), who);
     }
     // ---- the player's focus queue: what to work on next, in order ----
-    let focusQueue = [];
+    const focusQueues = {}; // nation id -> its queue (the player's: game.player's)
+    const fqOf = id => focusQueues[id] || (focusQueues[id] = []);
     // would this focus be open once everything done, under way and queued before it is finished?
     function plannable(id, ahead) {
       const fs = econ[game.player.id].focus, f = fs.byId.get(id); if (!f) return "Not available";
@@ -1047,26 +1052,26 @@
       return null;
     }
     function queueFocus(id) {
-      const why = plannable(id, focusQueue);
+      const focusQueue = fqOf(game.player.id), why = plannable(id, focusQueue);
       if (why) return { ok: false, why };
       focusQueue.push(id);
       return { ok: true, place: focusQueue.length };
     }
     // take a focus (and everything queued after it that needed it) off the queue
     function unqueueFocus(id) {
-      const i = focusQueue.indexOf(id); if (i < 0) return false;
-      const keep = focusQueue.slice(0, i), rest = focusQueue.slice(i + 1);
-      focusQueue = keep;
+      const i = fqOf(game.player.id).indexOf(id); if (i < 0) return false;
+      const keep = fqOf(game.player.id).slice(0, i), rest = fqOf(game.player.id).slice(i + 1);
+      const focusQueue = focusQueues[game.player.id] = keep;
       for (const x of rest) if (!plannable(x, focusQueue)) focusQueue.push(x);
       return true;
     }
     // start the first queued focus that can start now (ones that can never start any more are dropped)
     function startQueued() {
-      const fs = econ[game.player.id].focus;
+      const fs = econ[game.player.id].focus, focusQueue = fqOf(game.player.id);
       while (focusQueue.length && !fs.current) {
         const id = focusQueue[0];
         // (the same rules as starting one by hand: its date, its war, its target - a queued focus waits until it may start)
-        if (fs.status(id) === "open" && focusTimely(game.player.id, fs.byId.get(id))) { fs.start(id); focusQueue.shift(); for (const fn of focusQueueHooks) fn(id); return; }
+        if (fs.status(id) === "open" && focusTimely(game.player.id, fs.byId.get(id))) { fs.start(id); focusQueue.shift(); for (const fn of focusQueueHooks) fn(id, game.player.id); return; }
         if (plannable(id, focusQueue.slice(1)) && fs.status(id) !== "locked") { focusQueue.shift(); continue; } // ruled out now
         break; // still waiting on something
       }
@@ -1609,16 +1614,16 @@
     const MAJOR_TAGS = new Set(["GER", "SOV", "ENG", "FRA", "ITA", "USA", "JAP"]);
     // ---- diplomacy: opinions, treaties, war goals, proposals (diplomacy.js) ----
     const diplo = Diplomacy ? Diplomacy.createDiplomacy({ nations, factions, wars, guarantees, claims, doAction, joinWar, atWarWith, atWar, allies, factionOf, resources, army, clock,
-      announce, transferStates, graph, states: stateList, seed, playerId: () => (aiPlayer ? -1 : game.player.id), originalOwners,
+      announce, transferStates, graph, states: stateList, seed, playerId: () => (aiPlayer ? -1 : game.player.id), isHuman: id => humanSet.has(id), originalOwners,
       dateKey: () => dateKey(clock.now()),
       // the computer plans its own wars where history does not: without the historical AI, and after the world war
       // Under the historical AI the computer keeps to history before September 1945, except against the human player:
       // a player who conquers more than history did makes enemies. After the war only the great powers and communist
       // movements plan wars (a cold war, not a free-for-all).
-      canPlanWar: id => aiPlayer || id !== game.player.id,
+      canPlanWar: id => computer(id),
       mayTarget: (id, target) => {
         if (!historicalAI) return true;
-        if (!aiPlayer && target === game.player.id) return true;
+        if (humanSet.has(target)) return true;
         return dateKey(clock.now()) >= 19450902 && (MAJOR_TAGS.has(nations[id].tag) || nations[id].ideology === "communist");
       } }) : null;
     if (army && diplo) army.bindDiplomacy((owner, guest) => diplo.access(owner, guest), id => diplo.planTargets(id));
@@ -1653,8 +1658,8 @@
       if (occ && dayNo0(date) % 7 === 0) occ.weekly();
       if (date.day === 1) exiles();
       army.beginTick(date); // wars are settled for the rest of this step: remember who fights whom
-      if (navy) { navy.day(); if (date.day === 1) navy.monthly(id => id === game.player.id && !aiPlayer); }
-      if (air) { if (date.day === 1) air.monthly(id => id === game.player.id && !aiPlayer); air.day(); }
+      if (navy) { navy.day(); if (date.day === 1) navy.monthly(id => humanSet.has(id)); }
+      if (air) { if (date.day === 1) air.monthly(id => humanSet.has(id)); air.day(); }
       navy?.beginLandPhase();
       if (ai) for (const n of nations) {
         if (n.states.length && computer(n.id) && date.day === 1 + (n.id % 28)) army.aiRecruit(n.id, MAJOR_TAGS.has(n.tag));
@@ -1663,7 +1668,7 @@
       army.beginPlanPhase();
       const dayNo = date.year * 372 + date.month * 31 + date.day;
       for (const n of nations) {
-        if (n === game.player && !aiPlayer) { // the player's generals: divisions handed to the high command, then the armies' orders
+        if (humanSet.has(n.id)) { // the players' generals: divisions handed to the high command, then the armies' orders
           if ((dayNo + n.id) % 2 === 0) { army.aiWar(n.id, 1.3, d => d.auto && !d.army); army.runArmies(n.id); }
           continue;
         }
@@ -1684,14 +1689,14 @@
       runHistory(date);
       if (history.length && army) runSpanishSettlement(dateKey(date));
       for (const n of nations) {
-        if (ai && (n !== game.player || aiPlayer)) ai.day(n.id, date);
+        if (ai && computer(n.id)) ai.day(n.id, date);
         runConstruction(n.id);
         runResearch(n.id);
         runFocus(n.id, date.year);
         runProduction(n.id);
         const chores = date.day === 1 + ((n.id * 7) % 28); // each nation on its own day of the month
-        if (chores && ai && (n !== game.player || aiPlayer)) aiProduction(n.id);
-        if (chores && ai && (n !== game.player || aiPlayer)) aiLaws(n.id, date.year);
+        if (chores && ai && computer(n.id)) aiProduction(n.id);
+        if (chores && ai && computer(n.id)) aiLaws(n.id, date.year);
         if (date.day === 1) growPopulation(n);
         if (date.day === 1 && n.spirits.some(sp => sp.until && sp.until <= dateKey(date))) { // historical spirits run out
           for (const sp of n.spirits.filter(sp => sp.until && sp.until <= dateKey(date)))
@@ -1700,7 +1705,7 @@
         }
         n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
       }
-      if (diplo && date.day === 1) { diplo.monthly(); if (!aiPlayer) letterToPlayer(); }
+      if (diplo && date.day === 1) { diplo.monthly(); for (const id of [...humanSet].sort((a, b) => a - b)) if (id === game.player.id) letterToPlayer(); else asPlayer(id, letterToPlayer); }
       runArmies(date);
       recordFlows();
       if (statsLog && date.day === 1) { statsLog.seeWars(wars, date); statsLog.record(date, Stats.snapshot(game), game.player.id); }
@@ -1742,12 +1747,23 @@
       laws: LAWS, lawOf, canSetLaw, setLaw, onLaw(fn) { lawHooks.push(fn); },
       // diplomacy and events
       factions, wars, guarantees, claims, factionOf, atWar, atWarWith, allies, doAction, transferStates,
-      get pendingEvents() { return pendingEvents; },
-      answerEvent(i = 0) { const p = pendingEvents.shift(); if (p) chooseOption(p.ev, game.player.id, p.from, i); return !!p; },
+      get pendingEvents() { return humanSet.size > 1 ? pendingEvents.filter(p => p.to === game.player.id) : pendingEvents; },
+      answerEvent(i = 0) {
+        const k = humanSet.size > 1 ? pendingEvents.findIndex(p => p.to === game.player.id) : 0;
+        const p = k < 0 ? null : pendingEvents.splice(k, 1)[0]; if (p) chooseOption(p.ev, game.player.id, p.from, i); return !!p;
+      },
+      // multiplayer: the nations people play, and a nation handed to the computer (a player away) or back
+      get humans() { return [...humanSet].sort((a, b) => a - b); }, isHuman: id => humanSet.has(id),
+      setHuman(id, on) {
+        id = Number(id); on = !!on; if (!nations[id] || on === humanSet.has(id)) return false;
+        if (on) humanSet.add(id);
+        else { humanSet.delete(id); for (let k = pendingEvents.length - 1; k >= 0; k--) if (pendingEvents[k].to === id) { const p = pendingEvents.splice(k, 1)[0]; chooseOption(p.ev, id, p.from, 0); } }
+        refreshEffects(id); return true;
+      },
       onDiplomacy(fn) { diploHooks.push(fn); }, onEvent(fn) { eventHooks.push(fn); }, onOwners(fn) { ownerHooks.push(fn); },
       events, pathOf: id => paths[id], historicalAI, historicalFocus, focusTimely, seed,
       cancelFocus: () => econ[game.player.id].focus.cancel(),
-      stockReport, get stats() { return statsLog; }, statsNow: () => Stats ? Stats.snapshot(game) : [], advisers: Advisers, hiredAdvisers, canHire, hireAdviser, dismissAdviser, queueFocus, unqueueFocus, get focusQueue() { return focusQueue.slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
+      stockReport, get stats() { return statsLog; }, statsNow: () => Stats ? Stats.snapshot(game) : [], advisers: Advisers, hiredAdvisers, canHire, hireAdviser, dismissAdviser, queueFocus, unqueueFocus, get focusQueue() { return fqOf(game.player.id).slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
       onFocus(fn) { focusHooks.push(fn); },
       // the player's (game.construction / game.research / game.effects) and anyone's (...Of(id))
       get construction() { return econ[game.player.id].construction; },
@@ -1779,7 +1795,7 @@
           researching: econ[game.player.id].research.active(),
           // computer nations: queue, researched (as tech indexes) and laboratories
           owners: stateList.map(s => s.owner), stateOrder: nations.map(n => n.states.map(s => s.index)), // the order matters: sums and ties
-          army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, focusQueue, occ: occ ? occ.toSave() : 0, conference: conference ? (({ peace, hops, ...meta }) => ({ ...meta, peace: peace.toSave() }))(conference) : null,
+          army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, focusQueue: fqOf(game.player.id), ...(humanSet.size !== 1 || !humanSet.has(game.player.id)) && !aiPlayer ? { humans: [...humanSet].sort((a, b) => a - b), focusQueues: Object.fromEntries(Object.entries(focusQueues).filter(([k, q]) => +k !== game.player.id && q.length)) } : {}, occ: occ ? occ.toSave() : 0, conference: conference ? (({ peace, hops, ...meta }) => ({ ...meta, peace: peace.toSave() }))(conference) : null,
           exiles: nations.map(n => n.exile || 0),
           diplomacy: diplo ? diplo.toSave() : 0,
           stockLog: { weeks: stockWeeks, made: madeEver, n: flowCount, days: flowDays },
@@ -1789,7 +1805,7 @@
             wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start, joined: w.joined ?? null })),
             guarantees: [...guarantees].map(([g, s]) => [g, [...s]]), claims: [...claims].map(([c, s]) => [c, [...s]]),
             overlords: nations.map(n => n.overlord ?? -1),
-            pending: pendingEvents.map(p => ({ id: p.ev.id, ev: p.ev.id.startsWith("_") ? p.ev : 0, from: p.from })),
+            pending: pendingEvents.map(p => ({ id: p.ev.id, ev: p.ev.id.startsWith("_") ? p.ev : 0, from: p.from, ...(p.to !== undefined && p.to !== game.player.id ? { to: p.to } : {}) })),
           },
           ai: econ.map((e, i) => i === game.player.id ? 0 : {
             q: e.construction.list().map(p => [p.type, p.stateId, p.progress, p.province ?? null, p.level ?? null]),
@@ -1831,8 +1847,8 @@
     const NATION_STATIC = new Set(["id", "states", "researched", "focuses", "ai", "politicalPower", "stability", "warSupport", "popFactor", "stockpile"]);
     // full: every row. Otherwise (a light patch, between full ones) only what moves daily that the screens show at
     // once: the clock, the player's own rows, every division's place and strength, the wars and the control map.
-    function syncState({ full = true, aiProduction = false } = {}) {
-      const rows = {}, me = game.player.id;
+    function syncState({ full = true, aiProduction = false, me = game.player.id } = {}) {
+      const rows = {};
       nations.forEach((n, i) => {
         if (!full && i !== me) { rows["nv" + i] = [n.politicalPower, n.stability, n.warSupport, n.popFactor]; return; }
         const row = { si: n.states.map(x => x.index) };
@@ -1845,13 +1861,13 @@
         rows["ra" + i] = e.research.active();
         rows["fd" + i] = f.done; rows["fc" + i] = f.current;
         rows["ec" + i] = e.construction.list();
-        if (i === game.player.id || aiProduction) rows["ep" + i] = e.production.toSave();
+        if (i === me || aiProduction) rows["ep" + i] = e.production.toSave();
       });
       if (full) for (const st of stateList) { const row = {}; for (const k in st) { const v = st[k]; if (v === null || typeof v !== "object") row[k] = v; } rows["s" + st.index] = row; }
       rows.pol = {
         factions, wars: wars.map(w => ({ id: w.id, name: w.name, attackers: [...w.attackers], defenders: [...w.defenders], start: w.start, joined: w.joined ?? null })),
         guarantees: [...guarantees].map(([g, x]) => [g, [...x]]), claims: [...claims].map(([c, x]) => [c, [...x]]),
-        pending: pendingEvents.map(x => ({ id: x.ev.id, ev: x.ev.id.startsWith("_") || !events[x.ev.id] ? x.ev : 0, from: x.from })), focusQueue,
+        pending: pendingEvents.map(x => ({ id: x.ev.id, ev: x.ev.id.startsWith("_") || !events[x.ev.id] ? x.ev : 0, from: x.from, to: x.to })), focusQueue: fqOf(me), humans: [...humanSet],
         conference: conference ? (({ peace, hops, ...meta }) => ({ ...meta, peace: peace.toSave() }))(conference) : null,
       };
       if (full) {
@@ -1906,8 +1922,9 @@
         wars.splice(0, wars.length, ...d.wars.map(w => ({ ...w, attackers: new Set(w.attackers), defenders: new Set(w.defenders) })));
         guarantees.clear(); for (const [g, x] of d.guarantees) guarantees.set(g, new Set(x));
         claims.clear(); for (const [c, x] of d.claims) claims.set(c, new Set(x));
-        pendingEvents.splice(0, pendingEvents.length, ...d.pending.map(x => ({ ev: x.ev || events[x.id], from: x.from })).filter(x => x.ev));
-        focusQueue = d.focusQueue.slice();
+        pendingEvents.splice(0, pendingEvents.length, ...d.pending.map(x => ({ ev: x.ev || events[x.id], from: x.from, to: x.to ?? player })).filter(x => x.ev));
+        focusQueues[game.player.id] = d.focusQueue.slice();
+        if (d.humans) { humanSet.clear(); for (const h of d.humans) humanSet.add(h); }
         if (!d.conference) conference = null;
         else { const { peace, ...meta } = d.conference; conference = meta; openConference(conference, peace); }
         warSig = warSignature();
@@ -2012,14 +2029,15 @@
         for (const [c, s] of d.claims || []) claims.set(c, new Set(s));
         (d.overlords || []).forEach((o, i) => { if (o >= 0 && nations[i]) nations[i].overlord = o; });
         alliesChanged();
-        for (const p of d.pending || []) { const ev = p.ev || events[p.id]; if (ev) pendingEvents.push({ ev, from: p.from }); }
+        for (const p of d.pending || []) { const ev = p.ev || events[p.id]; if (ev) pendingEvents.push({ ev, from: p.from, to: p.to ?? player }); }
       }
       if (save.speed) game.speed = save.speed;
       if (army && save.army) { army.load(save.army); warSig = warSignature(); }
       if (navy) { if (save.navy) navy.load(save.navy); else navy.deploy1936(); } // a save from before navies: the 1936 fleets
       if (air) { if (save.air) air.load(save.air); else air.deploy1936(); }
       if (occ && save.occ) occ.load(save.occ);
-      if (save.focusQueue) focusQueue = save.focusQueue.slice();
+      if (save.focusQueue) focusQueues[player] = save.focusQueue.slice();
+      for (const [k, q] of Object.entries(save.focusQueues || {})) focusQueues[k] = q.slice();
       if (save.stockLog) { stockWeeks = save.stockLog.weeks || []; madeEver = save.stockLog.made || {}; flowCount = save.stockLog.n || 0; flowDays.splice(0, flowDays.length, ...(save.stockLog.days || [])); }
       if (save.conference && save.conference.peace) { const { peace, ...meta } = save.conference; conference = meta; openConference(conference, peace); } // (an old one-step conference is dropped)
       (save.exiles || []).forEach((e, i) => { if (e && nations[i]) nations[i].exile = e; });

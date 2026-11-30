@@ -1663,3 +1663,27 @@ em.ok { color: #2f6b2a; } em.maybe { color: #9a6a10; } em.no { color: #a8382c; }
 .ar-days { font-weight: 700; font-size: 12px; } .ar-where { font-size: 12px; margin: 0 0 4px; } .ar-where small { color: #6b5e48; }
 /* the peace conference: narrow enough to leave the beaten nation on the map beside it (after .carmy) */
 .claws.cpeace { width: min(600px, calc(100vw - 32px)); }
+
+/* ===== Multiplayer (src/mpclient.js) ===== */
+.mp-body { display: flex; flex-direction: column; gap: 10px; }
+.mp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; font-family: var(--mono); font-size: 14px; }
+.mp-row input, .mp-row select { font: inherit; padding: 4px 6px; max-width: 100%; }
+.mp-small { font-family: var(--mono); font-size: 12px; margin-left: 10px; cursor: pointer; }
+.mp-game { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; }
+.mp-game .btn { grid-row: 1 / span 2; grid-column: 2; }
+.mp-players { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 14px; display: grid; gap: 4px; }
+.mp-check { display: inline-flex; gap: 6px; align-items: center; }
+#mp-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 40; }
+.mp-banner { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); background: #7a1c12; color: #fff3d6; font-family: var(--mono); font-size: 16px; letter-spacing: 1px; padding: 8px 18px; border: 2px solid #f0c46a; box-shadow: 0 2px 0 #0006; }
+.mp-toast { position: absolute; top: 140px; left: 50%; transform: translateX(-50%); background: #1d2a36; color: #e8f0f6; font-family: var(--mono); font-size: 14px; padding: 6px 14px; border: 2px solid #8fb3cc; }
+.mp-strip { position: absolute; left: 72px; bottom: 36px; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; pointer-events: auto; max-width: calc(100% - 88px); }
+.mp-p { display: inline-flex; align-items: center; gap: 6px; background: #1d2a36e6; color: #e8f0f6; font-family: var(--mono); font-size: 12px; padding: 3px 8px; border: 1px solid #8fb3cc; }
+.mp-p::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5fd068; }
+.mp-p.off { opacity: 0.7; }
+.mp-p.off::after { background: #c9c9c9; }
+.mp-flag { width: 18px; height: 12px; image-rendering: pixelated; }
+.mp-chat { position: absolute; left: 72px; bottom: 66px; width: min(320px, calc(100% - 88px)); pointer-events: auto; font-family: var(--mono); font-size: 12px; }
+.mp-chat ol { list-style: none; margin: 0 0 4px; padding: 0; color: #fff; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+.mp-chat input { width: 100%; box-sizing: border-box; font: inherit; padding: 3px 6px; background: #0b1218cc; color: #fff; border: 1px solid #8fb3cc; }
+#campaign .mp-locked { opacity: 0.45; cursor: not-allowed; }
+#ev-kicker[data-mp-left]:not([data-mp-left=""])::after { content: " \00b7  " attr(data-mp-left); color: #b3261e; }
