@@ -128,6 +128,9 @@
     const clock = Clock.createClock(start.date);
     // the human nations (multiplayer: several; one player: just the player; the computer plays everyone: none)
     const humanSet = new Set(aiPlayer ? [] : (humans || save?.humans || [player]).map(Number));
+    // a multiplayer game (made with several humans): its saves keep every number exactly, since a copy loaded from
+    // the host's checkpoint must go on exactly as the copies that never stopped (one player: saves as always)
+    const mpGame = !aiPlayer && ((humans || save?.humans || []).length > 1 || !!save?.mpExact);
     const tagByName = {};
     for (const [t, v] of Object.entries(start.nations || {})) if (v.name) tagByName[v.name] = t;
     const mapTag = ([name, , tag], i) => tag || map.info?.[i]?.tag || tagByName[name] || start.tags?.[name] || name;
@@ -1842,7 +1845,7 @@
           owners: stateList.map(s => s.owner), stateOrder: nations.map(n => n.states.map(s => s.index)), // the order matters: sums and ties
           army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, focusQueue: fqOf(game.player.id), ...(humanSet.size !== 1 || !humanSet.has(game.player.id)) && !aiPlayer ? { humans: [...humanSet].sort((a, b) => a - b), focusQueues: Object.fromEntries(Object.entries(focusQueues).filter(([k, q]) => +k !== game.player.id && q.length)) } : {}, occ: occ ? occ.toSave() : 0, conference: conference ? (({ peace, hops, ...meta }) => ({ ...meta, peace: peace.toSave() }))(conference) : null,
           exiles: nations.map(n => n.exile || 0),
-          diplomacy: diplo ? diplo.toSave() : 0,
+          diplomacy: diplo ? diplo.toSave(mpGame) : 0, ...mpGame ? { mpExact: 1 } : {},
           stockLog: { weeks: stockWeeks, made: madeEver, n: flowCount, days: flowDays, ...flowNation !== null ? { who: flowNation } : {} },
           stats: statsLog ? statsLog.toSave() : 0,
           diplo: {

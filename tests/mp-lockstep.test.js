@@ -241,3 +241,14 @@ test("a slow link: the host releases further ahead as the round trip grows, and 
     assert.ok(stalls < 30, "the host's clock hardly waits (" + stalls + " stalled frames of 300, " + delay + " ms)");
   }
 });
+
+test("a copy loaded from a multiplayer checkpoint goes on exactly as the copy that never stopped", () => {
+  const a = make({ seed: 3, aiPlayer: false, player: GER, humans: [GER, FRA] });
+  const ids = a.nations.filter(n => n.states.length).slice(0, 12).map(n => n.id);
+  for (const x of ids) for (const y of ids) if (x !== y) a.diplomacy.addOpinion(x, y, ((x * 31 + y * 17) % 400) / 7 - 28, "Test"); // (fractions that fade monthly)
+  for (let d = 0; d < 35; d++) a.clock.advanceHours(24);
+  const b = load(a.serialize());
+  assert.strictEqual(LS.stateHash(a), LS.stateHash(b), "the same just after loading");
+  for (let d = 0; d < 240; d++) { a.clock.advanceHours(24); b.clock.advanceHours(24); }
+  assert.strictEqual(LS.stateHash(a), LS.stateHash(b), "and eight months later");
+});

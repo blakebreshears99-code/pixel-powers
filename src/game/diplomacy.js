@@ -761,8 +761,8 @@
       return v;
     }
 
-    function toSave() {
-      return { mods: [...mods].map(([k, m]) => [k, Math.round(m.v * 10) / 10, m.why]), naps: [...naps], access: [...access], goals: [...goals].map(([k, g]) => g.ultimatum ? [k, g.ready, g.ultimatum] : [k, g.ready]),
+    function toSave(exact = false) { // exact: multiplayer checkpoints (the opinions' fading must go on identically)
+      return { mods: [...mods].map(([k, m]) => [k, exact ? m.v : Math.round(m.v * 10) / 10, m.why]), naps: [...naps], access: [...access], goals: [...goals].map(([k, g]) => g.ultimatum ? [k, g.ready, g.ultimatum] : [k, g.ready]),
         plans, talk: [...talk].map(([id, l]) => [id, l.slice(-12)]), asked: [...asked], treaties, treatySeq, leaders: [...leaders], roll, tension }; // (full precision: a rounded value could cross a threshold on reload)
     }
     function load(s) {
