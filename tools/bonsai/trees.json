@@ -40,5 +40,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "Conciliation path is a pleasant diplomatic alternative; coffee and river flavour throughout."
+ },
+ "URG": {
+  "focuses": 67,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "The lancers and 'River Switzerland' paths have real character."
  }
 }
