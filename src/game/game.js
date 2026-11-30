@@ -768,7 +768,7 @@
           break;
         case "faction_create": {
           if (factionOf(actor) && factionOf(actor).leader === actor) return;
-          const f = { id: factions.length + 1, name: a.name || A.name + " Pact", leader: actor, members: [] };
+          const f = { id: factions.length + 1, name: a.name || A.name + " Pact", leader: actor, members: [], ...a.color ? { color: a.color } : {} };
           factions.push(f); joinFaction(actor, f);
           announce({ type: "faction", actor, faction: f.name, text: A.name + " founds the " + f.name });
           break;
@@ -776,7 +776,7 @@
         case "faction_join": {
           if (!T) return;
           let f = factionOf(target);
-          if (!f) { f = { id: factions.length + 1, name: T.name + " Pact", leader: target, members: [] }; factions.push(f); joinFaction(target, f); }
+          if (!f) { f = { id: factions.length + 1, name: a.name || T.name + " Pact", leader: target, members: [], ...a.color ? { color: a.color } : {} }; factions.push(f); joinFaction(target, f); }
           joinFaction(actor, f);
           announce({ type: "faction", actor, target, faction: f.name, text: A.name + " joins the " + f.name });
           break;

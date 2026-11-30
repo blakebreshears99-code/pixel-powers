@@ -123,12 +123,12 @@
   // ---------- settings: validated against the allowed values, safe if storage is blocked ----------
   const ALLOWED = {
     speed: ["0.5", "1", "2"], motion: ["auto", "on", "off"],
-    planes: ["on", "off"], ticker: ["on", "off"], sound: ["on", "off"], mapstyle: ["classic", "atlas"],
+    planes: ["on", "off"], ticker: ["on", "off"], alerts: ["on", "off"], sound: ["on", "off"], mapstyle: ["classic", "atlas"],
     difficulty: ["civilian", "recruit", "regular", "veteran", "elite", "custom"], histai: ["on", "off"],
     counters: ["all", "involved", "off"], flags: ["hd", "pixel"], tips: ["fast", "normal", "slow", "off"], volume: ["low", "medium", "high"],
     autosave: ["month", "year", "off"], mapdraw: ["gpu", "classic"], sim: ["worker", "page"],
   };
-  const DEFAULTS = { speed: "1", motion: "auto", planes: "on", ticker: "on", sound: "on", mapstyle: "classic", difficulty: "regular", histai: "on",
+  const DEFAULTS = { speed: "1", motion: "auto", planes: "on", ticker: "on", alerts: "on", sound: "on", mapstyle: "classic", difficulty: "regular", histai: "on",
     counters: "all", flags: "hd", tips: "normal", volume: "medium", autosave: "month", mapdraw: "gpu", sim: "worker" };
   const settings = { ...DEFAULTS };
   window.PPSettings = settings; // read live by the campaign, the tooltips and the flags
@@ -194,6 +194,7 @@
     const histNote = document.getElementById("hist-note");
     if (histNote) histNote.textContent = HIST_NOTE[settings.histai] || "";
     body.classList.toggle("no-ticker", settings.ticker === "off");
+    body.classList.toggle("no-alerts", settings.alerts === "off");
     body.dataset.mapstyle = settings.mapstyle; // "atlas": the map as a faded printed atlas
     map?.setBaseFilter(settings.mapstyle === "atlas" ? "sepia(0.5) saturate(0.6) contrast(0.88) brightness(1.12)" : "none");
     if (!changed || changed === "mapdraw") map?.setRenderer?.(settings.mapdraw);

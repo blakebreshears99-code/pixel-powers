@@ -15,7 +15,7 @@
     navy: ["order", "setMission", "launch"],
     air: ["order", "launch"],
     diplomacy: ["persuade", "improve", "guarantee", "justify", "declare", "signTreaty", "carryOut", "answer", "endNap", "raiseTension", "addOpinion",
-      "log", "setLeader"],
+      "log", "setLeader", "styleFaction"],
   };
   const HOOKS = { onDay: "day", onFocus: "focus", onResearched: "researched", onBuilt: "built", onDiplomacy: "diplomacy", onEvent: "event",
     onOwners: "owners", onLaw: "law", onFocusStart: "focusStart" };
