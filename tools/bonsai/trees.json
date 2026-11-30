@@ -160,5 +160,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "Mint, radio, yak caravans and seclusion give real character."
+ },
+ "MEN": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Steppe and railway theme; texts plain."
  }
 }
