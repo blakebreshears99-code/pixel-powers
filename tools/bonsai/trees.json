@@ -64,5 +64,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Caravan and cavalry flavour is good; military branch has an odd naval-sounding item."
+ },
+ "BOL": {
+  "focuses": 68,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Tin, the sea question and veterans give a clear identity to each path."
  }
 }
