@@ -82,5 +82,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Amazon question and Galapagos are used well; some military and congress names are generic."
+ },
+ "PRC": {
+  "focuses": 57,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Cave workshops, loess hills and guerrilla war give a distinct feel."
  }
 }
