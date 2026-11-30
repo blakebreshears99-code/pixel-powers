@@ -282,7 +282,7 @@ async function main() {
       if (hostSees) throw new Error("the host is not a victor but sees the conference");
       // round after round (HOI4's conference: the map is the table): Germany clicks Luxembourg on the map, bids from
       // the menu by the state and is Done, waiting for Italy, who sees Germany's bid on its own map; until Germany
-      // holds a demand (the points come in instalments)
+      // holds a demand (a human victor has all its points at once: the first round's quick Take wins it)
       const holds = `(() => { const c = window.PPCampaign.game.conference; return !!c && [...c.peace.holders.values()].some(h => h.victor === window.PPCampaign.game.player.id); })()`;
       const spot = `(() => { const m = window.PPCampaign.map, c = window.PPCampaign.game.conference; for (let y = 120; y < innerHeight - 120; y += 3) for (let x = 280; x < innerWidth - 10; x += 3) { const i = m.stateAt(x, y); if (i && c.states.includes(i) && document.elementFromPoint(x, y)?.tagName === "CANVAS") return [x, y]; } return null; })()`;
       const clickAt = async (p, [x, y]) => { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); };
@@ -297,8 +297,15 @@ async function main() {
           at = await ger.eval(spot); if (at) { await clickAt(ger, at); await sleep(300); } else await sleep(500);
         }
         if (!at) throw new Error("Luxembourg is not on Germany's map: " + JSON.stringify(await ger.eval(`window.PPCampaign.map.centreOf(${LUX})`)));
-        const asked = await ger.eval(`(() => { const b = [...document.querySelectorAll("#pc-menu .pcx-act")].find(b => !b.disabled && !b.classList.contains("on")); if (!b) return "nothing affordable"; const t = b.textContent; b.click(); return t; })()`);
         if (turnNo === 0) await ger.shot("8a-peace-germany-menu");
+        // the first round: the quick Take (key 1, a click on the state: the bid goes in at once, no menu), then Inspect
+        let asked;
+        if (turnNo === 0) {
+          const key = async k => { for (const type of ["keyDown", "keyUp"]) await ger.send("Input.dispatchKeyEvent", { type, key: k, ...(k === "Escape" ? { code: "Escape", windowsVirtualKeyCode: 27 } : { text: k }) }); };
+          await key("Escape"); await key("1"); await clickAt(ger, at); await sleep(300);
+          asked = (await ger.eval(`window.PPCampaign.game.conference.peace.pendingOf(window.PPCampaign.game.player.id).some(d => d.type === "take")`)) ? "quick Take" : "quick Take refused: " + await ger.eval(`document.getElementById("pc-toast").textContent`);
+          await key("Escape");
+        } else asked = await ger.eval(`(() => { const b = [...document.querySelectorAll("#pc-menu .pcx-act")].find(b => !b.disabled && !b.classList.contains("on")); if (!b) return "nothing affordable"; const t = b.textContent; b.click(); return t; })()`);
         await sleep(800 + (LATENCY[0] || 0));
         const seen = await ita.eval(`(() => { const b = window.PPCampaign.game.peaceBoard(); return [...b.values()].flatMap(x => x.bids).filter(d => d.victor !== window.PPCampaign.game.player.id && window.PPCampaign.game.isHuman(d.victor)).length; })()`);
         await ger.eval(`document.getElementById("pc-sign").click(); 1`);
