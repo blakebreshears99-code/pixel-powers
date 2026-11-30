@@ -173,6 +173,44 @@ UNLOCK_SECONDS = 600
 _last_wake = [0.0]
 
 
+def _pid_alive(pid):
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def cloudflare_link(path=None):
+    """The live temporary Cloudflare link (tools/quick-tunnel.ps1 writes local/quick-tunnel.json), or None when
+    there is none or its cloudflared has stopped. A visit to the Tailscale address is sent there (a school filter
+    blocked game files on the Tailscale address but not on Cloudflare)."""
+    try:
+        d = json.load(open(path or os.path.join(LOCAL, "quick-tunnel.json"), encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    url = str(d.get("url") or "")
+    if not re.match(r"^https://[a-z0-9-]+\.trycloudflare\.com$", url) or not _pid_alive(d.get("pid")):
+        return None
+    return url
+
+
 def wake_claude(report_id):
     """Ping the T3 Code webhook (local/report-webhook.txt, never committed) so Claude reads the urgent report now."""
     try:
@@ -340,6 +378,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path is None:
             self.send_error(404)
             return False
+        host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "").lower().split(":")[0]
+        if host.endswith(".ts.net") and self.command in ("GET", "HEAD"):
+            cf = cloudflare_link()
+            if cf:
+                self.redirect(cf + self.path)
+                return False
         if path in ("/login", "/signup", "/logout"):
             {"/login": self.login_route, "/signup": self.signup_route, "/logout": self.logout_route}[path]()
             return False

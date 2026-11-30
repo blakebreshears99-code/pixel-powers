@@ -283,6 +283,26 @@ class Accounts(unittest.TestCase):
         self.assertEqual((st, h["Location"]), (303, "/?done=approved"))  # the page's own form, as a browser sends it
         self.assertIn("frame-ancestors 'none'", req(ADMIN, "GET", "/")[1]["Content-Security-Policy"])
 
+    def test_tailscale_address_forwards_to_the_live_cloudflare_link(self):
+        f = os.path.join(self.tmp, "quick-tunnel.json")
+        url = "https://some-words-here.trycloudflare.com"
+        try:
+            with open(f, "w", encoding="utf-8-sig") as fh:
+                json.dump({"url": url, "pid": os.getpid()}, fh)
+            st, h, _ = req(GAME, "GET", "/src/menu.js?v=1")
+            self.assertEqual((st, h["Location"]), (302, url + "/src/menu.js?v=1"))
+            # on the Cloudflare address itself (or this PC) nothing is forwarded: the login gate as usual
+            self.assertEqual(req(GAME, "GET", "/src/menu.js", host="some-words-here.trycloudflare.com")[0], 401)
+            # a stopped cloudflared or a link that is not a trycloudflare one: no forwarding
+            with open(f, "w", encoding="utf-8") as fh:
+                json.dump({"url": url, "pid": 999999999}, fh)
+            self.assertEqual(req(GAME, "GET", "/src/menu.js")[0], 401)
+            with open(f, "w", encoding="utf-8") as fh:
+                json.dump({"url": "https://evil.example", "pid": os.getpid()}, fh)
+            self.assertEqual(req(GAME, "GET", "/src/menu.js")[0], 401)
+        finally:
+            os.remove(f)
+
     def test_allow_list_still_applies_when_signed_in(self):
         tok = self.approved("noah")
         for path in ("/.git/HEAD", "/tools/serve.py", "/local/accounts.json", "/local/sessions.json",

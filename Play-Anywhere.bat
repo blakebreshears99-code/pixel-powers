@@ -14,5 +14,7 @@ echo.
 echo   For you and your friends (Chromebook, anywhere):  https://%TSNAME%:10000/
 echo   Friends sign up at:                               https://%TSNAME%:10000/signup  (invite code on the admin page)
 echo   Admin page, this PC only (approve sign-ups):      http://127.0.0.1:8768/
+echo   Temporary Cloudflare link (works at school; the Tailscale address forwards to it):
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\quick-tunnel.ps1
 echo.
 %PY% tools/serve.py 8766 public open
