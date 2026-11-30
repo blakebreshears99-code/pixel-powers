@@ -106,5 +106,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "Highland monarchy, parliament and land paths are distinct."
+ },
+ "MAL": {
+  "focuses": 57,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Solid rubber/tin/straits tree, a bit generic; one wrong-continent item rewritten."
  }
 }
