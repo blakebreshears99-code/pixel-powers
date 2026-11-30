@@ -3913,6 +3913,40 @@
     if (!game || !game.remote) { saveNow(false); return; }
     const g = game; g.remote.save().then(text => { if (game === g) saveNow(false, text); });
   });
+  // ---------- Report a problem (F8): the text, the game's context and a save, filed on the PC (tools/serve.py) ----------
+  const pageErrors = [];
+  addEventListener("error", e => { if (e.message) pageErrors.push(String(e.message).slice(0, 200) + " @" + String(e.filename || "").split("/").pop() + ":" + e.lineno); if (pageErrors.length > 20) pageErrors.shift(); });
+  addEventListener("unhandledrejection", e => { pageErrors.push("promise: " + String(e.reason && (e.reason.stack || e.reason)).slice(0, 300)); if (pageErrors.length > 20) pageErrors.shift(); });
+  let reportWasPaused = true;
+  function openReport() {
+    if (!game) return;
+    reportWasPaused = game.paused; setPaused(true);
+    $("rp-status").textContent = ""; $("c-report-box").hidden = false; $("rp-text").focus();
+  }
+  function closeReport() { $("c-report-box").hidden = true; if (!reportWasPaused) setPaused(false); }
+  async function sendReport() {
+    const text = $("rp-text").value.trim(); if (!text) { $("rp-status").textContent = "Write something first"; return; }
+    $("rp-send").disabled = true; $("rp-status").textContent = "Sending...";
+    try {
+      const g = game, d = g.clock.now();
+      const openScreen = [...document.querySelectorAll("#campaign [id^='c-']")].filter(el => !el.hidden && el.offsetParent && /^c-(build|prod|stock|research|focus|politics|army|diplo|air|navy|peace|stats|war)/.test(el.id) && !/-(tab|bar|btn)$/.test(el.id) && el.getBoundingClientRect().width > 200).map(el => el.id);
+      let save = null;
+      if ($("rp-withsave").checked) save = g.remote ? await g.remote.save() : g.serialize();
+      const body = { text, nation: g.player.name, tag: g.player.tag, gameDate: d.year + "-" + String(d.month).padStart(2, "0") + "-" + String(d.day).padStart(2, "0"),
+        mode: g.historicalAI === false ? "alternate" : "historical", multiplayer: !!mp, speed: g.speed, screens: openScreen,
+        messages: notes.slice(0, 20).map(n => n.when + " " + n.text), wire: (typeof recentNews !== "undefined" ? recentNews.slice(0, 8) : []),
+        errors: pageErrors.slice(), ua: navigator.userAgent, view: innerWidth + "x" + innerHeight, version: (document.querySelector('script[src*="campaign.js"]') || {}).src, save };
+      const r = await fetch("api/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error("the PC answered " + r.status);
+      $("rp-text").value = ""; closeReport(); telegram("Report sent - thank you", { good: true });
+    } catch (e) { $("rp-status").textContent = "Could not send: " + e.message; }
+    finally { $("rp-send").disabled = false; }
+  }
+  $("c-report").addEventListener("click", openReport);
+  $("rp-cancel").addEventListener("click", closeReport);
+  $("rp-send").addEventListener("click", sendReport);
+  $("rp-text").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendReport(); if (e.key === "Escape") closeReport(); e.stopPropagation(); });
+  addEventListener("keydown", e => { if (e.key === "F8" && app.current === "campaign") { e.preventDefault(); $("c-report-box").hidden ? openReport() : closeReport(); } });
   $("c-log").addEventListener("click", () => { if (!$("c-note").hidden) { $("c-note").hidden = true; return; } showDispatch(notes, notes.length ? "Last " + notes.length + " messages" : "No messages yet"); });
   document.addEventListener("keydown", e => {
     if (app.current !== "campaign" || !game) return;

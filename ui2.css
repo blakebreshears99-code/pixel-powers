@@ -1241,3 +1241,15 @@ body.peace-on .mp-strip { left: 284px; bottom: 136px; } body.peace-on .mp-chat {
 @media (max-width: 900px) { .wr-body { grid-template-columns: 1fr; } .wr-list { max-height: 160px; } }
 /* a screen open on the left covers the alerts' corner: the row steps aside until it closes */
 #campaign:has(> .claws:not([hidden]), > .cresearch:not([hidden]), > .cbuild:not([hidden]), > .pcx:not([hidden])) .c-alerts { display: none; }
+
+/* =================== Report a problem (F8) =================== */
+.c-report { position: fixed; z-index: 80; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 32px));
+  background: #1e1f1a; color: #ece6cf; border: 2px solid #d9b45a; box-shadow: 6px 6px 0 rgba(0,0,0,0.5); padding: 16px; font: 13px/1.45 "Courier New", Courier, monospace; }
+.c-report h3 { margin: 0 0 6px; font: 12px "Press Start 2P", monospace; color: #d9b45a; }
+.c-report .small { color: #a39e86; font-size: 11px; margin: 0 0 10px; }
+.c-report textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 110px; background: #121310; color: #ece6cf; border: 1px solid #66634d; padding: 8px; font: inherit; }
+.c-report .rp-save { display: block; margin: 8px 0; font-size: 12px; }
+.c-report .rp-row { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.c-report .rp-row .small { margin: 0 auto 0 0; }
+.c-report button { padding: 7px 14px; font: 10px "Press Start 2P", monospace; background: #2b2c25; color: #ece6cf; border: 1px solid #66634d; cursor: pointer; }
+.c-report #rp-send { background: #d9b45a; color: #121310; border-color: #d9b45a; }

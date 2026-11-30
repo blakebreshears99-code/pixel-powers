@@ -335,6 +335,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/me":
             self.send_json(200, {"username": user, "owner": PUBLIC["store"].role(user) == "owner"})
             return False
+        if path == "/api/report" and self.command == "POST":
+            self.report(user)
+            return False
         if path == "/api/log" and self.command == "POST":
             self.client_log(user)
             return False
@@ -402,6 +405,43 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         else:
             return self.send_error(404)
         self.redirect("/admin?done=" + done)
+
+    # an in-game report ("Report" button / F8): what the player wrote, the game's context and a save of the moment,
+    # filed under local/reports/<time>-<name>/ (report.json + save.txt) and listed in local/reports/index.txt
+    def report(self, user):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > 24_000_000:
+            self.close_connection = True
+            return self.send_error(413)
+        raw = self.rfile.read(n)
+        self._body_read = True
+        try:
+            data = json.loads(raw.decode("utf-8", "replace"))
+            if not isinstance(data, dict) or not str(data.get("text", "")).strip():
+                raise ValueError
+        except ValueError:
+            return self.send_error(400)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        who = re.sub(r"[^A-Za-z0-9_-]", "", str(user or data.get("player") or "home"))[:20] or "home"
+        folder = os.path.join(LOCAL, "reports", stamp + "-" + who)
+        os.makedirs(folder, exist_ok=True)
+        save = data.pop("save", None)
+        meta = {"received": time.strftime("%Y-%m-%d %H:%M:%S"), "user": user, "ip": self.client_ip(), **{k: data[k] for k in list(data)[:30]}}
+        meta["text"] = str(meta.get("text", ""))[:8000]
+        with open(os.path.join(folder, "report.json"), "w", encoding="utf-8") as f:
+            json.dump(meta, f, indent=1, ensure_ascii=False)
+        if isinstance(save, str) and save:
+            with open(os.path.join(folder, "save.txt"), "w", encoding="utf-8") as f:
+                f.write(save)
+        line = f"{meta['received']}  {who}  {meta.get('nation', '?')} {meta.get('gameDate', '')}  {meta['text'][:160].replace(chr(10), ' ')}"
+        with _log_lock:
+            with open(os.path.join(LOCAL, "reports", "index.txt"), "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        print(f"{time.strftime('%H:%M')} REPORT from {who}: {meta['text'][:100]}", flush=True)
+        self.send_json(200, {"ok": True, "id": stamp + "-" + who})
 
     # how loading went on a player's device (index.html posts it): one line in local/client-log.txt, size-limited
     def client_log(self, user):
@@ -581,6 +621,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         if self.path.startswith("/llm/"):
             return self.relay("POST")
+        if not PUBLIC["on"] and self.path.split("?")[0] == "/api/report":
+            return self.report(None)
         if self.path.startswith("/mp/"):
             return mp_relay().handle(self, "POST", self._user)
         self.close_connection = True
