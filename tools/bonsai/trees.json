@@ -172,5 +172,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "Fortresses, terraces, paper and seclusion: charming small tree."
+ },
+ "COS": {
+  "focuses": 44,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "The unarmed-republic path is a nice idea."
  }
 }
