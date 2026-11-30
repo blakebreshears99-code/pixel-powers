@@ -1378,13 +1378,15 @@
       const f = factionOf(nId), host = f && f.leader !== nId && nations[f.leader] && nations[f.leader].states.length && [...foes].some(x => atWarWith(f.leader, x)) ? f.leader : -1;
       const former = n.states.map(s => s.index);
       const player = game.player.id;
-      const meet = !aiPlayer && foes.has(player) && nId !== player;
+      // every human victor sits at the table (multiplayer: each on their own copy, their choices sent as orders)
+      const seated = aiPlayer ? [] : [...foes].filter(x => humanSet.has(x) && x !== nId).sort((a, b) => a - b);
+      const meet = seated.length > 0;
       const today = dayStamp(dateKey(clock.now()));
       const elapsed = wars.filter(w => w.start && (w.attackers.has(nId) || w.defenders.has(nId)))
         .reduce((days, w) => Math.max(days, today - dayStamp(dateKey(w.start))), 0);
       const negotiate = !conference && computer(nId) && (isMajor(nId) || (isMajor(leader) && elapsed >= 365));
       if (meet || negotiate) {
-        if (meet && conference) peaceLeave(); // one table at a time: the earlier peace is signed as it stands
+        if (meet && conference) closeConference(); // one table at a time: the earlier peace is signed as it stands
         // war participation (HOI4): the land each victor holds of the beaten nation, and the soldiers it put out of the fight
         const victors = [...foes].filter(x => nations[x].states.length);
         const points = victors.map(v => n.states.reduce((a, s) => a + (army.ctrlOf(s.index) === v ? 4 * (0.2 * peaceValue(s) + 1) : 0), 0) + army.kills(v, nId) / 1000 * 0.5);
@@ -1392,10 +1394,10 @@
         conference = { loser: nId, foes: [...foes], coalitions, leader, host, former, cap, victors, points };
       }
       return { conference: meet || negotiate, after: () => {
-        if (meet) { openConference(conference); announce({ type: "conference", actor: player, target: nId, text: "Peace conference: the terms for " + n.name }); }
+        if (meet) { openConference(conference); announce({ type: "conference", actor: seated.includes(player) ? player : seated[0], target: nId, text: "Peace conference: the terms for " + n.name }); }
         else if (negotiate) {
           openConference(conference);
-          for (let turn = 0; turn < Peace.MAX_TURNS && conference; turn++) peaceTurn();
+          for (let turn = 0; turn < Peace.MAX_TURNS && conference; turn++) settleTurn();
         }
         else if (host >= 0 && !n.states.length) { n.exile = { host, states: former, cap }; announce({ type: "exile", actor: nId, target: host, text: "The " + n.name + " government flees to " + nations[host].name + " and fights on in exile" }); }
       } };
@@ -1478,19 +1480,47 @@
     }
     // the player's demands for this turn
     function peaceSubmit(demands) { const c = conference; if (!c) return { ok: false, why: "No peace to settle" }; return c.peace.submit(game.player.id, demands); }
-    // everyone's demands are in: the turn is settled (the computer victors ask now); the last turn signs the peace
-    function peaceTurn() {
+    // the human victors still at the table who have not said "ready" this turn (one player: nobody but the player)
+    const seatedHumans = c => c.victors.filter(v => !computer(v) && c.peace.victor(v) && !c.peace.victor(v).done);
+    const notReady = c => seatedHumans(c).filter(v => !(c.ready || []).includes(v));
+    // settle the turn: the computer victors (and anyone the computer plays for now) ask; the last turn signs the peace
+    function settleTurn() {
       const c = conference; if (!c) return { ok: false, why: "No peace to settle" };
+      delete c.ready;
       const r = c.peace.resolve(computer);
       if (r.finished) finishConference();
       return { ok: true, ...r };
+    }
+    // this victor's demands are in: the turn is settled once every human victor's are (HOI4: everyone at once)
+    function peaceTurn() {
+      const c = conference; if (!c) return { ok: false, why: "No peace to settle" };
+      const me = game.player.id;
+      if (humanSet.size > 1 && seatedHumans(c).includes(me)) {
+        if (!(c.ready || []).includes(me)) c.ready = [...(c.ready || []), me].sort((a, b) => a - b);
+        const wait = notReady(c);
+        if (wait.length) return { ok: true, finished: false, waiting: wait };
+      }
+      return settleTurn();
+    }
+    // nobody human left at the table: the computer finishes the conference; else the turn goes on when all are ready
+    function peaceGoOn(c) {
+      if (!seatedHumans(c).length) { for (let k = 0; k <= Peace.MAX_TURNS && conference === c; k++) settleTurn(); return; }
+      if (c.ready && !notReady(c).length) settleTurn();
     }
     // the player signs and leaves: its standing demands hold; the others finish the conference without it
     function peaceLeave() {
       const c = conference; if (!c) return { ok: false, why: "No peace to settle" };
       c.peace.leave(game.player.id);
-      for (let k = 0; k <= Peace.MAX_TURNS && conference === c; k++) peaceTurn();
+      if (c.ready) { c.ready = c.ready.filter(v => v !== game.player.id); if (!c.ready.length) delete c.ready; }
+      peaceGoOn(c);
       return { ok: true };
+    }
+    // a new table: every human victor of the old one signs as it stands
+    function closeConference() {
+      const c = conference; if (!c) return;
+      for (const v of c.victors) if (humanSet.has(v) || v === game.player.id) c.peace.leave(v);
+      delete c.ready;
+      for (let k = 0; k <= Peace.MAX_TURNS && conference === c; k++) settleTurn();
     }
     function finishConference() {
       const c = conference; if (!c) return;
@@ -1552,7 +1582,8 @@
         }
         if (!ask.length && wanted.every(d => { const h = P.holders.get(d.state); return h && h.victor === me; })) break;
         P.submit(me, ask);
-        peaceTurn();
+        const r = peaceTurn();
+        if (r.waiting) return r; // (multiplayer: the other human victors' demands are awaited)
       }
       return conference === c ? peaceLeave() : { ok: true };
     }
@@ -1758,7 +1789,12 @@
         id = Number(id); on = !!on; if (!nations[id] || on === humanSet.has(id)) return false;
         if (on) humanSet.add(id);
         else { humanSet.delete(id); for (let k = pendingEvents.length - 1; k >= 0; k--) if (pendingEvents[k].to === id) { const p = pendingEvents.splice(k, 1)[0]; chooseOption(p.ev, id, p.from, 0); } }
-        refreshEffects(id); return true;
+        refreshEffects(id);
+        if (conference && conference.victors.includes(id)) { // a victor handed to the computer asks as the computer does; the turn may go on
+          if (conference.ready) { conference.ready = conference.ready.filter(v => v !== id); if (!conference.ready.length) delete conference.ready; }
+          if (!on) peaceGoOn(conference);
+        }
+        return true;
       },
       onDiplomacy(fn) { diploHooks.push(fn); }, onEvent(fn) { eventHooks.push(fn); }, onOwners(fn) { ownerHooks.push(fn); },
       events, pathOf: id => paths[id], historicalAI, historicalFocus, focusTimely, seed,
