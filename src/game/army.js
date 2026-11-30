@@ -2993,7 +2993,7 @@
     return {
       TEMPLATES: TPL, BATTALIONS, divisions, battles, family, modelsOf, designTemplate, dropTemplate, setCommander, commanderOf, commandsOf, zoneOfProv, GEN_SKILL,
       ARMY_MAX, BOLDNESS, armies: forces, armiesOf, armyById, armyOf, divsOfArmy, armyCentre: a => centreOf(divsOfArmy(a).filter(d => !d.train)), formArmy, addToArmy, leaveArmy, disbandArmy, setArmyGeneral, setArmyOrder, setArmyAggression, armyStatus, runArmies,
-      deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, equipmentOf, fillOf, trainingOf, supplyOf, manpowerFree, menIn,
+      deploy1936, recruit, canRecruit, disband, order, route, travelDays, stats, maxOrgOf, equipmentOf, fillOf, trainingOf, supplyOf, manpowerFree, menIn,
       aiWar, aiRecruit, cutOff, setLandingTrace(fn) { landingTrace = fn; }, disable(nId, feature) { if (!disabled.has(nId)) disabled.set(nId, new Set()); disabled.get(nId).add(feature); }, recruitTarget, coordinatedOffensives, upcomingRecruitTemplates, stageBorder, estimate, reconcileEnclaves, splitArmy, reassignArmy, raise,
       ctrlOf, provCtrl, occupy, occupyProv, day, tidyPeace, capitulate, coreShareLost, surrenderLimit, exhaustionOf, enemies, friendly, passable, neighbours, capitalNow, byId, battleOf,
       graph: G, stateOf: stOf, provsOf, mainOf, terrainOf, provinces: P,

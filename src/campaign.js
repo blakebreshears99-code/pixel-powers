@@ -2056,7 +2056,7 @@
       const id = Number(place.slice(1)), c = place[0] === "p" ? pCentre(id) : map.stateCentre(id); if (!c) continue;
       const groups = [...owners].sort((a, b) => (b[0] === me) - (a[0] === me) || mySide(b[0]) - mySide(a[0])).slice(0, 3).map(([o, ds]) => ({
         key: place + ":" + o, colour: colourOf(o), owner: o, ideology: game.nations[o]?.ideology, role: roleOf(ds), n: ds.length, mine: o === me, sel: ds.some(d => selected.has(d.id)), training: ds.every(d => d.train),
-        org: Math.round(avg(ds, d => d.org / (A.stats(d).maxOrg || 1)) * 20) / 20, str: Math.round(avg(ds, d => d.men / A.TEMPLATES[d.tpl].men * A.fillOf(d)) * 20) / 20 }));
+        org: Math.round(avg(ds, d => d.org / ((A.maxOrgOf ? A.maxOrgOf(d) : A.stats(d).maxOrg) || 1)) * 20) / 20, str: Math.round(avg(ds, d => d.men / A.TEMPLATES[d.tpl].men * A.fillOf(d)) * 20) / 20 }));
       units.push({ lon: c[0], lat: c[1], groups });
     }
     // battles: one marker each (zoomed out, one per state), an arrow from the attackers; the bar shows how OUR side

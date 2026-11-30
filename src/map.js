@@ -833,13 +833,13 @@
     }
     // which flag drawFlag would draw right now, as a key for the counter sprites: the sheet (full-quality or pixel)
     // and the nation's cell, the player's own flag, or none (no flags, or the sheet still loading)
+    // (sheet: "h"/"p" for the sheet drawFlag uses this frame, or "" when there is none yet)
     const imageIds = new WeakMap(); let imageSeq = 0;
-    function flagKey(owner, ideology) {
-      const F = window.WORLDMAP && window.WORLDMAP.flags, img = flagImage();
-      if (!F || !img || owner == null || owner < 0) return "-";
+    function flagKey(owner, ideology, sheet) {
+      if (!sheet || owner == null || owner < 0) return "-";
       const own = window.PPFlags && window.PPFlags.customImage && window.PPFlags.customImage(owner);
       if (own) { if (!imageIds.has(own)) imageIds.set(own, ++imageSeq); return "c" + imageIds.get(own); }
-      return (useHd(F) ? "h" : "p") + owner + ":" + Math.max(0, F.cols.indexOf(ideology));
+      return sheet + owner + ":" + Math.max(0, window.WORLDMAP.flags.cols.indexOf(ideology));
     }
     const lum = hex => { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114; };
     // ---- counter sprites ----
@@ -874,8 +874,8 @@
       c.fillStyle = dark ? "#ffffff" : "#0b0b0b"; c.fillText(label, bx + fx + 15.5 * u, by + 1.5 * u);
     }
     // the counter's slot in the atlas (painted there on first use), or -1 when the atlas is full (emptied before the next draw)
-    function counterSlot(g, kind, u, FL, cw, ch, label) {
-      const key = flagKey(g.owner, g.ideology) + "|" + (g.colour || "#888") + "|" + kind + "|" + (kind === "land" && g.role && ICON[g.role] ? g.role : "") + "|" + (g.mine ? 1 : 0) + (g.sel ? 1 : 0) + (g.training ? 1 : 0) + "|" + label;
+    function counterSlot(g, kind, u, FL, cw, ch, label, sheet) {
+      const key = flagKey(g.owner, g.ideology, sheet) + "|" + (g.colour || "#888") + "|" + kind + "|" + (kind === "land" && g.role && ICON[g.role] ? g.role : "") + "|" + (g.mine ? 1 : 0) + (g.sel ? 1 : 0) + (g.training ? 1 : 0) + "|" + label;
       let i = atlas.keys.get(key);
       if (i !== undefined) return i;
       if (atlas.next >= atlas.cap) { atlas.full = true; return -1; }
@@ -902,6 +902,15 @@
       if (!s) { s = document.createElement("canvas"); s.width = 14 * u; s.height = 15 * u; paintBattle(s.getContext("2d"), u, u, u, battle, true); atlas.battles.set(battle, s); }
       return s;
     }
+    // each counter's place in map pixels, worked out once per set of counters (not every frame)
+    let unitsXY = null, unitsXYFor = null;
+    function unitPlaces() {
+      if (unitsXYFor === mapUnits) return unitsXY;
+      unitsXY = new Float64Array(mapUnits.length * 2); unitsXYFor = mapUnits;
+      mapUnits.forEach((m, i) => { unitsXY[2 * i] = ((toX(m.lon) % W) + W) % W; unitsXY[2 * i + 1] = toY(m.lat); });
+      return unitsXY;
+    }
+    let counterFont = false; // the pixel font has loaded (asked each frame until it has)
     function drawUnits(ox, oys, SW) {
       const u = Math.max(2, Math.round(dpr * 1.5)), FL = window.WORLDMAP && window.WORLDMAP.flags ? 14 : 0, cw = (22 + FL) * u, ch = 11 * u;
       const at = (lon, lat) => [(((toX(lon) % W) + W) % W) * scale - ox, toY(lat) * scale - oys];
@@ -936,21 +945,25 @@
         });
       }
       const font = "bold " + (6 * u) + 'px "Press Start 2P", monospace';
-      ctx.font = font; ctx.textBaseline = "top"; ctx.textAlign = "center";
       // the atlas starts again for a new size, when the pixel font arrives (numbers painted before it would keep the
       // fallback font), and after a frame that filled it
       const sw = cw + 2 * u + LABEL_PAD * u, sh = ch + 2 * u;
-      const key = u + ":" + FL + ":" + (document.fonts && document.fonts.check ? document.fonts.check(font) : true);
+      if (!counterFont) counterFont = !(document.fonts && document.fonts.check) || document.fonts.check(font);
+      const key = u + ":" + FL + ":" + counterFont;
       if (atlas.key !== key || atlas.full) atlasReset(u, sw, sh, font, key);
+      const F = FL && window.WORLDMAP.flags, sheet = F && flagImage() ? (useHd(F) ? "h" : "p") : "";
+      let direct = false; // a counter painted straight onto the map (a long number, or the atlas full): the text set up once
       // counters wholly above or below the screen are skipped: one pushed down a few rows from above can still show,
       // so the margin above is generous; one below the screen can only push others further down
       const top = -16 * (ch + 3 * u), bottom = screen.height + ch;
       const placed = []; // screen boxes already drawn: a counter that would sit on another moves down a row
       const free = (x, y, w, h) => !placed.some(b => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y);
-      for (const m of mapUnits) {
-        const [mx, my] = at(m.lon, m.lat);
+      const xy = unitPlaces();
+      for (let n = 0; n < mapUnits.length; n++) {
+        const m = mapUnits[n], my = xy[2 * n + 1] * scale - oys;
+        if (my < top || my - ch > bottom) continue; // (a battle marker reaches 7u below its place, a counter ch)
+        const mx = xy[2 * n] * scale - ox;
         if (m.battle != null) { // crossed swords; the bar: green our side winning, red losing, grey someone else's
-          if (my < top || my - 7 * u > bottom) continue;
           copies(mx, 20 * u, xx => {
             const bx = Math.round(xx - 6 * u), by = Math.round(my - 6 * u);
             if (m.ours) ctx.drawImage(battleSprite(u, m.battle), bx - u, by - u);
@@ -961,7 +974,6 @@
         }
         const groups = m.groups || [m];
         if (!groups.length) continue;
-        if (my < top || my - ch > bottom) continue;
         const total = groups.length * (cw + 2 * u) - 2 * u;
         copies(mx, cw, xx => {
           let x0 = Math.round(xx - total / 2), y0 = Math.round(my - ch / 2);
@@ -971,9 +983,12 @@
             const bx = x0 + k * (cw + 2 * u), by = y0;
             const kind = g.naval ? "naval" : g.air ? "air" : "land", fx = FL ? FL * u : 0;
             const label = g.n >= 1000 ? Math.round(g.n / 100) / 10 + "k" : String(g.n);
-            const i = label.length <= 5 ? counterSlot(g, kind, u, FL, cw, ch, label) : -1;
+            const i = label.length <= 5 ? counterSlot(g, kind, u, FL, cw, ch, label, sheet) : -1;
             if (i >= 0) ctx.drawImage(atlas.c, (i % atlas.cols) * sw, Math.floor(i / atlas.cols) * sh, sw, sh, bx - u, by - u, sw, sh);
-            else paintCounter(ctx, g, kind, bx, by, u, FL, cw, ch, label);
+            else {
+              if (!direct) { direct = true; ctx.font = font; ctx.textBaseline = "top"; ctx.textAlign = "center"; }
+              paintCounter(ctx, g, kind, bx, by, u, FL, cw, ch, label);
+            }
             // organisation (green) and strength (gold), along the bottom
             const bw = cw - fx - 10 * u;
             ctx.fillStyle = "#2a2520"; ctx.fillRect(bx + fx + 9.5 * u, by + 8 * u, bw, u); ctx.fillRect(bx + fx + 9.5 * u, by + 9.5 * u, bw, u);
