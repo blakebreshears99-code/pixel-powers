@@ -154,5 +154,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Desert, pilgrimage and oil used well; places repeat (Tabuk, Asir)."
+ },
+ "TIB": {
+  "focuses": 44,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Mint, radio, yak caravans and seclusion give real character."
  }
 }
