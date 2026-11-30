@@ -98,7 +98,7 @@
       const hooks = {
         host: S.host, me, base: cp ? cp.day : undefined,
         order: (path, args) => send({ t: "order", path, args }), // (a promise: the relay's answer, or undefined when refused)
-        clock: c => send({ t: "clock", paused: c.paused, speed: c.speed }),
+        clock: c => { S.clockChain = (S.clockChain || Promise.resolve()).then(() => send({ t: "clock", paused: c.paused, speed: c.speed })); }, // (in order, one after another)
         out,
         leave,
       };

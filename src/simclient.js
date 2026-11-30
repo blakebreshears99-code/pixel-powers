@@ -103,8 +103,11 @@
     const origSpeed = game.setSpeed, origPaused = game.setPaused, origStep = game.step;
     // (multiplayer: the host's clock goes to the relay and comes back to everyone; the others can't change it)
     const want = { paused: game.paused, speed: game.speed }; // (multiplayer: what the host asked for, before the relay echoes it)
-    replace(game, "setSpeed", s => { if (mp) { want.speed = Math.max(1, Math.min(5, s | 0)); if (mp.host) mp.clock({ ...want }); return; } origSpeed(s); if (!failed) worker.postMessage({ type: "speed", speed: game.speed }); });
-    replace(game, "setPaused", p => { if (mp) { want.paused = !!p; if (mp.host) mp.clock({ ...want }); return; } origPaused(p); if (!failed) worker.postMessage({ type: "pause", paused: game.paused }); });
+    // (one message for a click that sets the speed and unpauses: two could arrive in the wrong order on a slow link)
+    let clockSoon = false;
+    const pushClock = () => { if (!mp.host || clockSoon) return; clockSoon = true; queueMicrotask(() => { clockSoon = false; mp.clock({ ...want }); }); };
+    replace(game, "setSpeed", s => { if (mp) { want.speed = Math.max(1, Math.min(5, s | 0)); pushClock(); return; } origSpeed(s); if (!failed) worker.postMessage({ type: "speed", speed: game.speed }); });
+    replace(game, "setPaused", p => { if (mp) { want.paused = !!p; pushClock(); return; } origPaused(p); if (!failed) worker.postMessage({ type: "pause", paused: game.paused }); });
     replace(game, "step", () => 0);
 
     // the patches
