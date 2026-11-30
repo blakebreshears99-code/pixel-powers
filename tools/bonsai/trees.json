@@ -1,0 +1,284 @@
+{
+ "ICE": {
+  "focuses": 61,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Paths: Northern Flame (fascist, claims Greenland), Althing Renewal (democratic), Trawlermens Union (communist), Harbour Stewards (nonaligned, founds a pact). Local and coherent; economy and defence-from-nothing branches are good. Weaker: geothermal comes up too often, some texts are plain. AI plays all 4 paths to the capstone (8 seeds). A few lines hand-edited (tools/bonsai/fixes.json)."
+ },
+ "LUX": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Tidy and clear but plain; steel-and-banking flavour. Shortest tree (44)."
+ },
+ "INS": {
+  "focuses": 68,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Four distinct island paths with real places; military names all start with 'The'."
+ },
+ "CHL": {
+  "focuses": 68,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Strong local colour (copper, Atacama, southern ports); war on Bolivia for the fascist path."
+ },
+ "GXC": {
+  "focuses": 68,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Coherent model-province story; leans too often on 'Pearl River' and 'Nanning' in names."
+ },
+ "PRU": {
+  "focuses": 68,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Good coast/sierra/jungle split; the fascist and generals paths differ nicely."
+ },
+ "COL": {
+  "focuses": 68,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Conciliation path is a pleasant diplomatic alternative; coffee and river flavour throughout."
+ },
+ "URG": {
+  "focuses": 67,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "The lancers and 'River Switzerland' paths have real character."
+ },
+ "VEN": {
+  "focuses": 68,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Oil theme carries it well; a few invented place words read oddly."
+ },
+ "PER": {
+  "focuses": 68,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Railway/oil/Majlis story is coherent; economy branch is solid."
+ },
+ "XSM": {
+  "focuses": 67,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Caravan and cavalry flavour is good; military branch has an odd naval-sounding item."
+ },
+ "BOL": {
+  "focuses": 68,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Tin, the sea question and veterans give a clear identity to each path."
+ },
+ "PHI": {
+  "focuses": 57,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Clear island identity; neutrality path with its own pact is good."
+ },
+ "ECU": {
+  "focuses": 57,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Amazon question and Galapagos are used well; some military and congress names are generic."
+ },
+ "PRC": {
+  "focuses": 57,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Cave workshops, loess hills and guerrilla war give a distinct feel."
+ },
+ "SIK": {
+  "focuses": 57,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Oases and caravan flavour fine; dem and nonaligned paths feel similar."
+ },
+ "SHX": {
+  "focuses": 57,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "The model-province idea runs nicely through all four paths."
+ },
+ "ETH": {
+  "focuses": 57,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Highland monarchy, parliament and land paths are distinct."
+ },
+ "MAL": {
+  "focuses": 57,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Solid rubber/tin/straits tree, a bit generic; one wrong-continent item rewritten."
+ },
+ "BRM": {
+  "focuses": 57,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "River and teak flavour; the middle-way path is a pleasant alternative."
+ },
+ "AFG": {
+  "focuses": 57,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Coherent but 'passes' and the same city names recur."
+ },
+ "PAR": {
+  "focuses": 58,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Chaco veterans theme is good; several odd names were rewritten."
+ },
+ "YUN": {
+  "focuses": 57,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Tin and gateway theme holds together; names often repeat 'Dali'."
+ },
+ "CUB": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Sugar, free-port and union flavour; short and clean."
+ },
+ "DOM": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Strongman, exiles, cane cutters and engineers are distinct enough."
+ },
+ "SAU": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Desert, pilgrimage and oil used well; places repeat (Tabuk, Asir)."
+ },
+ "TIB": {
+  "focuses": 44,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Mint, radio, yak caravans and seclusion give real character."
+ },
+ "MEN": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Steppe and railway theme; texts plain."
+ },
+ "BHU": {
+  "focuses": 44,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Fortresses, terraces, paper and seclusion: charming small tree."
+ },
+ "COS": {
+  "focuses": 44,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "The unarmed-republic path is a nice idea."
+ },
+ "ELS": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Coffee-state variations; fine, not memorable."
+ },
+ "GUA": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Good dem path names; claim text rewritten."
+ },
+ "HAI": {
+  "focuses": 44,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Citadel, coumbite and reforestation give identity."
+ },
+ "HON": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Banana and highway theme; some generic names."
+ },
+ "NEP": {
+  "focuses": 44,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Porters, soldiers and mountain roads read well."
+ },
+ "NIC": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Canal-dreamers path is fun; a few names rewritten."
+ },
+ "PAN": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Canal and flag registry theme is solid."
+ },
+ "OMA": {
+  "focuses": 44,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Dhows and frankincense: coherent and colourful."
+ },
+ "LIB": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Shipping-registry path good; two wrong-continent names rewritten."
+ },
+ "TAN": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Small steppe tree, clear if plain."
+ },
+ "YEM": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Coffee terraces and guarded gates; some doctrine names odd."
+ },
+ "AFA": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Salt caravans give flavour; 'sultan signs' recurs."
+ },
+ "JOR": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Phosphates, legion and railway; compact."
+ },
+ "LEB": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Banking and merchant-republic path is good."
+ },
+ "PAL": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Even-handed: shared councils, arbitration, ports and citrus. Worth your own read given the subject."
+ },
+ "SYR": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Weavers, wheat and old cities; fine."
+ },
+ "KUW": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Pearls, dhows and first oil; the economy names are repetitive."
+ }
+}

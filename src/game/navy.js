@@ -37,7 +37,7 @@
     const R = (G && G.regions) || [];
     const fleets = [];
     let nextId = 1, rng = mulberry32((ctx.seed || 1) ^ 0x0ce4);
-    const hooks = { battle: [], sunk: [] };
+    const hooks = { battle: [], sunk: [], airsunk: [] };
     const fire = (k, ...a) => { for (const fn of hooks[k]) fn(...a); };
     const enemies = (a, b) => a !== b && a >= 0 && b >= 0 && atWarWith(a, b);
     const friends = (a, b) => a === b || (allies(a) && allies(a).has(b));
@@ -271,8 +271,10 @@
     function airStrike(r, attacker, power) {
       const side = at(r).filter(f => enemies(attacker, f.owner));
       if (!side.length || power <= 0) return;
-      const b = battleOf(r) || { region: r, days: 0, start: { a: [], b: [] }, sunk: {} };
+      const open = battleOf(r), b = open || { region: r, days: 0, start: { a: [], b: [] }, sunk: {} };
       hit(side, { gun: 0, sub: 0, air: power, antiSub: 0 }, b);
+      // no battle there to report them: ships the aircraft sank are told on their own (the statistics count them)
+      if (!open && Object.keys(b.sunk).length) fire("airsunk", { region: r, sunk: b.sunk });
     }
     // back to port - or, when the battle is in the home port itself, out to the nearest sea free of the enemy
     function retreat(f, from = f.region) {

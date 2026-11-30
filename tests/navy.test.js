@@ -66,6 +66,19 @@ assert.ok(one.n.control(1, ENG) > 0.9, "Britain controls the North Sea");
   assert.ok(20 - left(subs, "submarine") > 20 - left(dds, "destroyer"), "the U-boats lose more to destroyers than they sink");
 }
 
+// ---- ships sunk by aircraft in a sea with no battle are still told (the statistics count them) ----
+{
+  const b = make(), n = b.navy, told = [];
+  n.fleets.length = 0;
+  b.diplomacy.declare(GER, ENG);
+  const dds = n.makeFleet(ENG, 1, { destroyer_0: 20 }, "Escorts");
+  n.on("airsunk", e => told.push(e));
+  n.airStrike(1, GER, 500);
+  assert.strictEqual(told.length, 1, "aircraft kills are told");
+  const lost = Object.values(told[0].sunk[ENG]).reduce((a, x) => a + x, 0);
+  assert.ok(lost > 0 && Math.abs(lost - (20 - (dds.ships.destroyer_0 || 0))) < 0.06, "exactly the ships the strike took");
+}
+
 // ---- landings need the sea; supply crosses safe seas ----
 {
   const b = make(), n = b.navy, A = b.army;
