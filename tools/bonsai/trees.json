@@ -208,5 +208,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "Porters, soldiers and mountain roads read well."
+ },
+ "NIC": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Canal-dreamers path is fun; a few names rewritten."
  }
 }
