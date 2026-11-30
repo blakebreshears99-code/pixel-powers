@@ -10,5 +10,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Tidy and clear but plain; steel-and-banking flavour. Shortest tree (44)."
+ },
+ "INS": {
+  "focuses": 68,
+  "rating": 7,
+  "commit": "see git log",
+  "notes": "Four distinct island paths with real places; military names all start with 'The'."
  }
 }
