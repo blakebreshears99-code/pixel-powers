@@ -94,6 +94,23 @@ def parse_json(text):
     return json.loads(text[a:b + 1]) if 0 <= a < b else None
 
 
+def verify_job(rel, finding, name):
+    """Bonsai's second look at one finding, with wider context, told to disprove it: only survivors reach the supervisor."""
+    lines = (ROOT / rel).read_text(encoding="utf-8", errors="replace").split("\n")
+    at = finding["line"]
+    first, last = max(1, at - 70), min(len(lines), at + 25)
+    code = "\n".join("%d| %s" % (i, lines[i - 1][:400]) for i in range(first, last + 1))
+    prompt = ("A reviewer claims a bug in this JavaScript from a strategy game. Most such claims are wrong. Your job is to DISPROVE it.\n"
+              "File %s:\n\n%s\n\nClaim, line %d: %s It happens when: %s\n\n"
+              "Look for an earlier guard, a filter, a loop bound or a way the value is built that makes the situation impossible. "
+              "Nations are never removed from the nations list, state indexes in the game's lists are valid, the data files are complete. "
+              "Only say real if you can name concrete ordinary game values that reach the line and break it.\n"
+              'Answer with only a JSON object: {"verdict": "false"|"real"|"unsure", "reason": "<one sentence>"}') % (rel, code, at, finding.get("problem"), finding.get("when"))
+    job = {"kind": "verify", "file": rel, "first": first, "last": last, "finding": finding,
+           "request": {"messages": [{"role": "user", "content": prompt}], "temperature": 0.3, "max_tokens": 3000, "seed": at}}
+    (BOX / "queue" / ("v-" + name)).write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+
+
 def check(job, answer, finish):
     """(accepted, why, extra)"""
     try:
@@ -113,6 +130,12 @@ def check(job, answer, finish):
         if bad:
             return False, "banned words: " + ", ".join(bad), None
         return True, "all %d slots" % len(want), None
+    if job["kind"] == "verify":
+        verdict = str(data.get("verdict", "")).lower()
+        if verdict == "real":
+            with open(BOX / "survivors.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps(dict(job["finding"], file=job["file"], reason=data.get("reason"))) + "\n")
+        return verdict in ("real", "false", "unsure"), "verdict " + verdict, None
     findings = data.get("findings")
     if not isinstance(findings, list):
         return False, "no findings list", None
@@ -164,7 +187,7 @@ def run(path, stats):
     stats["jobs"] += 1
     stats["tokens"] += usage.get("completion_tokens", 0)
     row = dict(time=time.strftime("%Y-%m-%d %H:%M:%S"), file=path.name, kind=job["kind"], tag=job.get("tag"), branch=job.get("branch"),
-               take=job.get("take"), source=job.get("file"), lines=[job.get("first"), job.get("last")] if job["kind"] == "review" else None,
+               take=job.get("take"), source=job.get("file"), lines=[job.get("first"), job.get("last")] if job["kind"] != "focus" else None,
                check=job.get("check"), tokens=usage.get("completion_tokens"), prompt_tokens=usage.get("prompt_tokens"),
                tps=round(timings.get("predicted_per_second", 0), 1), seconds=round(seconds, 1), accepted=ok, why=why)
     with open(BOX / "jobs.jsonl", "a", encoding="utf-8") as f:
@@ -173,6 +196,9 @@ def run(path, stats):
         with open(BOX / "findings.jsonl", "a", encoding="utf-8") as f:
             for x in real:
                 f.write(json.dumps(dict(x, file=job["file"], check=job["check"], job=path.name)) + "\n")
+        for k, x in enumerate(real):
+            if job["check"] != "speed" and x.get("severity") != "low":
+                verify_job(job["file"], x, "%d-%s" % (k, path.name))
     done = BOX / ("done" if ok else "failed")
     done.mkdir(exist_ok=True)
     (done / path.name).write_text(json.dumps(dict(job=job, answer=answer, reasoning=choice["message"].get("reasoning_content"),
