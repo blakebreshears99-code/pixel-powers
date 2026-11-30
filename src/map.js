@@ -378,7 +378,8 @@
         }
       }
     }
-    const requestDraw = () => { if (!patchDraw && !destroyed) patchDraw = requestAnimationFrame(() => { patchDraw = 0; force = true; draw(); }); };
+    // one draw next frame for however many changes come in this one (the running frame loop draws it anyway)
+    const requestDraw = () => { if (destroyed) return; force = true; if (!patchDraw && !rafId) patchDraw = requestAnimationFrame(() => { patchDraw = 0; force = true; draw(); }); };
     // the map painter's land shading (tools/build_worldmap.py K_*): kept in step so repainted land matches
     const PAINT_K = { coast: 0.55, border: 0.6, state: 0.74, province: 0.9 };
     // the map painter's colours: nation colour toned 12% toward its grey (tools/build_worldmap.py paint)
@@ -818,19 +819,89 @@
       return flagSheet.complete && flagSheet.naturalWidth ? flagSheet : null;
     }
     function useHd(F) { return !!F.hd && !(window.PPSettings && window.PPSettings.flags === "pixel"); }
-    function drawFlag(owner, ideology, x, y, w, h) {
+    function drawFlag(owner, ideology, x, y, w, h, c = ctx) {
       const F = window.WORLDMAP && window.WORLDMAP.flags, img = flagImage();
       if (!F || !img || owner == null || owner < 0) return false;
       const own = window.PPFlags && window.PPFlags.customImage && window.PPFlags.customImage(owner);
-      if (own) { ctx.imageSmoothingEnabled = true; ctx.drawImage(own, x, y, w, h); ctx.imageSmoothingEnabled = false; return true; }
+      if (own) { c.imageSmoothingEnabled = true; c.drawImage(own, x, y, w, h); c.imageSmoothingEnabled = false; return true; }
       const col = Math.max(0, F.cols.indexOf(ideology));
       const hd = useHd(F), fw = hd ? F.hd.w : F.w, fh = hd ? F.hd.h : F.h; // full-quality flags are drawn smooth, pixel ones crisp
-      ctx.imageSmoothingEnabled = hd; if (hd) ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img, col * fw, owner * fh, fw, fh, x, y, w, h);
-      ctx.imageSmoothingEnabled = false;
+      c.imageSmoothingEnabled = hd; if (hd) c.imageSmoothingQuality = "high";
+      c.drawImage(img, col * fw, owner * fh, fw, fh, x, y, w, h);
+      c.imageSmoothingEnabled = false;
       return true;
     }
+    // which flag drawFlag would draw right now, as a key for the counter sprites: the sheet (full-quality or pixel)
+    // and the nation's cell, the player's own flag, or none (no flags, or the sheet still loading)
+    const imageIds = new WeakMap(); let imageSeq = 0;
+    function flagKey(owner, ideology) {
+      const F = window.WORLDMAP && window.WORLDMAP.flags, img = flagImage();
+      if (!F || !img || owner == null || owner < 0) return "-";
+      const own = window.PPFlags && window.PPFlags.customImage && window.PPFlags.customImage(owner);
+      if (own) { if (!imageIds.has(own)) imageIds.set(own, ++imageSeq); return "c" + imageIds.get(own); }
+      return (useHd(F) ? "h" : "p") + owner + ":" + Math.max(0, F.cols.indexOf(ideology));
+    }
     const lum = hex => { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114; };
+    // ---- counter sprites ----
+    // A counter's look (frame, colour, flag, emblem, number) is painted once into an atlas and copied from there with
+    // one drawImage; only its two bars (organisation, strength) are drawn each time, on top, as before. The copy lands
+    // on whole device pixels, so it gives the same pixels as painting every counter from scratch every frame - which
+    // was ~50 canvas calls a counter (the emblem is drawn pixel by pixel) and most of the map's frame time.
+    const ATLAS_W = 2048, ATLAS_H = 1024, LABEL_PAD = 12; // room on the right for a long number ("12.3k") spilling out
+    const atlas = { c: null, g: null, keys: new Map(), battles: new Map(), next: 0, cap: 0, cols: 0, sw: 0, sh: 0, u: 0, font: "", key: "", full: false };
+    function atlasReset(u, sw, sh, font, key) {
+      if (!atlas.c) { atlas.c = document.createElement("canvas"); atlas.c.width = ATLAS_W; atlas.c.height = ATLAS_H; atlas.g = atlas.c.getContext("2d"); }
+      else atlas.g.clearRect(0, 0, ATLAS_W, ATLAS_H);
+      Object.assign(atlas, { next: 0, sw, sh, u, font, key, full: false, cols: Math.floor(ATLAS_W / sw) });
+      atlas.cap = atlas.cols * Math.floor(ATLAS_H / sh); atlas.keys.clear(); atlas.battles.clear();
+    }
+    // a counter, its frame's top-left corner at (bx - u, by - u): on the map, or into the atlas
+    function paintCounter(c, g, kind, bx, by, u, FL, cw, ch, label) {
+      const fill = g.colour || "#888", dark = lum(fill) < 140;
+      c.fillStyle = g.sel ? "#ffd84a" : "#0b0b0b"; c.fillRect(bx - u, by - u, cw + 2 * u, ch + 2 * u);
+      c.fillStyle = fill; c.fillRect(bx, by, cw, ch);
+      if (!g.mine) { c.fillStyle = "rgba(0,0,0,0.18)"; c.fillRect(bx, by, cw, ch); } // ours bright, theirs a shade darker
+      // the country's flag on the left (when the map has flags), then the emblem of what the counter is: a
+      // division's type (its most common kind), a ship, a plane - a symbol on a light square
+      const fx = FL ? FL * u : 0;
+      if (FL && !drawFlag(g.owner, g.ideology, bx + u, by + u, (FL - 1) * u, 9 * u, c)) { c.fillStyle = fill; c.fillRect(bx + u, by + u, (FL - 1) * u, 9 * u); }
+      const glyph = ICON[kind === "land" && g.role && ICON[g.role] ? g.role : kind];
+      c.fillStyle = kind === "land" ? "#efe6cf" : kind === "naval" ? "#dce6f0" : "#e8f1f8"; c.fillRect(bx + fx + u, by + u, 8 * u, 9 * u);
+      c.fillStyle = "#1c1712"; glyph.forEach((row, y) => [...row].forEach((p, x) => { if (p === "#") c.fillRect(bx + fx + (1.5 + x) * u, by + (2 + y) * u, u, u); }));
+      if (g.training) { c.fillStyle = "rgba(0,0,0,0.35)"; for (let y = 0; y < ch; y += 2 * u) c.fillRect(bx + fx + 9 * u, by + y, cw - fx - 9 * u, u); }
+      // the number, large, in black or white to stand out from the colour
+      c.fillStyle = dark ? "#0b0b0b" : "#ffffff"; c.fillText(label, bx + fx + 15.5 * u + u / 2, by + 1.5 * u + u / 2);
+      c.fillStyle = dark ? "#ffffff" : "#0b0b0b"; c.fillText(label, bx + fx + 15.5 * u, by + 1.5 * u);
+    }
+    // the counter's slot in the atlas (painted there on first use), or -1 when the atlas is full (emptied before the next draw)
+    function counterSlot(g, kind, u, FL, cw, ch, label) {
+      const key = flagKey(g.owner, g.ideology) + "|" + (g.colour || "#888") + "|" + kind + "|" + (kind === "land" && g.role && ICON[g.role] ? g.role : "") + "|" + (g.mine ? 1 : 0) + (g.sel ? 1 : 0) + (g.training ? 1 : 0) + "|" + label;
+      let i = atlas.keys.get(key);
+      if (i !== undefined) return i;
+      if (atlas.next >= atlas.cap) { atlas.full = true; return -1; }
+      i = atlas.next++; atlas.keys.set(key, i);
+      const a = atlas.g, sx = (i % atlas.cols) * atlas.sw, sy = Math.floor(i / atlas.cols) * atlas.sh;
+      a.save(); a.beginPath(); a.rect(sx, sy, atlas.sw, atlas.sh); a.clip();
+      a.font = atlas.font; a.textBaseline = "top"; a.textAlign = "center"; a.imageSmoothingEnabled = false;
+      paintCounter(a, g, kind, sx + u, sy + u, u, FL, cw, ch, label);
+      a.restore();
+      return i;
+    }
+    // a battle marker (crossed swords, and how it goes along the bottom), its frame's top-left corner at (bx - u, by - u)
+    function paintBattle(c, bx, by, u, battle, ours) {
+      c.fillStyle = "#0b0b0b"; c.fillRect(bx - u, by - u, 14 * u, 15 * u);
+      c.fillStyle = "#e9e1c8"; c.fillRect(bx, by, 12 * u, 13 * u);
+      c.fillStyle = "#8b1f17"; SWORDS.forEach((row, y) => [...row].forEach((p, x) => { if (p === "#") c.fillRect(bx + (2.5 + x) * u, by + u + y * u, u, u); }));
+      const w = 10 * u, a = Math.round(w * Math.max(0, Math.min(1, battle)));
+      c.fillStyle = "#2a2520"; c.fillRect(bx + u, by + 9 * u, w, 3 * u);
+      c.fillStyle = ours ? (battle >= 0.5 ? "#4fbf3c" : "#e0402c") : "#9a9a9a"; c.fillRect(bx + u, by + 9 * u, a, 3 * u);
+    }
+    // our side's battles are opaque: one small sprite per state of the bar (someone else's are faded, painted as before)
+    function battleSprite(u, battle) {
+      let s = atlas.battles.get(battle);
+      if (!s) { s = document.createElement("canvas"); s.width = 14 * u; s.height = 15 * u; paintBattle(s.getContext("2d"), u, u, u, battle, true); atlas.battles.set(battle, s); }
+      return s;
+    }
     function drawUnits(ox, oys, SW) {
       const u = Math.max(2, Math.round(dpr * 1.5)), FL = window.WORLDMAP && window.WORLDMAP.flags ? 14 : 0, cw = (22 + FL) * u, ch = 11 * u;
       const at = (lon, lat) => [(((toX(lon) % W) + W) % W) * scale - ox, toY(lat) * scale - oys];
@@ -864,28 +935,33 @@
           ctx.globalAlpha = 1;
         });
       }
-      ctx.font = "bold " + (6 * u) + 'px "Press Start 2P", monospace'; ctx.textBaseline = "top"; ctx.textAlign = "center";
+      const font = "bold " + (6 * u) + 'px "Press Start 2P", monospace';
+      ctx.font = font; ctx.textBaseline = "top"; ctx.textAlign = "center";
+      // the atlas starts again for a new size, when the pixel font arrives (numbers painted before it would keep the
+      // fallback font), and after a frame that filled it
+      const sw = cw + 2 * u + LABEL_PAD * u, sh = ch + 2 * u;
+      const key = u + ":" + FL + ":" + (document.fonts && document.fonts.check ? document.fonts.check(font) : true);
+      if (atlas.key !== key || atlas.full) atlasReset(u, sw, sh, font, key);
+      // counters wholly above or below the screen are skipped: one pushed down a few rows from above can still show,
+      // so the margin above is generous; one below the screen can only push others further down
+      const top = -16 * (ch + 3 * u), bottom = screen.height + ch;
       const placed = []; // screen boxes already drawn: a counter that would sit on another moves down a row
       const free = (x, y, w, h) => !placed.some(b => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y);
       for (const m of mapUnits) {
         const [mx, my] = at(m.lon, m.lat);
         if (m.battle != null) { // crossed swords; the bar: green our side winning, red losing, grey someone else's
+          if (my < top || my - 7 * u > bottom) continue;
           copies(mx, 20 * u, xx => {
             const bx = Math.round(xx - 6 * u), by = Math.round(my - 6 * u);
-            ctx.globalAlpha = m.ours ? 1 : 0.5;
-            ctx.fillStyle = "#0b0b0b"; ctx.fillRect(bx - u, by - u, 14 * u, 15 * u);
-            ctx.fillStyle = "#e9e1c8"; ctx.fillRect(bx, by, 12 * u, 13 * u);
-            ctx.fillStyle = "#8b1f17"; SWORDS.forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") ctx.fillRect(bx + (2.5 + x) * u, by + u + y * u, u, u); }));
-            const w = 10 * u, a = Math.round(w * Math.max(0, Math.min(1, m.battle)));
-            ctx.fillStyle = "#2a2520"; ctx.fillRect(bx + u, by + 9 * u, w, 3 * u);
-            ctx.fillStyle = m.ours ? (m.battle >= 0.5 ? "#4fbf3c" : "#e0402c") : "#9a9a9a"; ctx.fillRect(bx + u, by + 9 * u, a, 3 * u);
-            ctx.globalAlpha = 1;
+            if (m.ours) ctx.drawImage(battleSprite(u, m.battle), bx - u, by - u);
+            else { ctx.globalAlpha = 0.5; paintBattle(ctx, bx, by, u, m.battle, false); ctx.globalAlpha = 1; }
             placed.push({ x: bx - u, y: by - u, w: 14 * u, h: 15 * u });
           });
           continue;
         }
         const groups = m.groups || [m];
         if (!groups.length) continue;
+        if (my < top || my - ch > bottom) continue;
         const total = groups.length * (cw + 2 * u) - 2 * u;
         copies(mx, cw, xx => {
           let x0 = Math.round(xx - total / 2), y0 = Math.round(my - ch / 2);
@@ -893,22 +969,11 @@
           placed.push({ x: x0 - u, y: y0 - u, w: total + 2 * u, h: ch + 2 * u });
           groups.forEach((g, k) => {
             const bx = x0 + k * (cw + 2 * u), by = y0;
-            const kind = g.naval ? "naval" : g.air ? "air" : "land", fill = g.colour || "#888", dark = lum(fill) < 140;
-            ctx.fillStyle = g.sel ? "#ffd84a" : "#0b0b0b"; ctx.fillRect(bx - u, by - u, cw + 2 * u, ch + 2 * u);
-            ctx.fillStyle = fill; ctx.fillRect(bx, by, cw, ch);
-            if (!g.mine) { ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.fillRect(bx, by, cw, ch); } // ours bright, theirs a shade darker
-            // the country's flag on the left (when the map has flags), then the emblem of what the counter is: a
-            // division's type (its most common kind), a ship, a plane - a symbol on a light square
-            const fx = FL ? FL * u : 0;
-            if (FL && !drawFlag(g.owner, g.ideology, bx + u, by + u, (FL - 1) * u, 9 * u)) { ctx.fillStyle = fill; ctx.fillRect(bx + u, by + u, (FL - 1) * u, 9 * u); }
-            const glyph = ICON[kind === "land" && g.role && ICON[g.role] ? g.role : kind];
-            ctx.fillStyle = kind === "land" ? "#efe6cf" : kind === "naval" ? "#dce6f0" : "#e8f1f8"; ctx.fillRect(bx + fx + u, by + u, 8 * u, 9 * u);
-            ctx.fillStyle = "#1c1712"; glyph.forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") ctx.fillRect(bx + fx + (1.5 + x) * u, by + (2 + y) * u, u, u); }));
-            if (g.training) { ctx.fillStyle = "rgba(0,0,0,0.35)"; for (let y = 0; y < ch; y += 2 * u) ctx.fillRect(bx + fx + 9 * u, by + y, cw - fx - 9 * u, u); }
-            // the number, large, in black or white to stand out from the colour
+            const kind = g.naval ? "naval" : g.air ? "air" : "land", fx = FL ? FL * u : 0;
             const label = g.n >= 1000 ? Math.round(g.n / 100) / 10 + "k" : String(g.n);
-            ctx.fillStyle = dark ? "#0b0b0b" : "#ffffff"; ctx.fillText(label, bx + fx + 15.5 * u + u / 2, by + 1.5 * u + u / 2);
-            ctx.fillStyle = dark ? "#ffffff" : "#0b0b0b"; ctx.fillText(label, bx + fx + 15.5 * u, by + 1.5 * u);
+            const i = label.length <= 5 ? counterSlot(g, kind, u, FL, cw, ch, label) : -1;
+            if (i >= 0) ctx.drawImage(atlas.c, (i % atlas.cols) * sw, Math.floor(i / atlas.cols) * sh, sw, sh, bx - u, by - u, sw, sh);
+            else paintCounter(ctx, g, kind, bx, by, u, FL, cw, ch, label);
             // organisation (green) and strength (gold), along the bottom
             const bw = cw - fx - 10 * u;
             ctx.fillStyle = "#2a2520"; ctx.fillRect(bx + fx + 9.5 * u, by + 8 * u, bw, u); ctx.fillRect(bx + fx + 9.5 * u, by + 9.5 * u, bw, u);
@@ -1255,14 +1320,15 @@
       renderer() { return glOn ? (G.isGL2 ? "webgl2" : "webgl") : "2d"; },
       setPins(pins) { mapPins = pins || []; force = true; draw(); },
       setMarks(marks) { mapMarks = marks || []; force = true; draw(); },
-      setUnits(units) { mapUnits = units || []; force = true; draw(); },
+      // the counters (the campaign sends them once a game day at most, with the orders and the front: one draw for all)
+      setUnits(units) { mapUnits = units || []; requestDraw(); },
       // the player's armies' orders (drawn under and over the counters); redrawn only when they change
-      setPlans(plans) { const sig = JSON.stringify(plans || []); if (sig === plansSig) return; plansSig = sig; mapPlans = plans || []; force = true; draw(); },
+      setPlans(plans) { const sig = JSON.stringify(plans || []); if (sig === plansSig) return; plansSig = sig; mapPlans = plans || []; requestDraw(); },
       // the player's front lines: [[ourProvince, enemyProvince], ...] (rebuilt only when they change)
       setFront(pairs) {
         const sig = pairs.length + ":" + pairs.reduce((a, [x, y]) => (a * 31 + x * 7 + y) % 1000000007, 0);
         if (sig === frontSig) return;
-        frontSig = sig; frontCanvas = buildFront(pairs); force = true; draw();
+        frontSig = sig; frontCanvas = buildFront(pairs); requestDraw();
       },
       // the army counter under a screen point (CSS px), or null
       unitAt(clientX, clientY) {
