@@ -427,7 +427,7 @@
 
 /* =================== The War Room: every paper screen (politics, production, stockpile, army, navy, air, peace) in
    the dark style of Research and Focus - warm dark steel, cream text, one gold accent, green/red only for good/bad =================== */
-.claws {
+.claws, .pcx, .pcx-card {
   --wr-bg: #22231e; --wr-panel: #2c2d26; --wr-panel2: #34352d; --wr-edge: #4d4c3c; --wr-edge2: #66634d;
   --wr-ink: #ece6cf; --wr-muted: #a39e86; --wr-dim: #7c7865; --wr-gold: #d9b45a; --wr-good: #8fc27a; --wr-bad: #e07a6a; --wr-blue: #8fb3d9; --wr-warn: #e0a84a;
   color: var(--wr-ink); background: linear-gradient(180deg, #26271f, #1e1f1a); border: 2px solid var(--wr-edge2); outline: 1px solid #0c0c0a;
@@ -1033,3 +1033,84 @@ body.screen-campaign:not(.no-ticker) .claws, body.screen-campaign:not(.no-ticker
   #c-laws .lw-law { min-height: 56px; }
   .adv-pick { max-height: calc(100% - 60px); }
 }
+
+/* ---- the peace conference (HOI4 style, By Blood Alone): the map is the table; panels float over it ---- */
+body.peace-on .c-modes, body.peace-on .cm-legend { display: none !important; }
+#campaign > .pcx, .pcx { --pcx-top: 108px; --pcx-bot: 34px; position: fixed; inset: 0; z-index: 30; pointer-events: none; font: 12px/1.35 "Courier New", Courier, monospace; color: var(--wr-ink); background: none; border: 0; outline: 0; box-shadow: none; }
+.pcx[hidden], .pcx-card[hidden], .pcx-menu[hidden], .pcx-tip[hidden] { display: none; }
+.pcx > * { pointer-events: auto; }
+.pcx-top, .pcx-side, .pcx-bids, .pcx-menu, .pcx-card { background: var(--wr-bg); border: 2px solid var(--wr-edge2); box-shadow: 0 0 0 2px #0c0c0a, 4px 4px 0 rgba(0, 0, 0, 0.45); }
+.pcx-kick { margin: 0; font: 8px/1.4 "Press Start 2P", monospace; color: var(--wr-gold); letter-spacing: 0.04em; text-transform: uppercase; }
+.pcx h3, .pcx-card h3 { margin: 0; font: 12px/1.4 "Press Start 2P", monospace; color: #f3ecd2; }
+.pcx h4 { margin: 8px 0 4px; font: 8px/1.4 "Press Start 2P", monospace; color: var(--wr-gold); text-transform: uppercase; border-bottom: 1px solid var(--wr-edge); padding-bottom: 3px; }
+.pcx h4:first-child { margin-top: 0; }
+.pcx-btn { min-height: 30px; padding: 0 12px; cursor: pointer; font: 700 12px "Courier New", Courier, monospace; text-transform: uppercase; letter-spacing: 0.04em; color: var(--wr-ink); background: var(--wr-panel2); border: 2px solid var(--wr-edge2); }
+.pcx-btn:hover:not(:disabled) { border-color: var(--wr-gold); }
+.pcx-btn[aria-pressed="true"], .pcx-ok { color: #1e1f1a; background: var(--wr-gold); border-color: #f0d68a; }
+.pcx-btn:disabled { opacity: 0.55; cursor: default; }
+.pcx-btn:focus-visible, .pcx-act:focus-visible { outline: 2px dashed var(--wr-gold); outline-offset: 2px; }
+/* the round, top centre of the map */
+.pcx-top { position: absolute; top: var(--pcx-top); left: 276px; display: grid; grid-template-columns: auto auto auto; grid-template-rows: auto auto; column-gap: 14px; align-items: center; padding: 6px 10px; white-space: nowrap; }
+.pcx-top .pcx-kick { grid-column: 1; grid-row: 1; } .pcx-top h3 { grid-column: 1; grid-row: 2; }
+.pcx-round { grid-column: 2; grid-row: 1 / 3; margin: 0; font-weight: 700; color: var(--wr-ink); }
+.pcx-top .pcx-btn { grid-column: 3; grid-row: 1 / 3; }
+/* the participants, left */
+.pcx-side { position: absolute; left: 8px; top: var(--pcx-top); bottom: var(--pcx-bot); width: 256px; box-sizing: border-box; padding: 8px; overflow: auto; }
+.pcx-parts, .pcx-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.pcx-parts li { display: grid; grid-template-columns: 32px 1fr auto auto; grid-template-rows: auto auto; column-gap: 6px; align-items: center; padding: 3px 5px 3px 4px; background: var(--wr-panel); border: 1px solid var(--wr-edge); border-left: 4px solid var(--nc, #888); }
+.pcx-parts .flag { grid-row: 1 / 3; box-shadow: 0 0 0 1px #0c0c0a; }
+.pcx-nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcx-pct { color: var(--wr-gold); font-variant-numeric: tabular-nums; }
+.pcx-pts { grid-column: 2 / 4; color: var(--wr-muted); font-size: 11px; }
+.pcx-st { grid-column: 4; grid-row: 1 / 3; font-style: normal; font-size: 10px; text-transform: uppercase; padding: 1px 4px; border: 1px solid var(--wr-edge2); color: var(--wr-muted); }
+.pcx-parts li.me .pcx-nm { color: #f3ecd2; }
+.pcx-parts li.bidding { background: #3b3826; border-color: var(--wr-gold); border-left-color: var(--nc, #888); }
+.pcx-parts li.bidding .pcx-st { color: #1e1f1a; background: var(--wr-gold); border-color: var(--wr-gold); }
+.pcx-lost li { grid-template-columns: 32px 1fr auto; }
+.pcx-lost .pcx-pts { grid-column: 2; }
+.pcx-gov { grid-column: 3; grid-row: 1 / 3; cursor: pointer; font: 700 10px "Courier New", Courier, monospace; text-transform: uppercase; color: var(--wr-ink); background: var(--wr-panel2); border: 1px solid var(--wr-edge2); padding: 3px 5px; }
+.pcx-gov:hover { border-color: var(--wr-gold); }
+.pcx-log li { font-size: 11px; padding-left: 10px; text-indent: -10px; color: var(--wr-ink); }
+.pcx-log li::before { content: "> "; color: var(--wr-dim); }
+.pcx-log li.fight { color: var(--wr-bad); font-weight: 700; }
+.pcx-help { margin: 8px 0 0; font-size: 11px; color: var(--wr-muted); border-top: 1px solid var(--wr-edge); padding-top: 6px; }
+/* your bids, along the bottom */
+.pcx-bids { position: absolute; left: 276px; right: 8px; bottom: var(--pcx-bot); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto; column-gap: 12px; row-gap: 4px; padding: 6px 8px; }
+.pcx-bh { display: flex; align-items: center; gap: 10px; }
+.pcx-bh > b { font: 8px/1.4 "Press Start 2P", monospace; color: var(--wr-gold); text-transform: uppercase; }
+.pcx-bh .pc-bar { flex: 0 1 220px; height: 8px; background: #11120e; border: 1px solid var(--wr-edge); }
+.pcx-bh span { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pcx-chips { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; overflow-x: auto; min-height: 26px; }
+.pcx-chips li { display: flex; align-items: center; gap: 6px; flex: none; padding: 2px 2px 2px 7px; background: var(--wr-panel2); border: 1px solid var(--wr-edge2); cursor: pointer; white-space: nowrap; }
+.pcx-chips li b { color: var(--wr-gold); font-variant-numeric: tabular-nums; }
+.pcx-chips li button { width: 20px; height: 20px; padding: 0; cursor: pointer; color: var(--wr-ink); background: #4a2a24; border: 1px solid #7a4036; font: 700 13px/1 monospace; }
+.pcx-chips li.none { color: var(--wr-muted); background: none; border-style: dashed; cursor: default; padding: 2px 8px; }
+.pcx-hint { grid-column: 1; margin: 0; font-size: 11px; color: var(--wr-warn); min-height: 1.35em; }
+.pcx-go { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.pcx-go .pcx-ok { min-height: 38px; min-width: 120px; font-size: 14px; }
+/* the demands menu by a state, and its price breakdown */
+.pcx-menu { position: fixed; z-index: 2; width: 250px; padding: 4px; display: grid; gap: 2px; border-color: var(--wr-gold); }
+.pcx-menu header { display: grid; grid-template-columns: 32px 1fr auto; column-gap: 6px; align-items: center; padding: 2px 2px 5px; border-bottom: 1px solid var(--wr-edge); margin-bottom: 2px; }
+.pcx-menu header .flag { grid-row: 1 / 3; }
+.pcx-menu header b { font: 9px/1.5 "Press Start 2P", monospace; color: #f3ecd2; }
+.pcx-menu header small { grid-column: 2; color: var(--wr-muted); }
+.pcx-x { grid-column: 3; grid-row: 1 / 3; width: 22px; height: 22px; padding: 0; cursor: pointer; color: var(--wr-ink); background: var(--wr-panel2); border: 1px solid var(--wr-edge2); font: 700 14px/1 monospace; }
+.pcx-act { display: flex; justify-content: space-between; gap: 10px; padding: 5px 7px; cursor: pointer; text-align: left; font: 700 12px "Courier New", Courier, monospace; color: var(--wr-ink); background: var(--wr-panel); border: 1px solid var(--wr-edge); }
+.pcx-act b { color: var(--wr-gold); font-variant-numeric: tabular-nums; }
+.pcx-act:hover:not(:disabled) { background: #3b3826; border-color: var(--wr-gold); }
+.pcx-act.on { color: #1e1f1a; background: var(--wr-gold); } .pcx-act.on b { color: #1e1f1a; } .pcx-act.on span::after { content: " - withdraw"; font-weight: 400; font-size: 10px; }
+.pcx-act:disabled { color: var(--wr-dim); cursor: default; } .pcx-act:disabled b { color: var(--wr-dim); }
+.pcx-tip { position: fixed; z-index: 3; min-width: 190px; max-width: 280px; padding: 6px 8px; background: #11120e; border: 1px solid var(--wr-gold); font-size: 11px; color: var(--wr-ink); pointer-events: none; }
+.pcx-tip div { display: flex; justify-content: space-between; gap: 12px; } .pcx-tip div b { color: var(--wr-gold); font-variant-numeric: tabular-nums; }
+.pcx-tip div.sum { border-top: 1px solid var(--wr-edge2); margin-top: 3px; padding-top: 3px; font-weight: 700; }
+.pcx-tip p { margin: 4px 0 0; color: var(--wr-bad); }
+.cm-hover.cm-l-peace { --mc: var(--wr-gold); }
+/* the treaty card */
+.pcx-card { position: fixed; z-index: 45; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 60px); overflow: auto; box-sizing: border-box; padding: 12px 14px; display: grid; gap: 8px; color: var(--wr-ink); font: 12px/1.4 "Courier New", Courier, monospace; border-color: var(--wr-gold); }
+.pcx-card ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pcx-card li { display: grid; grid-template-columns: 32px 1fr; gap: 8px; align-items: start; padding: 5px 6px; background: var(--wr-panel); border-left: 4px solid var(--nc, #888); }
+.pcx-card li .flag { box-shadow: 0 0 0 1px #0c0c0a; }
+.pcx-card li b { display: block; } .pcx-card li span { color: var(--wr-muted); font-size: 11px; }
+.pcx-card .pcx-btn { justify-self: end; }
+@media (max-height: 720px) { .pcx-help { display: none; } .pcx { --pcx-top: 104px; } }
+@media (max-width: 900px) { .pcx-side { width: 200px; } .pcx-bids { left: 216px; } .pcx-top { left: 216px; } }
