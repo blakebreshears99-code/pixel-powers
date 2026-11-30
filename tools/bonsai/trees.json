@@ -274,5 +274,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Weavers, wheat and old cities; fine."
+ },
+ "KUW": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Pearls, dhows and first oil; the economy names are repetitive."
  }
 }
