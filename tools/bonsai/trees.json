@@ -142,5 +142,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Sugar, free-port and union flavour; short and clean."
+ },
+ "DOM": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Strongman, exiles, cane cutters and engineers are distinct enough."
  }
 }
