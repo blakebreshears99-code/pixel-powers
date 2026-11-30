@@ -66,5 +66,130 @@
   "id:gxc_hainan_tin_refineries": {
    "text": "New island smelting works turn raw tin into high-grade metal on the spot, cutting imports and steadying the price paid to miners."
   }
+ },
+ "ECU": {
+  "id:ecu_bogota_invitation": {
+   "name": "The Bogota Invitation"
+  },
+  "id:ecu_equatorial_unity": {
+   "reward": {
+    "spirit": {
+     "id": "ecu_spirit_democratic",
+     "name": "The Pact",
+     "text": "The cooperation of all regions increases national unity and stability.",
+     "modifiers": {
+      "stability": 0.04,
+      "ppPerDay": 0.03
+     }
+    },
+    "rename": {
+     "name": "Equatorial Pact Republic",
+     "short": "Ecuador"
+    }
+   }
+  }
+ },
+ "PRC": {
+  "id:prc_hard_nationalist_officers_coup": {
+   "name": "The Night Muster"
+  }
+ },
+ "SIK": {
+  "id:sik_sino_soviet_union": {
+   "name": "The Oasis Soviets",
+   "reward": {
+    "spirit": {
+     "id": "sik_spirit_communist",
+     "name": "Soviet Solidarity",
+     "text": "The close alliance with the Soviet Union brings a sense of security and shared purpose, boosting morale and production.",
+     "modifiers": {
+      "stability": 0.04,
+      "ppPerDay": 0.03
+     }
+    },
+    "rename": {
+     "name": "Sinkiang Soviet Republic",
+     "short": "Sinkiang"
+    }
+   }
+  },
+  "id:sik_neutral_heartland": {
+   "reward": {
+    "spirit": {
+     "id": "sik_spirit_nonaligned",
+     "name": "Caravan Sovereignty",
+     "text": "The trade routes of the Heartland generate wealth and stability for all citizens.",
+     "modifiers": {
+      "civOutput": 0.035,
+      "civBuild": 0.04
+     }
+    },
+    "rename": {
+     "name": "Governorate of the Crossroads",
+     "short": "Sinkiang"
+    }
+   }
+  }
+ },
+ "SHX": {
+  "id:shx_model_province_crown": {
+   "reward": {
+    "spirit": {
+     "id": "shx_spirit_nonaligned",
+     "name": "Village Virtue",
+     "text": "The people are united by shared work and mutual respect, making the province a stable and productive center.",
+     "modifiers": {
+      "stability": 0.04,
+      "ppPerDay": 0.03
+     }
+    },
+    "rename": {
+     "name": "Model Province of Shanxi",
+     "short": "Shanxi"
+    }
+   }
+  }
+ },
+ "MAL": {
+  "id:mal_amazonian_jungle_campaign": {
+   "name": "Rainforest Warfare School",
+   "text": "Trackers from the interior train each regiment to live, move and fight for weeks under the forest canopy without a supply road."
+  }
+ },
+ "PAR": {
+  "id:par_borde_canal_expansion": {
+   "name": "Boreal Channel Dredging"
+  },
+  "id:par_quaker_tannin_charter": {
+   "name": "Quebracho Tannin Charter"
+  },
+  "id:par_paranay_gunboat_fleet": {
+   "name": "River Gunboat Yards"
+  },
+  "id:par_quarantine_of_the_chaco": {
+   "name": "Councils of the Forts"
+  },
+  "id:par_imperial_paraguay": {
+   "reward": {
+    "spirit": {
+     "id": "par_spirit_fascist",
+     "name": "Unyielding Frontier",
+     "text": "The land is sacred, and no meter will be surrendered to foreign claims.",
+     "modifiers": {
+      "milOutput": 0.04,
+      "manpowerRate": 0.003
+     }
+    },
+    "rename": {
+     "name": "Chaco Legion State",
+     "short": "Paraguay"
+    }
+   }
+  }
+ },
+ "YUN": {
+  "id:yun_aerosol_arsenal_foundry": {
+   "name": "Plateau Arsenal Foundry"
+  }
  }
 }
