@@ -1687,3 +1687,6 @@ em.ok { color: #2f6b2a; } em.maybe { color: #9a6a10; } em.no { color: #a8382c; }
 .mp-chat input { width: 100%; box-sizing: border-box; font: inherit; padding: 3px 6px; background: #0b1218cc; color: #fff; border: 1px solid #8fb3cc; }
 #campaign .mp-locked { opacity: 0.45; cursor: not-allowed; }
 #ev-kicker[data-mp-left]:not([data-mp-left=""])::after { content: " \00b7  " attr(data-mp-left); color: #b3261e; }
+
+/* the campaign's live wire is moved by script (src/menu.js setWire), one headline after another */
+.ticker-track.live { animation: none !important; will-change: transform; }

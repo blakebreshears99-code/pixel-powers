@@ -22,7 +22,59 @@
         if (copy) s.setAttribute("aria-hidden", "true");
         track.appendChild(s);
       });
+    stopWire();
     old.replaceWith(track); // one DOM swap; the new element starts its scroll from the first headline
+  }
+
+  // ---------- the campaign's live wire: one continuous scroll; new headlines join the end of the line, read ones
+  // leave on the left (rebuilding the strip for every headline made it jump back at high game speeds) ----------
+  const wire = { list: [], queue: [], seen: new Set(), next: 0, x: 0, last: 0, raf: 0, track: null };
+  const WIRE_SPEED = 70; // pixels a second
+  function stopWire() { if (wire.raf) cancelAnimationFrame(wire.raf); wire.raf = 0; wire.track = null; }
+  function wireSpan(text) { const s = document.createElement("span"); s.textContent = text; return s; }
+  function wireNext() { // fresh news first, then round the latest headlines again (skipping ones already on the strip)
+    if (wire.queue.length) return wire.queue.shift();
+    if (!wire.list.length) return null;
+    const showing = new Set([...wire.track.children].map(s => s.textContent));
+    for (let k = 0; k < wire.list.length; k++) {
+      const t = wire.list[wire.next % wire.list.length]; wire.next++;
+      if (!showing.has(t)) return t;
+    }
+    return showing.size ? null : wire.list[0]; // everything is already showing: wait for room rather than repeat
+  }
+  function wireFill() {
+    const tk = $("ticker"), tr = wire.track, w = tk.clientWidth || innerWidth;
+    for (let guard = 0; guard < 40 && tr.scrollWidth + wire.x < w * 2; guard++) {
+      const t = wireNext(); if (t === null) break;
+      tr.appendChild(wireSpan(t));
+    }
+  }
+  function wireFrame(now) {
+    wire.raf = requestAnimationFrame(wireFrame);
+    const tk = $("ticker"), tr = wire.track; if (!tr || !tr.isConnected) { stopWire(); return; }
+    const dt = Math.min(0.1, (now - (wire.last || now)) / 1000); wire.last = now;
+    const still = tk.classList.contains("held") || tk.matches(":hover") || document.body.classList.contains("paused") || !document.body.classList.contains("motion-ok");
+    if (!still) wire.x -= WIRE_SPEED * dt;
+    let first = tr.firstElementChild;
+    while (first && wire.x + first.offsetWidth < 0 && tr.children.length > 1) { wire.x += first.offsetWidth; first.remove(); first = tr.firstElementChild; }
+    wireFill();
+    tr.style.transform = "translateX(" + Math.round(wire.x) + "px)";
+  }
+  function setWire(list, label) {
+    $("ticker-label").textContent = label;
+    $("ticker-label").setAttribute("aria-label", "Hold " + label + " headlines");
+    const fresh = list.filter(h => !wire.seen.has(h));
+    for (const h of fresh.reverse()) { wire.queue.push(h); wire.seen.add(h); } // oldest of the new first
+    if (wire.queue.length > 12) wire.queue.splice(0, wire.queue.length - 12);
+    if (wire.seen.size > 400) wire.seen = new Set(list);
+    wire.list = list.slice();
+    if (!wire.track || !wire.track.isConnected) {
+      const old = document.querySelector(".ticker-track"), tr = document.createElement("div");
+      tr.className = "ticker-track live"; tr.setAttribute("aria-live", "off");
+      old.replaceWith(tr); wire.track = tr; wire.x = 0; wire.last = 0;
+      wireFill();
+      if (!wire.raf) wire.raf = requestAnimationFrame(wireFrame);
+    }
   }
 
   // ---------- compact dossier: More / Less ----------
@@ -44,7 +96,7 @@
     $("ticker").classList.toggle("held", held);
     $("ticker-label").setAttribute("aria-pressed", String(held));
     $("ticker-label").dataset.state = held ? "Held" : "";
-    if (held) tk.scrollLeft = shift; // the held strip shows the same headline that was moving past
+    if (held && !track.classList.contains("live")) tk.scrollLeft = shift; // the held strip shows the same headline that was moving past (the live wire just stops where it is)
     $("ticker-label").title = held ? "Resume the headlines" : "Hold the headlines";
     syncMotion(); // refreshes whether the headline viewport is focusable
   });
@@ -809,7 +861,7 @@
 
   // shared with src/campaign.js (loaded after this file)
   window.PPApp = {
-    show, back, map, sfx, setHeadlines, toast: say,
+    show, back, map, sfx, setHeadlines, setWire, toast: say,
     get current() { return current; },
     onEnter, onLeave, focusTarget,
     estimate: id => (estimateNation ? estimateNation(id) : { civ: 0, mil: 0, population: 0 }),

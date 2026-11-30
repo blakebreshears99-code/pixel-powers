@@ -1347,11 +1347,11 @@
     const me = game.player.id, mine = e.actor === me || e.target === me || e.from === me;
     if (e.type === "conference") { openPeace(); }
     if (e.type === "letter" && e.target === me) { receiveLetter(e); return; }
-    if (e.type === "leader" && e.actor !== me && (game.diplomacy.isMajor(e.actor) || game.diplomacy.neighbours(me).has(e.actor))) { telegram(e.text); recentNews.unshift(e.text.toUpperCase()); app.setHeadlines(recentNews, "World wire"); return; }
+    if (e.type === "leader" && e.actor !== me && (game.diplomacy.isMajor(e.actor) || game.diplomacy.neighbours(me).has(e.actor))) { telegram(e.text); recentNews.unshift(e.text.toUpperCase()); (app.setWire || app.setHeadlines)(recentNews, "World wire"); return; }
     const big = ["war", "annex", "puppet", "faction", "peace", "capitulate", "news"].includes(e.type);
     if (big || mine) {
       recentNews.unshift(wireLine(e)); recentNews.length = Math.min(recentNews.length, 8);
-      app.setHeadlines(recentNews, "World wire");
+      (app.setWire || app.setHeadlines)(recentNews, "World wire");
     }
     const grave = ["war", "capitulate", "peace", "annex"].includes(e.type); // war on us, a surrender, the peace: the dispatch
     if (mine && e.type !== "event") telegram(e.type === "news" && e.detail ? e.text + " - " + e.detail : e.text, { alert: grave, long: true });
@@ -1609,7 +1609,7 @@
     if (!h) return;
     h = h.replace("{nation}", n.name.toUpperCase());
     recentNews.unshift(h); recentNews.length = Math.min(recentNews.length, 8);
-    app.setHeadlines(recentNews, "World wire");
+    (app.setWire || app.setHeadlines)(recentNews, "World wire");
   }
 
   // ---------- construction queue ----------
