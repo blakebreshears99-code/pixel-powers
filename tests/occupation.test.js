@@ -146,4 +146,11 @@ const week = (g, n = 1) => { for (let i = 0; i < 7 * n; i++) g.clock.advanceHour
   assert.strictEqual(h.nations[POL].ideology, h.nations[GER].ideology, "and takes its overlord's kind of government (HOI4)");
   assert.ok(!h.conference, "the peace is signed");
 }
+// ---- a neighbour's land changing hands changes who is next door (diplomacy's neighbour list) ----
+{
+  const g = make();
+  assert.deepStrictEqual([...g.diplomacy.neighbours(FRA)], [GER]);
+  g.transferStates([g.states[0]], POL);
+  assert.deepStrictEqual([...g.diplomacy.neighbours(FRA)], [POL], "France now borders Poland, not Germany");
+}
 console.log("occupation tests passed");

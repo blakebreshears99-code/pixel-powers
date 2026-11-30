@@ -1781,6 +1781,7 @@
         if (humanSet.has(target)) return true;
         return dateKey(clock.now()) >= 19450902 && (MAJOR_TAGS.has(nations[id].tag) || nations[id].ideology === "communist");
       } }) : null;
+    if (diplo) ownerHooks.push(() => diplo.ownersChanged()); // a neighbour's land changing hands changes who is next door
     if (army && diplo) army.bindDiplomacy((owner, guest) => diplo.access(owner, guest), id => diplo.planTargets(id));
     // once a month a computer government may write to the player: an offer, or an ultimatum
     let letterRoll = save && save.rolls ? save.rolls[2] >>> 0 : (seed ^ 0x1e77e5) >>> 0;

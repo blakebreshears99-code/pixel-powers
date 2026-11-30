@@ -110,7 +110,7 @@
     const nbCache = new Map();
     function neighbours(id) {
       const n = nations[id], hit = nbCache.get(id);
-      if (hit && hit.k === n.states.length) return hit.set;
+      if (hit && hit.k === n.states.length) return hit.set; // (cleared whenever land changes hands: ownersChanged)
       const set = new Set();
       if (graph) for (const s of n.states) for (const j of graph.adj[s.index].concat(graph.sea[s.index])) { const o = states[j - 1] && states[j - 1].owner; if (o >= 0 && o !== id) set.add(o); }
       nbCache.set(id, { k: n.states.length, set });
@@ -807,7 +807,7 @@
     return {
       FIRM, COST, label, styleFaction, opinion, opinionParts, addOpinion, power, neighbours, isMajor, claimsOn, hasNap, enemiesOf,
       assess, carryOut, refused, persuade, interests, proposalFor, answer, improve, guarantee, justify, goalOn, canDeclare, declare, planTargets, monthly,
-      endNap: (a, b) => naps.delete(pair(a, b)), raiseTension, tensionFor, tension: () => tension, warTarget,
+      endNap: (a, b) => naps.delete(pair(a, b)), ownersChanged: () => nbCache.clear(), raiseTension, tensionFor, tension: () => tension, warTarget,
       talk, log, talkMood, access: (a, b) => access.has(key(a, b)), toSave, load,
       // a mirror brought up to date (src/game/sync.js): everything replaced, not added to
       reload(s) { mods.clear(); naps.clear(); access.clear(); goals.clear(); plans.length = 0; talk.clear(); asked.clear(); treaties.length = 0; leaders.clear(); load(s); },

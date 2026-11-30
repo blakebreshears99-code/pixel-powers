@@ -1370,7 +1370,7 @@
           ownerPatches = new Map(); ownerDirty = false; patchGen++; owner.set(decodeOwner()); colourOverride.clear(); nameOverride.clear(); tonedCache.clear();
           changedRects.length = 0;
           if (glOn) { G.setNations(glNations(), colourOverride); if (G.ownersStarted()) G.setOwners(owner, owner0 || (owner0 = decodeOwner()), grainAt); }
-          centreCache.clear(); areas = null; names = buildNames(owner, nameOverride, campaignNations); force = true; draw(); return;
+          centreCache.clear(); highlightCache.clear(); areas = null; names = buildNames(owner, nameOverride, campaignNations); force = true; draw(); return;
         }
         if (!changes.length) return;
         repaintOwners(stateGrid, stateShift, changes);
@@ -1442,7 +1442,7 @@
           noteChanged(px0, py0, pw, ph);
           if (glOn) { ensureOwnerTex(); G.updateOwners(px0, py0, pw, ph); } else repaintRegion(px0, py0, pw, ph, -1);
         }
-        centreCache.clear(); areas = null;
+        centreCache.clear(); highlightCache.clear(); areas = null;
         // country names re-flow over the new borders a little later, once for many changes (it scans the world)
         if (!namesTimer) namesTimer = setTimeout(() => {
           const run = () => { namesTimer = 0; if (destroyed) return; names = buildNames(owner, nameOverride, campaignNations); requestDraw(); };
@@ -1510,7 +1510,7 @@
           if (to !== undefined) owner[k] = to;
         }
         claimRegion(px0, py0, pw, ph);
-        centreCache.clear(); areas = null;
+        centreCache.clear(); highlightCache.clear(); areas = null;
         namesSoon(); // the country names re-flow over the new borders when the browser has a moment (it scans the world)
         noteChanged(px0, py0, pw, ph);
         if (glOn) { ensureOwnerTex(); G.updateOwners(px0, py0, pw, ph); } else repaintRegion(px0, py0, pw, ph, -1);

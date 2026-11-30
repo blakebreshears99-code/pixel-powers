@@ -239,4 +239,26 @@ assert.ok(one.n.control(1, ENG) > 0.9, "Britain controls the North Sea");
   assert.equal(worn.mission, "port", "a worn-out raider goes home to refit");
 }
 
+// ---- losses a ship type cannot cover fall on the next type; equal fleets lose equally ----
+{
+  const b = make(), n = b.navy, told = [];
+  n.fleets.length = 0;
+  b.diplomacy.declare(GER, ENG);
+  const f = n.makeFleet(ENG, 1, { destroyer_0: 0.1, destroyer_1: 20 }, "Mixed");
+  n.on("airsunk", e => told.push(e));
+  n.airStrike(1, GER, 500);
+  const sunk = told[0].sunk[ENG];
+  assert.ok((sunk.destroyer_0 || 0) > 0.09 && (sunk.destroyer_1 || 0) > 0, "the old destroyer goes first and the rest of the loss falls on the newer ones");
+  assert.ok(Math.abs((20.1 - ((f.ships.destroyer_0 || 0) + (f.ships.destroyer_1 || 0))) - (sunk.destroyer_0 + sunk.destroyer_1)) < 0.06, "nothing is lost on the way");
+}
+{
+  const b = make(), n = b.navy;
+  n.fleets.length = 0;
+  b.diplomacy.declare(GER, ENG);
+  const a = n.makeFleet(ENG, 1, { destroyer_0: 10 }, "One"), c = n.makeFleet(ENG, 1, { destroyer_0: 10 }, "Two");
+  n.airStrike(1, GER, 30);
+  assert.ok(a.ships.destroyer_0 < 10 && a.ships.destroyer_0 > 1, "some lost, not all");
+  assert.ok(Math.abs(a.ships.destroyer_0 - c.ships.destroyer_0) < 1e-9, "two equal fleets lose the same");
+}
+
 console.log("navy tests passed");

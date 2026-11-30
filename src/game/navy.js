@@ -251,14 +251,15 @@
       for (const c of CLASSES) {
         if (!dmg[c]) continue;
         const lost = dmg[c] * (1 - Math.min(0.6, arm / 100)) / HULL[c];           // ships lost today (fractions add up)
+        const total = countOf(side, c);                                             // before anyone loses ships, so equal fleets lose equally
         for (const f of side) {
           const n = countOf([f], c); if (!n) continue;
-          const share = lost * n / countOf(side, c);
-          // the cheapest ships of the class go first
+          let left = lost * n / total;
+          // the cheapest ships of the class go first; what one type cannot cover falls on the next
           for (const id of Object.keys(f.ships).filter(id => cls(id) === c).sort((a, b) => (statsOf(a).cost || 0) - (statsOf(b).cost || 0))) {
-            const take = Math.min(f.ships[id], share); f.ships[id] -= take; battle.sunk[f.owner] = battle.sunk[f.owner] || {}; battle.sunk[f.owner][id] = (battle.sunk[f.owner][id] || 0) + take;
+            const take = Math.min(f.ships[id], left); f.ships[id] -= take; left -= take; battle.sunk[f.owner] = battle.sunk[f.owner] || {}; battle.sunk[f.owner][id] = (battle.sunk[f.owner][id] || 0) + take;
             if (f.ships[id] < 0.05) delete f.ships[id];
-            break;
+            if (left <= 1e-9) break;
           }
           f.org = Math.max(0, f.org - 8);
         }
