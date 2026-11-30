@@ -66,6 +66,21 @@ const week = (g, n = 1) => { for (let i = 0; i < 7 * n; i++) g.clock.advanceHour
   assert.ok(!g.nations[POL].exile && g.states[3].owner === POL, "Poland is liberated: its government returns");
 }
 
+// ---- allies never fight each other, and a nation at war with a member can't join that alliance (the user's game:
+// France beat its own ally Spain, Spain's exiled government was 'freed' by France and came back, over and over) ----
+{
+  const g = make(GER), D = g.diplomacy;
+  D.carryOut({ type: "alliance", from: FRA, to: POL, cost: 0 }); // France and Poland in one pact
+  assert.ok(g.factionOf(POL) && g.factionOf(POL) === g.factionOf(FRA));
+  D.declare(FRA, POL);
+  assert.ok(!g.atWarWith(FRA, POL), "no war inside an alliance");
+  const h = make(GER), E = h.diplomacy;
+  E.declare(GER, POL); // at war first
+  E.carryOut({ type: "alliance", from: GER, to: FRA, cost: 0 }); // France and Germany in one pact
+  E.carryOut({ type: "alliance", from: GER, to: POL, cost: 0 }); // Poland asks to join the pact of the nation it fights
+  assert.ok(h.factionOf(POL) !== h.factionOf(GER) || !h.atWarWith(GER, POL), "no alliance with someone you are fighting");
+}
+
 // An exiled government starts and completes eligible focuses using the normal AI tick.
 {
   const focusData = { trees: { POL: [

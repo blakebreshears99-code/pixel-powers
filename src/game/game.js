@@ -673,6 +673,7 @@
     // HOI4: a minor that joins a faction at war joins the leader's wars (except against a nation it has a pact with);
     // a great power signs a pact without going to war (Japan in 1940 fought nobody new until it chose to)
     function joinFaction(id, f) {
+      if (f.members.some(m => m !== id && atWarWith(id, m))) return; // not into an alliance with someone we are fighting
       alliesChanged(); const cur = factionOf(id); if (cur === f) return; if (cur) cur.members = cur.members.filter(m => m !== id); f.members.push(id);
       if (MAJOR_TAGS.has(nations[id].tag)) return;
       for (const w of wars) {
@@ -692,6 +693,7 @@
     }
     function declareWar(aId, dId, action) {
       if (aId === dId || atWarWith(aId, dId) || !alive(nations[dId])) return null;
+      if (!action.support && factionOf(aId) && factionOf(aId) === factionOf(dId)) return null; // no war inside an alliance (HOI4: leave it first)
       if (action.support) {
         const supporter = tagged(action.support);
         if (!alive(supporter)) return null;
@@ -1388,7 +1390,8 @@
       if (spanishSides().some(x => x.id === nId) && ["SPR", "XSP"].includes(nations[leader].tag))
         return { after: () => settleSpain(nId, leader) };
       // allies fighting on: the government goes abroad, to the alliance's leader
-      const f = factionOf(nId), host = f && f.leader !== nId && nations[f.leader] && nations[f.leader].states.length && [...foes].some(x => atWarWith(f.leader, x)) ? f.leader : -1;
+      const f = factionOf(nId), host = f && f.leader !== nId && nations[f.leader] && nations[f.leader].states.length && [...foes].some(x => atWarWith(f.leader, x))
+        && ![...foes].some(x => allies(f.leader).has(x)) ? f.leader : -1; // (never a host allied to the conqueror: it would 'free' the land from its own ally)
       const former = n.states.map(s => s.index);
       const player = game.player.id;
       // every human victor sits at the table (multiplayer: each on their own copy, their choices sent as orders)
@@ -1412,7 +1415,7 @@
           openConference(conference);
           for (let turn = 0; turn < Peace.MAX_TURNS && conference; turn++) settleTurn();
         }
-        else if (host >= 0 && !n.states.length) { n.exile = { host, states: former, cap }; announce({ type: "exile", actor: nId, target: host, text: "The " + n.name + " government flees to " + nations[host].name + " and fights on in exile" }); }
+        else if (host >= 0 && !n.states.length) { n.exile = { host, states: former, cap, foes: [...foes] }; announce({ type: "exile", actor: nId, target: host, text: "The " + n.name + " government flees to " + nations[host].name + " and fights on in exile" }); }
       } };
     }
     // the table: every state the beaten nation still owns; prices and wants per victor (see peace.js)
@@ -1563,7 +1566,7 @@
       }
       if (army) army.reconcileEnclaves(c.loser, new Set(c.foes), (a, b) => c.coalitions ? c.coalitions.some(side => side.includes(a) && side.includes(b)) : allies(a).has(b));
       if (loser.states.length && lord !== undefined) { alliesChanged(); loser.overlord = lord; followGovernment(c.loser, lord); const f = factionOf(lord); if (f) joinFaction(c.loser, f); }
-      else if (!loser.states.length && c.host >= 0 && nations[c.host].states.length) loser.exile = { host: c.host, states: c.former, cap: c.cap };
+      else if (!loser.states.length && c.host >= 0 && nations[c.host].states.length) loser.exile = { host: c.host, states: c.former, cap: c.cap, foes: c.foes };
       const parts = [];
       for (const [v, list] of take) parts.push(list.length + (list.length === 1 ? " state" : " states") + " to " + nations[v].name);
       for (const [to, list] of free) parts.push(list.length + " freed for " + nations[to].name);
@@ -1662,8 +1665,10 @@
         const ex = n.exile; if (!ex) continue;
         if (!nations[ex.host] || !nations[ex.host].states.length) { n.exile = undefined; continue; }
         const side = allies(ex.host), cap = ex.cap || ex.states[0];
-        if (cap && side.has(army.ctrlOf(cap))) {
-          const back = ex.states.map(i => stateList[i - 1]).filter(s => s && side.has(army.ctrlOf(s.index)) && s.owner !== n.id && !side.has(s.owner) || (s && side.has(s.owner) && s.core === n.id));
+        const beat = new Set(ex.foes || []);
+        if ([...beat].some(x => side.has(x))) { n.exile = undefined; continue; } // its conqueror is now the host's ally: nobody left to free it
+        if (cap && side.has(army.ctrlOf(cap)) && !beat.has(army.ctrlOf(cap))) {
+          const back = ex.states.map(i => stateList[i - 1]).filter(s => s && (side.has(army.ctrlOf(s.index)) && s.owner !== n.id && !side.has(s.owner) || (side.has(s.owner) && s.core === n.id)));
           if (back.length) transferStates(back, n.id);
           const f = factionOf(ex.host); if (f) joinFaction(n.id, f);
           for (const w of wars) { if (w.attackers.has(ex.host)) joinWar(w, w.attackers, n.id); else if (w.defenders.has(ex.host)) joinWar(w, w.defenders, n.id); }
