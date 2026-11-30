@@ -41,5 +41,30 @@
    "name": "Lookout Weather Posts",
    "text": "Highland lookouts file weather and sighting reports every six hours, giving cutter captains and shepherds the same early warning."
   }
+ },
+ "LUX": {
+  "non.p6": {
+   "country_name": "Neutral Grand Duchy of Luxembourg"
+  }
+ },
+ "CHL": {
+  "id:chl_potosi_campaign": {
+   "text": "Chilean mountain brigades march into Bolivia to take the claimed salt flats and mining towns before the highland army can gather."
+  }
+ },
+ "PER": {
+  "id:per_reform_of_the_army": {
+   "text": "The old officer corps is retired, and a younger army trained in the League's academies takes its place under strict new discipline."
+  }
+ },
+ "INS": {
+  "id:ins_neutral_bloc_charter": {
+   "text": "A unified council votes for permanent neutrality, sends foreign advisors home and declares Indonesia the guardian of free Asian commerce."
+  }
+ },
+ "GXC": {
+  "id:gxc_hainan_tin_refineries": {
+   "text": "New island smelting works turn raw tin into high-grade metal on the spot, cutting imports and steadying the price paid to miners."
+  }
  }
 }
