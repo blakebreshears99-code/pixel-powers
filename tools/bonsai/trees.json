@@ -136,5 +136,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Tin and gateway theme holds together; names often repeat 'Dali'."
+ },
+ "CUB": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Sugar, free-port and union flavour; short and clean."
  }
 }

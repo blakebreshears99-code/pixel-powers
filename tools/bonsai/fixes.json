@@ -191,5 +191,94 @@
   "id:yun_aerosol_arsenal_foundry": {
    "name": "Plateau Arsenal Foundry"
   }
+ },
+ "CUB": {
+  "id:cub_serget_uniform_decree": {
+   "name": "Sergeants' Shirt Decree"
+  }
+ },
+ "DOM": {
+  "id:dom_port_santo_general": {
+   "name": "Dockers Take the Wharves"
+  }
+ },
+ "TIB": {
+  "id:tib_siberian_treaty": {
+   "name": "Northern Friendship Treaty"
+  }
+ },
+ "GUA": {
+  "id:gua_pacific_claim": {
+   "name": "The Belize Claim",
+   "text": "The regime formally claims British Honduras, citing old surveys and the need for a Caribbean outlet for the highlands."
+  },
+  "id:gua_cafecultor_unions": {
+   "name": "Coffee Pickers' Unions"
+  }
+ },
+ "HAI": {
+  "id:hai_northern_claim": {
+   "name": "Eastern Valleys Claim",
+   "text": "The council declares the eastern valleys part of the homeland, citing shared history and old agreements that were never honoured."
+  }
+ },
+ "COS": {
+  "id:cos_coastal_neutralty_patrol": {
+   "name": "Coastal Neutrality Patrol"
+  }
+ },
+ "ELS": {
+  "id:els_antiope_accord": {
+   "name": "The Planters' Accord"
+  }
+ },
+ "PAN": {
+  "id:pan_reunification_of_the_isthmus": {
+   "name": "The Darien Claim",
+   "text": "Panama declares the Darien borderlands part of the republic, citing old road surveys and the need to guard the approaches to the canal."
+  },
+  "id:pan_sovereign_isthmus": {
+   "reward": {
+    "mil": 1,
+    "spirit": {
+     "id": "pan_spirit_fascist",
+     "name": "Iron Isthmus",
+     "text": "The canal is defended by the will of the people, and every lock is a fortress of national pride.",
+     "modifiers": {
+      "civOutput": 0.035,
+      "civBuild": 0.04
+     }
+    },
+    "rename": {
+     "name": "Sovereign Isthmian State",
+     "short": "Panama"
+    }
+   }
+  }
+ },
+ "NIC": {
+  "id:nic_pacification_of_the_southern_coast": {
+   "name": "Southern Shore Claim",
+   "text": "Nicaragua formally claims the Costa Rican shore of the canal route, offering shared defence and trade as the price of agreement."
+  },
+  "id:nic_coatimoco_port_expansion": {
+   "name": "Corinto Port Expansion"
+  }
+ },
+ "LIB": {
+  "id:lib_montezuma_decree": {
+   "name": "The Monrovia Decree"
+  },
+  "id:lib_cape_flattery_workers_league": {
+   "name": "Cape Mount Workers League"
+  }
+ },
+ "PAL": {
+  "id:pal_beira_union": {
+   "name": "Grove and Port Union"
+  },
+  "id:pal_zarephith_compact": {
+   "name": "The Elders' Compact"
+  }
  }
 }
