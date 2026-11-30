@@ -239,7 +239,7 @@
       }
       const { produced } = p.dailyTick(econ[who].effects.totals.milOutput - convoyPenalty(who), r.mil + (r.dock || 0));
       const st = nations[who].stockpile;
-      for (const [id, u] of Object.entries(produced)) { st[id] = (st[id] || 0) + u; if (who === game.player.id) { madeToday[family(id)] = (madeToday[family(id)] || 0) + u; madeEver[id] = (madeEver[id] || 0) + u; } }
+      for (const [id, u] of Object.entries(produced)) { st[id] = (st[id] || 0) + u; if (who === flowWho()) { madeToday[family(id)] = (madeToday[family(id)] || 0) + u; madeEver[id] = (madeEver[id] || 0) + u; } }
     }
     // ---- the player's stockpile flows (the Stockpile screen): made and used by family, the last 30 days ----
     // "used" is everything that left the stockpile: divisions refitting and training, new ships and aircraft,
@@ -249,9 +249,17 @@
     const flowDays = []; // [{ made: {fam: n}, used: {fam: n} }], newest last, 30 at most
     // the Stockpile screen's charts: the stock of each family once a week (two years kept) and everything ever made, by model
     let stockWeeks = [], madeEver = {}, flowCount = 0;
+    // whose flows are counted: the player's (multiplayer: each copy's own player's, set by the worker; not in the hash)
+    let flowNation = null;
+    const flowWho = () => flowNation ?? game.player.id;
+    function setFlowNation(id) {
+      if (id === flowWho() && flowNation !== null) return;
+      if (id !== flowWho()) { stockWeeks = []; madeEver = {}; flowCount = 0; flowDays.length = 0; lastStock = null; madeToday = {}; }
+      flowNation = id;
+    }
     function stockTotals(who) { const t = {}; for (const [id, v] of Object.entries(nations[who].stockpile)) t[family(id)] = (t[family(id)] || 0) + v; return t; }
     function recordFlows() {
-      const now = stockTotals(game.player.id), made = madeToday, used = {};
+      const now = stockTotals(flowWho()), made = madeToday, used = {};
       if (lastStock) for (const f of new Set([...Object.keys(now), ...Object.keys(lastStock), ...Object.keys(made)])) {
         const u = (made[f] || 0) - ((now[f] || 0) - (lastStock[f] || 0));
         if (u > 0.001) used[f] = u;
@@ -599,6 +607,8 @@
     const tagged = t => byTag.get(t) || null;
     const alive = n => !!n && n.states.length > 0;
     const computer = id => !humanSet.has(id);
+    // the nations the Statistics keep rows for whatever their size: every human's (one player: the player's)
+    const statsIds = () => aiPlayer || !humanSet.size ? game.player.id : [...humanSet].sort((x, y) => x - y);
     const asPlayer = (id, fn) => { const was = game.player; game.player = nations[id]; try { return fn(); } finally { game.player = was; } };
     const dateKey = d => d.year * 10000 + d.month * 100 + d.day;
     const dayStamp = n => Date.UTC(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100) / 86400000;
@@ -1604,8 +1614,7 @@
           continue;
         }
         exileRoll = (Math.imul(exileRoll, 1664525) + 1013904223) >>> 0;
-        const me = game.player.id;
-        if (!aiPlayer && (allies(me).has(ex.host) || wars.some(w => (w.attackers.has(me) && [...w.defenders].some(x => ex.states.some(i => stateList[i - 1].owner === x))) || (w.defenders.has(me) && [...w.attackers].some(x => ex.states.some(i => stateList[i - 1].owner === x))))) && exileRoll / 0x100000000 < 0.2)
+        if (!aiPlayer && exileRoll / 0x100000000 < 0.2) for (const me of [...humanSet].sort((a, b) => a - b)) if ((allies(me).has(ex.host) || wars.some(w => (w.attackers.has(me) && [...w.defenders].some(x => ex.states.some(i => stateList[i - 1].owner === x))) || (w.defenders.has(me) && [...w.attackers].some(x => ex.states.some(i => stateList[i - 1].owner === x))))))
           announce({ type: "letter", actor: n.id, target: me, purpose: "writing from exile in " + nations[ex.host].name + ", asking them to help free " + (stateList[cap - 1] || {}).name + " and your occupied homeland", text: n.name + "'s government in exile writes to us" });
       }
     }
@@ -1731,7 +1740,7 @@
         if (date.day === 1) growPopulation(n);
         if (date.day === 1 && n.spirits.some(sp => sp.until && sp.until <= dateKey(date))) { // historical spirits run out
           for (const sp of n.spirits.filter(sp => sp.until && sp.until <= dateKey(date)))
-            if (n === game.player) announce({ type: "spirit", actor: n.id, text: sp.name + " is over" });
+            if (n === game.player || humanSet.has(n.id)) announce({ type: "spirit", actor: n.id, text: sp.name + " is over" });
           n.spirits = n.spirits.filter(sp => !sp.until || sp.until > dateKey(date)); refreshEffects(n.id);
         }
         n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
@@ -1739,7 +1748,7 @@
       if (diplo && date.day === 1) { diplo.monthly(); for (const id of [...humanSet].sort((a, b) => a - b)) if (id === game.player.id) letterToPlayer(); else asPlayer(id, letterToPlayer); }
       runArmies(date);
       recordFlows();
-      if (statsLog && date.day === 1) { statsLog.seeWars(wars, date); statsLog.record(date, Stats.snapshot(game), game.player.id); }
+      if (statsLog && date.day === 1) { statsLog.seeWars(wars, date); statsLog.record(date, Stats.snapshot(game), statsIds()); }
       for (const fn of dayHooks) fn(date);
     });
 
@@ -1799,7 +1808,7 @@
       onDiplomacy(fn) { diploHooks.push(fn); }, onEvent(fn) { eventHooks.push(fn); }, onOwners(fn) { ownerHooks.push(fn); },
       events, pathOf: id => paths[id], historicalAI, historicalFocus, focusTimely, seed,
       cancelFocus: () => econ[game.player.id].focus.cancel(),
-      stockReport, get stats() { return statsLog; }, statsNow: () => Stats ? Stats.snapshot(game) : [], advisers: Advisers, hiredAdvisers, canHire, hireAdviser, dismissAdviser, queueFocus, unqueueFocus, get focusQueue() { return fqOf(game.player.id).slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
+      stockReport, setFlowNation, get stats() { return statsLog; }, statsNow: () => Stats ? Stats.snapshot(game) : [], advisers: Advisers, hiredAdvisers, canHire, hireAdviser, dismissAdviser, queueFocus, unqueueFocus, get focusQueue() { return fqOf(game.player.id).slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
       onFocus(fn) { focusHooks.push(fn); },
       // the player's (game.construction / game.research / game.effects) and anyone's (...Of(id))
       get construction() { return econ[game.player.id].construction; },
@@ -1834,7 +1843,7 @@
           army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, focusQueue: fqOf(game.player.id), ...(humanSet.size !== 1 || !humanSet.has(game.player.id)) && !aiPlayer ? { humans: [...humanSet].sort((a, b) => a - b), focusQueues: Object.fromEntries(Object.entries(focusQueues).filter(([k, q]) => +k !== game.player.id && q.length)) } : {}, occ: occ ? occ.toSave() : 0, conference: conference ? (({ peace, hops, ...meta }) => ({ ...meta, peace: peace.toSave() }))(conference) : null,
           exiles: nations.map(n => n.exile || 0),
           diplomacy: diplo ? diplo.toSave() : 0,
-          stockLog: { weeks: stockWeeks, made: madeEver, n: flowCount, days: flowDays },
+          stockLog: { weeks: stockWeeks, made: madeEver, n: flowCount, days: flowDays, ...flowNation !== null ? { who: flowNation } : {} },
           stats: statsLog ? statsLog.toSave() : 0,
           diplo: {
             factions: factions.map(f => ({ ...f, members: [...f.members] })),
@@ -2074,7 +2083,7 @@
       if (occ && save.occ) occ.load(save.occ);
       if (save.focusQueue) focusQueues[player] = save.focusQueue.slice();
       for (const [k, q] of Object.entries(save.focusQueues || {})) focusQueues[k] = q.slice();
-      if (save.stockLog) { stockWeeks = save.stockLog.weeks || []; madeEver = save.stockLog.made || {}; flowCount = save.stockLog.n || 0; flowDays.splice(0, flowDays.length, ...(save.stockLog.days || [])); }
+      if (save.stockLog) { if (save.stockLog.who !== undefined) flowNation = save.stockLog.who; stockWeeks = save.stockLog.weeks || []; madeEver = save.stockLog.made || {}; flowCount = save.stockLog.n || 0; flowDays.splice(0, flowDays.length, ...(save.stockLog.days || [])); }
       if (save.conference && save.conference.peace) { const { peace, ...meta } = save.conference; conference = meta; openConference(conference, peace); } // (an old one-step conference is dropped)
       (save.exiles || []).forEach((e, i) => { if (e && nations[i]) nations[i].exile = e; });
       if (diplo && save.diplomacy) diplo.load(save.diplomacy);
@@ -2097,7 +2106,7 @@
       if (army) army.on("division", (d, how) => { if (how === "destroyed") statsLog.divisionLost(d.owner); });
       if (navy) navy.on("battle", e => statsLog.shipsSunk(e.sunk));
       ownerHooks.push((moved, toId, prev) => statsLog.statesMoved(moved, toId, prev));
-      if (!statsLog.samples.length) { statsLog.seeWars(wars, clock.now()); statsLog.record(clock.now(), Stats.snapshot(game), game.player.id); }
+      if (!statsLog.samples.length) { statsLog.seeWars(wars, clock.now()); statsLog.record(clock.now(), Stats.snapshot(game), statsIds()); }
     }
     return game;
   }

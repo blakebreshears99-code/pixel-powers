@@ -61,11 +61,12 @@
       get samples() { return samples; },
       get tally() { return tally; },
       // one sample: the date, the world's totals, and rows for the player and the largest nations
-      record(date, rows, playerId) {
+      record(date, rows, playerId) { // playerId: a nation id, or several
         const d = typeof date === "number" ? date : dateKey(date);
         if (samples.length && samples[samples.length - 1].d >= d) return false; // once a date
         const ids = rows.map((r, i) => i).filter(i => rows[i]).sort((a, b) => size(rows[b]) - size(rows[a]) || a - b).slice(0, TRACKED);
-        if (rows[playerId] && !ids.includes(playerId)) ids[ids.length - 1] = playerId;
+        const keep = [].concat(playerId).filter(p => rows[p]); // (multiplayer: every player's nation)
+        for (const p of keep) if (!ids.includes(p)) { const k = ids.findLastIndex(i => !keep.includes(i)); if (k >= 0) ids[k] = p; else ids.push(p); }
         const r = {}; for (const i of ids) r[i] = rows[i].slice();
         samples.push({ d, w: totals(rows), r });
         thin();

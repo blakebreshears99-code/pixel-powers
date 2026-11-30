@@ -168,3 +168,18 @@ test("one player: a game with humans [player] saves exactly as before", () => {
   assert.ok(!("humans" in sa), "no multiplayer fields in a one-player save");
   assert.strictEqual(JSON.stringify(sa), JSON.stringify(sb));
 });
+
+test("each copy's screens follow its own player: Statistics rows for every human, Stockpile flows for this copy's", () => {
+  const LUX = make({ seed: 7, aiPlayer: true }).nations.findIndex(n => n.tag === "LUX" && n.states.length);
+  const small = make({ seed: 7, aiPlayer: false, player: GER, humans: [GER, LUX] });
+  small.setFlowNation(LUX);
+  for (let d = 0; d < 40; d++) small.clock.advanceHours(24);
+  const last = small.stats.samples[small.stats.samples.length - 1];
+  assert.ok(last.r[LUX] && last.r[GER], "a small human nation has its Statistics row too");
+  // the flows: counted for LUX here; a copy counting for Germany differs only outside the hash
+  const other = make({ seed: 7, aiPlayer: false, player: GER, humans: [GER, LUX] });
+  for (let d = 0; d < 40; d++) other.clock.advanceHours(24);
+  assert.strictEqual(LS.stateHash(small), LS.stateHash(other), "whose flows are counted is not part of the shared state");
+  assert.notDeepStrictEqual(small.toSave().stockLog.weeks.at(-1), other.toSave().stockLog.weeks.at(-1), "the flows are LUX's, not Germany's");
+  assert.strictEqual(small.toSave().stockLog.who, LUX);
+});

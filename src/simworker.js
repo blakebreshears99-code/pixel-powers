@@ -45,6 +45,7 @@ function init(m) {
   me = game.player.id;
   if (m.mp) { // multiplayer: the game's own player is the host's nation on every copy; this page shows its own
     me = m.mp.me; autosave = "off";
+    game.setFlowNation(me); // (the Stockpile screen's flows: this copy's player's)
     ls = self.PPLockstep.create(game, { host: m.mp.host, base: m.mp.base ?? -Infinity, out: msg => post({ type: "mp-out", msg }), exec: mpOrder });
     game.setPaused(false); // (the loop runs; the lockstep decides whether the days move)
   }

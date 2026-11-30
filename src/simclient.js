@@ -31,7 +31,7 @@
   // mp (multiplayer, src/mpclient.js): { host, me, base, order(path, packedArgs), clock({ paused, speed }), out(msg) }
   function start({ mirror, params = null, text = null, scripts, estimates, autosave = "month", timeout = 60000, mp = null }) {
     let worker;
-    try { worker = new Worker("src/simworker.js?v=p48"); } catch (e) { console.warn("sim worker unavailable:", e); return Promise.resolve(mirror); }
+    try { worker = new Worker("src/simworker.js?v=p49"); } catch (e) { console.warn("sim worker unavailable:", e); return Promise.resolve(mirror); }
     return new Promise(resolve => {
       let done = false;
       const giveUp = why => { if (done) return; done = true; console.warn("sim worker: " + why + " - the game runs on the page"); try { worker.terminate(); } catch (e) { /* gone */ } resolve(mirror); };
