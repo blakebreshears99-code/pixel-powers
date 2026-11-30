@@ -397,6 +397,20 @@
 
     // ---- national focus: every nation has its own tree (or the generic one) ----
     const trees = (focusData && focusData.trees) || {};
+    // New trees (focusData.altOnly) are the people's in any history and the computer's only in Alternate history: in
+    // Historical a computer nation that has one stays on the generic tree. ownTree: the nations that hold such a tree.
+    // A save says it by the focuses a nation has; one with none yet goes by who plays it (or save.ownTrees).
+    const altOnly = new Set(((focusData && focusData.altOnly) || []).filter(t => trees[t]));
+    const ownTree = new Set();
+    nations.forEach((n, i) => {
+      if (!altOnly.has(n.tag)) return;
+      const f = save && save.nations && save.nations[i] && save.nations[i].focus;
+      const had = f ? [...(f.done || []), ...(f.current ? [f.current[0]] : [])] : [];
+      const mine = had.length ? had.some(id => trees[n.tag].some(x => x.id === id))
+        : !historicalAI || humanSet.has(i) || !!(save && save.ownTrees && save.ownTrees.includes(i));
+      if (mine) ownTree.add(i);
+    });
+    const treeTag = n => altOnly.has(n.tag) && !ownTree.has(n.id) ? "GENERIC" : n.tag;
     // HOI4's way with history: the political events of 1936-45 are focuses the historical AI takes, each with an earliest
     // date and conditions, finishing near the real date when the world allows it. Every dated history step that does
     // something (war, pact, annexation, faction) becomes a focus in its nation's tree: an existing focus it names is given
@@ -409,14 +423,14 @@
     for (const step of historySteps) {
       if (step.civilWar || step.afterWar || !Array.isArray(step.actions) || !step.actions.length) continue; // a reaction to a war stays an event
       let t = histTrees.get(step.actor);
-      if (!t) { t = (trees[step.actor] || trees.GENERIC || []).map(f => ({ ...f })); histTrees.set(step.actor, t); }
+      if (!t) { t = ((!altOnly.has(step.actor) && trees[step.actor]) || trees.GENERIC || []).map(f => ({ ...f })); histTrees.set(step.actor, t); }
       const f = step.focus && t.find(x => x.id === step.focus);
       // a step with no focus of its own (a pact, a demand) stays an event for now, like HOI4's decisions beside the focus
       if (!f) continue;
       Object.assign(f, { actions: step.actions, date: step.date, historical: true, text: step.text || f.text });
       convertedSteps.add(step);
     }
-    const treeOf = n => histTrees.get(n.tag) || trees[n.tag] || trees.GENERIC || [];
+    const treeOf = n => (ownTree.has(n.id) && trees[n.tag]) || histTrees.get(n.tag) || trees[treeTag(n)] || trees.GENERIC || [];
     // a game that starts after 1936 (a bookmark) begins with its nations' historical focuses that fall before the start
     // done, and the ones due within their length already under way (HOI4's 1939 start does the same)
     function bookmarkFocuses() {
@@ -641,7 +655,7 @@
       for (const step of historySteps) {
         if (!step.focus) continue;
         if (!convertedSteps.has(step)) historicalFocus.add(step.focus); // a converted one the AI takes itself; its rivals stay closed
-        for (const f of trees[step.actor] || []) {
+        for (const f of (!altOnly.has(step.actor) && trees[step.actor]) || []) {
           if ((f.excludes || []).includes(step.focus)) historicalFocus.add(f.id);
           if (f.id === step.focus) for (const id of f.excludes || []) historicalFocus.add(id);
         }
@@ -1173,7 +1187,7 @@
     // Historical AI on: every nation follows its real path. Off: each nation's path is a fair random pick
     // among ALL its political paths - history is just one of them.
     function pathOf(who) {
-      const n = nations[who], tag = trees[n.tag] ? n.tag : "GENERIC", plan = aiPlans[tag] || {};
+      const n = nations[who], tag = trees[treeTag(n)] ? treeTag(n) : "GENERIC", plan = aiPlans[tag] || {};
       const own = ["fascist", "democratic", "communist", "nonaligned"].includes(n.ideology) ? n.ideology : "nonaligned";
       const hist = tag === "GENERIC" ? own : plan.historical;
       if (historicalAI) return { path: hist, plan, historical: true };
@@ -1184,6 +1198,11 @@
       return { path, plan, historical: path === hist };
     }
     const paths = nations.map(n => pathOf(n.id));
+    // a person takes over a nation the computer ran on the generic tree: its own tree, unless focuses are done there
+    function takeOwnTree(id) {
+      if (!altOnly.has(nations[id].tag) || ownTree.has(id) || econ[id].focus.doneList().length) return;
+      ownTree.add(id); econ[id].focus = Focus.createFocus(trees[nations[id].tag]); paths[id] = pathOf(id); focusQueues[id] = [];
+    }
 
     // ---- population: each state grows every month at the nation's yearly rate; war and unrest slow it ----
     function popRate(n) {
@@ -1893,7 +1912,8 @@
       setHuman(id, on) {
         id = Number(id); on = !!on; if (!nations[id] || on === humanSet.has(id)) return false;
         if (on) humanSet.add(id);
-        else { humanSet.delete(id); for (let k = pendingEvents.length - 1; k >= 0; k--) if (pendingEvents[k].to === id) { const p = pendingEvents.splice(k, 1)[0]; chooseOption(p.ev, id, p.from, 0); } }
+        if (on) takeOwnTree(id);
+        if (!on) { humanSet.delete(id); for (let k = pendingEvents.length - 1; k >= 0; k--) if (pendingEvents[k].to === id) { const p = pendingEvents.splice(k, 1)[0]; chooseOption(p.ev, id, p.from, 0); } }
         refreshEffects(id);
         if (conference && conference.victors.includes(id)) { // a victor handed to the computer asks as the computer does; the turn may go on
           if (conference.ready) { conference.ready = conference.ready.filter(v => v !== id); if (!conference.ready.length) delete conference.ready; }
@@ -1924,7 +1944,7 @@
       toSave() {
         if (army) army.dropCaches(); // see army.dropCaches: the game after a save plays on as its loaded copy would
         return {
-          start: start.id, mapId, difficulty, historicalAI, historyDone: [...historyDone], seed, aiPlayer: aiPlayer ? 1 : 0, rolls: [eventRoll, exileRoll, letterRoll], custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
+          start: start.id, mapId, difficulty, historicalAI, ...(historicalAI && ownTree.size ? { ownTrees: [...ownTree].sort((a, b) => a - b) } : {}), historyDone: [...historyDone], seed, aiPlayer: aiPlayer ? 1 : 0, rolls: [eventRoll, exileRoll, letterRoll], custom: difficulty === "custom" ? { player: level.player, ai: level.ai } : 0, date: clock.now(), player: game.player.id, speed: game.speed,
           nations: nations.map((n, i) => ({ pp: n.politicalPower, stability: n.stability, laws: n.laws, name: n.fullName, mapName: n.mapName || 0, color: n.keepColor ? n.color : 0, flag: n.flag || 0, pop: n.popFactor || 1,
             prod: econ[i].production.toSave(), stock: n.stockpile, divSeq: n._divSeq || 0,
             ideology: n.ideology, slots: n.researchSlots, spirits: n.spirits, focus: econ[i].focus.toSave(), acts: n.pendingActions || 0, adv: n.advisers || 0 })),
@@ -2050,6 +2070,7 @@
         e.research.loadActive(active); effects.add(i);
       });
       each("ra", (v, i) => { if (!rows["rr" + i]) econ[i].research.loadActive(v); });
+      for (const h of rows.pol?.humans || []) if (!humanSet.has(h)) takeOwnTree(h); // before the focus rows: they are that tree's
       for (const i of new Set(keys.filter(k => /^f[dc]\d/.test(k)).map(k => +k.slice(2)))) {
         const F = econ[i].focus, cur = F.current;
         F.load({ done: rows["fd" + i] || F.doneList(), current: "fc" + i in rows ? rows["fc" + i] : cur ? [cur.id, cur.daysLeft] : 0 });
