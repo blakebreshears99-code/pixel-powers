@@ -59,10 +59,15 @@
     let seq = 0, failed = false, autosaveFn = null, stats = { busyMs: 0, simDays: 0 }, patches = 0, applyMs = 0;
     const on = (name, fn) => { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); };
     const replace = (obj, key, fn) => { const had = Object.prototype.hasOwnProperty.call(obj, key); undo.push([obj, key, obj[key], had]); obj[key] = fn; };
-    let sent = 0; // orders sent: a patch made before the worker ran them waits, so the screens never see an order undone
+    let sent = 0, sentAt = 0; // orders sent: a patch made before the worker ran them waits, so the screens never see an order undone
     const send = (path, args, packed) => {
       if (failed) return;
-      if (mp) { mp.order(path, packed || Sync.packArgs(args, game)); return; } // multiplayer: to the relay, stamped, and back to every copy
+      if (mp) { // multiplayer: to the relay, stamped, and back to every copy; the patches wait for it as below
+        sent++; sentAt = performance.now();
+        const p = mp.order(path, packed || Sync.packArgs(args, game));
+        if (p && p.then) p.then(r => { if (!r) sent--; }, () => { sent--; }); // (refused by the relay: it never comes back)
+        return;
+      }
       sent++; worker.postMessage({ type: "call", path, args: packed || Sync.packArgs(args, game) });
     };
 
@@ -109,7 +114,8 @@
       if (m.type === "patch") {
         worker.postMessage({ type: "ack" });
         held.push(m);
-        if ((m.calls || 0) < sent) return; // made before our last order ran: wait for the one after it
+        if (mp ? (m.mine || 0) < sent && performance.now() - sentAt < 4000 : (m.calls || 0) < sent) return; // made before our last order ran: wait for the one after it
+        // (multiplayer: the order goes round the relay first; a lost one stops holding the screens after 4 s)
         for (const p of held.splice(0)) take(p);
       } else if (m.type === "mp-out") { if (mp) mp.out(m.msg); }
       else if (m.type === "saved") { const w = waiting.get(m.id); waiting.delete(m.id); if (w) w(m.text); }

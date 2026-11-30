@@ -7,6 +7,8 @@ self.window = self; // the data and rules files attach to window (in a worker, t
 let game = null, Sync = null, tracker = null, me = -1;
 let hooks = [], days = 0, lastDate = null, fullNext = true, aiNext = true, syncs = 0;
 let calls = 0; // the page's orders run so far: each patch says how many it includes
+let mine = 0; // multiplayer: this copy's player's stamped orders run so far (the page holds patches made before its own)
+let myNation = -1;
 let acked = true, lastSent = 0, timer = 0, last = 0, autosave = "month", busyMs = 0, simDays = 0;
 const SYNC_MS = 150; // at most about seven patches a second: the page redraws its screens at most every 150 ms anyway
 let ls = null; // multiplayer: the lockstep driver (src/game/lockstep.js), which owns the clock
@@ -44,7 +46,7 @@ function init(m) {
   else game = self.PPGame.createGame({ map: WM, states: ws.states, world: ws, start: self.PP_STARTS["1936"], estimate, ...m.params });
   me = game.player.id;
   if (m.mp) { // multiplayer: the game's own player is the host's nation on every copy; this page shows its own
-    me = m.mp.me; autosave = "off";
+    me = myNation = m.mp.me; autosave = "off";
     game.setFlowNation(me); // (the Stockpile screen's flows: this copy's player's)
     ls = self.PPLockstep.create(game, { host: m.mp.host, base: m.mp.base ?? -Infinity, out: msg => post({ type: "mp-out", msg }), exec: mpOrder });
     game.setPaused(false); // (the loop runs; the lockstep decides whether the days move)
@@ -103,13 +105,14 @@ function send(force) {
   const full = fullNext || ++syncs % 6 === 0;
   const snap = game.syncState({ full, aiProduction: full && (aiNext || syncs % 48 === 0), me });
   const { patch, transfer } = tracker.diff(snap);
-  post({ type: "patch", patch, hooks, days, date: lastDate, calls, stats: { busyMs, simDays } }, transfer);
+  post({ type: "patch", patch, hooks, days, date: lastDate, calls, mine, stats: { busyMs, simDays } }, transfer);
   hooks = []; days = 0; fullNext = false; if (full) aiNext = false; acked = false; lastSent = now;
 }
 
 // ---- multiplayer: a stamped order, run as its nation (the lockstep calls this at the order's moment) ----
 function mpOrder(o) {
   if (o.path === "$control") { self.PPLockstep.execOrder(game, o); tracker.reset(); fullNext = true; return; }
+  if (o.nation === myNation) mine++;
   const args = self.PPLockstep.vet(game, o); if (!args) return; // (not this nation's to order: ignored on every copy)
   const was = game.player, wasMe = me;
   game.player = game.nations[o.nation];

@@ -97,7 +97,7 @@
       if (fromCheckpoint) { setMsg("Loading the shared game..."); cp = await getCheckpoint(); }
       const hooks = {
         host: S.host, me, base: cp ? cp.day : undefined,
-        order: (path, args) => send({ t: "order", path, args }),
+        order: (path, args) => send({ t: "order", path, args }), // (a promise: the relay's answer, or undefined when refused)
         clock: c => send({ t: "clock", paused: c.paused, speed: c.speed }),
         out,
         leave,
