@@ -232,5 +232,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Shipping-registry path good; two wrong-continent names rewritten."
+ },
+ "TAN": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Small steppe tree, clear if plain."
  }
 }
