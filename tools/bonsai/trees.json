@@ -124,5 +124,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Coherent but 'passes' and the same city names recur."
+ },
+ "PAR": {
+  "focuses": 58,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Chaco veterans theme is good; several odd names were rewritten."
  }
 }
