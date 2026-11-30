@@ -268,5 +268,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Even-handed: shared councils, arbitration, ports and citrus. Worth your own read given the subject."
+ },
+ "SYR": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Weavers, wheat and old cities; fine."
  }
 }
