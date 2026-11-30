@@ -130,5 +130,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Chaco veterans theme is good; several odd names were rewritten."
+ },
+ "YUN": {
+  "focuses": 57,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Tin and gateway theme holds together; names often repeat 'Dali'."
  }
 }
