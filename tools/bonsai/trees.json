@@ -46,5 +46,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "The lancers and 'River Switzerland' paths have real character."
+ },
+ "VEN": {
+  "focuses": 68,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Oil theme carries it well; a few invented place words read oddly."
  }
 }
