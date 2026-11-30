@@ -28,6 +28,15 @@ next to the game: it loads the latest monthly checkpoint and replays everything 
 * **A player away** (no heartbeat for 15 s): the computer plays their nation until they come back (a stamped order,
   so every copy switches at the same moment).
 * **Events** don't pause anyone: the player has 60 seconds to choose, then the first option is taken.
+* **Peace conferences**: every human victor gets the conference on their own screen (allies winning together both
+  sit at the table). Each turn every victor's demands go in at once; the turn is settled when every human victor
+  still at the table has pressed *Submit demands* (the others see "X is ready" / "Waiting for Y"). *Sign and leave*
+  keeps your standing demands; once no human is left the computer finishes the conference. A victor whose player is
+  away is played by the computer, which asks for them. Only the host's own conference pauses the game.
+* **Your screens are yours**: the Stockpile flows and charts, the Statistics "you" row, letters and notices follow the
+  nation you play on your own computer.
+* Multiplayer always runs the game in the background simulation (a Web Worker), whatever Options > Simulation says;
+  a browser that can't run one is told so on the Multiplayer screen.
 * **Desync**: every copy hashes its state at each month's end; the relay compares with the host's. A copy that
   differs reloads the host's checkpoint and replays the orders since ("Resyncing...").
 * The players strip (bottom left) shows names, flags, who is online, and the host (★). A small chat sits above it.
@@ -51,8 +60,17 @@ next to the game: it loads the latest monthly checkpoint and replays everything 
   order before any later release on the same ordered stream, so every copy applies it on that day, after that day's
   turn and before the next one, in sequence order. Paused: the same rule, so orders apply at once everywhere.
   A copy that is behind catches up as fast as it can (the budget is ~30 ms a step).
+  **Slow links**: the host measures the round trip of its ticks (tick -> release) and releases
+  `1 + (1.5 x RTT + 60 ms) / (a game day's real time)` days ahead (at least 2 at speeds 4-5, at most 10); each release
+  carries this lead, so the others catch up only when they fall further behind. Orders are still stamped with the
+  released day, so they run at most about one round trip after they were given. Only when days are released changes,
+  so determinism is untouched. (300 +/- 100 ms in the browser test: 7.9 game days a second at speed 5 instead of 5.7.)
+* **No flicker**: the page runs a player's own order on its mirror at once; the worker counts this player's stamped
+  orders it has run (`patch.mine`) and the page holds patches made before them (as with one player), so a number such
+  as political power never jumps back and forth.
 * **Hash** = FNV of `toSave()` without the speed, the hour and the Stockpile flow tallies. Taken just before a copy
-  rolls into the 1st of a month; the host's is also uploaded (gzip) as the checkpoint.
+  rolls into the 1st of a month; the host's is also uploaded (gzip) as the checkpoint. A multiplayer save keeps every
+  number exactly (`mpExact`: opinion changes are otherwise rounded), so a copy loaded from it goes on identically.
 * **The worker** (`src/simworker.js`) runs the lockstep; the page (`src/simclient.js`) runs orders on its mirror at once
   for the screens' answer and sends them to the relay instead of the worker. The worker's patches are made for the
   local player's nation (`syncState({ me })`), and hooks about another player's nation (events, research, buildings)
@@ -66,6 +84,10 @@ next to the game: it loads the latest monthly checkpoint and replays everything 
   player, and the relay sets the order's nation itself; the order must be in `ORDER_PATHS` (read from lockstep.js);
   `$control` only comes from the relay; arguments ≤ 16 KB; 25 messages a second (burst 120); only the host may tick,
   change the clock or file checkpoints; checkpoints ≤ 24 MB gzip; at most 6 players, one per nation.
+* **Ownership** on every copy (`lockstep.vet`, used by `execOrder` and the worker): an order runs as its stamped
+  nation; a trailing "who" parameter (`build(type, state, who)`...) is never taken from a player; orders on divisions,
+  armies, fleets, wings, templates, states (`transferStates`), diplomacy (`declare(from, ...)`...) and actions must be
+  the nation's own, else the order is ignored. The same check on the same state gives the same answer on every copy.
 
 ## API (all under /mp/, JSON; a seat token in `X-MP-Token`)
 
@@ -81,13 +103,19 @@ next to the game: it loads the latest monthly checkpoint and replays everything 
   saves unchanged.
 * `tests/test_mprelay.py`: lobby, stamping and sequence, host-only clock, validation, SSE (order, ids, resume), rate
   limit, hashes -> desync, checkpoints, host away and players leaving, a server restart, the account gate.
-* `node tools/mp_browser.js [2|3]`: real headless Chrome profiles (ports 8805-8808) host, join, play months with
-  orders from all, pause, the host sleeps and comes back; the worker states must match. Screenshots in `--shots=`.
+* `tests/mp-peace.test.js`: two human co-op victors take turns at one conference (a turn waits for both), copies fed
+  the same orders sign the same peace, a victor handed to the computer, one player unchanged.
+* `node tools/mp_browser.js [2..6] [--peace] [--latency=150,50] [--public] [--shots=folder]`: real headless Chrome
+  profiles (Chrome on 8800-8805, the test server on 8808, its admin page on 8809) host, join, play months at speed 5
+  with orders from all, check that an order costing political power never flickers, pause, the host sleeps and comes
+  back, a forced desync resyncs, a guest closes the tab and rejoins; the worker states must match. `--peace`: two
+  guests (Germany, Italy) beat Luxembourg and settle the conference together on their own screens (the host, Britain,
+  is not shown it). `--latency`: the test server holds every relay POST that long (test-only, in the script). `--public`:
+  the server in public mode with approved test accounts in a temporary folder; each browser signs in at /login and
+  sends X-Forwarded-For/Proto as Tailscale Funnel does, so the relay and its SSE stream run through the account gate.
 
 ## Known limits
 
-* Peace conferences are run for the host's nation only (other human victors are treated like computer victors).
-* The Stockpile screen's flows and the Statistics player row follow the host's nation on every copy.
-* The page-only simulation (Options > Simulation: On the page) can't play multiplayer.
-* Orders are not checked beyond their name and size (a modified client could give orders for units it doesn't own).
-* At speed 5 over a slow link the host waits for the relay's day releases (about one round trip a day or two).
+* While an event's dialog is open the rest of the screen is inert, so the host can't change the speed until it is
+  answered (or its 60 seconds run out).
+* A non-host's peace conference does not pause the game (only the host keeps time).

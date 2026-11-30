@@ -320,7 +320,10 @@ class Relay:
                 if g.paused or g.away:
                     return 200, {"ok": False}  # (a tick sent before the pause: time stands still)
                 if g.released is None or day > g.released:
-                    self.append(g, {"t": "release", "day": day})
+                    ev, lead = {"t": "release", "day": day}, body.get("lead")
+                    if isinstance(lead, int) and 1 <= lead <= 10:
+                        ev["lead"] = lead  # (how far ahead the host releases: the others' catching-up mark)
+                    self.append(g, ev)
                 return 200, {"ok": True}
             if t == "clock":
                 if not host:

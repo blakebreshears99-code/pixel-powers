@@ -21,8 +21,10 @@
     onOwners: "owners", onLaw: "law", onFocusStart: "focusStart" };
 
   // the Options setting (Simulation: Background / On the page; ?sim=worker or ?sim=main in the address overrides it)
+  // a worker can run the game here at all (multiplayer needs one, whatever the Options say)
+  function available() { return location.protocol !== "file:" && typeof Worker === "function"; } // (file:// pages can't load the game's files in one)
   function wanted() {
-    if (location.protocol === "file:") return false; // a worker can't load the game's files from file:// pages
+    if (!available()) return false;
     try { if (new URLSearchParams(location.search).has("days")) return false; } catch (e) { /* no address */ } // (the dev shortcut runs days on the page's game)
     return !(root.PPSettings && root.PPSettings.sim === "page") && typeof Worker === "function";
   }
@@ -31,7 +33,7 @@
   // mp (multiplayer, src/mpclient.js): { host, me, base, order(path, packedArgs), clock({ paused, speed }), out(msg) }
   function start({ mirror, params = null, text = null, scripts, estimates, autosave = "month", timeout = 60000, mp = null }) {
     let worker;
-    try { worker = new Worker("src/simworker.js?v=p48"); } catch (e) { console.warn("sim worker unavailable:", e); return Promise.resolve(mirror); }
+    try { worker = new Worker("src/simworker.js?v=p49"); } catch (e) { console.warn("sim worker unavailable:", e); return Promise.resolve(mirror); }
     return new Promise(resolve => {
       let done = false;
       const giveUp = why => { if (done) return; done = true; console.warn("sim worker: " + why + " - the game runs on the page"); try { worker.terminate(); } catch (e) { /* gone */ } resolve(mirror); };
@@ -57,10 +59,15 @@
     let seq = 0, failed = false, autosaveFn = null, stats = { busyMs: 0, simDays: 0 }, patches = 0, applyMs = 0;
     const on = (name, fn) => { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); };
     const replace = (obj, key, fn) => { const had = Object.prototype.hasOwnProperty.call(obj, key); undo.push([obj, key, obj[key], had]); obj[key] = fn; };
-    let sent = 0; // orders sent: a patch made before the worker ran them waits, so the screens never see an order undone
+    let sent = 0, sentAt = 0; // orders sent: a patch made before the worker ran them waits, so the screens never see an order undone
     const send = (path, args, packed) => {
       if (failed) return;
-      if (mp) { mp.order(path, packed || Sync.packArgs(args, game)); return; } // multiplayer: to the relay, stamped, and back to every copy
+      if (mp) { // multiplayer: to the relay, stamped, and back to every copy; the patches wait for it as below
+        sent++; sentAt = performance.now();
+        const p = mp.order(path, packed || Sync.packArgs(args, game));
+        if (p && p.then) p.then(r => { if (!r) sent--; }, () => { sent--; }); // (refused by the relay: it never comes back)
+        return;
+      }
       sent++; worker.postMessage({ type: "call", path, args: packed || Sync.packArgs(args, game) });
     };
 
@@ -96,8 +103,11 @@
     const origSpeed = game.setSpeed, origPaused = game.setPaused, origStep = game.step;
     // (multiplayer: the host's clock goes to the relay and comes back to everyone; the others can't change it)
     const want = { paused: game.paused, speed: game.speed }; // (multiplayer: what the host asked for, before the relay echoes it)
-    replace(game, "setSpeed", s => { if (mp) { want.speed = Math.max(1, Math.min(5, s | 0)); if (mp.host) mp.clock({ ...want }); return; } origSpeed(s); if (!failed) worker.postMessage({ type: "speed", speed: game.speed }); });
-    replace(game, "setPaused", p => { if (mp) { want.paused = !!p; if (mp.host) mp.clock({ ...want }); return; } origPaused(p); if (!failed) worker.postMessage({ type: "pause", paused: game.paused }); });
+    // (one message for a click that sets the speed and unpauses: two could arrive in the wrong order on a slow link)
+    let clockSoon = false;
+    const pushClock = () => { if (!mp.host || clockSoon) return; clockSoon = true; queueMicrotask(() => { clockSoon = false; mp.clock({ ...want }); }); };
+    replace(game, "setSpeed", s => { if (mp) { want.speed = Math.max(1, Math.min(5, s | 0)); pushClock(); return; } origSpeed(s); if (!failed) worker.postMessage({ type: "speed", speed: game.speed }); });
+    replace(game, "setPaused", p => { if (mp) { want.paused = !!p; pushClock(); return; } origPaused(p); if (!failed) worker.postMessage({ type: "pause", paused: game.paused }); });
     replace(game, "step", () => 0);
 
     // the patches
@@ -107,7 +117,8 @@
       if (m.type === "patch") {
         worker.postMessage({ type: "ack" });
         held.push(m);
-        if ((m.calls || 0) < sent) return; // made before our last order ran: wait for the one after it
+        if (mp ? (m.mine || 0) < sent && performance.now() - sentAt < 4000 : (m.calls || 0) < sent) return; // made before our last order ran: wait for the one after it
+        // (multiplayer: the order goes round the relay first; a lost one stops holding the screens after 4 s)
         for (const p of held.splice(0)) take(p);
       } else if (m.type === "mp-out") { if (mp) mp.out(m.msg); }
       else if (m.type === "saved") { const w = waiting.get(m.id); waiting.delete(m.id); if (w) w(m.text); }
@@ -181,5 +192,5 @@
     return game;
   }
 
-  root.PPSimClient = { wanted, start };
+  root.PPSimClient = { available, wanted, start };
 })(typeof window !== "undefined" ? window : globalThis);

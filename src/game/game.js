@@ -128,6 +128,9 @@
     const clock = Clock.createClock(start.date);
     // the human nations (multiplayer: several; one player: just the player; the computer plays everyone: none)
     const humanSet = new Set(aiPlayer ? [] : (humans || save?.humans || [player]).map(Number));
+    // a multiplayer game (made with several humans): its saves keep every number exactly, since a copy loaded from
+    // the host's checkpoint must go on exactly as the copies that never stopped (one player: saves as always)
+    const mpGame = !aiPlayer && ((humans || save?.humans || []).length > 1 || !!save?.mpExact);
     const tagByName = {};
     for (const [t, v] of Object.entries(start.nations || {})) if (v.name) tagByName[v.name] = t;
     const mapTag = ([name, , tag], i) => tag || map.info?.[i]?.tag || tagByName[name] || start.tags?.[name] || name;
@@ -239,7 +242,7 @@
       }
       const { produced } = p.dailyTick(econ[who].effects.totals.milOutput - convoyPenalty(who), r.mil + (r.dock || 0));
       const st = nations[who].stockpile;
-      for (const [id, u] of Object.entries(produced)) { st[id] = (st[id] || 0) + u; if (who === game.player.id) { madeToday[family(id)] = (madeToday[family(id)] || 0) + u; madeEver[id] = (madeEver[id] || 0) + u; } }
+      for (const [id, u] of Object.entries(produced)) { st[id] = (st[id] || 0) + u; if (who === flowWho()) { madeToday[family(id)] = (madeToday[family(id)] || 0) + u; madeEver[id] = (madeEver[id] || 0) + u; } }
     }
     // ---- the player's stockpile flows (the Stockpile screen): made and used by family, the last 30 days ----
     // "used" is everything that left the stockpile: divisions refitting and training, new ships and aircraft,
@@ -249,9 +252,17 @@
     const flowDays = []; // [{ made: {fam: n}, used: {fam: n} }], newest last, 30 at most
     // the Stockpile screen's charts: the stock of each family once a week (two years kept) and everything ever made, by model
     let stockWeeks = [], madeEver = {}, flowCount = 0;
+    // whose flows are counted: the player's (multiplayer: each copy's own player's, set by the worker; not in the hash)
+    let flowNation = null;
+    const flowWho = () => flowNation ?? game.player.id;
+    function setFlowNation(id) {
+      if (id === flowWho() && flowNation !== null) return;
+      if (id !== flowWho()) { stockWeeks = []; madeEver = {}; flowCount = 0; flowDays.length = 0; lastStock = null; madeToday = {}; }
+      flowNation = id;
+    }
     function stockTotals(who) { const t = {}; for (const [id, v] of Object.entries(nations[who].stockpile)) t[family(id)] = (t[family(id)] || 0) + v; return t; }
     function recordFlows() {
-      const now = stockTotals(game.player.id), made = madeToday, used = {};
+      const now = stockTotals(flowWho()), made = madeToday, used = {};
       if (lastStock) for (const f of new Set([...Object.keys(now), ...Object.keys(lastStock), ...Object.keys(made)])) {
         const u = (made[f] || 0) - ((now[f] || 0) - (lastStock[f] || 0));
         if (u > 0.001) used[f] = u;
@@ -599,6 +610,8 @@
     const tagged = t => byTag.get(t) || null;
     const alive = n => !!n && n.states.length > 0;
     const computer = id => !humanSet.has(id);
+    // the nations the Statistics keep rows for whatever their size: every human's (one player: the player's)
+    const statsIds = () => aiPlayer || !humanSet.size ? game.player.id : [...humanSet].sort((x, y) => x - y);
     const asPlayer = (id, fn) => { const was = game.player; game.player = nations[id]; try { return fn(); } finally { game.player = was; } };
     const dateKey = d => d.year * 10000 + d.month * 100 + d.day;
     const dayStamp = n => Date.UTC(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100) / 86400000;
@@ -1378,13 +1391,15 @@
       const f = factionOf(nId), host = f && f.leader !== nId && nations[f.leader] && nations[f.leader].states.length && [...foes].some(x => atWarWith(f.leader, x)) ? f.leader : -1;
       const former = n.states.map(s => s.index);
       const player = game.player.id;
-      const meet = !aiPlayer && foes.has(player) && nId !== player;
+      // every human victor sits at the table (multiplayer: each on their own copy, their choices sent as orders)
+      const seated = aiPlayer ? [] : [...foes].filter(x => humanSet.has(x) && x !== nId).sort((a, b) => a - b);
+      const meet = seated.length > 0;
       const today = dayStamp(dateKey(clock.now()));
       const elapsed = wars.filter(w => w.start && (w.attackers.has(nId) || w.defenders.has(nId)))
         .reduce((days, w) => Math.max(days, today - dayStamp(dateKey(w.start))), 0);
       const negotiate = !conference && computer(nId) && (isMajor(nId) || (isMajor(leader) && elapsed >= 365));
       if (meet || negotiate) {
-        if (meet && conference) peaceLeave(); // one table at a time: the earlier peace is signed as it stands
+        if (meet && conference) closeConference(); // one table at a time: the earlier peace is signed as it stands
         // war participation (HOI4): the land each victor holds of the beaten nation, and the soldiers it put out of the fight
         const victors = [...foes].filter(x => nations[x].states.length);
         const points = victors.map(v => n.states.reduce((a, s) => a + (army.ctrlOf(s.index) === v ? 4 * (0.2 * peaceValue(s) + 1) : 0), 0) + army.kills(v, nId) / 1000 * 0.5);
@@ -1392,10 +1407,10 @@
         conference = { loser: nId, foes: [...foes], coalitions, leader, host, former, cap, victors, points };
       }
       return { conference: meet || negotiate, after: () => {
-        if (meet) { openConference(conference); announce({ type: "conference", actor: player, target: nId, text: "Peace conference: the terms for " + n.name }); }
+        if (meet) { openConference(conference); announce({ type: "conference", actor: seated.includes(player) ? player : seated[0], target: nId, text: "Peace conference: the terms for " + n.name }); }
         else if (negotiate) {
           openConference(conference);
-          for (let turn = 0; turn < Peace.MAX_TURNS && conference; turn++) peaceTurn();
+          for (let turn = 0; turn < Peace.MAX_TURNS && conference; turn++) settleTurn();
         }
         else if (host >= 0 && !n.states.length) { n.exile = { host, states: former, cap }; announce({ type: "exile", actor: nId, target: host, text: "The " + n.name + " government flees to " + nations[host].name + " and fights on in exile" }); }
       } };
@@ -1478,19 +1493,47 @@
     }
     // the player's demands for this turn
     function peaceSubmit(demands) { const c = conference; if (!c) return { ok: false, why: "No peace to settle" }; return c.peace.submit(game.player.id, demands); }
-    // everyone's demands are in: the turn is settled (the computer victors ask now); the last turn signs the peace
-    function peaceTurn() {
+    // the human victors still at the table who have not said "ready" this turn (one player: nobody but the player)
+    const seatedHumans = c => c.victors.filter(v => !computer(v) && c.peace.victor(v) && !c.peace.victor(v).done);
+    const notReady = c => seatedHumans(c).filter(v => !(c.ready || []).includes(v));
+    // settle the turn: the computer victors (and anyone the computer plays for now) ask; the last turn signs the peace
+    function settleTurn() {
       const c = conference; if (!c) return { ok: false, why: "No peace to settle" };
+      delete c.ready;
       const r = c.peace.resolve(computer);
       if (r.finished) finishConference();
       return { ok: true, ...r };
+    }
+    // this victor's demands are in: the turn is settled once every human victor's are (HOI4: everyone at once)
+    function peaceTurn() {
+      const c = conference; if (!c) return { ok: false, why: "No peace to settle" };
+      const me = game.player.id;
+      if (humanSet.size > 1 && seatedHumans(c).includes(me)) {
+        if (!(c.ready || []).includes(me)) c.ready = [...(c.ready || []), me].sort((a, b) => a - b);
+        const wait = notReady(c);
+        if (wait.length) return { ok: true, finished: false, waiting: wait };
+      }
+      return settleTurn();
+    }
+    // nobody human left at the table: the computer finishes the conference; else the turn goes on when all are ready
+    function peaceGoOn(c) {
+      if (!seatedHumans(c).length) { for (let k = 0; k <= Peace.MAX_TURNS && conference === c; k++) settleTurn(); return; }
+      if (c.ready && !notReady(c).length) settleTurn();
     }
     // the player signs and leaves: its standing demands hold; the others finish the conference without it
     function peaceLeave() {
       const c = conference; if (!c) return { ok: false, why: "No peace to settle" };
       c.peace.leave(game.player.id);
-      for (let k = 0; k <= Peace.MAX_TURNS && conference === c; k++) peaceTurn();
+      if (c.ready) { c.ready = c.ready.filter(v => v !== game.player.id); if (!c.ready.length) delete c.ready; }
+      peaceGoOn(c);
       return { ok: true };
+    }
+    // a new table: every human victor of the old one signs as it stands
+    function closeConference() {
+      const c = conference; if (!c) return;
+      for (const v of c.victors) if (humanSet.has(v) || v === game.player.id) c.peace.leave(v);
+      delete c.ready;
+      for (let k = 0; k <= Peace.MAX_TURNS && conference === c; k++) settleTurn();
     }
     function finishConference() {
       const c = conference; if (!c) return;
@@ -1552,7 +1595,8 @@
         }
         if (!ask.length && wanted.every(d => { const h = P.holders.get(d.state); return h && h.victor === me; })) break;
         P.submit(me, ask);
-        peaceTurn();
+        const r = peaceTurn();
+        if (r.waiting) return r; // (multiplayer: the other human victors' demands are awaited)
       }
       return conference === c ? peaceLeave() : { ok: true };
     }
@@ -1573,8 +1617,7 @@
           continue;
         }
         exileRoll = (Math.imul(exileRoll, 1664525) + 1013904223) >>> 0;
-        const me = game.player.id;
-        if (!aiPlayer && (allies(me).has(ex.host) || wars.some(w => (w.attackers.has(me) && [...w.defenders].some(x => ex.states.some(i => stateList[i - 1].owner === x))) || (w.defenders.has(me) && [...w.attackers].some(x => ex.states.some(i => stateList[i - 1].owner === x))))) && exileRoll / 0x100000000 < 0.2)
+        if (!aiPlayer && exileRoll / 0x100000000 < 0.2) for (const me of [...humanSet].sort((a, b) => a - b)) if ((allies(me).has(ex.host) || wars.some(w => (w.attackers.has(me) && [...w.defenders].some(x => ex.states.some(i => stateList[i - 1].owner === x))) || (w.defenders.has(me) && [...w.attackers].some(x => ex.states.some(i => stateList[i - 1].owner === x))))))
           announce({ type: "letter", actor: n.id, target: me, purpose: "writing from exile in " + nations[ex.host].name + ", asking them to help free " + (stateList[cap - 1] || {}).name + " and your occupied homeland", text: n.name + "'s government in exile writes to us" });
       }
     }
@@ -1700,7 +1743,7 @@
         if (date.day === 1) growPopulation(n);
         if (date.day === 1 && n.spirits.some(sp => sp.until && sp.until <= dateKey(date))) { // historical spirits run out
           for (const sp of n.spirits.filter(sp => sp.until && sp.until <= dateKey(date)))
-            if (n === game.player) announce({ type: "spirit", actor: n.id, text: sp.name + " is over" });
+            if (n === game.player || humanSet.has(n.id)) announce({ type: "spirit", actor: n.id, text: sp.name + " is over" });
           n.spirits = n.spirits.filter(sp => !sp.until || sp.until > dateKey(date)); refreshEffects(n.id);
         }
         n.politicalPower = Math.min(PP_CAP, n.politicalPower + PP_PER_DAY + econ[n.id].effects.totals.ppPerDay);
@@ -1708,7 +1751,7 @@
       if (diplo && date.day === 1) { diplo.monthly(); for (const id of [...humanSet].sort((a, b) => a - b)) if (id === game.player.id) letterToPlayer(); else asPlayer(id, letterToPlayer); }
       runArmies(date);
       recordFlows();
-      if (statsLog && date.day === 1) { statsLog.seeWars(wars, date); statsLog.record(date, Stats.snapshot(game), game.player.id); }
+      if (statsLog && date.day === 1) { statsLog.seeWars(wars, date); statsLog.record(date, Stats.snapshot(game), statsIds()); }
       for (const fn of dayHooks) fn(date);
     });
 
@@ -1758,12 +1801,17 @@
         id = Number(id); on = !!on; if (!nations[id] || on === humanSet.has(id)) return false;
         if (on) humanSet.add(id);
         else { humanSet.delete(id); for (let k = pendingEvents.length - 1; k >= 0; k--) if (pendingEvents[k].to === id) { const p = pendingEvents.splice(k, 1)[0]; chooseOption(p.ev, id, p.from, 0); } }
-        refreshEffects(id); return true;
+        refreshEffects(id);
+        if (conference && conference.victors.includes(id)) { // a victor handed to the computer asks as the computer does; the turn may go on
+          if (conference.ready) { conference.ready = conference.ready.filter(v => v !== id); if (!conference.ready.length) delete conference.ready; }
+          if (!on) peaceGoOn(conference);
+        }
+        return true;
       },
       onDiplomacy(fn) { diploHooks.push(fn); }, onEvent(fn) { eventHooks.push(fn); }, onOwners(fn) { ownerHooks.push(fn); },
       events, pathOf: id => paths[id], historicalAI, historicalFocus, focusTimely, seed,
       cancelFocus: () => econ[game.player.id].focus.cancel(),
-      stockReport, get stats() { return statsLog; }, statsNow: () => Stats ? Stats.snapshot(game) : [], advisers: Advisers, hiredAdvisers, canHire, hireAdviser, dismissAdviser, queueFocus, unqueueFocus, get focusQueue() { return fqOf(game.player.id).slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
+      stockReport, setFlowNation, get stats() { return statsLog; }, statsNow: () => Stats ? Stats.snapshot(game) : [], advisers: Advisers, hiredAdvisers, canHire, hireAdviser, dismissAdviser, queueFocus, unqueueFocus, get focusQueue() { return fqOf(game.player.id).slice(); }, onFocusStart(fn) { focusQueueHooks.push(fn); },
       onFocus(fn) { focusHooks.push(fn); },
       // the player's (game.construction / game.research / game.effects) and anyone's (...Of(id))
       get construction() { return econ[game.player.id].construction; },
@@ -1797,8 +1845,8 @@
           owners: stateList.map(s => s.owner), stateOrder: nations.map(n => n.states.map(s => s.index)), // the order matters: sums and ties
           army: army ? army.toSave() : 0, navy: navy ? navy.toSave() : 0, air: air ? air.toSave() : 0, focusQueue: fqOf(game.player.id), ...(humanSet.size !== 1 || !humanSet.has(game.player.id)) && !aiPlayer ? { humans: [...humanSet].sort((a, b) => a - b), focusQueues: Object.fromEntries(Object.entries(focusQueues).filter(([k, q]) => +k !== game.player.id && q.length)) } : {}, occ: occ ? occ.toSave() : 0, conference: conference ? (({ peace, hops, ...meta }) => ({ ...meta, peace: peace.toSave() }))(conference) : null,
           exiles: nations.map(n => n.exile || 0),
-          diplomacy: diplo ? diplo.toSave() : 0,
-          stockLog: { weeks: stockWeeks, made: madeEver, n: flowCount, days: flowDays },
+          diplomacy: diplo ? diplo.toSave(mpGame) : 0, ...mpGame ? { mpExact: 1 } : {},
+          stockLog: { weeks: stockWeeks, made: madeEver, n: flowCount, days: flowDays, ...flowNation !== null ? { who: flowNation } : {} },
           stats: statsLog ? statsLog.toSave() : 0,
           diplo: {
             factions: factions.map(f => ({ ...f, members: [...f.members] })),
@@ -2038,7 +2086,7 @@
       if (occ && save.occ) occ.load(save.occ);
       if (save.focusQueue) focusQueues[player] = save.focusQueue.slice();
       for (const [k, q] of Object.entries(save.focusQueues || {})) focusQueues[k] = q.slice();
-      if (save.stockLog) { stockWeeks = save.stockLog.weeks || []; madeEver = save.stockLog.made || {}; flowCount = save.stockLog.n || 0; flowDays.splice(0, flowDays.length, ...(save.stockLog.days || [])); }
+      if (save.stockLog) { if (save.stockLog.who !== undefined) flowNation = save.stockLog.who; stockWeeks = save.stockLog.weeks || []; madeEver = save.stockLog.made || {}; flowCount = save.stockLog.n || 0; flowDays.splice(0, flowDays.length, ...(save.stockLog.days || [])); }
       if (save.conference && save.conference.peace) { const { peace, ...meta } = save.conference; conference = meta; openConference(conference, peace); } // (an old one-step conference is dropped)
       (save.exiles || []).forEach((e, i) => { if (e && nations[i]) nations[i].exile = e; });
       if (diplo && save.diplomacy) diplo.load(save.diplomacy);
@@ -2061,7 +2109,7 @@
       if (army) army.on("division", (d, how) => { if (how === "destroyed") statsLog.divisionLost(d.owner); });
       if (navy) navy.on("battle", e => statsLog.shipsSunk(e.sunk));
       ownerHooks.push((moved, toId, prev) => statsLog.statesMoved(moved, toId, prev));
-      if (!statsLog.samples.length) { statsLog.seeWars(wars, clock.now()); statsLog.record(clock.now(), Stats.snapshot(game), game.player.id); }
+      if (!statsLog.samples.length) { statsLog.seeWars(wars, clock.now()); statsLog.record(clock.now(), Stats.snapshot(game), statsIds()); }
     }
     return game;
   }

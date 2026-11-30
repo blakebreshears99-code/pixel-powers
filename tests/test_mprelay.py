@@ -178,6 +178,18 @@ class HomeRelay(unittest.TestCase):
         self.assertGreater(e["_id"], last)
         s.close()
 
+    def test_an_order_is_stamped_with_the_senders_seat(self):
+        gid, toks = self.started()
+        # Bo (France, 10) claims to be Ann (Germany, 25): the relay stamps the seat's player and nation anyway
+        st, r, _ = self.send(gid, toks["Bo"], {"t": "order", "path": "build", "args": ["infra", 3], "nation": 25, "player": "Ann", "seq": 99, "day": 5})
+        self.assertEqual((st, r["seq"], r["day"]), (200, 1, 1000))
+        self.assertEqual(self.send(gid, "not-a-seat", {"t": "order", "path": "build", "args": []})[0] in (401, 403), True)
+        s = Stream(HOME, gid, toks["Ann"])
+        s.next()
+        e = s.until(lambda e: e["t"] == "order" and e["path"] == "build")
+        s.close()
+        self.assertEqual((e["player"], e["nation"], e["seq"], e["day"]), ("Bo", 10, 1, 1000))
+
     def test_rate_limit(self):
         gid, toks = self.started()
         codes = [self.send(gid, toks["Bo"], {"t": "hb"})[0] for _ in range(int(mprelay.BURST) + 30)]

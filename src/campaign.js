@@ -81,7 +81,8 @@
   // game in lockstep. text: a checkpoint to start from (rejoin, resync); else the game starts from its parameters.
   async function beginMP({ params: all, humans, primary, me, text = null, hooks }) {
     const { start: _startId, ...params } = all; // (the relay names the start date; only 1936 exists)
-    if (!window.PPSimClient || !window.PPSimClient.wanted()) { app.toast("Multiplayer needs the background simulation (Options > Campaign > Simulation: Background)"); return null; }
+    // (multiplayer always runs the game in the background simulation, whatever Options > Simulation says)
+    if (!window.PPSimClient || !window.PPSimClient.available()) { app.toast(MP_NO_WORKER); return null; }
     let ws;
     try { ws = await loadStates(); } catch (e) { console.error(e); app.toast("State data failed to load - reload and try again."); return null; }
     map.loadStates(ws); map.loadProvinces(ws.provinces); map.setOwnerSource(v => (game && game.army ? game.army.provCtrl(v) ?? -1 : -1));
@@ -89,7 +90,7 @@
     const g0 = text ? window.PPGame.loadGame(text, { map: WM, states: ws.states, world: ws, starts: window.PP_STARTS || {}, estimate: app.estimate }).game
       : window.PPGame.createGame({ map: WM, states: ws.states, world: ws, start, estimate: app.estimate, ...params, player: primary, humans });
     g0.player = g0.nations[me]; // (the worker's game keeps the host's nation as its player, the same on every copy)
-    const g = await simulated(g0, text ? { text, mp: hooks } : { params: { ...params, player: primary, humans }, mp: hooks });
+    const g = await simulated(g0, text ? { text, mp: hooks } : { params: { ...params, player: primary, humans }, mp: hooks }, true);
     if (!g.remote || !g.remote.mp) { app.toast("The simulation could not start in the background: multiplayer is not possible here"); return null; }
     mp = hooks;
     setup(g);
@@ -100,6 +101,7 @@
     run();
     return g;
   }
+  const MP_NO_WORKER = "Multiplayer needs the background simulation (a Web Worker), which this browser can't run here. Open the game's link (http://...) in an up-to-date Chrome, Edge or Firefox.";
   // only the host keeps time: the others see the speed but can't change it
   function mpControls() {
     const others = !!mp && !mp.host;
@@ -114,8 +116,8 @@
   // ---------- the simulation worker (src/simclient.js, docs/sim-worker.md) ----------
   // The game built here becomes a mirror of the same game run in a Web Worker, so the clock's work leaves the page;
   // ?sim=main (or no Worker support) keeps it all here, as before.
-  function simulated(g, init) {
-    if (!window.PPSimClient || !window.PPSimClient.wanted()) return Promise.resolve(g);
+  function simulated(g, init, force = false) {
+    if (!window.PPSimClient || !(force ? window.PPSimClient.available() : window.PPSimClient.wanted())) return Promise.resolve(g);
     const abs = u => new URL(u, location.href).href;
     const hoi4 = WM.source === "hoi4";
     const rules = [...document.querySelectorAll("script[src]")].map(x => x.getAttribute("src")).filter(u => /^src\/game\//.test(u));
@@ -2526,10 +2528,24 @@
   const peaceDraft = new Map(); // state -> demand type, this turn's (not yet submitted)
   let peaceType = "take";
   const peaceOpen = () => !$("c-peace").hidden && !!game.conference;
+  // this copy's player sits at the table (multiplayer: every human victor has the conference on their own screen)
+  const atTable = () => { const c = game.conference, v = c && c.peace.victor(game.player.id); return !!v && !v.done; };
+  let peaceWatch = 0, peaceSig = "";
+  const peaceKey = () => { const c = game.conference; return c ? c.loser + ":" + c.peace.turn + ":" + (c.ready || []).join(",") + ":" + c.peace.finished : ""; };
   const peaceSay = msg => { $("pc-hint").textContent = msg; }; // in the conference's own panel, not the dispatches
   const TYPE_WORD = { take: "take", puppet: "puppet", liberate: "liberate" };
   function openPeace() {
-    if (!game.conference) return;
+    if (!game.conference || !atTable()) return;
+    if (mp && !peaceWatch) { // the others' turns arrive with the worker's patches: follow them
+      peaceSig = peaceKey();
+      peaceWatch = setInterval(() => {
+        const c = game.conference;
+        if (!c || !atTable()) { clearInterval(peaceWatch); peaceWatch = 0; if (!$("c-peace").hidden) closePeace(peaceLast || c); return; }
+        peaceLast = c;
+        const k = peaceKey(); if (k !== peaceSig) { const turned = k.split(":")[1] !== peaceSig.split(":")[1]; peaceSig = k; if (turned) { peaceDraft.clear(); $("pc-last").textContent = peaceOutcome(c); } renderPeace(); }
+      }, 400);
+    }
+    peaceLast = game.conference;
     peaceDraft.clear(); $("pc-text").value = ""; $("pc-hint").textContent = ""; $("pc-last").textContent = "";
     $("c-note").hidden = true; // the conference has the table: the dispatches wait (shown again after)
     $("c-peace").hidden = false; if (!game.paused) setPaused(true);
@@ -2537,6 +2553,15 @@
     // the beaten nation in the open part of the map, beside the panel, so its states can be clicked
     const at = map.centreOf(game.conference.loser), r = $("c-peace").getBoundingClientRect();
     if (at && r.right < innerWidth * 0.8) map.panTo(at[0], at[1], Math.min(0.85, (r.right + innerWidth) / 2 / innerWidth), 0.55);
+  }
+  let peaceLast = null;
+  // what came of the last turn (multiplayer: settled when the last human victor was ready, maybe on another copy)
+  function peaceOutcome(c) {
+    const me = game.player.id, name = i => game.states[i - 1].name, t = c.peace.turn - 1, out = c.peace.log.filter(o => o.turn === t);
+    const won = out.filter(o => o.outcome === "won" && o.victors[0] === me).map(o => name(o.state));
+    const lost = out.filter(o => o.outcome === "contested" && o.victors.includes(me)).map(o => name(o.state) + " (with " + o.victors.filter(v => v !== me).map(v => game.nations[v].name).join(", ") + ")");
+    const others = out.filter(o => o.outcome === "won" && o.victors[0] !== me).length;
+    return [won.length ? "Agreed: " + won.join(", ") : "", lost.length ? "Contested: " + lost.join("; ") : "", others ? others + " demands by the others stand" : ""].filter(Boolean).join(". ") || "No new demands this turn.";
   }
   function peaceSpend() {
     const c = game.conference, me = game.player.id;
@@ -2552,7 +2577,7 @@
     const held = new Map(); for (const [, h] of P.holders) held.set(h.victor, (held.get(h.victor) || 0) + 1);
     const vl = $("pc-victors"); vl.textContent = "";
     for (const v of P.victors.slice().sort((a, b) => b.share - a.share)) {
-      if (v.share < 0.005 && v.id !== me) continue;
+      if (v.share < 0.005 && v.id !== me && !game.isHuman(v.id)) continue; // (a fellow player at the table is always shown)
       const li = document.createElement("li"); if (v.id === me) li.className = "me";
       li.innerHTML = '<i class="pc-sw"></i> <span></span> <small></small>';
       li.querySelector(".pc-sw").style.background = colourOf(v.id);
@@ -2587,7 +2612,10 @@
     $("pc-total").textContent = Math.round(spend) + " / " + Math.round(wallet) + " points";
     $("pc-fill").style.width = Math.min(100, spend / Math.max(1, wallet) * 100) + "%";
     $("pc-fill").style.background = spend > wallet + 0.5 ? "#a8382c" : "#4f9a3c";
-    $("pc-sign").disabled = spend > wallet + 0.5;
+    const ready = (c.ready || []).includes(me), waitFor = (c.ready || []).length || ready ? P.victors.filter(v => !v.done && game.isHuman(v.id) && !(c.ready || []).includes(v.id)) : [];
+    $("pc-sign").disabled = spend > wallet + 0.5 || ready;
+    if (ready) peaceSay("Your demands are in. Waiting for " + waitFor.map(v => game.nations[v.id].name).join(", ") + "...");
+    else if ((c.ready || []).length) peaceSay(c.ready.map(id => game.nations[id].name).join(", ") + " " + (c.ready.length === 1 ? "is" : "are") + " ready.");
     paintPeace();
   }
   // the map: each victor's standing demands in its colour, contested land red, ours this turn yellow
@@ -2634,7 +2662,9 @@
     const s = game.peaceSubmit(peaceDemands());
     if (!s.ok) { peaceSay(s.why); return; }
     const me = game.player.id, r = game.peaceTurn();
-    peaceDraft.clear(); app.sfx.stamp?.();
+    app.sfx.stamp?.();
+    if (r.waiting) { peaceSig = peaceKey(); renderPeace(); return; } // (multiplayer: the others' demands are awaited)
+    peaceDraft.clear();
     const name = i => game.states[i - 1].name, out = r.outcome || [];
     const won = out.filter(o => o.outcome === "won" && o.victors[0] === me).map(o => name(o.state));
     const lost = out.filter(o => o.outcome === "contested" && o.victors.includes(me)).map(o => name(o.state) + " (with " + o.victors.filter(v => v !== me).map(v => game.nations[v].name).join(", ") + ")");
@@ -2650,6 +2680,7 @@
     closePeace(c);
   });
   function closePeace(c) {
+    if (peaceWatch) { clearInterval(peaceWatch); peaceWatch = 0; }
     $("c-peace").hidden = true; map.setStateHighlight(0); map.setStateOverlay(null);
     if (notes.length) $("c-note").hidden = false;
     // the beaten government answers, in its own words
