@@ -2577,7 +2577,7 @@
     const held = new Map(); for (const [, h] of P.holders) held.set(h.victor, (held.get(h.victor) || 0) + 1);
     const vl = $("pc-victors"); vl.textContent = "";
     for (const v of P.victors.slice().sort((a, b) => b.share - a.share)) {
-      if (v.share < 0.005 && v.id !== me) continue;
+      if (v.share < 0.005 && v.id !== me && !game.isHuman(v.id)) continue; // (a fellow player at the table is always shown)
       const li = document.createElement("li"); if (v.id === me) li.className = "me";
       li.innerHTML = '<i class="pc-sw"></i> <span></span> <small></small>';
       li.querySelector(".pc-sw").style.background = colourOf(v.id);
