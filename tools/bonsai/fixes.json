@@ -1,0 +1,45 @@
+{
+ "ICE": {
+  "fas.p8": {
+   "country_name": "Northern Flame State"
+  },
+  "dem.p5": {
+   "name": "Hot Spring Mills",
+   "text": "Volcanic steam drives new mills and freezing plants, so that Icelandic goods undercut their rivals in every market around the North Atlantic."
+  },
+  "dem.p6": {
+   "text": "Iceland guarantees the independence of Norway, binding the two Nordic peoples together through trust, trade and shared democratic values."
+  },
+  "dem.p8": {
+   "country_name": "Atlantic Republic of Iceland"
+  },
+  "com.p3": {
+   "name": "Fish Factory Nationalisation"
+  },
+  "non.p8": {
+   "spirit_name": "Useful Neutrality",
+   "country_name": "Free Stewardship of Iceland"
+  },
+  "take": {
+   "dip": 1,
+   "fas": 2,
+   "dem": 2,
+   "com": 2,
+   "non": 2,
+   "eco": 1,
+   "mil": 1
+  },
+  "dip.d4": {
+   "name": "Herring Diplomacy",
+   "text": "Free cargoes of salted herring reach hungry ports in a hard winter, buying Iceland a goodwill that no navy could win."
+  },
+  "mil.m4": {
+   "name": "Turf Hut Radio Posts",
+   "text": "Small transmitters in turf huts link every headland to Reykjavik, so that no strange sail can near the coast unreported."
+  },
+  "mil.m6": {
+   "name": "Lookout Weather Posts",
+   "text": "Highland lookouts file weather and sighting reports every six hours, giving cutter captains and shepherds the same early warning."
+  }
+ }
+}
