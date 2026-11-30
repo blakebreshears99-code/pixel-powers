@@ -3,8 +3,8 @@
 //
 //   - The beaten nation's states are worth points (value); the victors share value x 1.35 by war participation
 //     (occupation and the enemy soldiers each one put out of the fight). With several victors the points arrive in
-//     five instalments of 20%, one a turn; a lone victor gets them all at once. Nobody gets less than 5% of a
-//     turn's instalment (but never more than its own total).
+//     five instalments of 20%, one a turn; a lone victor, and a human one, gets them all at once (unspent points carry
+//     over). Nobody gets less than 5% of a turn's instalment (but never more than its own total).
 //   - Each turn every victor submits demands at once - take a state, make it part of a subject (puppet), or hand it
 //     to the people whose land it is (liberate). Price = the state's value x the asker's modifiers (game.js: core,
 //     claim, occupation, distance, a major's land), x1.2 per turn it has been contested, and a rising surcharge to
@@ -27,7 +27,7 @@
   const GOV = 0; // the "state" of a demand on the beaten nation as a whole (its government)
 
   /**
-   * loser: nation id. victors: [{ id, points }] (war participation points). states: [state index].
+   * loser: nation id. victors: [{ id, points, human }] (war participation points; a human's all come in round 1). states: [state index].
    * value(i): the state's worth. cost(victor, i, type): its base price for that victor, or null when not allowed.
    * want(victor, i): how much a computer victor wants it (0 = not at all), for the computer's demands.
    */
@@ -35,7 +35,7 @@
     const { loser, victors, states, value, cost, want = () => 1, prefer = null, save = null } = opts;
     const pool = Math.round(states.reduce((a, i) => a + value(i), 0) * SCALE);
     const sum = victors.reduce((a, v) => a + Math.max(0, v.points), 0);
-    const V = victors.map(v => ({ id: v.id, share: sum > 0 ? Math.max(0, v.points) / sum : 1 / victors.length, total: 0, issued: 0, wallet: 0, done: false }));
+    const V = victors.map(v => ({ id: v.id, share: sum > 0 ? Math.max(0, v.points) / sum : 1 / victors.length, total: 0, issued: 0, wallet: 0, done: false, ...(v.human ? { human: true } : {}) }));
     for (const v of V) v.total = Math.round(pool * v.share);
     let turn = 0, finished = false, quiet = false;
     const holders = new Map();   // state -> { victor, type, paid, since (turn) }
@@ -56,8 +56,8 @@
       if (turn > INSTALMENTS) return;
       const single = V.length === 1, tranche = Math.round(pool / INSTALMENTS), floor = tranche * 0.05;
       for (const v of V) {
-        const due = single ? (turn === 1 ? v.total : 0) : Math.min(v.total - v.issued, Math.max(Math.round(v.total / INSTALMENTS), floor));
-        const give = Math.max(0, Math.round(turn === INSTALMENTS && !single ? v.total - v.issued : due));
+        const due = single || v.human ? (turn === 1 ? v.total : 0) : Math.min(v.total - v.issued, Math.max(Math.round(v.total / INSTALMENTS), floor));
+        const give = Math.max(0, Math.round(turn === INSTALMENTS && !single && !v.human ? v.total - v.issued : due));
         v.issued += give; v.wallet += give;
       }
     }

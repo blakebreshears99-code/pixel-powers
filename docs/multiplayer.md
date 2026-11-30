@@ -34,7 +34,10 @@ next to the game: it loads the latest monthly checkpoint and replays everything 
   bidders for one state: striped, contested); the round is settled when every human victor still at the table has
   pressed *Done* (a `peaceTurn` order; the others see "Done" / "Waiting for Y"). *Sign and leave*
   keeps your standing demands; once no human is left the computer finishes the conference. A victor whose player is
-  away is played by the computer, which asks for them. Only the host's own conference pauses the game.
+  away is played by the computer, which asks for them. Only the host's own conference pauses the game. A human
+  victor has all its points from round 1 (every copy knows who is human, so the wallets match); a computer victor's
+  come in five instalments. The quick demands (Take, Puppet, Liberate, Liberate as subject, Annex all, Government;
+  keys 1-6, Esc = Inspect) put a bid in with one click on the map - each click is the same `peaceSubmit` order.
 * **Your screens are yours**: the Stockpile flows and charts, the Statistics "you" row, letters and notices follow the
   nation you play on your own computer.
 * Multiplayer always runs the game in the background simulation (a Web Worker), whatever Options > Simulation says;
