@@ -262,5 +262,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Banking and merchant-republic path is good."
+ },
+ "PAL": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Even-handed: shared councils, arbitration, ports and citrus. Worth your own read given the subject."
  }
 }
