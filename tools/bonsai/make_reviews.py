@@ -67,6 +67,7 @@ def make(round_no):
             code = "\n".join("%d| %s" % (first + i, l[:400]) for i, l in enumerate(lines))
             prompt = ("This is part of a plain-JavaScript strategy game (a world map, about 90 nations, thousands of provinces; the simulation ticks hourly).\n"
                       "File %s, lines %d-%d (%s):\n\n%s\n\nCheck ONLY for: %s.\n"
+                      "Facts you can rely on (never report these): a nation is never removed from the nations list (a dead one has an empty states list); state and nation indexes kept in the game's own lists are valid; the graph's arrays always exist; every nation has a focus tree object; data files (start data, releasables) are complete. "
                       "Code that runs once (setup inside createGame or a create function, loading a save) or at most monthly over a short list is not a speed problem. "
                       "Report at most 3 findings you are really sure of from the code shown; most chunks have none. Do not report style, naming, "
                       "missing comments, or things that other code might already guarantee.\n"
