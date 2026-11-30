@@ -2603,7 +2603,7 @@
     // our bids are what the table has from us (sent as they change)
     peaceDraft.clear(); for (const d of P.pendingOf(me)) peaceDraft.set(d.state, d.ideology ? { type: d.type, ideology: d.ideology } : { type: d.type });
     $("pc-h").textContent = "The peace with " + L.name;
-    $("pc-sum").textContent = "Round " + P.turn + "/" + P.maxTurns + (P.victors.length > 1 ? " · points " + Math.min(P.turn, P.instalments) + "/" + P.instalments : "");
+    $("pc-sum").textContent = "Round " + P.turn + "/" + P.maxTurns + (mine && mine.human || P.victors.length < 2 ? " · all points available" : " · points " + Math.min(P.turn, P.instalments) + "/" + P.instalments);
     $("pc-preview").setAttribute("aria-pressed", String(peacePrev));
     // the participants, by their share of the victory: points in hand, states won, what they are doing
     const held = new Map(); for (const [, h] of P.holders) held.set(h.victor, (held.get(h.victor) || 0) + 1);

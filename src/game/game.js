@@ -1419,7 +1419,7 @@
     function openConference(c, save = null) {
       c.states = c.states || nations[c.loser].states.map(s => s.index);
       c.hops = new Map();
-      c.peace = Peace.createConference({ loser: c.loser, victors: c.victors.map((id, k) => ({ id, points: c.points[k] })), states: c.states,
+      c.peace = Peace.createConference({ loser: c.loser, victors: c.victors.map((id, k) => ({ id, points: c.points[k], human: !aiPlayer && humanSet.has(id) })), states: c.states,
         value: i => peaceValue(stateList[i - 1]), cost: (v, i, type, ideology) => peaceCost(c, v, i, type, ideology), want: (v, i) => peaceWant(c, v, i), prefer: (v, i) => peacePrefer(c, v, i), save });
     }
     // how many states away a victor's own land (or what its armies hold) is - HOI4's "influence"

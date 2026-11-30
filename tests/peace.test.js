@@ -108,3 +108,20 @@ const human = id => id !== 1; // victor 1 is the player in these tests
 }
 
 console.log('peace tests passed');
+
+// ---- a human victor has every point from round 1 (unspent ones carry over); a computer's still come in instalments ----
+{
+  const c = createConference({ ...base(), victors: [{ id: 1, points: 300, human: true }, { id: 2, points: 100 }], want: () => 0 });
+  const [a, b] = c.victors;
+  assert.strictEqual(a.wallet, a.total, 'the human: everything at once');
+  assert.strictEqual(b.wallet, Math.round(b.total / INSTALMENTS), 'the computer: its first instalment');
+  assert.ok(c.submit(1, [{ state: 1, type: 'take' }, { state: 2, type: 'take' }]).ok, 'two big states in round 1');
+  c.resolve(human);
+  assert.strictEqual(a.wallet, a.total - 200);
+  assert.strictEqual(a.issued, a.total, 'nothing more to come');
+  c.submit(1, []); c.resolve(human);
+  assert.strictEqual(a.wallet, a.total - 200, 'and nothing more given');
+  // the same on every copy (multiplayer): a save restores the flag and the wallets
+  const d = createConference({ ...base(), victors: [{ id: 1, points: 300, human: true }, { id: 2, points: 100 }], want: () => 0, save: JSON.parse(JSON.stringify(c.toSave())) });
+  assert.deepStrictEqual(d.victors.map(v => [v.wallet, v.issued, !!v.human]), c.victors.map(v => [v.wallet, v.issued, !!v.human]));
+}
