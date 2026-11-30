@@ -1,0 +1,1148 @@
+{
+ "ICE": {
+  "name": "Iceland",
+  "full": "Iceland",
+  "ideology": "democratic",
+  "civ": 1,
+  "mil": 0,
+  "dock": 1,
+  "states": 1,
+  "pop": 0.1,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Iceland",
+  "stateNames": [
+   "Iceland"
+  ],
+  "neighbours": [],
+  "spirits": []
+ },
+ "LUX": {
+  "name": "Luxembourg",
+  "full": "Luxembourg",
+  "ideology": "democratic",
+  "civ": 3,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.3,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Luxembourg",
+  "stateNames": [
+   "Luxembourg"
+  ],
+  "neighbours": [
+   "BEL:Belgium",
+   "GER:Germany",
+   "FRA:France"
+  ],
+  "spirits": []
+ },
+ "INS": {
+  "name": "Indonesia",
+  "full": "Republic of Indonesia",
+  "ideology": "nonaligned",
+  "civ": 7,
+  "mil": 3,
+  "dock": 1,
+  "states": 21,
+  "pop": 62.7,
+  "coastal": true,
+  "overlord": null,
+  "capital": "East Java",
+  "stateNames": [
+   "East Java",
+   "West Java",
+   "Batavia",
+   "Sulawesi",
+   "Medan and Riouw",
+   "Padang"
+  ],
+  "neighbours": [
+   "MAL:Malaysia",
+   "AST:Australia",
+   "ENG:United Kingdom",
+   "POR:Portugal"
+  ],
+  "spirits": []
+ },
+ "CHL": {
+  "name": "Chile",
+  "full": "Chile",
+  "ideology": "democratic",
+  "civ": 8,
+  "mil": 2,
+  "dock": 4,
+  "states": 8,
+  "pop": 5.1,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Santiago",
+  "stateNames": [
+   "Santiago",
+   "Araucanía",
+   "Antofagasta",
+   "Arica y Tarapacá",
+   "Atacama",
+   "Aysén"
+  ],
+  "neighbours": [
+   "ARG:Argentina",
+   "BOL:Bolivia",
+   "PRU:Peru"
+  ],
+  "spirits": []
+ },
+ "GXC": {
+  "name": "Guangxi",
+  "full": "Guangxi Clique",
+  "ideology": "nonaligned",
+  "civ": 7,
+  "mil": 3,
+  "dock": 0,
+  "states": 6,
+  "pop": 50.1,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Guangzhou",
+  "stateNames": [
+   "Guangzhou",
+   "Guangdong",
+   "Guangxi",
+   "Nanlu",
+   "Hainan",
+   "Nanning"
+  ],
+  "neighbours": [
+   "POR:Portugal",
+   "FRA:France",
+   "CHI:China",
+   "ENG:United Kingdom",
+   "YUN:Yunnan"
+  ],
+  "spirits": []
+ },
+ "PRU": {
+  "name": "Peru",
+  "full": "Peru",
+  "ideology": "fascist",
+  "civ": 8,
+  "mil": 1,
+  "dock": 0,
+  "states": 5,
+  "pop": 6.2,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Lima",
+  "stateNames": [
+   "Lima",
+   "Arequipa",
+   "Ucayali",
+   "Loreto",
+   "Tacna-Moquegua"
+  ],
+  "neighbours": [
+   "ECU:Ecuador",
+   "COL:Colombia",
+   "BRA:Brazil",
+   "BOL:Bolivia",
+   "CHL:Chile"
+  ],
+  "spirits": []
+ },
+ "COL": {
+  "name": "Colombia",
+  "full": "Colombia",
+  "ideology": "democratic",
+  "civ": 7,
+  "mil": 1,
+  "dock": 0,
+  "states": 3,
+  "pop": 8,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Cundinamarca",
+  "stateNames": [
+   "Cundinamarca",
+   "La Libertad",
+   "Meta"
+  ],
+  "neighbours": [
+   "VEN:Venezula",
+   "ECU:Ecuador",
+   "BRA:Brazil",
+   "PRU:Peru",
+   "PAN:Panama"
+  ],
+  "spirits": []
+ },
+ "URG": {
+  "name": "Uruguay",
+  "full": "Oriental Republic of Uruguay",
+  "ideology": "democratic",
+  "civ": 6,
+  "mil": 2,
+  "dock": 2,
+  "states": 3,
+  "pop": 1.7,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Montevideo",
+  "stateNames": [
+   "Montevideo",
+   "Cerro Largo",
+   "Paysandú"
+  ],
+  "neighbours": [
+   "ARG:Argentina",
+   "BRA:Brazil"
+  ],
+  "spirits": []
+ },
+ "VEN": {
+  "name": "Venezula",
+  "full": "Venezuela",
+  "ideology": "fascist",
+  "civ": 7,
+  "mil": 1,
+  "dock": 0,
+  "states": 3,
+  "pop": 3.2,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Zulia",
+  "stateNames": [
+   "Zulia",
+   "Miranda",
+   "Bolivar"
+  ],
+  "neighbours": [
+   "COL:Colombia",
+   "ENG:United Kingdom",
+   "BRA:Brazil",
+   "HOL:Netherlands"
+  ],
+  "spirits": []
+ },
+ "PER": {
+  "name": "Persia",
+  "full": "Iran",
+  "ideology": "nonaligned",
+  "civ": 4,
+  "mil": 3,
+  "dock": 0,
+  "states": 17,
+  "pop": 12.6,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Tehran",
+  "stateNames": [
+   "Tehran",
+   "Gilan",
+   "Fars",
+   "Khuzestan",
+   "Hamadan",
+   "West Azerbaijan"
+  ],
+  "neighbours": [
+   "SOV:Soviet Union",
+   "AFG:Afghanistan",
+   "RAJ:British Raj",
+   "OMA:Oman",
+   "IRQ:Iraq",
+   "TUR:Turkey"
+  ],
+  "spirits": []
+ },
+ "XSM": {
+  "name": "Xibei San Ma",
+  "full": "Qinghai Ma",
+  "ideology": "nonaligned",
+  "civ": 5,
+  "mil": 2,
+  "dock": 0,
+  "states": 10,
+  "pop": 12.5,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Gannan",
+  "stateNames": [
+   "Gannan",
+   "Gansu",
+   "Qinghai",
+   "Guyuan",
+   "Ningxia",
+   "Wuwei"
+  ],
+  "neighbours": [
+   "PRC:ComChina",
+   "CHI:China",
+   "SIK:Sinkiang",
+   "TIB:Tibet",
+   "SHX:Shanxi",
+   "MON:Mongolia"
+  ],
+  "spirits": []
+ },
+ "BOL": {
+  "name": "Bolivia",
+  "full": "Bolivian Republic",
+  "ideology": "democratic",
+  "civ": 6,
+  "mil": 1,
+  "dock": 0,
+  "states": 2,
+  "pop": 2.4,
+  "coastal": false,
+  "overlord": null,
+  "capital": "La Paz",
+  "stateNames": [
+   "La Paz",
+   "Santa Cruz"
+  ],
+  "neighbours": [
+   "PRU:Peru",
+   "CHL:Chile",
+   "PAR:Paraguay",
+   "ARG:Argentina",
+   "BRA:Brazil"
+  ],
+  "spirits": []
+ },
+ "PHI": {
+  "name": "Philippines",
+  "full": "Commonwealth of the Philippines",
+  "ideology": "democratic",
+  "civ": 5,
+  "mil": 1,
+  "dock": 1,
+  "states": 10,
+  "pop": 13.3,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Western Visayas",
+  "stateNames": [
+   "Western Visayas",
+   "Bataan",
+   "Manila",
+   "Eastern Visayas",
+   "Central Islands",
+   "Luzon"
+  ],
+  "neighbours": [
+   "MAL:Malaysia"
+  ],
+  "spirits": []
+ },
+ "ECU": {
+  "name": "Ecuador",
+  "full": "Ecuador",
+  "ideology": "democratic",
+  "civ": 5,
+  "mil": 1,
+  "dock": 0,
+  "states": 3,
+  "pop": 2.1,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Ecuador",
+  "stateNames": [
+   "Ecuador",
+   "Pastaza",
+   "Galapagos Islands"
+  ],
+  "neighbours": [
+   "COL:Colombia",
+   "PRU:Peru"
+  ],
+  "spirits": []
+ },
+ "PRC": {
+  "name": "ComChina",
+  "full": "Chinese Soviet Republic",
+  "ideology": "communist",
+  "civ": 3,
+  "mil": 3,
+  "dock": 0,
+  "states": 3,
+  "pop": 7,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Yan'an",
+  "stateNames": [
+   "Yan'an",
+   "Shaanbei",
+   "Yulin"
+  ],
+  "neighbours": [
+   "SHX:Shanxi",
+   "XSM:Xibei San Ma",
+   "CHI:China"
+  ],
+  "spirits": []
+ },
+ "SIK": {
+  "name": "Sinkiang",
+  "full": "Sinkiang",
+  "ideology": "communist",
+  "civ": 4,
+  "mil": 1,
+  "dock": 0,
+  "states": 7,
+  "pop": 4.4,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Yarkand",
+  "stateNames": [
+   "Yarkand",
+   "Urumqi",
+   "Dabancheng",
+   "Dzungaria",
+   "Khotan",
+   "Kunlun Shan"
+  ],
+  "neighbours": [
+   "SOV:Soviet Union",
+   "MON:Mongolia",
+   "AFG:Afghanistan",
+   "RAJ:British Raj",
+   "XSM:Xibei San Ma",
+   "TIB:Tibet"
+  ],
+  "spirits": []
+ },
+ "SHX": {
+  "name": "Shanxi",
+  "full": "Shanxi",
+  "ideology": "nonaligned",
+  "civ": 3,
+  "mil": 2,
+  "dock": 0,
+  "states": 3,
+  "pop": 13.7,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Shanxi",
+  "stateNames": [
+   "Shanxi",
+   "Suiyuan",
+   "Ordos"
+  ],
+  "neighbours": [
+   "CHI:China",
+   "PRC:ComChina",
+   "MON:Mongolia",
+   "MEN:Mengkukuo",
+   "XSM:Xibei San Ma"
+  ],
+  "spirits": []
+ },
+ "ETH": {
+  "name": "Ethiopia",
+  "full": "Ethiopia",
+  "ideology": "nonaligned",
+  "civ": 2,
+  "mil": 2,
+  "dock": 0,
+  "states": 10,
+  "pop": 9.9,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Shewa",
+  "stateNames": [
+   "Shewa",
+   "Hararghe",
+   "Begemder",
+   "Tigray",
+   "Sidamo",
+   "Gojjam"
+  ],
+  "neighbours": [
+   "AFA:Afar",
+   "FRA:France",
+   "ENG:United Kingdom",
+   "ITA:Italy"
+  ],
+  "spirits": []
+ },
+ "MAL": {
+  "name": "Malaysia",
+  "full": "Republic of Malaysia",
+  "ideology": "nonaligned",
+  "civ": 3,
+  "mil": 1,
+  "dock": 1,
+  "states": 10,
+  "pop": 4.8,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Johor",
+  "stateNames": [
+   "Johor",
+   "Pahang",
+   "Kuala Lumpur",
+   "Kelantan-Terengganu",
+   "Perak",
+   "Sarawak"
+  ],
+  "neighbours": [
+   "INS:Indonesia",
+   "PHI:Philippines",
+   "ENG:United Kingdom",
+   "SIA:Siam"
+  ],
+  "spirits": []
+ },
+ "BRM": {
+  "name": "Burma",
+  "full": "Burma",
+  "ideology": "democratic",
+  "civ": 3,
+  "mil": 1,
+  "dock": 0,
+  "states": 9,
+  "pop": 8.6,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Magwe",
+  "stateNames": [
+   "Magwe",
+   "Irrawaddy",
+   "Federated Shan",
+   "Pegu",
+   "Sagaing",
+   "Arakan"
+  ],
+  "neighbours": [
+   "RAJ:British Raj",
+   "YUN:Yunnan",
+   "FRA:France",
+   "SIA:Siam",
+   "TIB:Tibet"
+  ],
+  "spirits": []
+ },
+ "AFG": {
+  "name": "Afghanistan",
+  "full": "Kingdom of Afghanistan",
+  "ideology": "nonaligned",
+  "civ": 2,
+  "mil": 2,
+  "dock": 0,
+  "states": 7,
+  "pop": 6.6,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Kabul",
+  "stateNames": [
+   "Kabul",
+   "Herat",
+   "Khyber Pass",
+   "Qataghan",
+   "Maymanah",
+   "Qandahar"
+  ],
+  "neighbours": [
+   "SOV:Soviet Union",
+   "PER:Persia",
+   "SIK:Sinkiang",
+   "RAJ:British Raj"
+  ],
+  "spirits": []
+ },
+ "PAR": {
+  "name": "Paraguay",
+  "full": "Republic of Paraguay",
+  "ideology": "democratic",
+  "civ": 3,
+  "mil": 1,
+  "dock": 0,
+  "states": 2,
+  "pop": 0.9,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Paraguay",
+  "stateNames": [
+   "Paraguay",
+   "Chaco Boreal"
+  ],
+  "neighbours": [
+   "BRA:Brazil",
+   "ARG:Argentina",
+   "BOL:Bolivia"
+  ],
+  "spirits": []
+ },
+ "YUN": {
+  "name": "Yunnan",
+  "full": "Yunnan",
+  "ideology": "nonaligned",
+  "civ": 3,
+  "mil": 1,
+  "dock": 0,
+  "states": 2,
+  "pop": 12,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Yunnan",
+  "stateNames": [
+   "Yunnan",
+   "Dali"
+  ],
+  "neighbours": [
+   "CHI:China",
+   "GXC:Guangxi",
+   "FRA:France",
+   "BRM:Burma",
+   "TIB:Tibet"
+  ],
+  "spirits": []
+ },
+ "CUB": {
+  "name": "Cuba",
+  "full": "Cuba",
+  "ideology": "democratic",
+  "civ": 3,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 3.6,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Cuba",
+  "stateNames": [
+   "Cuba"
+  ],
+  "neighbours": [],
+  "spirits": []
+ },
+ "DOM": {
+  "name": "Dominican Republic",
+  "full": "Dominican Republic",
+  "ideology": "fascist",
+  "civ": 3,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 1.3,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Dominican Republic",
+  "stateNames": [
+   "Dominican Republic"
+  ],
+  "neighbours": [
+   "HAI:Haiti"
+  ],
+  "spirits": []
+ },
+ "SAU": {
+  "name": "Saudi Arabia",
+  "full": "Saudi Arabia",
+  "ideology": "nonaligned",
+  "civ": 1,
+  "mil": 2,
+  "dock": 0,
+  "states": 9,
+  "pop": 3,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Nejd",
+  "stateNames": [
+   "Nejd",
+   "Madinah",
+   "Tabuk",
+   "Asir-Makkah",
+   "Dammam",
+   "Jawf"
+  ],
+  "neighbours": [
+   "ENG:United Kingdom",
+   "OMA:Oman",
+   "JOR:Jordan",
+   "IRQ:Iraq",
+   "PAL:Palestine",
+   "YEM:Yeman",
+   "KUW:Kuwait"
+  ],
+  "spirits": []
+ },
+ "TIB": {
+  "name": "Tibet",
+  "full": "Tibet",
+  "ideology": "nonaligned",
+  "civ": 2,
+  "mil": 1,
+  "dock": 0,
+  "states": 4,
+  "pop": 4.1,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Nagqu",
+  "stateNames": [
+   "Nagqu",
+   "Shigatse",
+   "Ngari",
+   "Chamdo"
+  ],
+  "neighbours": [
+   "SIK:Sinkiang",
+   "XSM:Xibei San Ma",
+   "CHI:China",
+   "RAJ:British Raj",
+   "YUN:Yunnan",
+   "BRM:Burma",
+   "NEP:Nepal",
+   "BHU:Bhutan"
+  ],
+  "spirits": []
+ },
+ "MEN": {
+  "name": "Mengkukuo",
+  "full": "Mengjiang",
+  "ideology": "nonaligned",
+  "civ": 2,
+  "mil": 1,
+  "dock": 0,
+  "states": 3,
+  "pop": 2,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Chahar",
+  "stateNames": [
+   "Chahar",
+   "Xilingol",
+   "Pailingmiao"
+  ],
+  "neighbours": [
+   "MAN:Manchukuo",
+   "SHX:Shanxi",
+   "CHI:China",
+   "MON:Mongolia"
+  ],
+  "spirits": []
+ },
+ "BHU": {
+  "name": "Bhutan",
+  "full": "Bhutan",
+  "ideology": "nonaligned",
+  "civ": 2,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.5,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Bhutan",
+  "stateNames": [
+   "Bhutan"
+  ],
+  "neighbours": [
+   "TIB:Tibet",
+   "RAJ:British Raj"
+  ],
+  "spirits": []
+ },
+ "COS": {
+  "name": "Costa Rica",
+  "full": "Costa Rica",
+  "ideology": "democratic",
+  "civ": 2,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.5,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Costa Rica",
+  "stateNames": [
+   "Costa Rica"
+  ],
+  "neighbours": [
+   "NIC:Nicaragua",
+   "PAN:Panama"
+  ],
+  "spirits": []
+ },
+ "ELS": {
+  "name": "El Salvador",
+  "full": "El Salvador",
+  "ideology": "fascist",
+  "civ": 2,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 1.4,
+  "coastal": true,
+  "overlord": null,
+  "capital": "El Salvador",
+  "stateNames": [
+   "El Salvador"
+  ],
+  "neighbours": [
+   "GUA:Guatemla",
+   "HON:Honduras"
+  ],
+  "spirits": []
+ },
+ "GUA": {
+  "name": "Guatemla",
+  "full": "Guatemala",
+  "ideology": "nonaligned",
+  "civ": 2,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 1.8,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Guatemala",
+  "stateNames": [
+   "Guatemala"
+  ],
+  "neighbours": [
+   "MEX:Mexico",
+   "ENG:United Kingdom",
+   "HON:Honduras",
+   "ELS:El Salvador"
+  ],
+  "spirits": []
+ },
+ "HAI": {
+  "name": "Haiti",
+  "full": "Haiti",
+  "ideology": "democratic",
+  "civ": 2,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 2.4,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Haiti",
+  "stateNames": [
+   "Haiti"
+  ],
+  "neighbours": [
+   "DOM:Dominican Republic"
+  ],
+  "spirits": []
+ },
+ "HON": {
+  "name": "Honduras",
+  "full": "Honduras",
+  "ideology": "democratic",
+  "civ": 2,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.9,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Honduras",
+  "stateNames": [
+   "Honduras"
+  ],
+  "neighbours": [
+   "GUA:Guatemla",
+   "NIC:Nicaragua",
+   "ELS:El Salvador"
+  ],
+  "spirits": []
+ },
+ "NEP": {
+  "name": "Nepal",
+  "full": "Nepal",
+  "ideology": "nonaligned",
+  "civ": 2,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 5.6,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Nepal",
+  "stateNames": [
+   "Nepal"
+  ],
+  "neighbours": [
+   "TIB:Tibet",
+   "RAJ:British Raj"
+  ],
+  "spirits": []
+ },
+ "NIC": {
+  "name": "Nicaragua",
+  "full": "Nicaragua",
+  "ideology": "nonaligned",
+  "civ": 2,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.7,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Nicaragua",
+  "stateNames": [
+   "Nicaragua"
+  ],
+  "neighbours": [
+   "HON:Honduras",
+   "COS:Costa Rica"
+  ],
+  "spirits": []
+ },
+ "PAN": {
+  "name": "Panama",
+  "full": "Panama",
+  "ideology": "democratic",
+  "civ": 2,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.5,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Panamá",
+  "stateNames": [
+   "Panamá"
+  ],
+  "neighbours": [
+   "COS:Costa Rica",
+   "USA:United States",
+   "COL:Colombia"
+  ],
+  "spirits": []
+ },
+ "OMA": {
+  "name": "Oman",
+  "full": "Sultanate of Muscat and Oman",
+  "ideology": "nonaligned",
+  "civ": 1,
+  "mil": 1,
+  "dock": 0,
+  "states": 4,
+  "pop": 0.6,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Muscat",
+  "stateNames": [
+   "Muscat",
+   "Oman",
+   "Dhofar",
+   "Musandam"
+  ],
+  "neighbours": [
+   "ENG:United Kingdom",
+   "PER:Persia",
+   "SAU:Saudi Arabia"
+  ],
+  "spirits": []
+ },
+ "LIB": {
+  "name": "Liberia",
+  "full": "Liberia",
+  "ideology": "democratic",
+  "civ": 1,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.7,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Liberia",
+  "stateNames": [
+   "Liberia"
+  ],
+  "neighbours": [
+   "FRA:France",
+   "ENG:United Kingdom"
+  ],
+  "spirits": []
+ },
+ "TAN": {
+  "name": "Tannu Tuva",
+  "full": "Tannu Tuva",
+  "ideology": "communist",
+  "civ": 1,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.1,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Tannu Tuva",
+  "stateNames": [
+   "Tannu Tuva"
+  ],
+  "neighbours": [
+   "SOV:Soviet Union",
+   "MON:Mongolia"
+  ],
+  "spirits": []
+ },
+ "YEM": {
+  "name": "Yeman",
+  "full": "Yemen",
+  "ideology": "nonaligned",
+  "civ": 1,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 2.5,
+  "coastal": true,
+  "overlord": null,
+  "capital": "North Yemen",
+  "stateNames": [
+   "North Yemen"
+  ],
+  "neighbours": [
+   "SAU:Saudi Arabia",
+   "ENG:United Kingdom",
+   "RAJ:British Raj",
+   "ITA:Italy",
+   "FRA:France"
+  ],
+  "spirits": []
+ },
+ "AFA": {
+  "name": "Afar",
+  "full": "Sultanate of Aussa",
+  "ideology": "nonaligned",
+  "civ": 0,
+  "mil": 1,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.6,
+  "coastal": false,
+  "overlord": null,
+  "capital": "Afar",
+  "stateNames": [
+   "Afar"
+  ],
+  "neighbours": [
+   "ITA:Italy",
+   "ETH:Ethiopia",
+   "FRA:France"
+  ],
+  "spirits": []
+ },
+ "JOR": {
+  "name": "Jordan",
+  "full": "Kingdom of Jordan",
+  "ideology": "nonaligned",
+  "civ": 1,
+  "mil": 0,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.9,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Jordan",
+  "stateNames": [
+   "Jordan"
+  ],
+  "neighbours": [
+   "SYR:Syria",
+   "IRQ:Iraq",
+   "PAL:Palestine",
+   "SAU:Saudi Arabia",
+   "ENG:United Kingdom"
+  ],
+  "spirits": []
+ },
+ "LEB": {
+  "name": "Lebanon",
+  "full": "Lebanon",
+  "ideology": "democratic",
+  "civ": 1,
+  "mil": 0,
+  "dock": 0,
+  "states": 1,
+  "pop": 1.1,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Lebanon",
+  "stateNames": [
+   "Lebanon"
+  ],
+  "neighbours": [
+   "SYR:Syria",
+   "PAL:Palestine"
+  ],
+  "spirits": []
+ },
+ "PAL": {
+  "name": "Palestine",
+  "full": "Free Mandate of Palestine",
+  "ideology": "nonaligned",
+  "civ": 1,
+  "mil": 0,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.9,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Palestine",
+  "stateNames": [
+   "Palestine"
+  ],
+  "neighbours": [
+   "LEB:Lebanon",
+   "SYR:Syria",
+   "JOR:Jordan",
+   "ENG:United Kingdom",
+   "SAU:Saudi Arabia"
+  ],
+  "spirits": []
+ },
+ "SYR": {
+  "name": "Syria",
+  "full": "Syria",
+  "ideology": "democratic",
+  "civ": 0,
+  "mil": 0,
+  "dock": 0,
+  "states": 4,
+  "pop": 2.4,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Aleppo",
+  "stateNames": [
+   "Aleppo",
+   "Damascus",
+   "Deir-az-Zur",
+   "Hatay"
+  ],
+  "neighbours": [
+   "LEB:Lebanon",
+   "PAL:Palestine",
+   "JOR:Jordan",
+   "TUR:Turkey",
+   "IRQ:Iraq"
+  ],
+  "spirits": []
+ },
+ "KUW": {
+  "name": "Kuwait",
+  "full": "Kingdom of Kuwait",
+  "ideology": "nonaligned",
+  "civ": 0,
+  "mil": 0,
+  "dock": 0,
+  "states": 1,
+  "pop": 0.1,
+  "coastal": true,
+  "overlord": null,
+  "capital": "Kuwait",
+  "stateNames": [
+   "Kuwait"
+  ],
+  "neighbours": [
+   "IRQ:Iraq",
+   "SAU:Saudi Arabia"
+  ],
+  "spirits": []
+ }
+}
