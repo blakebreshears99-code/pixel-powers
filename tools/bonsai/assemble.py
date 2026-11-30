@@ -49,6 +49,9 @@ def clash(name, used_names):
     return 1 if any(len(mine & other) >= 2 for other in used_names) else 0
 
 
+HARSH = re.compile(r"(purg\w+|labou?r camps?|prison camps?|re-?education|expel\w*)", re.I)
+
+
 def quality(entry, used_names):
     name, text = clean(entry.get("name")), clean(entry.get("text"))
     words = len(text.split())
@@ -56,6 +59,8 @@ def quality(entry, used_names):
     score -= (0, 4, 8)[clash(name, used_names)]
     if PLACEHOLDER.search(name) or PLACEHOLDER.search(text):
         score -= 6
+    if HARSH.search(name + " " + text):
+        score -= 9
     if not 2 <= len(name.split()) <= 5:
         score -= 1
     if not 10 <= words <= 30:
@@ -255,6 +260,8 @@ def assemble(tag):
             if icon in ICONS:
                 f["icon"] = icon
             focuses.append(f)
+    for f in focuses:  # hand fixes to a finished focus, by id
+        f.update(fixes.get("id:" + f["id"], {}))
     # a floor for the economy: Bonsai seldom picks factories, so some of its other steps build one too
     eco = [f for f in focuses if f["branch"] == "economy"]
     have = sum(f.get("reward", {}).get("civ", 0) for f in eco)
@@ -264,6 +271,16 @@ def assemble(tag):
         reward = f.get("reward", {})
         if not any(k in reward for k in ("civ", "mil", "infra", "tech", "researchSlot")):
             f["reward"] = dict(reward, civ=1)
+            f["days"] = 70
+            have += 1
+    army = [f for f in focuses if f["branch"] == "military"]
+    have = sum(f.get("reward", {}).get("mil", 0) for f in army)
+    for f in army[3::2] + army[4::2]:
+        if have >= round(size["arms"] * 0.7):
+            break
+        reward = f.get("reward", {})
+        if not any(k in reward for k in ("civ", "mil", "infra", "tech")):
+            f["reward"] = dict(reward, mil=1)
             f["days"] = 70
             have += 1
 

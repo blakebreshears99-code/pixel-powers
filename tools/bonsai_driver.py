@@ -25,7 +25,7 @@ API = "http://127.0.0.1:8081"
 START = r"C:\Users\Administrator\.t3\projects\pixelhoi4\local\start-bonsai25.ps1"
 MODEL = "bonsai-2.5-27b"
 LOCK_PORT = 8793
-BANNED = re.compile(r"\b(genocide|massacres?|purges?|concentration camp|deport\w*|exterminat\w*|ethnic cleansing|jews?|jewish|aryan|racial|slaves?|slavery|"
+BANNED = re.compile(r"\b(genocide|massacres?|purg\w+|labou?r camps?|prison camps?|re-?education|concentration camp|deport\w*|exterminat\w*|ethnic cleansing|jews?|jewish|aryan|racial|slaves?|slavery|"
                     r"lynch\w*|holocaust|hitler|stalin|mussolini|churchill|roosevelt|mao|trujillo|somoza|ubico|vargas|selassie|reza)\b", re.I)
 
 
