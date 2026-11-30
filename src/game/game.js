@@ -2221,7 +2221,7 @@
     if (Stats) { // the Statistics screen: a month-by-month history, and what the rules don't count themselves
       statsLog = Stats.createHistory(save && save.stats);
       if (army) army.on("division", (d, how) => { if (how === "destroyed") statsLog.divisionLost(d.owner); });
-      if (navy) navy.on("battle", e => statsLog.shipsSunk(e.sunk));
+      if (navy) for (const type of ["battle", "airsunk"]) navy.on(type, e => statsLog.shipsSunk(e.sunk));
       ownerHooks.push((moved, toId, prev) => statsLog.statesMoved(moved, toId, prev));
       if (!statsLog.samples.length) { statsLog.seeWars(wars, clock.now()); statsLog.record(clock.now(), Stats.snapshot(game), statsIds()); }
     }
