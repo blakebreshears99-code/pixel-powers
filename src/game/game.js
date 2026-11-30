@@ -1658,6 +1658,39 @@
       }
       return conference === c ? peaceLeave() : { ok: true };
     }
+    // each month, in Alternate history (HOI4-like): a subject stands in its master's faction (or in none, if the master has none), making
+    // peace with that faction first; and a faction left with only its founder for FACTION_ALONE_DAYS is dissolved
+    const FACTION_ALONE_DAYS = 180;
+    function dissolveFaction(f, why) {
+      alliesChanged();
+      const k = factions.indexOf(f); if (k >= 0) factions.splice(k, 1);
+      announce({ type: "faction", actor: f.leader, faction: f.name, text: "The " + f.name + " is dissolved" + (why ? " - " + why : "") });
+    }
+    function factionsMonthly() {
+      if (historicalAI) return; // Alternate history only: in Historical mode the factions follow history's own script
+      for (const n of nations) {
+        if (n.overlord === undefined || !nations[n.overlord] || !n.states.length) continue;
+        const mf = factionOf(n.overlord), sf = factionOf(n.id);
+        if (sf === mf) continue;
+        if (sf) { if (sf.leader === n.id) dissolveFaction(sf, "its leader is now a subject of " + nations[n.overlord].name); else { alliesChanged(); sf.members = sf.members.filter(m => m !== n.id); } }
+        if (!mf) continue;
+        // peace with the master's friends first: the subject leaves any war against them
+        for (const w of wars) {
+          if (w.attackers.has(n.id) && [...w.defenders].some(x => mf.members.includes(x))) w.attackers.delete(n.id);
+          if (w.defenders.has(n.id) && [...w.attackers].some(x => mf.members.includes(x))) w.defenders.delete(n.id);
+        }
+        joinFaction(n.id, mf);
+        if (mf.members.includes(n.id)) announce({ type: "faction", actor: n.id, faction: mf.name, text: n.name + " follows " + nations[n.overlord].name + " into the " + mf.name });
+      }
+      const today = dayStamp(dateKey(clock.now()));
+      for (const f of [...factions]) {
+        const alive = f.members.filter(m => nations[m] && (nations[m].states.length || nations[m].exile));
+        if (!f.members.includes(f.leader)) { dissolveFaction(f, "its leader has left it"); continue; } // a ghost: led by a nation that is not in it
+        if (alive.length > 1 || atWar(f.leader)) { delete f.aloneSince; continue; } // a faction at war stands even alone
+        if (f.aloneSince === undefined) f.aloneSince = today;
+        else if (today - f.aloneSince >= FACTION_ALONE_DAYS) dissolveFaction(f, "nobody joined it");
+      }
+    }
     // each month: a government in exile comes home when its allies free its capital; it writes to its friends
     let exileRoll = save && save.rolls ? save.rolls[1] >>> 0 : (seed ^ 0xe7e1e) >>> 0;
     function exiles() {
@@ -1759,7 +1792,7 @@
       const sig = warSignature();
       if (sig !== warSig) { warSig = sig; army.tidyPeace(); }
       if (occ && dayNo0(date) % 7 === 0) occ.weekly();
-      if (date.day === 1) exiles();
+      if (date.day === 1) { exiles(); factionsMonthly(); }
       army.beginTick(date); // wars are settled for the rest of this step: remember who fights whom
       if (navy) { navy.day(); if (date.day === 1) navy.monthly(id => humanSet.has(id)); }
       if (air) { if (date.day === 1) air.monthly(id => humanSet.has(id)); air.day(); }

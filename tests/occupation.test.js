@@ -81,6 +81,20 @@ const week = (g, n = 1) => { for (let i = 0; i < 7 * n; i++) g.clock.advanceHour
   assert.ok(h.factionOf(POL) !== h.factionOf(GER) || !h.atWarWith(GER, POL), "no alliance with someone you are fighting");
 }
 
+// ---- Alternate history: a subject follows its master (here: out of its old faction, the master has none); a faction
+// left alone for half a year is dissolved. Historical mode leaves factions to history. ----
+{
+  const alt = createGame({ map, states: states.map(x => ({ ...x })), start: { ...START, oob }, player: GER, graph, seed: 5, historicalAI: false });
+  alt.diplomacy.carryOut({ type: "alliance", from: FRA, to: POL, cost: 0 });
+  assert.ok(alt.factionOf(POL) && alt.factionOf(POL) === alt.factionOf(FRA));
+  alt.nations[POL].overlord = GER; // Poland becomes Germany's subject; Germany leads no faction
+  for (let i = 0; i < 40; i++) alt.clock.advanceHours(24);
+  assert.ok(!alt.factionOf(POL), "a subject leaves a faction its master is not in");
+  assert.ok(alt.factionOf(FRA), "France's pact stands for now (alone since this month)");
+  for (let i = 0; i < 230; i++) alt.clock.advanceHours(24);
+  assert.ok(!alt.factionOf(FRA), "a faction alone for half a year is dissolved");
+}
+
 // An exiled government starts and completes eligible focuses using the normal AI tick.
 {
   const focusData = { trees: { POL: [
