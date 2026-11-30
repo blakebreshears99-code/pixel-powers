@@ -76,5 +76,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "Clear island identity; neutrality path with its own pact is good."
+ },
+ "ECU": {
+  "focuses": 57,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Amazon question and Galapagos are used well; some military and congress names are generic."
  }
 }
