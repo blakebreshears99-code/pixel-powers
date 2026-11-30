@@ -318,7 +318,7 @@ def provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D
       straits- land provinces joined across a narrow sea (HOI4's adjacencies.csv)
       terrain- one letter code per land province (index into TERRAIN)
       vp     - victory points as (province, value) pairs
-      rle    - half-resolution grid of province indices, for picking and painting on the map
+      rle    - full-resolution grid of province indices, aligned with the painted map
     """
     H, W = prov.shape
     land_ids = [int(pid) for pid in np.unique(prov[owner >= 2]) if pid and kinds.get(int(pid)) == "land" and sidx.get(int(prov_state[pid]))]
@@ -476,8 +476,8 @@ def provinces(prov, owner, kinds, terrain, prov_state, sidx, state_info, used, D
             if cc >= 3: riv += [kk // 65536, kk % 65536, 2 if kk in bigs else 1]
     print(f"railways: {int((rail > 0).sum())} provinces, {len(hubs)} supply hubs, {len(riv) // 3} river crossings")
     print(f"provinces: {L} land, {S} sea, {keys.size} touching pairs, {len(straits) // 2} straits, {len(vp) // 2} with victory points")
-    return ("{ land: %d, sea: %d, terrainCodes: %s, scale: 2,\n    state: \"%s\",\n    xy: \"%s\",\n    pairs: \"%s\",\n    straits: \"%s\",\n    terrain: \"%s\",\n    vp: \"%s\",\n    rle: \"%s\"%s,\n    rail: \"%s\",\n    hubs: \"%s\",\n    rivers: \"%s\" }"
-            % (L, S, json.dumps(TERRAIN), b64u16(state), b64u16(xy), b64u16(pairs), b64u16(straits), terr, b64u16(vp), rle16(g[1::2, 1::2]), sea_js,
+    return ("{ land: %d, sea: %d, terrainCodes: %s, scale: 1,\n    state: \"%s\",\n    xy: \"%s\",\n    pairs: \"%s\",\n    straits: \"%s\",\n    terrain: \"%s\",\n    vp: \"%s\",\n    rle: \"%s\"%s,\n    rail: \"%s\",\n    hubs: \"%s\",\n    rivers: \"%s\" }"
+            % (L, S, json.dumps(TERRAIN), b64u16(state), b64u16(xy), b64u16(pairs), b64u16(straits), terr, b64u16(vp), rle16(g), sea_js,
                b64u16(rail[1:]), b64u16(hubs), b64u16(riv)))
 
 

@@ -16,6 +16,8 @@ You need **Hearts of Iron IV** installed (the map comes from your own copy) and 
 
 Without step 2 the game still runs, on a simpler built-in map.
 
+If you imported the map before the territory recoloring fix, run **Setup.bat** again to generate full-resolution province IDs.
+
 The HOI4 map belongs to Paradox: it is imported on each player's machine, into the git-ignored `local/` folder,
 and is never committed or shared. Don't send your `local/` folder to anyone.
 

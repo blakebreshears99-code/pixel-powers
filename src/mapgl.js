@@ -209,8 +209,11 @@ void main() {
       if (src.owner) uploadOwners();
       tex.nat = empty(UNIT.nat); if (src.nations) uploadNations();
       tex.sg = empty(UNIT.sg); tex.pg = empty(UNIT.pg); tex.lut = empty(UNIT.lut);
-      for (const kind of ["state", "prov"]) if (src.grids[kind]) uploadGrid(kind);
-      if (src.overlay) uploadOverlay();
+      if (src.grids.state) uploadGrid("state");
+      if (src.overlay) {
+        if (src.overlay.kind === "prov") uploadGrid("prov");
+        uploadOverlay();
+      }
     }
 
     // ---- owners: R = current owner + 2 (low byte), G = 1936 owner + 2, B = grain + 1 (+4 where anything near
@@ -306,6 +309,7 @@ void main() {
       gl.deleteTexture(tex[kind === "state" ? "sg" : "pg"]);
       const t = makeTex(kind === "state" ? UNIT.sg : UNIT.pg, g.w, g.h, gl.LUMINANCE_ALPHA, new Uint8Array(g.data.buffer, g.data.byteOffset, g.w * g.h * 2));
       tex[kind === "state" ? "sg" : "pg"] = t;
+      if (kind === "prov") tex.pgUploaded = true;
     }
 
     // ---- map mode: block 0 = fill colour per id, block 1 = stripe colour per id
@@ -358,12 +362,17 @@ void main() {
       setGrid(kind, data, w, h, k) {
         let maxId = 0; for (let i = 0; i < data.length; i++) if (data[i] > maxId) maxId = data[i];
         src.grids[kind] = { data, w, h, k, maxId };
-        if (!lost) uploadGrid(kind);
+        if (kind === "prov") tex.pgUploaded = false;
+        // Full-resolution province IDs are only sampled for a map overlay.
+        if (!lost && (kind === "state" || src.overlay?.kind === "prov")) uploadGrid(kind);
       },
       // Map(id -> [r, g, b, a] or [r, g, b, a, r2, g2, b2, a2]) on a grid, or null
       setOverlay(kind, colours) {
         src.overlay = colours && src.grids[kind] ? { kind, colours } : null;
-        if (src.overlay && !lost) uploadOverlay();
+        if (src.overlay && !lost) {
+          if (kind === "prov" && !tex.pgUploaded) uploadGrid(kind);
+          uploadOverlay();
+        }
       },
       setHighlight(nation, state) { hl.nation = nation; hl.state = state; },
       // false if the filter has a function the shader doesn't know (the caller then keeps the 2D path)
