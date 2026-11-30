@@ -226,5 +226,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "Dhows and frankincense: coherent and colourful."
+ },
+ "LIB": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Shipping-registry path good; two wrong-continent names rewritten."
  }
 }
