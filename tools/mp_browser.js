@@ -137,6 +137,9 @@ async function main() {
     if (new Set(days).size !== 1) throw new Error("not on the same day: " + days);
     if (new Set(hs).size !== 1) throw new Error("states differ after the first part");
     if (days[0] - d0 < 100) throw new Error("played less than a month: " + d0 + " -> " + days[0]);
+    // chat
+    await guests[0].eval(`(() => { const i = document.getElementById("mp-chat-in"); i.value = "hello from ${names[1]}"; i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); return 1; })()`);
+    await host.until(`document.getElementById("mp-chat-log").textContent.includes("hello from ${names[1]}")`, 10000, "chat reaches the host");
     // orders while paused apply at once, on every computer
     log("paused order", await order(guests[0], 0));
     await sleep(2500);
@@ -171,7 +174,39 @@ async function main() {
     for (const [i, p] of pages.entries()) { const bad = p.logs.filter(l => /EXCEPTION|error/i.test(l)); if (bad.length) log("page " + i + " console:", bad.slice(0, 8)); }
     if (new Set(days2).size !== 1 || new Set(hs).size !== 1) throw new Error("states differ at the end");
     if (desyncs.some(n => n)) throw new Error("desync events");
-    log(`PASS: ${PLAYERS} browsers, ${d0} -> ${days2[0]}, ${orders} orders, identical states`);
+    log(`part 1 OK: ${PLAYERS} browsers, ${d0} -> ${days2[0]}, ${orders} orders, identical states`);
+
+    // a desync: the last guest reports a wrong hash for the last checkpoint's month; the relay tells it to resync, it
+    // loads the host's checkpoint, replays the orders since, and must match again
+    const last = guests[guests.length - 1];
+    const cpDay = await last.eval(`window.PPMultiplayer.state.log.filter(e => e && e.t === "checkpoint").pop()?.day`);
+    if (!cpDay) throw new Error("no checkpoint filed by the host");
+    await last.eval(`window.PPMultiplayer.send({ t: "hash", day: ${cpDay}, hash: "deliberately-wrong" }).then(() => 1)`);
+    await last.until(`window.PPMultiplayer.state.log.some(e => e && e.t === "desync")`, 10000, "the desync event");
+    await last.until(`!window.PPMultiplayer.state.launching && document.getElementById("mp-toast").hidden && window.PPMultiplayer.state.feeding`, 60000, "resync done");
+    await sleep(3000);
+    hs = await Promise.all(pages.map(workerHash));
+    log("after the resync", hs);
+    if (new Set(hs).size !== 1) throw new Error("states differ after the resync");
+
+    // a guest closes the tab and comes back: Multiplayer, Rejoin (checkpoint + the log since)
+    await last.send("Page.navigate", { url: `http://127.0.0.1:${PORT}/#multiplayer` });
+    await last.until(`window.PPMultiplayer && document.getElementById("mp-nation").options.length > 10`, 120000, "menu again");
+    await last.eval(`window.PPMultiplayer.refresh().then(() => 1)`);
+    await last.until(`[...document.querySelectorAll("#mp-games [data-game]")].some(b => b.textContent === "Rejoin")`, 20000, "the Rejoin button");
+    await last.eval(`[...document.querySelectorAll("#mp-games [data-game]")].find(b => b.textContent === "Rejoin").click(); 1`);
+    await last.until(inGame, 120000, "rejoined");
+    await host.eval(`document.querySelector('#campaign [data-speed="4"]').click(); 1`);
+    for (let round = 0; round < 4; round++) { await sleep(1200); for (const p of pages) log("order", "rejoined", await order(p, k++)); }
+    await host.eval(`document.getElementById("c-pause").click(); 1`);
+    for (const p of guests) await p.until(`window.PPCampaign.game.paused`, 10000, "paused");
+    await sleep(4000);
+    const days3 = await Promise.all(pages.map(date));
+    hs = await Promise.all(pages.map(workerHash));
+    log("after the rejoin", days3, hs);
+    await last.shot("7-rejoined-guest");
+    if (new Set(days3).size !== 1 || new Set(hs).size !== 1) throw new Error("states differ after the rejoin");
+    log(`PASS: ${PLAYERS} browsers, ${d0} -> ${days3[0]}, identical states through pause, host away, resync and rejoin`);
   } catch (e) {
     for (const [i, p] of allPages.entries()) {
       console.error("--- page " + i + " console (last 25):\n" + p.logs.slice(-25).join("\n"));
