@@ -191,6 +191,7 @@
           <button type="button" class="cmenu csave" id="c-save" title="File the campaign (save)" aria-label="File the campaign (save)"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span>Save</span></button>
           <button type="button" class="cmenu" id="c-menu" title="Leave the campaign" aria-label="Leave the campaign (menu)"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
           <button type="button" class="cmenu cstatbtn" id="c-stats-tab" aria-pressed="false" aria-controls="c-stats" aria-label="Statistics (S)" data-tip="Statistics - Your nation against the world: rankings, charts month by month, wars and production (S)"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></button>
+          <button type="button" class="cmenu cstatbtn cwarbtn" id="c-war-tab" aria-pressed="false" aria-controls="c-wars" aria-label="Wars (G)" data-tip="Wars - Every war you fight: the sides, who is winning, losses, land taken and how close each nation is to surrender (G)"><svg class="ic" aria-hidden="true"><use href="#f-swords"/></svg></button>
         </div>
       </div>
     </header>
@@ -278,6 +279,19 @@
       <div class="st-body" id="st-body" role="tabpanel" aria-labelledby="st-h"></div>
       <div class="st-hover" id="st-hover" hidden></div>
       <p class="lw-foot st-foot" id="st-foot">Charts take a reading on the first of every month. Hover a chart for the figures; click a column to sort.</p>
+    </aside>
+    <aside class="claws cstats cwars" id="c-wars" aria-labelledby="wr-h" hidden>
+      <header class="lw-head">
+        <p class="lw-kicker">General Staff</p>
+        <h3 class="lw-h" id="wr-h">Wars</h3>
+        <p class="lw-pp" id="wr-sum"></p>
+        <button type="button" class="rn-close lw-close" id="wr-close" aria-label="Close wars" title="Close (G or Esc)">&times;</button>
+      </header>
+      <div class="st-tabs" role="tablist" aria-label="Wars" id="wr-tabs">
+        <button type="button" role="tab" data-wr-tab="mine" aria-selected="true">Your wars</button>
+        <button type="button" role="tab" data-wr-tab="world" aria-selected="false">All wars</button>
+      </div>
+      <div class="wr-body" id="wr-body" role="tabpanel" aria-labelledby="wr-h"></div>
     </aside>
     <aside class="cdiplo dp3" id="c-diplo" aria-labelledby="dp-h" hidden>
       <header class="dp3-head">

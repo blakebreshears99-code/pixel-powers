@@ -421,7 +421,7 @@
       telegram("Slowing to speed " + (sp - 1) + " - the world can't keep up");
     }
   }
-  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir(); renderStock(); renderStats();
+  function renderDaily() { renderBar(); renderQueue(); renderResearch(); renderFocus(); renderLaws(); renderProduction(); flushOccupation(); paintUnits(); renderArmy(); renderNavy(); renderAir(); renderStock(); renderStats(); renderWars();
     // weekly and monthly refreshes (the screens skip days at speed, so by elapsed time, not by the date)
     const now = game.clock.now(), dn = now.year * 372 + now.month * 31 + now.day, mo = now.year * 12 + now.month;
     // map modes repaint weekly; the army mode every other day while land changes hands
@@ -514,7 +514,7 @@
   // one screen at a time: opening any of them closes every other
   function closeOtherScreens(keep) {
     const S = { research: [researching, setResearchTab], focus: [focusing, setFocusTab], laws: [lawsOpen, setLawsTab], build: [building, setBuildTab],
-      prod: [prodOpen, setProdTab], stock: [stockOpen, setStockTab], stats: [statsOpen, setStatsTab], army: [armyOpen, setArmyTab], navy: [navyOpen, setNavyTab], air: [airOpen, setAirTab], diplo: [diploOpen, setDiploTab] };
+      prod: [prodOpen, setProdTab], stock: [stockOpen, setStockTab], stats: [statsOpen, setStatsTab], army: [armyOpen, setArmyTab], navy: [navyOpen, setNavyTab], air: [airOpen, setAirTab], diplo: [diploOpen, setDiploTab], wars: [() => warsOpen(), setWarTab] };
     for (const [k, [isOpen, set]] of Object.entries(S)) if (k !== keep && isOpen()) set(false);
   }
   function setResearchTab(open) {
@@ -1122,6 +1122,132 @@
   $("st-body").addEventListener("mouseleave", () => chartLeave(null));
   $("st-body").addEventListener("mouseout", e => { const el = e.target.closest(".st-chart"); if (el && !el.contains(e.relatedTarget)) chartLeave(el); });
   window.addEventListener("resize", () => { if (statsOpen()) renderStats(); });
+
+  // ---------- wars (General Staff): every war you fight - or the world's - side by side ----------
+  // the sides with their leaders first, each nation's share of the fighting, divisions, losses, land taken and lost,
+  // how close it is to surrender (the rules' own test: army.coreShareLost against its surrender limit), war goals, and
+  // a "who is winning" bar (land taken and casualties inflicted, side against side)
+  const warsOpen = () => !$("c-wars").hidden;
+  const WR = { tab: "mine", sel: -1, sig: "" };
+  const WR_SIDE = [["#e07a6a", "#c95b4b", "#f0a090", "#a8483a", "#f2b8a8"], ["#8fb3d9", "#5f8fc4", "#b5cfe8", "#41709f", "#cfe0f2"]];
+  const neg = v => v >= 0.5 ? "−" + kNum(v) : "0";
+  const kNum = v => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + "M" : v >= 1e3 ? Math.round(v / 1e3) + "K" : String(Math.round(v));
+  function warFacts(w) {
+    const A = game.army, sides = [[...w.attackers], [...w.defenders]].map(ids => ids.filter(id => game.nations[id]));
+    const sideOf = id => w.attackers.has(id) ? 0 : w.defenders.has(id) ? 1 : -1, per = new Map();
+    for (const ids of sides) for (const id of ids) per.set(id, { id, divs: 0, men: 0, suffered: 0, dealt: 0, occ: 0, lostSt: 0, cap: null, share: 0 });
+    if (A) for (const d of A.divisions) { const p = per.get(d.owner); if (p && !d.train) { p.divs++; p.men += d.men || 0; } }
+    if (A && A.kills) for (const [x, y] of [[0, 1], [1, 0]]) for (const a of sides[x]) for (const b of sides[y]) { const k = A.kills(a, b); per.get(a).dealt += k; per.get(b).suffered += k; }
+    for (const s of game.states) {
+      const o = s.owner, so = sideOf(o); if (so < 0) continue;
+      const c = A ? A.ctrlOf(s.index) : o; if (c == null || c === o || !per.has(c) || sideOf(c) !== 1 - so) continue;
+      per.get(c).occ++; per.get(o).lostSt++;
+    }
+    for (const p of per.values()) { // how close to surrender: land (victory points) lost against the share it gives up at
+      const n = game.nations[p.id];
+      if (A && n.states.length && A.coreShareLost) { const lim = Math.max(0.05, A.surrenderLimit(p.id) - (A.exhaustionOf ? A.exhaustionOf(p.id) : 0)); p.lim = lim; p.cap = Math.max(0, Math.min(1, A.coreShareLost(p.id) / lim)); }
+    }
+    const tot = sides.map(ids => ids.reduce((t, id) => { const p = per.get(id); t.dealt += p.dealt; t.occ += p.occ; t.divs += p.divs; t.suffered += p.suffered; t.lostSt += p.lostSt; return t; }, { dealt: 0, occ: 0, divs: 0, suffered: 0, lostSt: 0 }));
+    sides.forEach((ids, k) => { // the share of its side's fighting: casualties inflicted (70%) and land taken (30%); divisions while nobody has fought
+      const T = tot[k], wd = T.dealt ? (T.occ ? 0.7 : 1) : 0, wo = T.occ ? 1 - wd : 0;
+      for (const id of ids) { const p = per.get(id); p.share = wd + wo ? (wd ? wd * p.dealt / T.dealt : 0) + (wo ? wo * p.occ / T.occ : 0) : T.divs ? p.divs / T.divs : 1 / ids.length; }
+      // the leader first: the nation the war is named after (it declared it, or was attacked), else the side's biggest share
+      const named = String(w.name || "").replace(/ war$/, "").split(" - ")[k], lead = ids.find(id => game.nations[id].name === named) ?? ids.slice().sort((a, b) => per.get(b).share - per.get(a).share)[0];
+      ids.sort((a, b) => (b === lead ? 1 : 0) - (a === lead ? 1 : 0) || per.get(b).share - per.get(a).share);
+    });
+    const land = tot[0].occ + tot[1].occ, cas = tot[0].dealt + tot[1].dealt;
+    const bal = land || cas ? 0.5 + 0.5 * ((land ? (tot[0].occ - tot[1].occ) / land : 0) * (cas ? 0.6 : 1) + (cas ? (tot[0].dealt - tot[1].dealt) / cas : 0) * (land ? 0.4 : 1)) : 0.5;
+    // war goals: what each side claims of the other side's land
+    const goals = sides.map((ids, k) => { const out = []; for (const id of ids) for (const si of game.claims.get(id) || []) { const s = game.states[si - 1]; if (s && sideOf(s.owner) === 1 - k) out.push([id, s]); } return out; });
+    return { w, sides, per, tot, bal, goals };
+  }
+  const warDate = d => d ? d.day + " " + MONTHS[d.month - 1].charAt(0) + MONTHS[d.month - 1].slice(1).toLowerCase() + " " + d.year : "?";
+  const warDays = d => { if (!d) return 0; const n = game.clock.now(), t = x => Date.UTC(x.year, x.month - 1, x.day); return Math.max(0, Math.round((t(n) - t(d)) / 864e5)); };
+  function warList() {
+    const me = game.player.id;
+    return (WR.tab === "mine" ? game.wars.filter(w => w.attackers.has(me) || w.defenders.has(me)) : game.wars.slice())
+      .filter(w => w.attackers.size && w.defenders.size).sort((a, b) => warDays(b.start) - warDays(a.start) || a.id - b.id);
+  }
+  const balBar = (bal, mine) => '<i class="wr-balbar' + (mine ? " big" : "") + '"><b style="width:' + Math.round(bal * 100) + '%"></b></i>';
+  function renderWars(force) {
+    if (!game || !warsOpen()) return;
+    const d = game.clock.now(), list = warList(), me = game.player.id;
+    if (!list.some(w => w.id === WR.sel)) WR.sel = list.length ? list[0].id : -1;
+    const sig = [WR.tab, WR.sel, list.map(w => w.id + ":" + w.attackers.size + ":" + w.defenders.size).join(","), d.year, d.month, d.day, $("wr-body").clientWidth].join("|");
+    if (!force && sig === WR.sig) return;
+    WR.sig = sig;
+    for (const b of document.querySelectorAll("#wr-tabs [data-wr-tab]")) b.setAttribute("aria-selected", String(b.dataset.wrTab === WR.tab));
+    const body = $("wr-body"), scroll = body.querySelector(".wr-detail")?.scrollTop || 0;
+    const mine = game.wars.filter(w => w.attackers.has(me) || w.defenders.has(me)).length;
+    $("wr-sum").innerHTML = icn("f-swords") + (mine ? " <b>" + mine + "</b> war" + (mine === 1 ? "" : "s") + " for you · " : " At peace · ") + game.wars.length + " in the world";
+    if (!list.length) { body.innerHTML = '<p class="wr-none">' + (WR.tab === "mine" ? "You are at peace. Wars you fight show here: the sides, who is winning, losses and how close each nation is to surrender." : "The world is at peace.") + "</p>"; return; }
+    const facts = list.map(warFacts);
+    const nm = id => esc(natName(id));
+    // the list: each war with its leaders and the balance
+    let html = '<ol class="wr-list">' + facts.map(f => {
+      const w = f.w, [a, b] = [f.sides[0][0], f.sides[1][0]], my = w.attackers.has(me) ? 0 : w.defenders.has(me) ? 1 : -1;
+      return '<li><button type="button" class="wr-item' + (w.id === WR.sel ? " on" : "") + '" data-wr-war="' + w.id + '" aria-pressed="' + (w.id === WR.sel) + '">'
+        + '<span class="wr-in">' + esc(w.name || "War") + "</span>"
+        + '<span class="wr-iv">' + flagI(a) + '<small>' + nm(a) + (f.sides[0].length > 1 ? " +" + (f.sides[0].length - 1) : "") + '</small><em>vs</em><small>' + nm(b) + (f.sides[1].length > 1 ? " +" + (f.sides[1].length - 1) : "") + "</small>" + flagI(b) + "</span>"
+        + balBar(f.bal) + '<span class="wr-id">' + warDate(w.start) + (my >= 0 ? ' · <b class="' + ((my === 0 ? f.bal : 1 - f.bal) >= 0.5 ? "good" : "bad") + '">' + ((my === 0 ? f.bal : 1 - f.bal) >= 0.55 ? "winning" : (my === 0 ? f.bal : 1 - f.bal) <= 0.45 ? "losing" : "even") + "</b>" : "") + "</span></button></li>";
+    }).join("") + "</ol>";
+    // the selected war
+    const f = facts.find(x => x.w.id === WR.sel), w = f.w, my = w.attackers.has(me) ? 0 : w.defenders.has(me) ? 1 : -1;
+    const sideName = k => (k ? "Defenders" : "Attackers") + (my === k ? " (your side)" : "");
+    const balTip = "Who is winning - " + Math.round(f.bal * 100) + "% attackers / " + Math.round((1 - f.bal) * 100) + "% defenders\nLand taken counts 60%, casualties inflicted 40%\n"
+      + "Attackers hold " + f.tot[0].occ + " enemy state" + (f.tot[0].occ === 1 ? "" : "s") + " and inflicted " + kNum(f.tot[0].dealt) + " casualties\nDefenders hold " + f.tot[1].occ + " and inflicted " + kNum(f.tot[1].dealt);
+    html += '<section class="wr-detail" aria-label="' + esc(w.name || "War") + '">'
+      + '<header class="wr-dh"><h4>' + esc(w.name || "War") + '</h4><span>Since ' + warDate(w.start) + " · " + warDays(w.start) + " days</span></header>"
+      + '<div class="wr-bal" data-tip="' + esc(balTip) + '"><span class="a">' + sideName(0) + " <b>" + Math.round(f.bal * 100) + "%</b></span>" + balBar(f.bal, true) + '<span class="d"><b>' + Math.round((1 - f.bal) * 100) + "%</b> " + sideName(1) + "</span></div>"
+      + '<div class="wr-sides">' + [0, 1].map(k => {
+        const T = f.tot[k], ids = f.sides[k];
+        const head = '<header class="wr-sh s' + k + '">' + flagI(ids[0]) + "<b>" + sideName(k) + "</b><small>" + nm(ids[0]) + " leads · " + ids.length + " nation" + (ids.length === 1 ? "" : "s") + "</small></header>"
+          + '<p class="wr-tot"><span data-tip="Divisions in the field (not in training)">' + icn("f-rifle") + T.divs + "</span><span data-tip=\"Casualties suffered (killed, wounded and taken) at the other side's hands\">" + icn("f-soldier") + neg(T.suffered) + '</span><span data-tip="Casualties inflicted on the other side">' + icn("f-swords") + kNum(T.dealt) + '</span><span data-tip="Enemy states held / own states lost">' + icn("f-map") + "+" + T.occ + " / −" + T.lostSt + "</span></p>";
+        const rows = ids.map(id => {
+          const p = f.per.get(id), cap = p.cap;
+          const tip = natName(id) + (id === ids[0] ? " - leads the " + (k ? "defence" : "attack") : "") + "\nShare of the side's fighting: " + Math.round(p.share * 100) + "%\n" + p.divs + " divisions in the field (" + kNum(p.men) + " men)"
+            + "\nCasualties: −" + kNum(p.suffered) + " suffered, " + kNum(p.dealt) + " inflicted\nStates: " + p.occ + " taken, " + p.lostSt + " lost"
+            + (cap != null ? "\nSurrender: " + Math.round(cap * 100) + "% - it gives up when " + Math.round(p.lim * 100) + "% of its homeland (by victory points) is lost" : "") + "\nClick: diplomacy";
+          return '<tr class="' + (id === me ? "me" : "") + '" data-tip="' + esc(tip) + '"><th scope="row"><button type="button" class="wr-n" data-wr-nation="' + id + '">' + flagI(id) + "<span>" + nm(id) + "</span>" + (id === ids[0] ? '<i class="wr-lead" aria-label="leader">★</i>' : "") + "</button></th>"
+            + '<td class="wr-sh2"><i class="wr-mini s' + k + '"><b style="width:' + Math.round(p.share * 100) + '%"></b></i>' + Math.round(p.share * 100) + "%</td>"
+            + "<td>" + p.divs + "</td><td class=\"neg\">" + neg(p.suffered) + "</td><td>" + kNum(p.dealt) + "</td><td>+" + p.occ + "/−" + p.lostSt + "</td>"
+            + '<td class="wr-cap">' + (cap == null ? "—" : '<i class="wr-mini cap' + (cap >= 0.75 ? " hot" : "") + '"><b style="width:' + Math.round(cap * 100) + '%"></b></i>' + Math.round(cap * 100) + "%") + "</td></tr>";
+        }).join("");
+        const goals = f.goals[k], gl = goals.length ? goals.slice(0, 5).map(([id, s]) => esc(natName(id) + ": " + stName(s.index))).join(", ") + (goals.length > 5 ? " and " + (goals.length - 5) + " more" : "") : "none";
+        return '<section class="wr-side">' + head + '<table class="wr-t"><thead><tr><th scope="col">Nation</th><th scope="col" data-tip="Share of the side\'s fighting: casualties inflicted (70%) and land taken (30%)">Share</th><th scope="col" data-tip="Divisions in the field">Div</th><th scope="col" data-tip="Casualties suffered">Lost</th><th scope="col" data-tip="Casualties inflicted">Dealt</th><th scope="col" data-tip="States taken / lost">Land</th><th scope="col" data-tip="Surrender progress: homeland lost against the share at which it gives up">Surrender</th></tr></thead><tbody>' + rows + "</tbody></table>"
+          + '<p class="wr-goals" data-tip="War goals - land this side claims from the other side">' + icn("f-book") + "<b>Claims</b> " + gl + "</p></section>";
+      }).join("") + "</div>"
+      + '<h5 class="wr-ch">Casualties since the war began <small>thousands, month by month (the largest nations)</small></h5>' + chartBox("war", 150) + "</section>";
+    body.innerHTML = html;
+    // the chart: each tracked participant's casualties since the war's first month
+    const el = body.querySelector("[data-chart]"), hist = game.stats ? game.stats.samples : [], s0 = w.start ? w.start.year * 10000 + w.start.month * 100 + 1 : 0;
+    const from = hist.findIndex(s => s.d >= s0), H = from < 0 ? [] : hist.slice(Math.max(0, from - 1)), Fl = (window.PPStats && window.PPStats.F.lost) ?? 11;
+    const series = [];
+    [0, 1].forEach(k => f.sides[k].forEach((id, j) => {
+      const base = H.length && H[0].r[id] ? H[0].r[id][Fl] : 0;
+      const vals = H.map(s => s.r[id] ? Math.max(0, s.r[id][Fl] - base) : null);
+      if (vals.some(v => v != null)) series.push({ name: natName(id), col: id === me ? ST_ME : WR_SIDE[k][j % 5], me: id === me, vals });
+    }));
+    drawChart(el, { title: "Casualties since the war began", unit: "", xs: H.map(s => monthNo(s.d)), ds: H.map(s => s.d), series: series.slice(0, 10) });
+    paintFlags(body);
+    const det = body.querySelector(".wr-detail"); if (det) det.scrollTop = scroll;
+  }
+  function setWarTab(open) {
+    if (open) { closeOtherScreens("wars"); closePanel(); }
+    $("c-wars").hidden = !open;
+    $("c-war-tab").setAttribute("aria-pressed", String(open));
+    if (open) { WR.sig = ""; renderWars(true); app.sfx.page?.(); }
+  }
+  $("c-war-tab").addEventListener("click", () => setWarTab(!warsOpen()));
+  $("wr-close").addEventListener("click", () => { setWarTab(false); $("c-war-tab").focus(); });
+  $("c-wars").addEventListener("click", e => {
+    const t = e.target.closest("[data-wr-tab], [data-wr-war], [data-wr-nation]"); if (!t) return;
+    if (t.dataset.wrTab) { WR.tab = t.dataset.wrTab; app.sfx.click?.(); }
+    else if (t.dataset.wrWar) WR.sel = Number(t.dataset.wrWar);
+    else { const id = Number(t.dataset.wrNation); if (id !== game.player.id) openDiplo(id); return; } // (your own nation: no talks with yourself)
+    renderWars(true);
+  });
+  window.addEventListener("resize", () => { if (warsOpen()) renderWars(); });
 
   // ---------- politics: laws as a printed decree, the law in force under a wax seal ----------
   const lawsOpen = () => !$("c-laws").hidden;
@@ -3804,6 +3930,7 @@
       else if (prodOpen()) setProdTab(false);
       else if (stockOpen()) setStockTab(false);
       else if (statsOpen()) setStatsTab(false);
+      else if (warsOpen()) setWarTab(false);
       else if (lawsOpen()) setLawsTab(false);
       else if (focusing()) setFocusTab(false);
       else if (researching()) setResearchTab(false);
@@ -3828,6 +3955,7 @@
     else if ((e.key === "w" || e.key === "W") && game.air) setAirTab(!airOpen());
     else if (e.key === "k" || e.key === "K") setStockTab(!stockOpen());
     else if (e.key === "s" || e.key === "S") setStatsTab(!statsOpen());
+    else if (e.key === "g" || e.key === "G") setWarTab(!warsOpen());
     else if (e.key === "m" || e.key === "M") setMapMode(nextMode());
     else if (e.key === "d" || e.key === "D") setDiploTab(!diploOpen());
   });
