@@ -238,5 +238,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Small steppe tree, clear if plain."
+ },
+ "YEM": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Coffee terraces and guarded gates; some doctrine names odd."
  }
 }
