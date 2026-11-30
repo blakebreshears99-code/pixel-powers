@@ -29,8 +29,10 @@ next to the game: it loads the latest monthly checkpoint and replays everything 
   so every copy switches at the same moment).
 * **Events** don't pause anyone: the player has 60 seconds to choose, then the first option is taken.
 * **Peace conferences**: every human victor gets the conference on their own screen (allies winning together both
-  sit at the table). Each turn every victor's demands go in at once; the turn is settled when every human victor
-  still at the table has pressed *Submit demands* (the others see "X is ready" / "Waiting for Y"). *Sign and leave*
+  sit at the table). The conference is HOI4's: the map is the table. Each round every victor bids at once; a bid is
+  sent (a `peaceSubmit` order) as soon as it is placed, so fellow players see it on their map in their colour (two
+  bidders for one state: striped, contested); the round is settled when every human victor still at the table has
+  pressed *Done* (a `peaceTurn` order; the others see "Done" / "Waiting for Y"). *Sign and leave*
   keeps your standing demands; once no human is left the computer finishes the conference. A victor whose player is
   away is played by the computer, which asks for them. Only the host's own conference pauses the game.
 * **Your screens are yours**: the Stockpile flows and charts, the Statistics "you" row, letters and notices follow the

@@ -1637,7 +1637,7 @@
     map.setPins([]); map.setMarks([]);
   }
   function paintBuildMap() {
-    if (!game || !building()) { if (!OVERLAY_MODES.has(mapMode) && !diploOpen()) map.setStateOverlay(null); return; } // those map modes keep their colours
+    if (!game || !building()) { if (!OVERLAY_MODES.has(mapMode) && !diploOpen() && !peaceOpen()) map.setStateOverlay(null); return; } // those map modes (and the peace table) keep their colours
     const colours = new Map();
     const A = game.army;
     if (fortBuild() && A?.graph?.provinces && map.hasProvinces()) {
@@ -1875,7 +1875,7 @@
   }
   function paintUnits() {
     if (!game || !game.army) return;
-    if (diploOpen()) { unitsSig = ""; map.setUnits([]); return; } // the diplomacy view shows countries, not armies
+    if (diploOpen() || peaceOpen()) { unitsSig = ""; map.setUnits([]); if (peaceOpen()) map.setFront([]); return; } // the diplomacy view and the peace table show countries, not armies
     const A = game.army, me = game.player.id;
     for (const id of [...selected]) if (!A.byId(id)) selected.delete(id); // lost in battle
     // zoomed out: one counter per nation per STATE (the divisions added up); zoomed in: per province
@@ -2524,169 +2524,302 @@
   $("nt-ok").addEventListener("click", closeNotes);
   $("nv-close").addEventListener("click", () => { setNavyTab(false); $("cm-navy").focus(); });
 
-  // ---------- the peace conference (HOI4's): turns of demands from every victor at once ----------
-  const peaceDraft = new Map(); // state -> demand type, this turn's (not yet submitted)
-  let peaceType = "take";
+  // ---------- the peace conference (HOI4's, By Blood Alone): the map is the table ----------
+  // The beaten nation's states are lit, the rest of the world greyed. Click a state for its demands (take, puppet,
+  // liberate, liberate as a subject, a new government, annex all), each priced with its breakdown. Rounds: every victor
+  // bids at once (our bids go in as they change, so fellow players see them); a state two victors bid for is striped
+  // in both colours - contested. When every human victor is Done (the computer decides at once) the round is settled.
+  const peaceDraft = new Map(); // state -> { type, ideology? }: this round's bids (0 = the beaten nation's government)
+  const GOV = 0;
   const peaceOpen = () => !$("c-peace").hidden && !!game.conference;
   // this copy's player sits at the table (multiplayer: every human victor has the conference on their own screen)
   const atTable = () => { const c = game.conference, v = c && c.peace.victor(game.player.id); return !!v && !v.done; };
-  let peaceWatch = 0, peaceSig = "";
-  const peaceKey = () => { const c = game.conference; return c ? c.loser + ":" + c.peace.turn + ":" + (c.ready || []).join(",") + ":" + c.peace.finished : ""; };
+  let peaceWatch = 0, peaceSig = "", peaceLast = null, peacePrev = false, peaceStart = null, peaceSel = 0;
+  const TYPE_WORD = { take: "Take", puppet: "Puppet", liberate: "Liberate", liberate_puppet: "Liberate as subject", government: "New government" };
+  const IDEO_WORD = { democratic: "democratic", fascist: "fascist", communist: "communist", nonaligned: "non-aligned" };
+  const peName = (c, i) => i === GOV ? "Government of " + game.nations[c.loser].name : stName(i);
+  const humanBids = c => c.peace.victors.filter(v => game.isHuman(v.id)).map(v => c.peace.pendingOf(v.id).map(d => d.state + d.type + (d.ideology || "")).join(",")).join("|");
+  const peaceKey = () => { const c = game.conference; return c ? c.loser + ":" + c.peace.turn + ":" + (c.ready || []).join(",") + ":" + c.peace.finished + ":" + humanBids(c) : ""; };
   const peaceSay = msg => { $("pc-hint").textContent = msg; }; // in the conference's own panel, not the dispatches
-  const TYPE_WORD = { take: "take", puppet: "puppet", liberate: "liberate" };
+  const rgbOf = hex => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex || ""); return m ? [1, 2, 3].map(k => parseInt(m[k], 16)) : [128, 128, 128]; };
   function openPeace() {
     if (!game.conference || !atTable()) return;
-    if (mp && !peaceWatch) { // the others' turns arrive with the worker's patches: follow them
+    if (mp && !peaceWatch) { // the others' bids and rounds arrive with the worker's patches: follow them
       peaceSig = peaceKey();
       peaceWatch = setInterval(() => {
         const c = game.conference;
         if (!c || !atTable()) { clearInterval(peaceWatch); peaceWatch = 0; if (!$("c-peace").hidden) closePeace(peaceLast || c); return; }
         peaceLast = c;
-        const k = peaceKey(); if (k !== peaceSig) { const turned = k.split(":")[1] !== peaceSig.split(":")[1]; peaceSig = k; if (turned) { peaceDraft.clear(); $("pc-last").textContent = peaceOutcome(c); } renderPeace(); }
+        const k = peaceKey(); if (k !== peaceSig) { const turned = k.split(":")[1] !== peaceSig.split(":")[1]; peaceSig = k; if (turned) { peaceDraft.clear(); peaceSay(""); } renderPeace(); }
       }, 400);
     }
-    peaceLast = game.conference;
-    peaceDraft.clear(); $("pc-text").value = ""; $("pc-hint").textContent = ""; $("pc-last").textContent = "";
+    const c = game.conference, L = game.nations[c.loser];
+    peaceLast = c; peaceStart = { loser: c.loser, ideology: L.ideology, overlord: L.overlord ?? -1 };
+    peaceDraft.clear(); peacePrev = false; peaceSel = 0; peaceSay("");
+    for (const d of c.peace.pendingOf(game.player.id)) peaceDraft.set(d.state, d.ideology ? { type: d.type, ideology: d.ideology } : { type: d.type });
     $("c-note").hidden = true; // the conference has the table: the dispatches wait (shown again after)
-    $("c-peace").hidden = false; if (!game.paused) setPaused(true);
-    renderPeace();
-    // the beaten nation in the open part of the map, beside the panel, so its states can be clicked
-    const at = map.centreOf(game.conference.loser), r = $("c-peace").getBoundingClientRect();
-    if (at && r.right < innerWidth * 0.8) map.panTo(at[0], at[1], Math.min(0.85, (r.right + innerWidth) / 2 / innerWidth), 0.55);
+    $("c-peace").hidden = false; document.body.classList.add("peace-on"); if (!game.paused) setPaused(true);
+    hideHover(); renderPeace(); paintUnits();
+    // the beaten nation in the open part of the map, right of the participants
+    const at = map.centreOf(c.loser);
+    if (at) map.panTo(at[0], at[1], 0.58, 0.5);
   }
-  let peaceLast = null;
-  // what came of the last turn (multiplayer: settled when the last human victor was ready, maybe on another copy)
-  function peaceOutcome(c) {
-    const me = game.player.id, name = i => game.states[i - 1].name, t = c.peace.turn - 1, out = c.peace.log.filter(o => o.turn === t);
-    const won = out.filter(o => o.outcome === "won" && o.victors[0] === me).map(o => name(o.state));
-    const lost = out.filter(o => o.outcome === "contested" && o.victors.includes(me)).map(o => name(o.state) + " (with " + o.victors.filter(v => v !== me).map(v => game.nations[v].name).join(", ") + ")");
-    const others = out.filter(o => o.outcome === "won" && o.victors[0] !== me).length;
-    return [won.length ? "Agreed: " + won.join(", ") : "", lost.length ? "Contested: " + lost.join("; ") : "", others ? others + " demands by the others stand" : ""].filter(Boolean).join(". ") || "No new demands this turn.";
+  // the last round, in a few lines: "Germany takes Warsaw", "Contested: Danzig - Germany vs Italy"
+  function peaceLog(c) {
+    const P = c.peace, t = P.turn - 1, out = P.log.filter(o => o.turn === t), nm = id => id === game.player.id ? "You" : game.nations[id].name;
+    if (t < 1) return ["Round 1: place your bids. Click a lit state on the map."];
+    if (!out.length) return ["Round " + t + ": no new bids."];
+    return out.map(o => {
+      if (o.outcome === "contested") return "Contested: " + peName(c, o.state) + " - " + o.victors.map(nm).join(" vs ") + "; nobody gets it";
+      const h = P.holders.get(o.state), who = nm(o.victors[0]);
+      const you = o.victors[0] === game.player.id, verb = { take: "take", puppet: "puppet", liberate: "liberate", liberate_puppet: "free as a subject" }[h?.type] || "take";
+      if (o.state === GOV) return who + (you ? " impose" : " imposes") + " a " + (IDEO_WORD[h?.ideology] || "new") + " government";
+      return who + " " + (you ? verb : verb.replace(/^(\w+)/, "$1s")) + " " + stName(o.state);
+    });
   }
   function peaceSpend() {
     const c = game.conference, me = game.player.id;
-    let s = 0; for (const [i, type] of peaceDraft) s += c.peace.priceFor(me, i, type) ?? 0;
+    let s = 0; for (const [i, d] of peaceDraft) s += c.peace.priceFor(me, i, d.type, d.ideology) ?? 0;
     return s;
+  }
+  // our bids go in as they change (multiplayer: an order, so the others see them); refused when beyond our points
+  function peaceSend() {
+    const r = game.peaceSubmit([...peaceDraft].map(([state, d]) => ({ state, ...d })));
+    if (!r.ok) { peaceSay(r.why); app.sfx.error?.(); } // (the table still has our earlier bids: the screen shows those)
+    else app.sfx.click?.();
+    renderPeace();
+    return r.ok;
+  }
+  function peaceBid(i, type, ideology) {
+    const c = game.conference; if (!c || !atTable() || (c.ready || []).includes(game.player.id)) return;
+    if (type === "annex") { for (const s of game.nations[c.loser].states) { const h = c.peace.holders.get(s.index); if (!(h && h.victor === game.player.id && h.type === "take") && c.peace.priceFor(game.player.id, s.index, "take") !== null) peaceDraft.set(s.index, { type: "take" }); } }
+    else if (type === null) peaceDraft.delete(i);
+    else peaceDraft.set(i, ideology ? { type, ideology } : { type });
+    peaceSay(""); closePeaceMenu(); peaceSend();
   }
   function renderPeace() {
     const c = game.conference; if (!c) return;
     const P = c.peace, me = game.player.id, mine = P.victor(me), L = game.nations[c.loser];
+    // our bids are what the table has from us (sent as they change)
+    peaceDraft.clear(); for (const d of P.pendingOf(me)) peaceDraft.set(d.state, d.ideology ? { type: d.type, ideology: d.ideology } : { type: d.type });
     $("pc-h").textContent = "The peace with " + L.name;
-    $("pc-sum").textContent = "Turn " + P.turn + (P.turn <= P.instalments && P.victors.length > 1 ? " · points " + P.turn + "/" + P.instalments : "");
-    // the victors: share of the victory, points in hand, states they hold demands on
+    $("pc-sum").textContent = "Round " + P.turn + "/" + P.maxTurns + (P.victors.length > 1 ? " · points " + Math.min(P.turn, P.instalments) + "/" + P.instalments : "");
+    $("pc-preview").setAttribute("aria-pressed", String(peacePrev));
+    // the participants, by their share of the victory: points in hand, states won, what they are doing
     const held = new Map(); for (const [, h] of P.holders) held.set(h.victor, (held.get(h.victor) || 0) + 1);
+    const ready = c.ready || [];
     const vl = $("pc-victors"); vl.textContent = "";
-    for (const v of P.victors.slice().sort((a, b) => b.share - a.share)) {
+    for (const v of P.victors.slice().sort((a, b) => b.share - a.share || a.id - b.id)) {
       if (v.share < 0.005 && v.id !== me && !game.isHuman(v.id)) continue; // (a fellow player at the table is always shown)
-      const li = document.createElement("li"); if (v.id === me) li.className = "me";
-      li.innerHTML = '<i class="pc-sw"></i> <span></span> <small></small>';
-      li.querySelector(".pc-sw").style.background = colourOf(v.id);
-      li.querySelector("span").textContent = game.nations[v.id].name;
-      li.querySelector("small").textContent = Math.round(v.share * 100) + "% · " + Math.round(v.wallet) + " pts · " + (held.get(v.id) || 0) + " held";
+      const human = game.isHuman(v.id), status = v.done ? "Signed" : !human ? "AI" : ready.includes(v.id) ? "Done" : "Bidding";
+      const li = document.createElement("li");
+      li.className = (v.id === me ? "me " : "") + (status === "Bidding" ? "bidding" : "");
+      li.style.setProperty("--nc", colourOf(v.id));
+      li.innerHTML = flagI(v.id) + '<span class="pcx-nm"></span><b class="pcx-pct"></b><small class="pcx-pts"></small><em class="pcx-st"></em>';
+      li.querySelector(".pcx-nm").textContent = game.nations[v.id].name;
+      li.querySelector(".pcx-pct").textContent = Math.round(v.share * 100) + "%";
+      li.querySelector(".pcx-pts").textContent = Math.round(v.wallet) + " pts" + (held.get(v.id) ? " · " + held.get(v.id) + " won" : "");
+      li.querySelector(".pcx-st").textContent = status;
+      li.title = game.nations[v.id].name + ": " + Math.round(v.share * 100) + "% of the victory, " + Math.round(v.issued) + " of " + v.total + " points issued, " + Math.round(v.wallet) + " to spend";
       vl.appendChild(li);
     }
-    document.querySelectorAll("#c-peace .pc-types button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.type === peaceType)));
-    // the states on the table, the most valuable first
+    const dl = $("pc-losers"); dl.textContent = "";
+    { const li = document.createElement("li"); li.style.setProperty("--nc", colourOf(c.loser));
+      const left = c.states.filter(i => game.states[i - 1].owner === c.loser).length;
+      li.innerHTML = flagI(c.loser) + '<span class="pcx-nm"></span><small class="pcx-pts"></small><button type="button" class="pcx-gov">Government</button>';
+      li.querySelector(".pcx-nm").textContent = L.name;
+      li.querySelector(".pcx-pts").textContent = left + " states · " + IDEO_WORD[L.ideology];
+      li.querySelector(".pcx-gov").addEventListener("click", e => { const r = e.currentTarget.getBoundingClientRect(); openPeaceMenu(GOV, r.right + 6, r.top); });
+      dl.appendChild(li); }
+    paintFlags(vl); paintFlags(dl);
+    const log = $("pc-last"); log.textContent = "";
+    for (const line of peaceLog(c)) { const li = document.createElement("li"); li.textContent = line; if (/^Contested/.test(line)) li.className = "fight"; log.appendChild(li); }
+    // our bids this round
     const ul = $("pc-list"); ul.textContent = "";
-    const open = c.states.filter(i => game.states[i - 1].owner === c.loser);
-    for (const i of open.sort((a, b) => game.peaceValue(game.states[b - 1]) - game.peaceValue(game.states[a - 1]))) {
-      const s = game.states[i - 1], h = P.holders.get(i), n = P.contests.get(i) || 0, ask = peaceDraft.get(i);
-      const price = P.priceFor(me, i, ask || peaceType);
-      const li = document.createElement("li");
-      li.className = (ask ? "ask " : "") + (h && h.victor === me ? "mine " : "") + (price === null && !ask ? "off" : "");
-      li.innerHTML = '<i class="pc-sw"></i><b></b><span class="pc-hold"></span><span class="pc-price"></span>';
-      const sw = li.querySelector(".pc-sw");
-      if (h) sw.style.background = colourOf(h.victor); else sw.style.visibility = "hidden";
-      li.querySelector("b").textContent = s.name;
-      const hold = li.querySelector(".pc-hold");
-      hold.textContent = (h ? game.nations[h.victor].name + " · " + TYPE_WORD[h.type] : "") + (n ? (h ? " · " : "") + "contested ×" + n : "") + (ask ? (h || n ? " · " : "") + "you: " + TYPE_WORD[ask] : "");
-      if (n) hold.classList.add("fight");
-      li.querySelector(".pc-price").textContent = price === null ? "-" : price;
-      li.title = (price === null ? "You can't " + TYPE_WORD[peaceType] + " " + s.name : TYPE_WORD[ask || peaceType] + " " + s.name + " for " + price + " points") + " (worth " + game.peaceValue(s) + ")";
-      li.addEventListener("click", () => peaceToggle(i));
-      li.addEventListener("mouseenter", () => map.setStateHighlight(i));
+    for (const [i, d] of peaceDraft) {
+      const price = P.priceFor(me, i, d.type, d.ideology), li = document.createElement("li");
+      li.innerHTML = '<span></span><b></b><button type="button" aria-label="Withdraw">&times;</button>';
+      li.querySelector("span").textContent = i === GOV ? "A " + IDEO_WORD[d.ideology] + " government" : TYPE_WORD[d.type] + " " + stName(i);
+      li.querySelector("b").textContent = price === null ? "-" : Math.round(price);
+      li.querySelector("button").addEventListener("click", ev => { ev.stopPropagation(); peaceBid(i, null); });
+      li.addEventListener("mouseenter", () => { if (i !== GOV) map.setStateHighlight(i); });
+      li.addEventListener("click", () => { if (i !== GOV) { const at = map.centreOfState?.(i); if (at) map.panTo(at[0], at[1], 0.58, 0.5); } });
       ul.appendChild(li);
     }
-    // what this turn's demands cost against the points in hand
+    if (!peaceDraft.size) { const li = document.createElement("li"); li.className = "none"; li.textContent = ready.includes(me) ? "No bids this round" : "No bids yet - click a lit state on the map"; ul.appendChild(li); }
     const spend = peaceSpend(), wallet = mine ? mine.wallet : 0;
     $("pc-total").textContent = Math.round(spend) + " / " + Math.round(wallet) + " points";
     $("pc-fill").style.width = Math.min(100, spend / Math.max(1, wallet) * 100) + "%";
-    $("pc-fill").style.background = spend > wallet + 0.5 ? "#a8382c" : "#4f9a3c";
-    const ready = (c.ready || []).includes(me), waitFor = (c.ready || []).length || ready ? P.victors.filter(v => !v.done && game.isHuman(v.id) && !(c.ready || []).includes(v.id)) : [];
-    $("pc-sign").disabled = spend > wallet + 0.5 || ready;
-    if (ready) peaceSay("Your demands are in. Waiting for " + waitFor.map(v => game.nations[v.id].name).join(", ") + "...");
-    else if ((c.ready || []).length) peaceSay(c.ready.map(id => game.nations[id].name).join(", ") + " " + (c.ready.length === 1 ? "is" : "are") + " ready.");
+    $("pc-fill").style.background = spend > wallet + 0.5 ? "var(--wr-bad)" : "var(--wr-good)";
+    const isReady = ready.includes(me), waitFor = ready.length || isReady ? P.victors.filter(v => !v.done && game.isHuman(v.id) && !ready.includes(v.id)) : [];
+    $("pc-sign").disabled = spend > wallet + 0.5 || isReady;
+    $("pc-sign").textContent = isReady ? "Waiting..." : "Done";
+    if (isReady) peaceSay("Your bids are in. Waiting for " + waitFor.map(v => game.nations[v.id].name).join(", ") + "...");
+    else if (ready.length && !$("pc-hint").textContent) peaceSay(ready.map(id => game.nations[id].name).join(", ") + " " + (ready.length === 1 ? "is" : "are") + " done.");
+    if (!$("pc-menu").hidden) openPeaceMenu(peaceMenuAt.i, peaceMenuAt.x, peaceMenuAt.y); // (prices change with the round)
     paintPeace();
   }
-  // the map: each victor's standing demands in its colour, contested land red, ours this turn yellow
+  // the map: the beaten nation lit in its colour, everyone else greyed (the victors faintly in theirs); a state won in
+  // an earlier round in its winner's colour; this round's bid striped over the beaten colour; a contested state striped
+  // in both bidders' colours. Preview: the map as it would be were the peace signed after this round.
   function paintPeace() {
     const c = game.conference; if (!c) return;
-    const P = c.peace, colours = new Map();
-    const rgb = hex => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex || ""); return m ? [1, 2, 3].map(k => parseInt(m[k], 16)) : [128, 128, 128]; };
-    for (const i of c.states) {
-      if (game.states[i - 1].owner !== c.loser) continue;
-      const h = P.holders.get(i);
-      if (peaceDraft.has(i)) colours.set(i, [240, 205, 80, 200]);
-      else if (h) colours.set(i, [...rgb(colourOf(h.victor)), 190]);
-      else if (P.contests.get(i)) colours.set(i, [190, 40, 30, 150]);
-      else colours.set(i, [40, 32, 24, 70]);
+    const P = c.peace, colours = new Map(), victors = new Set(c.victors), GREY = [64, 62, 56, 225];
+    const col = (id, a) => [...rgbOf(colourOf(id)), a];
+    if (peacePrev) {
+      const pv = game.peacePreview();
+      game.states.forEach((s, k) => {
+        const i = k + 1, o = pv.states.get(i);
+        if (o) colours.set(i, o.overlord >= 0 && o.overlord !== o.owner ? [...col(o.owner, 240), ...col(o.overlord, 240)] : col(o.owner, 240));
+        else colours.set(i, victors.has(s.owner) ? col(s.owner, 150) : GREY);
+      });
+    } else {
+      const board = game.peaceBoard();
+      game.states.forEach((s, k) => {
+        const i = k + 1;
+        if (s.owner === c.loser && c.states.includes(i)) {
+          const b = board.get(i), h = P.holders.get(i);
+          if (b && b.contested) { const who = [...new Set(b.bids.map(d => d.victor).concat(b.holder >= 0 ? [b.holder] : []))]; colours.set(i, [...col(who[0], 245), ...col(who[1], 245)]); }
+          else if (b) colours.set(i, [...col(b.bids[0].victor, 240), ...col(c.loser, 170)]);
+          else if (h) colours.set(i, col(h.victor, 240));
+          else colours.set(i, col(c.loser, 200));
+        } else colours.set(i, victors.has(s.owner) ? col(s.owner, 120) : GREY);
+      });
     }
     map.setStateOverlay(colours);
+    map.setStateHighlight(peaceSel || 0);
   }
-  function peaceToggle(i) {
-    const c = game.conference; if (!c || !c.states.includes(i) || game.states[i - 1].owner !== c.loser) return;
-    if (peaceDraft.get(i) === peaceType) peaceDraft.delete(i);
+  // the hover card: the state, its owner and worth, who holds or bids for it, and our price
+  function peaceHoverInfo(x, y) {
+    const c = game.conference, i = map.stateAt(x, y); if (!c || !i) return null;
+    const s = game.states[i - 1], P = c.peace, me = game.player.id;
+    if (!(s.owner === c.loser && c.states.includes(i))) return { key: "pc" + i, h: s.name, lines: [s.owner >= 0 ? game.nations[s.owner].name : "Unclaimed", "Not on the table"] };
+    const b = game.peaceBoard().get(i), h = P.holders.get(i), lines = [game.nations[c.loser].name + " - on the table", game.peaceValue(s) + "  Value"];
+    if (h) lines.push("Won by " + game.nations[h.victor].name + " (" + TYPE_WORD[h.type].toLowerCase() + ")");
+    if (b && b.contested) lines.push("Contested this round");
+    for (const d of (b && b.bids) || []) lines.push(Math.round(d.price) + "  " + (d.victor === me ? "Your bid" : game.nations[d.victor].name) + ": " + TYPE_WORD[d.type].toLowerCase());
+    const n = P.contests.get(i); if (n) lines.push("Contested " + n + "x before: dearer");
+    const p = P.priceFor(me, i, "take"); if (p !== null && atTable()) lines.push(Math.round(p) + "  Your price to take");
+    if (atTable()) lines.push("Click for demands");
+    return { key: "pc" + i + ":" + peaceSig + ":" + peaceDraft.size, h: s.name, lines };
+  }
+  // the demands menu by a state (or the beaten nation's government): each priced, hover for the breakdown
+  let peaceMenuAt = { i: 0, x: 0, y: 0 };
+  function closePeaceMenu() { $("pc-menu").hidden = true; $("pc-tip").hidden = true; peaceSel = 0; map.setStateHighlight(0); }
+  function openPeaceMenu(i, x, y) {
+    const c = game.conference; if (!c || !atTable()) return;
+    const P = c.peace, me = game.player.id, L = game.nations[c.loser], o = game.peaceOptions(i); if (!o) return;
+    const locked = (c.ready || []).includes(me), wallet = P.victor(me).wallet - peaceSpend() + (peaceDraft.has(i) ? P.priceFor(me, i, peaceDraft.get(i).type, peaceDraft.get(i).ideology) ?? 0 : 0);
+    peaceMenuAt = { i, x, y }; peaceSel = i || 0;
+    const m = $("pc-menu"); m.textContent = "";
+    const h = document.createElement("header"); m.appendChild(h);
+    h.innerHTML = flagI(c.loser) + '<b></b><small></small><button type="button" class="pcx-x" aria-label="Close">&times;</button>';
+    h.querySelector("b").textContent = i === GOV ? L.name : stName(i);
+    h.querySelector("small").textContent = i === GOV ? IDEO_WORD[L.ideology] + " government" : "Value " + game.peaceValue(game.states[i - 1]) + (P.holders.get(i) ? " · won by " + game.nations[P.holders.get(i).victor].name : "");
+    h.querySelector("button").addEventListener("click", closePeaceMenu);
+    const row = (label, q, act, why = "") => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "pcx-act";
+      const cur = peaceDraft.get(i), on = q && cur && cur.type === q.type && cur.ideology === q.ideology;
+      b.innerHTML = "<span></span><b></b>"; b.querySelector("span").textContent = label; b.querySelector("b").textContent = q ? Math.round(q.price) : "-";
+      const room = q && q.room !== undefined ? q.room : wallet;
+      b.disabled = locked || !q || (!on && q.price > room + 0.5);
+      if (on) b.classList.add("on");
+      b.addEventListener("click", () => on ? peaceBid(i, null) : act());
+      b.addEventListener("mouseenter", () => peaceTip(b, q, q ? (q.price > room + 0.5 ? "Not enough points: " + Math.round(room) + " left" : "") : why));
+      b.addEventListener("mouseleave", () => { $("pc-tip").hidden = true; });
+      m.appendChild(b);
+    };
+    if (i === GOV) for (const id of ["democratic", "fascist", "communist", "nonaligned"]) { if (id === L.ideology) continue; const q = (o.government || []).find(g => g.ideology === id); row("Make it " + IDEO_WORD[id], q, () => peaceBid(GOV, "government", id), q ? "" : "Nothing left to govern"); }
     else {
-      const p = c.peace.priceFor(game.player.id, i, peaceType);
-      if (p === null) { peaceSay("You can't " + TYPE_WORD[peaceType] + " " + game.states[i - 1].name + (peaceType === "liberate" ? ": no other people lives there to set free" : peaceType === "puppet" ? ": a subject is made of the beaten nation's own land" : "")); return; }
-      const h = c.peace.holders.get(i);
-      if (h && h.victor === game.player.id && h.type === peaceType) { peaceSay(game.states[i - 1].name + " is already yours on those terms"); return; }
-      peaceDraft.set(i, peaceType);
+      const to = o.to >= 0 ? game.nations[o.to].name : "";
+      row("Take state", o.take, () => peaceBid(i, "take"));
+      row("Puppet " + L.name, o.puppet, () => peaceBid(i, "puppet"), "A subject is made of " + L.name + "'s own land");
+      row(to ? "Liberate " + to : "Liberate", o.liberate, () => peaceBid(i, "liberate"), to ? "Not open to you" : "No other people lives here to set free");
+      row(to ? to + " as our subject" : "Liberate as subject", o.liberate_puppet, () => peaceBid(i, "liberate_puppet"), to ? "Not open to you" : "No other people lives here to set free");
+      // annex all: every state of the beaten nation, taken
+      const all = game.nations[c.loser].states.map(s => s.index).filter(k => { const hh = P.holders.get(k); return !(hh && hh.victor === me && hh.type === "take"); });
+      const prices = all.map(k => P.priceFor(me, k, "take")).filter(p => p !== null), sum = prices.reduce((a, p) => a + p, 0);
+      const gq = game.peaceOptions(GOV).government || [], govBid = peaceDraft.has(GOV) ? P.priceFor(me, GOV, "government", peaceDraft.get(GOV).ideology) ?? 0 : 0;
+      row("Annex all of " + L.name, prices.length ? { type: "annex", price: sum, room: P.victor(me).wallet - govBid, why: [["Every state of " + L.name + " (" + prices.length + "), taken", sum]] } : null, () => peaceBid(i, "annex"));
+      row("Change government...", gq.length ? { type: "gov", price: Math.min(...gq.map(g => g.price)), why: [["The cheapest new government", Math.min(...gq.map(g => g.price))]] } : null, () => openPeaceMenu(GOV, x, y), gq.length ? "" : "Nothing left to govern");
     }
-    app.sfx.click?.(); renderPeace();
+    m.hidden = false;
+    const w = m.offsetWidth, hh = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(innerWidth - w - 8, x + 14)) + "px";
+    m.style.top = Math.max(100, Math.min(innerHeight - hh - 8, y - 20)) + "px";
+    paintFlags(m); map.setStateHighlight(peaceSel);
   }
-  document.querySelectorAll("#c-peace .pc-types button").forEach(b => b.addEventListener("click", () => { peaceType = b.dataset.type; renderPeace(); }));
-  // written terms: the same reader as treaties; the land named is asked for (taken)
-  $("pc-text").addEventListener("input", () => {
+  function peaceTip(el, q, why) {
+    const t = $("pc-tip"); t.textContent = "";
+    const add = (a, b, cls) => { const r = document.createElement("div"); if (cls) r.className = cls; const x = document.createElement("span"), y = document.createElement("b"); x.textContent = a; y.textContent = b; r.append(x, y); t.appendChild(r); };
+    if (q && q.why) for (const [label, k] of q.why) add(label, k >= 5 ? Math.round(k) : "x" + (Math.round(k * 100) / 100));
+    if (q) add("Price", Math.round(q.price) + " pts", "sum");
+    if (why) { const r = document.createElement("p"); r.textContent = why; t.appendChild(r); }
+    if (!t.childNodes.length) return;
+    t.hidden = false;
+    const r = el.getBoundingClientRect(), w = t.offsetWidth;
+    t.style.left = (r.right + 8 + w < innerWidth ? r.right + 8 : r.left - w - 8) + "px"; t.style.top = Math.max(4, Math.min(innerHeight - t.offsetHeight - 4, r.top)) + "px";
+  }
+  function peaceClick(i, x, y) {
     const c = game.conference; if (!c) return;
-    const r = game.diplomacy.readLetter(game.player.id, c.loser, $("pc-text").value);
-    const named = r.terms.filter(t => t.type === "cede" && t.by === c.loser).flatMap(t => t.states).filter(i => c.states.includes(i) && game.states[i - 1].owner === c.loser);
-    for (const i of named) if (c.peace.priceFor(game.player.id, i, "take") !== null) peaceDraft.set(i, "take");
-    $("pc-hint").textContent = named.length ? "Terms read: " + named.map(i => game.states[i - 1].name).join(", ") : r.unread.length ? "No land named that " + game.nations[c.loser].name + " still holds" : "";
-    renderPeace();
-  });
-  const peaceDemands = () => [...peaceDraft].map(([state, type]) => ({ state, type }));
-  // the turn: our demands go in with everyone else's; what came of it is told
+    if (!i || game.states[i - 1].owner !== c.loser || !c.states.includes(i)) { closePeaceMenu(); return; }
+    openPeaceMenu(i, x, y);
+  }
+  $("c-peace").addEventListener("pointerover", e => { if (e.target !== $("c-peace")) hideHover(); }); // (a panel, not the map)
+  $("pc-preview").addEventListener("click", () => { peacePrev = !peacePrev; app.sfx.click?.(); renderPeace(); });
+  // Done: our bids stand; the round is settled once every human victor is done (one player: at once)
   $("pc-sign").addEventListener("click", () => {
     const c = game.conference; if (!c) return;
-    const s = game.peaceSubmit(peaceDemands());
-    if (!s.ok) { peaceSay(s.why); return; }
-    const me = game.player.id, r = game.peaceTurn();
+    closePeaceMenu();
+    const r = game.peaceTurn(); // (our bids are in already)
     app.sfx.stamp?.();
-    if (r.waiting) { peaceSig = peaceKey(); renderPeace(); return; } // (multiplayer: the others' demands are awaited)
-    peaceDraft.clear();
-    const name = i => game.states[i - 1].name, out = r.outcome || [];
-    const won = out.filter(o => o.outcome === "won" && o.victors[0] === me).map(o => name(o.state));
-    const lost = out.filter(o => o.outcome === "contested" && o.victors.includes(me)).map(o => name(o.state) + " (with " + o.victors.filter(v => v !== me).map(v => game.nations[v].name).join(", ") + ")");
-    const others = out.filter(o => o.outcome === "won" && o.victors[0] !== me).length;
-    $("pc-last").textContent = [won.length ? "Agreed: " + won.join(", ") : "", lost.length ? "Contested: " + lost.join("; ") : "", others ? others + " demands by the others stand" : ""].filter(Boolean).join(". ") || "No new demands this turn.";
+    if (r.waiting) { peaceSig = peaceKey(); renderPeace(); return; } // (multiplayer: the others' bids are awaited)
+    peaceDraft.clear(); peaceSay("");
     if (r.finished || !game.conference) closePeace(c); else renderPeace();
   });
-  // sign and leave: what we asked for so far stands; the others finish the conference
+  // sign and leave: what we won so far stands; the others finish the conference
   $("pc-none").addEventListener("click", () => {
     const c = game.conference; if (!c) return;
-    if (peaceDraft.size) { const s = game.peaceSubmit(peaceDemands()); if (!s.ok) { peaceSay(s.why); return; } }
     game.peaceLeave(); peaceDraft.clear(); app.sfx.stamp?.();
     closePeace(c);
   });
   function closePeace(c) {
     if (peaceWatch) { clearInterval(peaceWatch); peaceWatch = 0; }
-    $("c-peace").hidden = true; map.setStateHighlight(0); map.setStateOverlay(null);
-    if (notes.length) $("c-note").hidden = false;
+    closePeaceMenu(); hideHover();
+    $("c-peace").hidden = true; document.body.classList.remove("peace-on"); map.setStateHighlight(0); map.setStateOverlay(null);
     // the beaten government answers, in its own words
     if (window.PPDiplomat && window.PPDiplomat.state !== "offline") receiveLetter({ actor: c.loser, purpose: "accepting the harsh terms of the peace that ends your war with them - bitterly, with dignity, and with a warning that history is long", text: game.nations[c.loser].name + " signs the peace" });
     renderBar(); paintUnits(); paintMode();
+    peaceCard(c);
   }
+  // the treaty, in a card: who got what (read from the map as it now is - the same on every copy)
+  function peaceCard(c) {
+    const L = game.nations[c.loser], by = new Map(), card = $("pc-card"), body = $("pc-card-body");
+    if (game.conference && game.conference.loser === c.loser) { if (notes.length) $("c-note").hidden = false; return; } // (we left; the others still sit)
+    for (const i of c.states) { const o = game.states[i - 1].owner; if (!by.has(o)) by.set(o, []); by.get(o).push(i); }
+    const best = c.states.slice().sort((a, b) => game.peaceValue(game.states[b - 1]) - game.peaceValue(game.states[a - 1]))[0];
+    $("pc-card-h").textContent = "The Treaty of " + (best ? stName(best) : L.name);
+    body.textContent = "";
+    const line = (id, what, list) => {
+      const li = document.createElement("li"); li.style.setProperty("--nc", colourOf(id));
+      li.innerHTML = flagI(id) + "<div><b></b><span></span></div>";
+      li.querySelector("b").textContent = game.nations[id].name + " " + what;
+      li.querySelector("span").textContent = list && list.length ? list.map(stName).join(", ") : "";
+      body.appendChild(li);
+    };
+    for (const [o, list] of [...by].sort((a, b) => b[1].length - a[1].length)) {
+      if (o === c.loser) continue;
+      const n = list.length + (list.length === 1 ? " state" : " states"), lord = game.nations[o].overlord;
+      if (c.victors.includes(o)) line(o, "annexes " + n, list);
+      else line(o, "is set free with " + n + (lord >= 0 && game.nations[lord] ? ", a subject of " + game.nations[lord].name : ""), list);
+    }
+    if (by.has(c.loser)) line(c.loser, "keeps " + by.get(c.loser).length + " states" + (L.overlord >= 0 && L.overlord !== peaceStart?.overlord && game.nations[L.overlord] ? " as a subject of " + game.nations[L.overlord].name : ""), by.get(c.loser));
+    else line(c.loser, "ceases to exist" + (L.exile ? " (its government flees abroad)" : ""), []);
+    if (peaceStart && peaceStart.loser === c.loser && L.ideology !== peaceStart.ideology && L.states.length) line(c.loser, "gets a " + IDEO_WORD[L.ideology] + " government", []);
+    paintFlags(body);
+    card.hidden = false; $("pc-card-ok").focus({ preventScroll: true });
+  }
+  $("pc-card-ok").addEventListener("click", () => { $("pc-card").hidden = true; if (notes.length) $("c-note").hidden = false; });
 
   // ---------- map modes: political (the usual), army (who holds the land), air (who holds the sky), navy (the seas),
   // weather, supply, resistance, population, industry and factions. Each has a legend above the switcher and a hover readout.
@@ -2998,8 +3131,9 @@
   function hideHover() { hoverKey = ""; $("cm-hover").hidden = true; }
   function showHover(e) {
     const card = $("cm-hover");
-    if (!game || mapMode === "political" || diploOpen() || peaceOpen() || building()) { hideHover(); return; }
-    const info = hoverInfo(e.clientX, e.clientY);
+    if (!game || (mapMode === "political" && !peaceOpen()) || diploOpen() || building()) { hideHover(); return; }
+    if (peaceOpen() && document.elementFromPoint(e.clientX, e.clientY) !== canvas) { hideHover(); return; } // (over the table's panels)
+    const info = peaceOpen() ? peaceHoverInfo(e.clientX, e.clientY) : hoverInfo(e.clientX, e.clientY);
     if (!info) { hideHover(); return; }
     if (info.key !== hoverKey) {
       hoverKey = info.key; card.textContent = "";
@@ -3007,10 +3141,10 @@
       for (const l of info.lines) {
         const row = document.createElement("span"), kv = l.match(/^(\d+)\s{2,}(.+)$/);
         if (kv) { row.className = "kv"; const k = document.createElement("span"), v = document.createElement("i"); k.textContent = kv[2]; v.textContent = kv[1]; row.append(k, v); }
-        else { row.textContent = l; if (/^Total/.test(l)) row.className = "sum"; else if (/^At war with you/.test(l)) row.className = "war"; }
+        else { row.textContent = l; if (/^Total/.test(l)) row.className = "sum"; else if (/^(At war with you|Contested)/.test(l)) row.className = "war"; }
         card.appendChild(row);
       }
-      card.className = "cm-hover cm-l-" + mapMode;
+      card.className = "cm-hover cm-l-" + (peaceOpen() ? "peace" : mapMode);
     }
     card.hidden = false;
     const w = card.offsetWidth, h = card.offsetHeight;
@@ -3388,7 +3522,7 @@
     if (tap && e.type === "pointerup" && app.current === "campaign") {
       const index = map.stateAt(e.clientX, e.clientY);
       if (armyPick) { giveAttack(targetAt(e.clientX, e.clientY)); return; } // an army's attack target
-      if (peaceOpen()) { if (index) peaceToggle(index); return; }
+      if (peaceOpen()) { peaceClick(index, e.clientX, e.clientY); return; }
       if (diploOpen()) { const o = index ? game.states[index - 1].owner : -1; if (o >= 0 && o !== game.player.id) { app.sfx.click?.(); openDiplo(o); } return; }
       if (building()) {
         const site = fortBuild() ? targetAt(e.clientX, e.clientY) : index;
@@ -3467,6 +3601,8 @@
     if (app.current !== "campaign" || !game) return;
     if (e.target.closest && e.target.closest("input, textarea")) return;
     if (e.key === "Escape") {
+      if (!$("pc-card").hidden) { $("pc-card-ok").click(); return; }
+      if (peaceOpen()) { closePeaceMenu(); return; } // (the table stays: Done or Sign and leave)
       if (!$("c-note").hidden) { closeNotes(); return; }
       if (!$("c-news").hidden) { $("np-go").click(); return; }
       if (!$("c-event").hidden) return; // an event needs an answer
@@ -3548,7 +3684,7 @@
     map.setPins([]); map.setMarks([]);
     // the world map is shared with the menus: put it back to 1936, with none of this campaign's marks on it
     if (armyOpen()) setArmyTab(false); if (navyOpen()) setNavyTab(false); if (airOpen()) setAirTab(false); if (diploOpen()) setDiploTab(false);
-    $("c-peace").hidden = true; closeNotes();
+    $("c-peace").hidden = true; $("pc-card").hidden = true; document.body.classList.remove("peace-on"); closeNotes();
     selected.clear(); selFleets.clear(); selWings.clear(); unitsSig = "";
     map.setUnits([]); map.setFront([]); map.setWeather([]); map.setRails([]); map.setStateOverlay(null); map.setStateHighlight(0);
     mapMode = "political"; document.querySelectorAll("#c-modes [data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === "political"))); $("cm-name").textContent = "Political";
@@ -3581,6 +3717,11 @@
       // ?act=GER,annex,AUS - make a diplomatic action happen (testing the map and the news)
       for (const v of q.getAll("act")) { const [by, type, target] = v.split(","); const n = game.nations.find(x => x.tag === by); if (n) game.doAction({ type, target, ideology: target }, { root: n.id }); }
       if (q.has("days")) for (let d = 0, n = Number(q.get("days")) || 0; d < n; d++) game.clock.advanceHours(24); // see a later date (AI focuses, built factories)
+      // ?peace=POL&with=SOV - the player (and those) at war with that nation, which capitulates: the peace conference
+      if (q.has("peace")) {
+        const T = game.nations.find(x => x.tag === q.get("peace")), co = (q.get("with") || "").split(",").map(t => game.nations.find(x => x.tag === t)).filter(Boolean);
+        if (T) { $("c-news").hidden = true; setInert(false); for (const n of [game.player, ...co]) game.diplomacy.declare(n.id, T.id); const w = game.wars.find(x => x.attackers.has(game.player.id) && x.defenders.has(T.id)); if (w) game.army.capitulate(T.id, w); }
+      }
       if (q.has("prod")) { $("c-news").hidden = true; setInert(false); setProdTab(true); }
       if (q.has("laws")) { $("c-news").hidden = true; setInert(false); setLawsTab(true); const t = q.get("laws") && document.querySelector('[data-law="' + q.get("laws") + '"]'); if (t) t.dispatchEvent(new Event("mouseenter")); }
       if (q.has("focus")) { const id = q.get("focus"); if (id) game.startFocus(id); setFocusTab(true); }
