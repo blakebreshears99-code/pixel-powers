@@ -89,8 +89,10 @@
   async function launch(fromCheckpoint) {
     S.launching = true; S.feeding = false;
     try {
-      const h = S.hello, humans = h.humans, me = humans[S.name];
-      const nations = Object.values(humans).map(Number), primary = humans[h.game.host];
+      const h = S.hello, st = S.log.find(e => e && e.t === "start"); // (the start says who plays what; a hello may predate it)
+      const humans = st ? st.humans : h.humans, me = humans[S.name];
+      const nations = Object.values(humans).map(Number), primary = st ? st.primary : humans[h.game.host];
+      if (me == null) throw new Error("you have no nation in this game");
       let cp = null;
       if (fromCheckpoint) { setMsg("Loading the shared game..."); cp = await getCheckpoint(); }
       const hooks = {

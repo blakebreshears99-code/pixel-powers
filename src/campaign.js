@@ -79,7 +79,8 @@
   // ---------- multiplayer (src/mpclient.js, docs/multiplayer.md) ----------
   // the same game on every player's computer: the mirror shows this player's nation, the worker runs the host's
   // game in lockstep. text: a checkpoint to start from (rejoin, resync); else the game starts from its parameters.
-  async function beginMP({ params, humans, primary, me, text = null, hooks }) {
+  async function beginMP({ params: all, humans, primary, me, text = null, hooks }) {
+    const { start: _startId, ...params } = all; // (the relay names the start date; only 1936 exists)
     if (!window.PPSimClient || !window.PPSimClient.wanted()) { app.toast("Multiplayer needs the background simulation (Options > Campaign > Simulation: Background)"); return null; }
     let ws;
     try { ws = await loadStates(); } catch (e) { console.error(e); app.toast("State data failed to load - reload and try again."); return null; }

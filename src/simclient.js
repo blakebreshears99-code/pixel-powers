@@ -95,8 +95,9 @@
     // the clock: speed and pause are the worker's; the page's step does nothing
     const origSpeed = game.setSpeed, origPaused = game.setPaused, origStep = game.step;
     // (multiplayer: the host's clock goes to the relay and comes back to everyone; the others can't change it)
-    replace(game, "setSpeed", s => { if (mp) { if (mp.host) mp.clock({ paused: game.paused, speed: Math.max(1, Math.min(5, s | 0)) }); return; } origSpeed(s); if (!failed) worker.postMessage({ type: "speed", speed: game.speed }); });
-    replace(game, "setPaused", p => { if (mp) { if (mp.host) mp.clock({ paused: !!p, speed: game.speed }); return; } origPaused(p); if (!failed) worker.postMessage({ type: "pause", paused: game.paused }); });
+    const want = { paused: game.paused, speed: game.speed }; // (multiplayer: what the host asked for, before the relay echoes it)
+    replace(game, "setSpeed", s => { if (mp) { want.speed = Math.max(1, Math.min(5, s | 0)); if (mp.host) mp.clock({ ...want }); return; } origSpeed(s); if (!failed) worker.postMessage({ type: "speed", speed: game.speed }); });
+    replace(game, "setPaused", p => { if (mp) { want.paused = !!p; if (mp.host) mp.clock({ ...want }); return; } origPaused(p); if (!failed) worker.postMessage({ type: "pause", paused: game.paused }); });
     replace(game, "step", () => 0);
 
     // the patches
@@ -168,7 +169,7 @@
         receive(ev) {
           if (failed) return;
           worker.postMessage({ type: "mp", ev });
-          if (ev.t === "clock") { origPaused(!!ev.paused); if (ev.speed) origSpeed(ev.speed); }
+          if (ev.t === "clock") { origPaused(!!ev.paused); if (ev.speed) origSpeed(ev.speed); want.paused = !!ev.paused; want.speed = game.speed; }
         },
         set host(v) { mp.host = v; },
       } : null,

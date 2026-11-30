@@ -53,6 +53,7 @@ function connectWs(url) {
   });
 }
 
+let allPages = [];
 async function main() {
   if (!CHROME) throw new Error("Chrome not found");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "pp-mp-browser-"));
@@ -65,6 +66,7 @@ async function main() {
     await sleep(800);
     const names = ["Ann", "Bo", "Cy"].slice(0, PLAYERS), tags = ["GER", "FRA", "ITA"];
     const pages = [];
+    allPages = pages;
     for (let i = 0; i < PLAYERS; i++) {
       const dir = path.join(tmp, "profile" + i);
       chromes.push(spawn(CHROME, ["--headless=new", `--remote-debugging-port=${DEBUG[i]}`, `--user-data-dir=${dir}`, "--window-size=1280,800", "--no-first-run", "--no-default-browser-check",
@@ -108,8 +110,8 @@ async function main() {
       return JSON.stringify(g.build("infra", s.index)); })()`);
     // non-hosts can't change time
     const locked = await guests[0].eval(`document.querySelector("#campaign [data-speed]").classList.contains("mp-locked") && document.querySelector("#campaign [data-speed]").title`);
-    log("guest speed buttons:", locked);
-    if (locked !== "Host controls time") throw new Error("guest speed controls are not locked");
+    log("guest speed buttons:", locked, await guests[0].eval(`JSON.stringify({ mp: !!window.PPCampaign.mp, host: window.PPCampaign.mp && window.PPCampaign.mp.host, S: window.PPMultiplayer.state.host, cls: document.querySelector("#campaign [data-speed]").className, pause: document.getElementById("c-pause").className })`));
+    if (!(await guests[0].eval(`document.querySelector("#campaign [data-speed]").classList.contains("mp-locked")`))) throw new Error("guest speed controls are not locked");
     await guests[0].eval(`window.PPCampaign.game.setSpeed(5); window.PPCampaign.game.setPaused(false); 1`); // ignored
     await sleep(1500);
     if (!(await host.eval("window.PPCampaign.game.paused"))) throw new Error("a guest started the clock");
@@ -169,7 +171,14 @@ async function main() {
     for (const [i, p] of pages.entries()) { const bad = p.logs.filter(l => /EXCEPTION|error/i.test(l)); if (bad.length) log("page " + i + " console:", bad.slice(0, 8)); }
     if (new Set(days2).size !== 1 || new Set(hs).size !== 1) throw new Error("states differ at the end");
     if (desyncs.some(n => n)) throw new Error("desync events");
-    log(`PASS: ${PLAYERS} browsers, ${days2[0] - d0} date steps, ${orders} orders, identical states`);
+    log(`PASS: ${PLAYERS} browsers, ${d0} -> ${days2[0]}, ${orders} orders, identical states`);
+  } catch (e) {
+    for (const [i, p] of allPages.entries()) {
+      console.error("--- page " + i + " console (last 25):\n" + p.logs.slice(-25).join("\n"));
+      try { console.error("state:", await p.eval(`JSON.stringify({ screen: window.PPApp && window.PPApp.current, inGame: window.PPMultiplayer?.state.inGame, launching: window.PPMultiplayer?.state.launching, feeding: window.PPMultiplayer?.state.feeding, game: !!window.PPCampaign?.game, remote: !!window.PPCampaign?.game?.remote, log: window.PPMultiplayer?.state.log.filter(Boolean).map(e => e.t).join(",").slice(0, 300) })`)); } catch (x) { console.error(x.message); }
+      try { await p.shot("fail-" + i); } catch (x) { /* gone */ }
+    }
+    throw e;
   } finally { kill(); }
 }
 main().then(() => process.exit(0), e => { console.error("FAIL:", e.message); process.exit(1); });

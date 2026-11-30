@@ -109,8 +109,9 @@
       if (released < d) return 0;
       const t0 = now();
       let hours = 0;
-      // behind: catch up as fast as the budget allows, to the day before the released one (or the released one when paused)
-      const goal = paused ? released : released - 1;
+      // behind (more than the host's release window of up to 2 days): catch up as fast as the budget allows; when
+      // paused, all the way to the released day, where everyone stands
+      const goal = paused ? released : released - 3;
       if (d < goal) {
         while (today() < goal && now() - t0 < budgetMs) { if (!hour()) break; hours++; }
         carry = 0;
