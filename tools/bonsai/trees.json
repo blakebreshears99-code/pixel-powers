@@ -184,5 +184,11 @@
   "rating": 6,
   "commit": "see git log",
   "notes": "Coffee-state variations; fine, not memorable."
+ },
+ "GUA": {
+  "focuses": 44,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Good dem path names; claim text rewritten."
  }
 }
