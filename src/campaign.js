@@ -3645,14 +3645,19 @@
     }
   };
   canvas.addEventListener("pointerup", endDrag);
-  // right-click (a two-finger tap on a touchpad) also gives the move order
+  // right-click (a two-finger tap on a touchpad) also gives the move order; with nothing selected it opens that country's diplomacy
   canvas.addEventListener("contextmenu", e => {
     if (app.current !== "campaign" || !game) return;
     e.preventDefault();
     if (peaceOpen()) { peaceClick(map.stateAt(e.clientX, e.clientY), e.clientX, e.clientY, true); return; } // every demand, whatever is picked
     const index = targetAt(e.clientX, e.clientY);
     if (armyPick) { giveAttack(index); return; }
-    if (selected.size && index) orderTo(index);
+    if (selected.size && index) { orderTo(index); return; }
+    // nothing selected (HOI4): right-click a country to open its diplomacy
+    if (!selected.size && !building()) {
+      const st = game.states[(map.stateAt(e.clientX, e.clientY) || 0) - 1];
+      if (st && st.owner >= 0 && game.nations[st.owner]) { app.sfx.click?.(); openDiplo(st.owner); }
+    }
   });
   canvas.addEventListener("pointercancel", endDrag);
   canvas.addEventListener("pointerleave", () => hideHover());
