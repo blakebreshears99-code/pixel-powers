@@ -88,5 +88,11 @@
   "rating": 7,
   "commit": "see git log",
   "notes": "Cave workshops, loess hills and guerrilla war give a distinct feel."
+ },
+ "SIK": {
+  "focuses": 57,
+  "rating": 6,
+  "commit": "see git log",
+  "notes": "Oases and caravan flavour fine; dem and nonaligned paths feel similar."
  }
 }
