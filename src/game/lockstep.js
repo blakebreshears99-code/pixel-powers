@@ -23,6 +23,7 @@
     "diplomacy.carryOut", "diplomacy.answer", "diplomacy.endNap", "diplomacy.raiseTension", "diplomacy.addOpinion", "diplomacy.log", "diplomacy.setLeader",
   ];
   const SPEEDS = [0, 6, 24, 48, 96, 192]; // game hours per real second, as game.js
+  const MAX_LEAD = 10; // days the host may release ahead of itself (the relay allows 10)
   const ALLOWED = new Set(ORDER_PATHS);
 
   // a calendar day as one number (proleptic Gregorian), so the relay can count days without knowing dates
@@ -109,6 +110,14 @@
   // with receive(); call step(seconds) where the game's own step would run.
   function create(game, { out = () => {}, exec = o => execOrder(game, o), host = false, base = -Infinity, now = () => Date.now(), budgetMs = 30 } = {}) {
     let released = -Infinity, paused = true, speed = 1, carry = 0, lastSeq = -1, asked = -Infinity;
+    // slow links (docs/multiplayer.md): the host releases days further ahead as the relay's round trip grows, so
+    // nobody waits for a release at speed; lead = the days released ahead of the host (the others' catching-up mark)
+    let lead = 2, rtt = 0;
+    const asks = []; // [day, sent at]: ticks not answered yet, for the round trip
+    const leadFor = () => {
+      const dayMs = 24000 / SPEEDS[speed];
+      return Math.max(speed >= 4 ? 2 : 1, Math.min(MAX_LEAD, 1 + Math.ceil((1.5 * rtt + 60) / dayMs)));
+    };
     const queue = []; // stamped orders not yet run, in sequence order (their days never go down)
     const today = () => dayNo(game.clock.now());
     let applied = 0, late = 0;
@@ -121,8 +130,12 @@
         if (ev.seq <= lastSeq) return; lastSeq = ev.seq;
         if (ev.day <= base) return; // already in the checkpoint this copy was loaded from
         queue.push(ev); pump();
-      } else if (ev.t === "release") released = Math.max(released, ev.day);
-      else if (ev.t === "clock") { paused = !!ev.paused; if (ev.speed) speed = Math.max(1, Math.min(SPEEDS.length - 1, ev.speed | 0)); }
+      } else if (ev.t === "release") {
+        released = Math.max(released, ev.day);
+        if (ev.lead) lead = ev.lead;
+        if (host) { const t = now(); while (asks.length && asks[0][0] <= ev.day) { const ms = t - asks.shift()[1]; rtt = rtt ? rtt * 0.8 + ms * 0.2 : ms; } }
+      }
+      else if (ev.t === "clock") { if (ev.paused) asks.length = 0; paused = !!ev.paused; if (ev.speed) speed = Math.max(1, Math.min(SPEEDS.length - 1, ev.speed | 0)); }
     }
     function endOfMonth(d) {
       const save = game.toSave(), hash = hashText(canonical(save));
@@ -146,13 +159,16 @@
     function step(seconds = 0) {
       pump();
       let d = today();
-      if (host && !paused) { const want = d + (speed >= 4 ? 2 : 1); if (want > asked) { asked = want; out({ t: "tick", day: want }); } }
+      if (host && !paused) {
+        const l = leadFor(), want = d + l;
+        if (want > asked) { asked = want; asks.push([want, now()]); if (asks.length > 64) asks.shift(); out({ t: "tick", day: want, lead: l }); }
+      }
       if (released < d) return 0;
       const t0 = now();
       let hours = 0;
-      // behind (more than the host's release window of up to 2 days): catch up as fast as the budget allows; when
-      // paused, all the way to the released day, where everyone stands
-      const goal = paused ? released : released - 3;
+      // behind (more than the host's release window): catch up as fast as the budget allows; when paused, all the
+      // way to the released day, where everyone stands
+      const goal = paused ? released : released - lead - 1;
       if (d < goal) {
         while (today() < goal && now() - t0 < budgetMs) { if (!hour()) break; hours++; }
         carry = 0;
@@ -167,7 +183,7 @@
     return {
       receive, step, pump, today,
       get released() { return released; }, get paused() { return paused; }, get speed() { return speed; },
-      get pending() { return queue.length; }, get applied() { return applied; }, get late() { return late; },
+      get pending() { return queue.length; }, get lead() { return host ? leadFor() : lead; }, get rtt() { return rtt; }, get applied() { return applied; }, get late() { return late; },
       set host(v) { host = !!v; },
     };
   }

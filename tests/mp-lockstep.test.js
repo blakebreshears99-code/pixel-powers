@@ -21,7 +21,7 @@ function relay(startDay) {
   return {
     log, hashes, get checkpoint() { return checkpoint; }, get released() { return released; },
     post(player, nation, msg, host) {
-      if (msg.t === "tick" && host && msg.day > released) { released = msg.day; log.push({ t: "release", day: released }); }
+      if (msg.t === "tick" && host && msg.day > released) { released = msg.day; log.push({ t: "release", day: released, ...msg.lead ? { lead: msg.lead } : {} }); }
       else if (msg.t === "clock" && host) log.push({ t: "clock", paused: msg.paused, speed: msg.speed });
       else if (msg.t === "away") log.push({ t: "clock", paused: true, speed: msg.speed, away: true });
       else if (msg.t === "order") log.push({ t: "order", seq: ++seq, day: released, player, nation, path: msg.path, args: msg.args });
@@ -217,4 +217,27 @@ test("a forged order for another nation's division, state, focus or diplomacy is
   assert.strictEqual(a.focusOf(FRA).current && a.focusOf(FRA).current.id, f.id);
   const div = a.army.divisions.find(d => d.owner === FRA);
   assert.notStrictEqual(run(a, FRA, "army.disband", [div]), undefined);
+});
+
+test("a slow link: the host releases further ahead as the round trip grows, and nobody waits at speed 5", () => {
+  const start = LS.dayNo(make({ seed: 11, aiPlayer: true }).clock.now());
+  for (const delay of [10, 300]) {
+    const R = relay(start);
+    let t = 0;
+    const g = make({ seed: 11, aiPlayer: false, player: GER, humans: [GER, FRA] });
+    const inbox = []; // what the relay sends back reaches the host `delay` ms later
+    const c = { read: 0 };
+    c.ls = LS.create(g, { host: true, out: m => R.post("host", GER, m, true), now: () => t, budgetMs: 1e9 });
+    R.post("host", GER, { t: "clock", paused: false, speed: 5 }, true);
+    let stalls = 0;
+    for (let k = 0; k < 400; k++) { // 16 ms frames for 6.4 s
+      t += 16;
+      while (c.read < R.log.length) inbox.push([t + delay, R.log[c.read++]]);
+      while (inbox.length && inbox[0][0] <= t) c.ls.receive(inbox.shift()[1]);
+      if (k > 100 && c.ls.step(0.016) === 0) stalls++;
+    }
+    if (delay === 10) assert.ok(c.ls.lead <= 2, "a quick link: the usual two days");
+    else { assert.ok(c.ls.lead >= 4, "a slow link releases further ahead: " + c.ls.lead); assert.ok(Math.abs(c.ls.rtt - 300) < 40, "the round trip is measured: " + c.ls.rtt); }
+    assert.ok(stalls < 30, "the host's clock hardly waits (" + stalls + " stalled frames of 300, " + delay + " ms)");
+  }
 });
