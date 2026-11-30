@@ -187,7 +187,7 @@ def wake_claude(report_id):
     def go():
         try:
             req = urllib.request.Request(url, data=json.dumps({"kind": "urgent-report", "report": report_id}).encode(),
-                                         headers={"Content-Type": "application/json"}, method="POST")
+                                         headers={"Content-Type": "application/json", "User-Agent": "PixelPowers-ReportRelay/1.0"}, method="POST")  # (the relay's firewall refuses Python's default agent: error 1010)
             urllib.request.urlopen(req, timeout=20).read()
             print(f"{time.strftime('%H:%M')} Claude woken for {report_id}", flush=True)
         except Exception as e:
