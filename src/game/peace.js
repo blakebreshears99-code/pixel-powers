@@ -12,20 +12,27 @@
 //   - Two or more victors asking for one state: contested. Nobody gets it this turn; all get their points back (in
 //     full the first time, 10% less each time after, never under 70%), and its price goes up. The last turn
 //     settles any contest still open in favour of the larger share of the victory.
+//   - Demands: take, puppet (the rump as our subject), liberate (an independent country of its own people),
+//     liberate_puppet (that country, as our subject) and, on the nation as a whole (state GOV = 0), government
+//     (a new government of the ideology asked: { state: 0, type: "government", ideology }).
+//   - Each round's bids can be read before it is settled (board: every victor's bids, the computer's as it will make
+//     them, and which states are contested) and the peace it would give (projected: settled as if now).
 //   - The conference ends after the points have all been issued and a turn passes with no new demand, or after
 //     ten turns. Whatever nobody asked for stays with the beaten nation.
 (function (root) {
   const SCALE = 1.35, INSTALMENTS = 5, MAX_TURNS = 10;
   const CONTEST = 1.2, CONTEST_CAP = 15;
   const STANDING = [1, 1.15, 1.5, 2.17, 3.47, 5.55, 8.88]; // by turns a demand has stood unchallenged
-  const TYPES = ["take", "puppet", "liberate"];
+  const TYPES = ["take", "puppet", "liberate", "liberate_puppet", "government"];
+  const GOV = 0; // the "state" of a demand on the beaten nation as a whole (its government)
 
   /**
    * loser: nation id. victors: [{ id, points }] (war participation points). states: [state index].
    * value(i): the state's worth. cost(victor, i, type): its base price for that victor, or null when not allowed.
    * want(victor, i): how much a computer victor wants it (0 = not at all), for the computer's demands.
    */
-  function createConference({ loser, victors, states, value, cost, want = () => 1, prefer = null, save = null }) {
+  function createConference(opts) {
+    const { loser, victors, states, value, cost, want = () => 1, prefer = null, save = null } = opts;
     const pool = Math.round(states.reduce((a, i) => a + value(i), 0) * SCALE);
     const sum = victors.reduce((a, v) => a + Math.max(0, v.points), 0);
     const V = victors.map(v => ({ id: v.id, share: sum > 0 ? Math.max(0, v.points) / sum : 1 / victors.length, total: 0, issued: 0, wallet: 0, done: false }));
@@ -38,9 +45,9 @@
     const byId = id => V.find(v => v.id === id);
     const open = new Set(states);
 
-    function priceFor(victor, i, type) {
-      if (!open.has(i) || !TYPES.includes(type)) return null;
-      const base = cost(victor, i, type);
+    function priceFor(victor, i, type, ideology) {
+      if (!TYPES.includes(type) || (type === "government") !== (i === GOV) || (i !== GOV && !open.has(i))) return null;
+      const base = cost(victor, i, type, ideology);
       if (base === null || base === undefined) return null;
       const h = holders.get(i), held = h && h.victor !== victor ? STANDING[Math.min(STANDING.length - 1, turn - h.since + 1)] : 1;
       return Math.max(1, Math.round(base * Math.pow(CONTEST, Math.min(CONTEST_CAP, contests.get(i) || 0)) * held));
@@ -65,10 +72,10 @@
       for (const d of demands || []) {
         if (seen.has(d.state)) continue;
         const h = holders.get(d.state);
-        if (h && h.victor === victor && h.type === d.type) continue; // already ours on these terms
-        const p = priceFor(victor, d.state, d.type);
+        if (h && h.victor === victor && h.type === d.type && h.ideology === d.ideology) continue; // already ours on these terms
+        const p = priceFor(victor, d.state, d.type, d.ideology);
         if (p === null) return { ok: false, why: "That demand isn't open to you" };
-        seen.add(d.state); list.push({ state: d.state, type: d.type, price: p }); spend += p;
+        seen.add(d.state); list.push(d.type === "government" ? { state: d.state, type: d.type, ideology: d.ideology, price: p } : { state: d.state, type: d.type, price: p }); spend += p;
       }
       if (spend > v.wallet + 0.5) return { ok: false, why: "Those demands cost " + Math.round(spend) + "; you have " + Math.round(v.wallet) };
       pending.set(victor, list);
@@ -104,7 +111,7 @@
       for (const v of V) if (!v.done && isComputer(v.id) && !pending.has(v.id)) submit(v.id, aiDemands(v.id));
       const asks = new Map(); // state -> [{ victor, type, price }]
       let any = false;
-      for (const [victor, list] of pending) for (const d of list) { any = true; if (!asks.has(d.state)) asks.set(d.state, []); asks.get(d.state).push({ victor, type: d.type, price: d.price }); }
+      for (const [victor, list] of pending) for (const d of list) { any = true; if (!asks.has(d.state)) asks.set(d.state, []); asks.get(d.state).push({ victor, type: d.type, price: d.price, ideology: d.ideology }); }
       const last = turn >= MAX_TURNS;
       const outcome = [];
       for (const [i, list] of asks) {
@@ -113,18 +120,18 @@
         if (rivals === 1) { // uncontested: it is the asker's, paid for (an old holder of this asker re-asking on new terms is refunded)
           const d = list[0], v = byId(d.victor);
           if (h && h.victor === d.victor) byId(h.victor).wallet += h.paid;
-          v.wallet -= d.price; holders.set(i, { victor: d.victor, type: d.type, paid: d.price, since: turn });
+          v.wallet -= d.price; holders.set(i, gov({ victor: d.victor, type: d.type, paid: d.price, since: turn }, d));
           outcome.push({ turn, state: i, outcome: "won", victors: [d.victor] });
           continue;
         }
         const n = (contests.get(i) || 0) + 1;
         if (last) { // the final turn: the larger share of the victory has it
-          const all = list.concat(h && !list.some(d => d.victor === h.victor) ? [{ victor: h.victor, type: h.type, price: 0 }] : []);
+          const all = list.concat(h && !list.some(d => d.victor === h.victor) ? [{ victor: h.victor, type: h.type, price: 0, ideology: h.ideology }] : []);
           all.sort((a, b) => byId(b.victor).share - byId(a.victor).share);
           const win = all[0];
           if (h && h.victor !== win.victor) byId(h.victor).wallet += h.paid;
           if (win.price) byId(win.victor).wallet -= win.price;
-          holders.set(i, { victor: win.victor, type: win.type, paid: win.price || (h ? h.paid : 0), since: turn });
+          holders.set(i, gov({ victor: win.victor, type: win.type, paid: win.price || (h ? h.paid : 0), since: turn }, win.ideology ? win : h || {}));
           outcome.push({ turn, state: i, outcome: "won", victors: [win.victor] });
           continue;
         }
@@ -143,11 +150,30 @@
       return { finished: false, outcome };
     }
 
+    // this round's bids so far: every victor's (a computer's as it will make them, unless it has left), by state, and
+    // whether each state is contested (two or more askers, or an asker and another's standing demand)
+    function board(isComputer = () => true) {
+      const out = new Map();
+      for (const v of V) {
+        const list = pending.has(v.id) ? pending.get(v.id) : !v.done && isComputer(v.id) ? aiDemands(v.id).map(d => ({ ...d, price: priceFor(v.id, d.state, d.type) })) : [];
+        for (const d of list) { if (!out.has(d.state)) out.set(d.state, { bids: [], contested: false }); out.get(d.state).bids.push({ victor: v.id, type: d.type, price: d.price, ideology: d.ideology }); }
+      }
+      for (const [i, b] of out) { const h = holders.get(i); b.holder = h ? h.victor : -1; b.contested = b.bids.length + (h && !b.bids.some(d => d.victor === h.victor) ? 1 : 0) > 1; }
+      return out;
+    }
+    // what the peace would be were the round settled now (a copy settles it; this one is untouched)
+    function projected(isComputer = () => true) {
+      if (finished) return results();
+      const copy = createConference({ ...opts, save: JSON.parse(JSON.stringify(toSave())) });
+      copy.resolve(isComputer);
+      return copy.results();
+    }
+
     // a victor leaves the table (the player's "Sign and leave"): its standing demands hold, it asks for no more
     function leave(victor) { const v = byId(victor); if (v) { v.done = true; if (!pending.has(victor)) pending.set(victor, []); } }
 
     // what the peace gives: [{ state, victor, type }]
-    function results() { return [...holders].map(([state, h]) => ({ state, victor: h.victor, type: h.type })); }
+    function results() { return [...holders].map(([state, h]) => h.ideology ? { state, victor: h.victor, type: h.type, ideology: h.ideology } : { state, victor: h.victor, type: h.type }); }
 
     function toSave() {
       return { loser, pool, turn, finished, victors: V.map(v => ({ ...v })), holders: [...holders], contests: [...contests], states: [...open], log: log.slice(-200), pending: [...pending] };
@@ -164,11 +190,14 @@
       loser, pool, victors: V, TYPES, holders, contests, log,
       get turn() { return turn; }, get finished() { return finished; }, get instalments() { return INSTALMENTS; }, get maxTurns() { return MAX_TURNS; },
       pendingOf: victor => (pending.get(victor) || []).slice(),
-      victor: byId, priceFor, submit, aiDemands, resolve, leave, results, toSave,
+      victor: byId, priceFor, submit, aiDemands, resolve, leave, results, toSave, board, projected,
     };
   }
 
-  const api = { createConference, SCALE, INSTALMENTS, MAX_TURNS };
+  // a holder record carries the ideology of a government demand
+  function gov(h, d) { if (h.type === "government" && d && d.ideology) h.ideology = d.ideology; return h; }
+
+  const api = { createConference, SCALE, INSTALMENTS, MAX_TURNS, GOV, TYPES };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PPPeace = api;
 })(typeof window !== "undefined" ? window : globalThis);
