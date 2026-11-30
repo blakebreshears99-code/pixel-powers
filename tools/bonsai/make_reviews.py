@@ -67,6 +67,7 @@ def make(round_no):
             code = "\n".join("%d| %s" % (first + i, l[:400]) for i, l in enumerate(lines))
             prompt = ("This is part of a plain-JavaScript strategy game (a world map, about 90 nations, thousands of provinces; the simulation ticks hourly).\n"
                       "File %s, lines %d-%d (%s):\n\n%s\n\nCheck ONLY for: %s.\n"
+                      "Code that runs once (setup inside createGame or a create function, loading a save) or at most monthly over a short list is not a speed problem. "
                       "Report at most 3 findings you are really sure of from the code shown; most chunks have none. Do not report style, naming, "
                       "missing comments, or things that other code might already guarantee.\n"
                       'Answer with only a JSON object: {"findings": [{"line": <number>, "code": "<the exact code copied from that line>", '
